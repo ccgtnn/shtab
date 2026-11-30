@@ -10,7 +10,7 @@ export default tseslint.config(
   ...vue.configs['flat/essential'],
   {
     files: ['web/src/**/*.{ts,vue}'],
-    languageOptions: { parserOptions: { parser: tseslint.parser, extraFileExtensions: ['.vue'] }, globals: { HTMLInputElement: 'readonly', HTMLElement: 'readonly', HTMLDialogElement: 'readonly', document: 'readonly', localStorage: 'readonly', indexedDB: 'readonly', crypto: 'readonly', IDBDatabase: 'readonly', IDBTransactionMode: 'readonly', IDBObjectStore: 'readonly', IDBRequest: 'readonly' } },
+    languageOptions: { parserOptions: { parser: tseslint.parser, extraFileExtensions: ['.vue'] }, globals: { Event: 'readonly', PointerEvent: 'readonly', HTMLSelectElement: 'readonly', HTMLInputElement: 'readonly', HTMLElement: 'readonly', HTMLDialogElement: 'readonly', document: 'readonly', localStorage: 'readonly', indexedDB: 'readonly', crypto: 'readonly', IDBDatabase: 'readonly', IDBTransactionMode: 'readonly', IDBObjectStore: 'readonly', IDBRequest: 'readonly' } },
     plugins: { boundaries },
     settings: {
       'boundaries/root-path': import.meta.dirname,

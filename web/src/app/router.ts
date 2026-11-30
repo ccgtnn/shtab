@@ -1,4 +1,5 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
+import { todayRoutes } from '@/modules/today'
 import { sectionRoutes } from '@/modules/sections'
 import { useSessionStore } from './stores/session'
 
@@ -8,6 +9,7 @@ export const router = createRouter({
     { path: '/login', name: 'login', component: () => import('./views/LoginView.vue'), meta: { public: true } },
     { path: '/', redirect: '/today' },
     ...sectionRoutes,
+    ...todayRoutes,
     { path: '/more', component: () => import('./views/SettingsView.vue'), meta: { title: 'Ещё' } },
     { path: '/dev/kit', component: () => import('./views/KitView.vue'), meta: { title: 'UI-кит' } },
     { path: '/:pathMatch(.*)*', redirect: '/today' },

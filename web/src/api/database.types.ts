@@ -1,11 +1,544 @@
-// Pre-core V0: the application does not query public tables yet.
-// PR 2 replaces this bootstrap interface with Supabase CLI output and enables its drift check.
-export interface Database {
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
+export type Database = {
+  graphql_public: {
+    Tables: {
+      [_ in never]: never
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      graphql: {
+        Args: {
+          extensions?: Json
+          operationName?: string
+          query?: string
+          variables?: Json
+        }
+        Returns: Json
+      }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
   public: {
-    Tables: Record<string, never>
-    Views: Record<string, never>
-    Functions: Record<string, never>
-    Enums: Record<string, never>
-    CompositeTypes: Record<string, never>
+    Tables: {
+      actions: {
+        Row: {
+          at: string | null
+          created_at: string
+          date: string
+          deleted_at: string | null
+          external_id: string | null
+          id: string
+          import_batch_id: string | null
+          kind: string
+          source: string
+          text: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          at?: string | null
+          created_at?: string
+          date: string
+          deleted_at?: string | null
+          external_id?: string | null
+          id?: string
+          import_batch_id?: string | null
+          kind: string
+          source?: string
+          text: string
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          at?: string | null
+          created_at?: string
+          date?: string
+          deleted_at?: string | null
+          external_id?: string | null
+          id?: string
+          import_batch_id?: string | null
+          kind?: string
+          source?: string
+          text?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      days: {
+        Row: {
+          created_at: string
+          date: string
+          deleted_at: string | null
+          efficiency: number | null
+          energy: number | null
+          external_id: string | null
+          id: string
+          import_batch_id: string | null
+          mood: number | null
+          notes: string | null
+          source: string
+          updated_at: string
+          user_id: string
+          wellbeing: number | null
+          wellbeing_note: string | null
+        }
+        Insert: {
+          created_at?: string
+          date: string
+          deleted_at?: string | null
+          efficiency?: number | null
+          energy?: number | null
+          external_id?: string | null
+          id?: string
+          import_batch_id?: string | null
+          mood?: number | null
+          notes?: string | null
+          source?: string
+          updated_at?: string
+          user_id?: string
+          wellbeing?: number | null
+          wellbeing_note?: string | null
+        }
+        Update: {
+          created_at?: string
+          date?: string
+          deleted_at?: string | null
+          efficiency?: number | null
+          energy?: number | null
+          external_id?: string | null
+          id?: string
+          import_batch_id?: string | null
+          mood?: number | null
+          notes?: string | null
+          source?: string
+          updated_at?: string
+          user_id?: string
+          wellbeing?: number | null
+          wellbeing_note?: string | null
+        }
+        Relationships: []
+      }
+      settings: {
+        Row: {
+          created_at: string
+          day_boundary_hour: number
+          id: string
+          source: string
+          target_bedtime: string
+          target_weight: number
+          timezone: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          day_boundary_hour?: number
+          id?: string
+          source?: string
+          target_bedtime?: string
+          target_weight?: number
+          timezone?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          day_boundary_hour?: number
+          id?: string
+          source?: string
+          target_bedtime?: string
+          target_weight?: number
+          timezone?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      sleep: {
+        Row: {
+          bed_at: string | null
+          created_at: string
+          date: string
+          deleted_at: string | null
+          external_id: string | null
+          id: string
+          import_batch_id: string | null
+          is_main: boolean
+          source: string
+          tz: string
+          updated_at: string
+          user_id: string
+          wake_at: string | null
+        }
+        Insert: {
+          bed_at?: string | null
+          created_at?: string
+          date: string
+          deleted_at?: string | null
+          external_id?: string | null
+          id?: string
+          import_batch_id?: string | null
+          is_main?: boolean
+          source?: string
+          tz: string
+          updated_at?: string
+          user_id?: string
+          wake_at?: string | null
+        }
+        Update: {
+          bed_at?: string | null
+          created_at?: string
+          date?: string
+          deleted_at?: string | null
+          external_id?: string | null
+          id?: string
+          import_batch_id?: string | null
+          is_main?: boolean
+          source?: string
+          tz?: string
+          updated_at?: string
+          user_id?: string
+          wake_at?: string | null
+        }
+        Relationships: []
+      }
+      tasks: {
+        Row: {
+          created_at: string
+          date: string | null
+          deleted_at: string | null
+          done_at: string | null
+          fact_min: number | null
+          goal_id: string | null
+          id: string
+          is_main: boolean
+          list: string
+          plan_min: number | null
+          sort_order: number
+          source: string
+          timer_started_at: string | null
+          title: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          date?: string | null
+          deleted_at?: string | null
+          done_at?: string | null
+          fact_min?: number | null
+          goal_id?: string | null
+          id?: string
+          is_main?: boolean
+          list?: string
+          plan_min?: number | null
+          sort_order?: number
+          source?: string
+          timer_started_at?: string | null
+          title: string
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          date?: string | null
+          deleted_at?: string | null
+          done_at?: string | null
+          fact_min?: number | null
+          goal_id?: string | null
+          id?: string
+          is_main?: boolean
+          list?: string
+          plan_min?: number | null
+          sort_order?: number
+          source?: string
+          timer_started_at?: string | null
+          title?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      tracker_entries: {
+        Row: {
+          created_at: string
+          date: string
+          deleted_at: string | null
+          external_id: string | null
+          id: string
+          import_batch_id: string | null
+          note: string | null
+          source: string
+          tracker_id: string
+          updated_at: string
+          user_id: string
+          value_bool: boolean | null
+          value_num: number | null
+        }
+        Insert: {
+          created_at?: string
+          date: string
+          deleted_at?: string | null
+          external_id?: string | null
+          id?: string
+          import_batch_id?: string | null
+          note?: string | null
+          source?: string
+          tracker_id: string
+          updated_at?: string
+          user_id?: string
+          value_bool?: boolean | null
+          value_num?: number | null
+        }
+        Update: {
+          created_at?: string
+          date?: string
+          deleted_at?: string | null
+          external_id?: string | null
+          id?: string
+          import_batch_id?: string | null
+          note?: string | null
+          source?: string
+          tracker_id?: string
+          updated_at?: string
+          user_id?: string
+          value_bool?: boolean | null
+          value_num?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tracker_entries_owner_fk"
+            columns: ["tracker_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "trackers"
+            referencedColumns: ["id", "user_id"]
+          },
+          {
+            foreignKeyName: "tracker_entries_tracker_id_fkey"
+            columns: ["tracker_id"]
+            isOneToOne: false
+            referencedRelation: "trackers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      trackers: {
+        Row: {
+          archived_at: string | null
+          created_at: string
+          default_view: string
+          grp: string
+          id: string
+          impact: number | null
+          kind: string
+          name: string
+          schedule_days: number[] | null
+          schedule_type: string
+          sort_order: number
+          source: string
+          starts_on: string
+          time_of_day: string | null
+          unit: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          archived_at?: string | null
+          created_at?: string
+          default_view?: string
+          grp: string
+          id?: string
+          impact?: number | null
+          kind: string
+          name: string
+          schedule_days?: number[] | null
+          schedule_type?: string
+          sort_order?: number
+          source?: string
+          starts_on?: string
+          time_of_day?: string | null
+          unit?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          archived_at?: string | null
+          created_at?: string
+          default_view?: string
+          grp?: string
+          id?: string
+          impact?: number | null
+          kind?: string
+          name?: string
+          schedule_days?: number[] | null
+          schedule_type?: string
+          sort_order?: number
+          source?: string
+          starts_on?: string
+          time_of_day?: string | null
+          unit?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      logical_date: {
+        Args: { boundary_hour?: number; ts: string; tz: string }
+        Returns: string
+      }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
   }
 }
+
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
+    : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
+    : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
+
+export const Constants = {
+  graphql_public: {
+    Enums: {},
+  },
+  public: {
+    Enums: {},
+  },
+} as const
+

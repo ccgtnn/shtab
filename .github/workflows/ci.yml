@@ -13,8 +13,8 @@ jobs:
     name: CI / verify
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: '22'
           cache: npm
@@ -22,6 +22,11 @@ jobs:
       - run: npm run lint
       - run: npm run check:types
       - run: npm test
+      - name: Validate production pooler configuration without connecting
+        if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+        run: node scripts/validate-pooler.mjs
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
       - name: Detect database configuration
         id: database
         run: |
@@ -42,7 +47,7 @@ jobs:
           supabase gen types typescript --local > /tmp/database.types.ts
           diff -u web/src/api/database.types.ts /tmp/database.types.ts
       - uses: actions/upload-artifact@v4
-        if: failure() && steps.database.outputs.enabled == 'true'
+        if: always() && steps.database.outputs.enabled == 'true'
         with:
           name: generated-database-types
           path: /tmp/database.types.ts
@@ -58,9 +63,36 @@ jobs:
       - name: Stop local Supabase
         if: always() && steps.database.outputs.enabled == 'true'
         run: supabase stop --no-backup
-  deploy:
+  changes:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      database: ${{ steps.diff.outputs.database }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Compare with the last successfully deployed main, including pushes skipped by concurrency.
+          LAST_SUCCESS=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // empty')
+          if test -z "$LAST_SUCCESS" || ! git diff --quiet "$LAST_SUCCESS" "$GITHUB_SHA" -- supabase/; then
+            echo 'database=true' >> "$GITHUB_OUTPUT"
+          fi
+  migrate:
+    needs: changes
+    if: needs.changes.outputs.database == 'true'
+    uses: ./.github/workflows/migrate.yml
+    secrets: inherit
+  deploy:
+    if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.verify.result == 'success' && needs.changes.result == 'success' && (needs.migrate.result == 'success' || needs.migrate.result == 'skipped')
+    needs: [verify, changes, migrate]
     runs-on: ubuntu-latest
     permissions:
       pages: write

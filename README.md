@@ -26,3 +26,13 @@ npm run check
 
 После входа UI-кит доступен через Ещё → Посмотреть UI-кит или #/dev/kit.
 Pages: https://ccgtnn.github.io/shtab/ . Визуальную проверку выполняет владелец; агент браузер не открывает.
+
+## Подключение к базе из Actions
+
+`SUPABASE_DB_URL` хранится только в GitHub Actions Secrets. Используйте строку Supavisor **Session pooler**, порт **5432**, и добавьте к строке из Supabase `?sslmode=require`. Если параметры уже есть, добавьте `&sslmode=require` вместо второго `?`. Проверка `scripts/validate-pooler.mjs` требует TLS и отклоняет прямой хост БД и Transaction pooler.
+
+Миграции применяются только после успешного зашифрованного бэкапа в приватном shtab-backups. `BACKUP_REPO_TOKEN` должен иметь доступ только к shtab-backups, Actions read/write; `BACKUP_PASSPHRASE` хранится только в shtab-backups.
+
+## V1
+
+Настройки пользователя (`settings`) создавать идемпотентным upsert при первом входе. Учётная запись может существовать до применения миграции; одного триггера создания пользователя недостаточно.

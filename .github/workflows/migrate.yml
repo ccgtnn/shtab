@@ -1,0 +1,35 @@
+name: Database migrations
+on:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  migrate:
+    name: Backup then migrate
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: production-database
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.101.0
+      - name: Validate Session pooler and TLS
+        run: node scripts/validate-pooler.mjs
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      - name: Request and await encrypted backup
+        run: node scripts/request-backup.mjs
+        env:
+          BACKUP_REPO_TOKEN: ${{ secrets.BACKUP_REPO_TOKEN }}
+      - name: Apply additive migrations
+        run: supabase db push --db-url "$SUPABASE_DB_URL" --yes
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}

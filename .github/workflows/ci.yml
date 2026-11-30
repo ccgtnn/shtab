@@ -42,7 +42,7 @@ jobs:
           supabase gen types typescript --local > /tmp/database.types.ts
           diff -u web/src/api/database.types.ts /tmp/database.types.ts
       - uses: actions/upload-artifact@v4
-        if: failure() && steps.database.outputs.enabled == 'true'
+        if: always() && steps.database.outputs.enabled == 'true'
         with:
           name: generated-database-types
           path: /tmp/database.types.ts
@@ -58,9 +58,31 @@ jobs:
       - name: Stop local Supabase
         if: always() && steps.database.outputs.enabled == 'true'
         run: supabase stop --no-backup
-  deploy:
+  changes:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: verify
+    runs-on: ubuntu-latest
+    outputs:
+      database: ${{ steps.diff.outputs.database }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if git diff --name-only "$BEFORE" "$GITHUB_SHA" -- supabase/ | head -1 | grep -q .; then
+            echo 'database=true' >> "$GITHUB_OUTPUT"
+          fi
+  migrate:
+    needs: changes
+    if: needs.changes.outputs.database == 'true'
+    uses: ./.github/workflows/migrate.yml
+    secrets: inherit
+  deploy:
+    if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.verify.result == 'success' && needs.changes.result == 'success' && (needs.migrate.result == 'success' || needs.migrate.result == 'skipped')
+    needs: [verify, changes, migrate]
     runs-on: ubuntu-latest
     permissions:
       pages: write

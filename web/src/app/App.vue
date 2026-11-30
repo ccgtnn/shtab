@@ -1,0 +1,26 @@
+<script setup lang="ts">
+import { computed, watch } from 'vue'
+import { useRoute, useRouter, RouterView } from 'vue-router'
+import { BottomNav, SideNav, Button, type NavItem } from '@/shared'
+import { useRegisterSW } from 'virtual:pwa-register/vue'
+import { useSessionStore } from './stores/session'
+const route = useRoute()
+const router = useRouter()
+const session = useSessionStore()
+const { needRefresh, updateServiceWorker } = useRegisterSW()
+const showShell = computed(() => !!session.session && !route.meta.public)
+const items: NavItem[] = [
+  { to: '/today', label: 'Сегодня', icon: '◷' }, { to: '/overview', label: 'Обзор', icon: '▦' },
+  { to: '/trackers', label: 'Трекеры', icon: '✓' }, { to: '/money', label: 'Деньги', icon: '₽' },
+  { to: '/training', label: 'Тренировки', icon: '↗' }, { to: '/more', label: 'Ещё', icon: '···' },
+]
+watch(() => session.session, (next) => { if (!next && !route.meta.public) void router.replace('/login') })
+watch(() => route.meta.title, (title) => { document.title = title ? `${String(title)} · Штаб` : 'Штаб' }, { immediate: true })
+</script>
+<template>
+  <SideNav v-if="showShell" :items="items" />
+  <main :class="{ shell: showShell }"><div class="content"><RouterView /></div></main>
+  <BottomNav v-if="showShell" :items="items" />
+  <div v-if="needRefresh" role="status" class="update"><span>Доступно обновление</span><Button @click="updateServiceWorker(true)">Обновить</Button><Button tone="blue" @click="needRefresh = false">Позже</Button></div>
+</template>
+<style scoped>main { min-height: 100dvh; padding: var(--space-6); }.content { max-width: var(--content-width); margin-inline: auto; }.shell { padding-bottom: calc(7rem + env(safe-area-inset-bottom)); }.update { position: fixed; z-index: 30; inset: var(--space-4) var(--space-4) auto; display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); background: var(--card); padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius); }@media(min-width:900px) { .shell { margin-left: 220px; padding: var(--space-8); } }</style>

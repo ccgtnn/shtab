@@ -1,0 +1,73 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  verify:
+    name: CI / verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run check:types
+      - run: npm test
+      - name: Detect database configuration
+        id: database
+        run: |
+          if test -f supabase/config.toml; then echo 'enabled=true' >> "$GITHUB_OUTPUT"; fi
+      - uses: supabase/setup-cli@v1
+        if: steps.database.outputs.enabled == 'true'
+        with:
+          version: 2.101.0
+      - name: Start local Supabase
+        if: steps.database.outputs.enabled == 'true'
+        run: supabase start
+      - name: Database tests
+        if: steps.database.outputs.enabled == 'true'
+        run: supabase test db
+      - name: Check generated database types
+        if: steps.database.outputs.enabled == 'true'
+        run: |
+          supabase gen types typescript --local > /tmp/database.types.ts
+          diff -u web/src/api/database.types.ts /tmp/database.types.ts
+      - uses: actions/upload-artifact@v4
+        if: failure() && steps.database.outputs.enabled == 'true'
+        with:
+          name: generated-database-types
+          path: /tmp/database.types.ts
+      - name: Build
+        run: npm run build
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || 'https://example.supabase.co' }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY || 'example-publishable-key' }}
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: web/dist
+      - name: Stop local Supabase
+        if: always() && steps.database.outputs.enabled == 'true'
+        run: supabase stop --no-backup
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment

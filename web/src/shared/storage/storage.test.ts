@@ -1,0 +1,20 @@
+import { it, expect } from 'vitest'
+import { draftsFor } from './drafts'
+import { writeQueue } from './queue'
+it('isolates drafts by user and rejects invalid or corrupt drafts', () => {
+  const a = draftsFor('fictional-a'), b = draftsFor('fictional-b')
+  const isString = (v: unknown): v is string => typeof v === 'string'
+  a.save('form', 'Пример'); b.save('form', 42)
+  expect(a.read('form', isString)).toBe('Пример'); expect(b.read('form', isString)).toBeNull()
+  a.clear(); expect(a.read('form', isString)).toBeNull()
+  localStorage.setItem('shtab:draft:fictional-a:form', '{invalid')
+  expect(a.read('form', isString)).toBeNull()
+})
+it('persists queued writes, isolates users and rejects duplicate idempotency keys', async () => {
+  const write = { idempotency_key: crypto.randomUUID(), user_id: 'fictional-a', module: 'example', payload: { text: 'Пример' }, queued_at: new Date().toISOString() }
+  await writeQueue.enqueue(write)
+  expect(await writeQueue.list('fictional-a')).toEqual([write]); expect(await writeQueue.list('fictional-b')).toEqual([])
+  await expect(writeQueue.enqueue({ ...write, user_id: 'fictional-b' })).rejects.toBeTruthy()
+  await writeQueue.clearUser('fictional-b'); expect(await writeQueue.list('fictional-a')).toHaveLength(1)
+  await writeQueue.clearUser('fictional-a'); expect(await writeQueue.list('fictional-a')).toEqual([])
+})

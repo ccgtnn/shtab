@@ -238,3 +238,49 @@ it('keeps replay errors visible after loading the latest server snapshot', async
   expect(vm.error.value).toContain('Черновики сохранены')
   w.unmount()
 })
+
+it('can stop a just-started offline timer without inventing fact minutes', async () => {
+  const data = snapshot()
+  data.tasks = [
+    {
+      id: 'fictional-task',
+      title: 'Дело А',
+      main: false,
+      doneAt: null,
+      timerStartedAt: null,
+      planMin: null,
+      factMin: 2,
+    },
+  ]
+  vi.mocked(authRepository.session).mockResolvedValue({ userId: 'fictional-user' })
+  vi.mocked(writeService.flush).mockResolvedValue({ pending: false, errors: new Map() })
+  vi.mocked(todayRepository.load).mockResolvedValue(data)
+  vi.mocked(todayRepository.compare).mockResolvedValue({
+    mood: null,
+    energy: null,
+    wellbeing: null,
+    efficiency: null,
+    bedtime: null,
+  })
+  vi.mocked(writeService.submit).mockResolvedValue({ pending: true })
+  let vm!: ReturnType<typeof useToday>
+  const w = mount(
+    defineComponent({
+      setup() {
+        vm = useToday()
+        return () => null
+      },
+    }),
+  )
+  await flushPromises()
+  await vm.taskCommand('fictional-task', 'task_start')
+  expect(vm.displayTasks.value[0]?.timerStartedAt).not.toBeNull()
+  await vm.taskCommand('fictional-task', 'task_stop')
+  expect(vm.displayTasks.value[0]?.timerStartedAt).toBeNull()
+  expect(vm.displayTasks.value[0]?.factMin).toBe(2)
+  expect(vi.mocked(writeService.submit).mock.calls.map((c) => c[0].kind)).toEqual([
+    'task_start',
+    'task_stop',
+  ])
+  w.unmount()
+})

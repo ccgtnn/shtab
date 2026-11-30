@@ -8,6 +8,7 @@ import {
   type ComparePeriod,
   type JsonValue,
   type TodaySnapshot,
+  type Task,
   type WriteOperation,
 } from '@/api'
 import { draftsFor } from '@/shared'
@@ -35,6 +36,11 @@ export function useToday() {
     efficiency: 5,
     note: '',
   })
+  const taskOverrides = reactive(new Map<string, Partial<Task>>())
+  const taskRevisions = new Map<string, number>()
+  const displayTasks = computed(() =>
+    (snapshot.value?.tasks ?? []).map((task) => ({ ...task, ...taskOverrides.get(task.id) })),
+  )
   const entryOverrides = reactive(new Map<string, { bool?: boolean; number?: number }>())
   const timers = new Map<string, ReturnType<typeof globalThis.setTimeout>>(),
     revisions = new Map<string, number>(),
@@ -204,6 +210,21 @@ export function useToday() {
     entryOverrides.clear()
     await load(next, true)
   }
+  async function taskCommand(id: string, command: string, done?: boolean) {
+    const revision = (taskRevisions.get(id) ?? 0) + 1
+    taskRevisions.set(id, revision)
+    const local = { ...taskOverrides.get(id) }
+    if (command === 'task_start')
+      local.timerStartedAt = local.timerStartedAt ?? new Date().toISOString()
+    if (command === 'task_stop') local.timerStartedAt = null
+    if (command === 'task_done') {
+      local.doneAt = done ? new Date().toISOString() : null
+      local.timerStartedAt = null
+    }
+    taskOverrides.set(id, local)
+    const saved = await write(command, { id, ...(done == null ? {} : { done }) })
+    if (taskRevisions.get(id) === revision && (saved || !pending.value)) taskOverrides.delete(id)
+  }
   async function setEntry(trackerId: string, value: boolean | number) {
     entryOverrides.set(trackerId, typeof value === 'boolean' ? { bool: value } : { number: value })
     const saved = await write('entry', {
@@ -219,6 +240,7 @@ export function useToday() {
       pending.value = result.pending
       if (!result.pending) {
         entryOverrides.clear()
+        if (!saving.value) taskOverrides.clear()
         await load(selectedDate.value || undefined)
       }
       if (result.errors.size)
@@ -281,6 +303,8 @@ export function useToday() {
     expanded,
     health,
     entryOverrides,
+    displayTasks,
+    taskCommand,
     status,
     load,
     write,

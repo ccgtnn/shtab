@@ -160,7 +160,7 @@ async function saveNumber() {
   }
 }
 async function taskChange(id: string, command: string, done?: boolean) {
-  await vm.write(command, { id, ...(done == null ? {} : { done }) })
+  await vm.taskCommand(id, command, done)
 }
 async function moveFromInbox(id: string) {
   if (await vm.write('task_today', { id })) sheet.value = null
@@ -243,7 +243,7 @@ async function moveFromInbox(id: string) {
           /></label></div
       ></Card>
       <TaskList
-        :tasks="vm.snapshot.tasks"
+        :tasks="vm.displayTasks"
         @change="taskChange"
         @edit="openTask"
         @create="openTask()"

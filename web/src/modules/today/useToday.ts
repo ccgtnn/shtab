@@ -179,11 +179,12 @@ export function useToday() {
   }
   async function flushForms() {
     const saves = [...scheduled.entries()]
-    for (const [k, save] of saves) {
+    for (const [k] of saves) {
       globalThis.clearTimeout(timers.get(k))
       timers.delete(k)
-      await save()
     }
+    scheduledCount.value = timers.size
+    for (const [, save] of saves) await save()
   }
   async function saveHealth() {
     schedule('sleep')

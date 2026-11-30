@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
-import { Card, Button, Sheet, Toggle, draftsFor } from '@/shared'
+import { Card, Button, Sheet, Toggle, draftsFor, formatLocalTime } from '@/shared'
 import type { Action, Task, Tracker } from '@/api'
 import { useToday } from './useToday'
 import DayRings from './components/DayRings.vue'
@@ -85,7 +85,10 @@ function openAction(value?: Action) {
     id: value?.id ?? crypto.randomUUID(),
     text: value?.text ?? '',
     kind: value?.kind ?? 'good',
-    time: (value?.time ?? vm.snapshot?.localTime ?? '12:00').slice(0, 5),
+    time: (
+      value?.time ??
+      formatLocalTime(new Date(), vm.snapshot?.settings.timezone ?? 'Asia/Yekaterinburg')
+    ).slice(0, 5),
   })
   const saved = restoreDraft('action', value?.id ?? 'new')
   if (saved) Object.assign(action, saved)

@@ -33,7 +33,7 @@ const selected = ref<string | null>(null)
           type="button"
           :aria-label="`${action.text}, ${action.time.slice(0, 5)}`"
           :aria-expanded="selected === action.id"
-          :style="{ background: action.kind === 'good' ? 'var(--green)' : 'var(--red)' }"
+          :style="{ '--point-color': action.kind === 'good' ? 'var(--green)' : 'var(--red)' }"
           @click="selected = selected === action.id ? null : action.id"
         />
       </div>

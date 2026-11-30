@@ -71,6 +71,14 @@ function keyboardMove(task: Task, step: number) {
     list.map((t) => t.id),
   )
 }
+function editTask(task: Task) {
+  emit('edit', task)
+  menu.value = null
+}
+function menuCommand(id: string, command: string) {
+  emit('change', id, command)
+  menu.value = null
+}
 onBeforeUnmount(() => cleanup?.())
 </script>
 <template>
@@ -131,39 +139,11 @@ onBeforeUnmount(() => cleanup?.())
             ⋯
           </button>
           <div v-if="menu === task.id" class="task-popover">
-            <button
-              type="button"
-              @click="
-                emit('edit', task)
-                menu = null
-              "
-            >
-              Править</button
-            ><button
-              type="button"
-              @click="
-                emit('change', task.id, 'task_inbox')
-                menu = null
-              "
-            >
-              В кучу</button
-            ><button
-              v-if="!task.main"
-              type="button"
-              @click="
-                emit('change', task.id, 'task_main')
-                menu = null
-              "
-            >
+            <button type="button" @click="editTask(task)">Править</button
+            ><button type="button" @click="menuCommand(task.id, 'task_inbox')">В кучу</button
+            ><button v-if="!task.main" type="button" @click="menuCommand(task.id, 'task_main')">
               Сделать делом дня</button
-            ><button
-              type="button"
-              class="error"
-              @click="
-                emit('change', task.id, 'task_delete')
-                menu = null
-              "
-            >
+            ><button type="button" class="error" @click="menuCommand(task.id, 'task_delete')">
               Удалить
             </button>
           </div>

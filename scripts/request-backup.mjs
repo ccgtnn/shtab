@@ -7,7 +7,7 @@ if (!token) throw new Error('BACKUP_REPO_TOKEN is required; migration is blocked
 const repo = 'ccgtnn/shtab-backups'
 const requestId = `migration-${process.env.GITHUB_SHA}-${process.env.GITHUB_RUN_ID}-${process.env.GITHUB_RUN_ATTEMPT}`
 async function api(path, options = {}) {
-  const response = await fetch(`https://api.github.com/repos/${repo}/${path}`, {
+  const response = await globalThis.fetch(`https://api.github.com/repos/${repo}/${path}`, {
     ...options, headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json', 'X-GitHub-Api-Version': '2022-11-28' },
   })
   if (!response.ok) throw new Error(`Backup API failed (${response.status}); migration is blocked`)

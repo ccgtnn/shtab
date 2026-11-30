@@ -217,12 +217,12 @@ export function useToday() {
     try {
       const result = await writeService.flush(userId.value)
       pending.value = result.pending
-      if (result.errors.size)
-        error.value = 'Не удалось отправить часть записей. Черновики сохранены.'
       if (!result.pending) {
         entryOverrides.clear()
         await load(selectedDate.value || undefined)
       }
+      if (result.errors.size)
+        error.value = 'Не удалось отправить часть записей. Черновики сохранены.'
     } catch {
       pending.value = true
     }
@@ -235,6 +235,8 @@ export function useToday() {
       const result = await writeService.flush(userId.value)
       pending.value = result.pending
       await load(undefined, true)
+      if (result.errors.size)
+        error.value = 'Не удалось отправить часть записей. Черновики сохранены.'
       if (snapshot.value) {
         for (const kind of ['sleep', 'day'] as const)
           if (draftsFor(userId.value).read(key(snapshot.value.date, kind), isBody)) schedule(kind)

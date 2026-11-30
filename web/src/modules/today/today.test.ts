@@ -209,3 +209,32 @@ it('renders the wired Today route, blocks future navigation and sends new tasks 
   expect(w.find('[data-test-sheet]').exists()).toBe(false)
   w.unmount()
 })
+
+it('keeps replay errors visible after loading the latest server snapshot', async () => {
+  vi.mocked(authRepository.session).mockResolvedValue({ userId: 'fictional-user' })
+  vi.mocked(writeService.flush).mockResolvedValue({
+    pending: false,
+    errors: new Map([['fictional-op', new Error('Invalid')]]),
+  })
+  vi.mocked(todayRepository.load).mockResolvedValue(snapshot())
+  vi.mocked(todayRepository.compare).mockResolvedValue({
+    mood: null,
+    energy: null,
+    wellbeing: null,
+    efficiency: null,
+    bedtime: null,
+  })
+  let vm!: ReturnType<typeof useToday>
+  const w = mount(
+    defineComponent({
+      setup() {
+        vm = useToday()
+        return () => null
+      },
+    }),
+  )
+  await flushPromises()
+  expect(vm.snapshot.value).not.toBeNull()
+  expect(vm.error.value).toContain('Черновики сохранены')
+  w.unmount()
+})

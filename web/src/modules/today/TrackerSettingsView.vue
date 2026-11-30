@@ -39,7 +39,11 @@ async function load() {
     if (!session) return
     userId.value = session.userId
     const result = await writeService.flush(userId.value)
-    notice.value = result.pending ? 'Есть записи на устройстве, ожидающие отправки.' : ''
+    notice.value = result.pending
+      ? 'Есть записи на устройстве, ожидающие отправки.'
+      : result.errors.size
+        ? 'Часть записей не отправлена. Черновики сохранены.'
+        : ''
     trackers.value = await todayRepository.trackers()
     try {
       today.value = (await todayRepository.load()).today

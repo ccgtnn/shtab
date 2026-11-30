@@ -344,7 +344,7 @@ export type Database = {
           default_view: string
           grp: string
           id: string
-          impact: number | null
+          impact: number
           kind: string
           name: string
           schedule_days: number[] | null
@@ -363,7 +363,7 @@ export type Database = {
           default_view?: string
           grp: string
           id?: string
-          impact?: number | null
+          impact?: number
           kind: string
           name: string
           schedule_days?: number[] | null
@@ -382,7 +382,7 @@ export type Database = {
           default_view?: string
           grp?: string
           id?: string
-          impact?: number | null
+          impact?: number
           kind?: string
           name?: string
           schedule_days?: number[] | null

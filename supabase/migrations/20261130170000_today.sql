@@ -91,7 +91,7 @@ begin
  select jsonb_build_object(
    'date',p_date,'today',c.today,'server_now',now(),'local_time',c.local_now::time,
    'settings',jsonb_build_object('timezone',c.timezone,'day_boundary_hour',c.boundary,'target_bedtime',c.target_bedtime),
-   'ratings_available',p_date<c.today or (p_date=c.today and c.local_now::time>=time '19:00'),
+   'ratings_available',p_date<c.today or (p_date=c.today and c.local_now>=p_date+time '19:00'),
    'day',(select to_jsonb(d) from public.days d where d.user_id=c.user_id and d.date=p_date and d.deleted_at is null),
    'sleep',case when s.id is null then null else to_jsonb(s)||jsonb_build_object('duration_minutes',duration,'segments',segments) end,
    'rings',(select to_jsonb(r) from public.today_rings(p_date) r),
@@ -141,7 +141,7 @@ begin
  v_event:=least(p_event_at,now());
  v_id:=(p_payload->>'id')::uuid;
  if p_kind='day' then
-   if not (p_date<c.today or c.local_now::time>=time '19:00') then raise exception 'Ratings open at 19:00' using errcode='22023'; end if;
+   if not (p_date<c.today or c.local_now>=p_date+time '19:00') then raise exception 'Ratings open at 19:00' using errcode='22023'; end if;
    insert into public.days(user_id,date,mood,energy,wellbeing,efficiency,wellbeing_note)
    values(c.user_id,p_date,(p_payload->>'mood')::smallint,(p_payload->>'energy')::smallint,(p_payload->>'wellbeing')::smallint,(p_payload->>'efficiency')::smallint,p_payload->>'wellbeing_note')
    on conflict(user_id,date) where deleted_at is null do update set mood=excluded.mood,energy=excluded.energy,wellbeing=excluded.wellbeing,efficiency=excluded.efficiency,wellbeing_note=excluded.wellbeing_note;
@@ -156,8 +156,9 @@ begin
    select * into tr from public.trackers where id=(p_payload->>'tracker_id')::uuid and user_id=c.user_id and archived_at is null;
    if not found or not public.shtab_scheduled(tr.schedule_type,tr.schedule_days,tr.starts_on,p_date) then raise exception 'Tracker is not scheduled' using errcode='22023'; end if;
    if not exists(select 1 from public.trackers_due(p_date) d where d.id=tr.id and d.is_available) then raise exception 'Tracker not available yet' using errcode='22023'; end if;
-   if tr.kind='check' and p_payload->>'value_bool' is null then raise exception 'Boolean required' using errcode='22023'; end if;
-   if tr.kind<>'check' and p_payload->>'value_num' is not null and (tr.kind='scale' and (p_payload->>'value_num')::numeric not between 1 and 10) then raise exception 'Scale must be 1..10' using errcode='22023'; end if;
+   if tr.kind='check' and (p_payload->>'value_bool') is null then raise exception 'Boolean value required' using errcode='22023'; end if;
+   if tr.kind<>'check' and (p_payload->>'value_num') is null then raise exception 'Numeric value required' using errcode='22023'; end if;
+   if tr.kind='scale' and (p_payload->>'value_num')::numeric not between 1 and 10 then raise exception 'Scale value must be 1 to 10' using errcode='22023'; end if;
    insert into public.tracker_entries(user_id,tracker_id,date,value_bool,value_num,note)
    values(c.user_id,tr.id,p_date,case when tr.kind='check' then (p_payload->>'value_bool')::boolean end,case when tr.kind<>'check' then (p_payload->>'value_num')::numeric end,p_payload->>'note')
    on conflict(tracker_id,date) where deleted_at is null do update set value_bool=excluded.value_bool,value_num=excluded.value_num,note=excluded.note;

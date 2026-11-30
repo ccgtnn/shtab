@@ -83,5 +83,8 @@ select is((select fact_min from public.tasks where id='10000000-0000-4000-8000-0
 select throws_ok($$select public.today_write('2025-01-08','task_done','{"id":"10000000-0000-4000-8000-000000000002","done":true}','30000000-0000-4000-8000-000000000002',now()-interval '2 minutes')$$,'22023',null,'idempotency key cannot be reused for different payload');
 select throws_ok($$select public.today_write('2025-01-08','entry','{"tracker_id":"20000000-0000-4000-8000-000000000010","value_bool":true}','30000000-0000-4000-8000-000000000003',now())$$,'22023',null,'cannot write another user tracker');
 select throws_ok($$select public.today_write((select today+1 from public.shtab_clock()),'task_delete','{"id":"10000000-0000-4000-8000-000000000002"}','30000000-0000-4000-8000-000000000004',now())$$,'22023',null,'future writes rejected');
+select is((public.today_snapshot((select today from public.shtab_clock()))->>'ratings_available')::boolean,false,'current local noon ratings are locked');
+update public.settings set timezone=format('Etc/GMT%s%s',case when ((extract(hour from now() at time zone 'UTC')::int-1+12)%24)-12>=0 then '+' else '-' end,abs(((extract(hour from now() at time zone 'UTC')::int-1+12)%24)-12));
+select is((public.today_snapshot((select today from public.shtab_clock()))->>'ratings_available')::boolean,true,'ratings remain open after midnight until logical boundary');
 select * from finish();
 rollback;

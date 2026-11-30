@@ -62,6 +62,9 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: verify
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
     outputs:
       database: ${{ steps.diff.outputs.database }}
     steps:
@@ -70,9 +73,11 @@ jobs:
           fetch-depth: 0
       - id: diff
         env:
-          BEFORE: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if git diff --name-only "$BEFORE" "$GITHUB_SHA" -- supabase/ | head -1 | grep -q .; then
+          # Compare with the last successfully deployed main, including pushes skipped by concurrency.
+          LAST_SUCCESS=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // empty')
+          if test -z "$LAST_SUCCESS" || ! git diff --quiet "$LAST_SUCCESS" "$GITHUB_SHA" -- supabase/; then
             echo 'database=true' >> "$GITHUB_OUTPUT"
           fi
   migrate:

@@ -15,14 +15,15 @@
 - Интеграционные тесты бэкапов используют только вымышленные данные.
 - Restore drill проверяет прикладные схемы/Auth/Storage и ядро; провайдерская инфраструктура Supabase не воспроизводится обычным PostgreSQL-контейнером.
 
-## Следующее
-- PR 2 готов к ревью Claude. Не мёржить и не применять миграцию без ревью владельца/Claude.
-- Добавить BACKUP_PASSPHRASE в Actions secrets shtab-backups; реального архива пока нет.
-- BACKUP_REPO_TOKEN в shtab ожидает отдельного разрешения владельца; без него миграция заблокирована.
-- После добавления пароля выполнить первый штатный backup и restore workflow.
-- Создать пользователя через Supabase Authentication → Users → Add user → Create new user.
-- Выключить Allow new users to sign up в hosted Auth; токен не имеет project_admin_write.
-- config.toml запрещает регистрацию локально; db push не меняет hosted Auth config.
+## Завершение V0 после ревью Claude
+- Владелец разрешил мёрж PR 2 после правок и зелёного CI.
+- trackers.impact: NOT NULL DEFAULT 1; pgTAP проверяет default, NULL, ноль и границы.
+- CI проверяет текущую строку Session pooler/TLS без подключения к рабочей базе.
+- BACKUP_PASSPHRASE добавлен владельцем; пользователь создан с Auto Confirm, регистрация выключена.
+- Для BACKUP_REPO_TOKEN предоставлен отдельный токен только к Actions shtab-backups.
+- Старый широкий GitHub-токен больше не использовать.
+- До мёржа подтвердить наличие BACKUP_REPO_TOKEN; затем дождаться штатного бэкапа, db push и Pages.
+- V1: settings создавать upsert при первом входе, включая пользователей, созданных до миграции.
 - Визуальную проверку выполняет владелец после деплоя.
 
 ## Ограничения

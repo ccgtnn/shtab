@@ -78,7 +78,7 @@ create table public.trackers (
   name text not null,
   kind text not null check (kind in ('check', 'number', 'scale')),
   grp text not null check (grp in ('pills', 'habits', 'body', 'symptoms')),
-  impact smallint check (impact between -3 and 3),
+  impact smallint not null default 1 check (impact between -3 and 3),
   schedule_type text not null default 'daily' check (schedule_type in ('daily', 'weekdays', 'weekly')),
   schedule_days smallint[] check (schedule_days <@ array[1,2,3,4,5,6,7]::smallint[]),
   time_of_day time,

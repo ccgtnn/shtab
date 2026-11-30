@@ -22,6 +22,11 @@ jobs:
       - run: npm run lint
       - run: npm run check:types
       - run: npm test
+      - name: Validate production pooler configuration without connecting
+        if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+        run: node scripts/validate-pooler.mjs
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
       - name: Detect database configuration
         id: database
         run: |

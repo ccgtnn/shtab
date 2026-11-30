@@ -26,6 +26,11 @@ select ok(relrowsecurity,format('%s RLS enabled',relname)) from pg_class where o
 ('public.settings'::regclass,'public.days'::regclass,'public.sleep'::regclass,'public.trackers'::regclass,'public.tracker_entries'::regclass,'public.actions'::regclass,'public.tasks'::regclass);
 select is(count(*)::integer,0,'no DELETE or ALL policies') from pg_policies where schemaname='public'
 and tablename in ('settings','days','sleep','trackers','tracker_entries','actions','tasks') and cmd in ('DELETE','ALL');
+select col_not_null('public','trackers','impact','tracker impact is required');
+select is((select impact from public.trackers where id='11111111-1111-4111-8111-111111111111'),1::smallint,'omitted tracker impact defaults to 1');
+select throws_ok($$insert into public.trackers(user_id,name,kind,grp,impact) values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','Пример','check','habits',null)$$,'23502',null,'explicit null tracker impact is rejected');
+select lives_ok($$update public.trackers set impact=0 where id='11111111-1111-4111-8111-111111111111'$$,'zero impact remains valid');
+select throws_ok($$update public.trackers set impact=4 where id='11111111-1111-4111-8111-111111111111'$$,'23514',null,'impact outside -3..3 is rejected');
 
 set local role anon;
 select throws_ok(format('select * from public.%I',t),'42501',null,format('anon cannot read %s',t))

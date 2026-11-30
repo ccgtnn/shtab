@@ -66,12 +66,13 @@ begin
 end;
 $$;
 
-create function public.today_snapshot(p_date date)
+create function public.today_snapshot(p_date date default null)
 returns jsonb language plpgsql stable security invoker set search_path = '' as $$
 declare c record; s record; result jsonb; segments jsonb:='[]'; b numeric; w numeric; goal numeric; duration numeric;
 begin
  select * into c from public.shtab_clock();
  if c.user_id is null then raise exception 'Authentication required' using errcode='42501'; end if;
+ p_date:=coalesce(p_date,c.today);
  select sl.*,extract(epoch from ((sl.bed_at at time zone sl.tz)-(p_date-1)::timestamp))/60 bed_minute,
    extract(epoch from ((sl.wake_at at time zone sl.tz)-(p_date-1)::timestamp))/60 wake_minute
  into s from public.sleep sl where sl.user_id=c.user_id and sl.date=p_date and sl.is_main and sl.deleted_at is null;

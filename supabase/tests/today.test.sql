@@ -39,11 +39,9 @@ insert into public.tracker_entries(user_id,tracker_id,date,value_bool) values
  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','20000000-0000-4000-8000-000000000003','2025-01-08',true),
  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','20000000-0000-4000-8000-000000000004','2025-01-08',true),
  ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','20000000-0000-4000-8000-000000000010','2025-01-08',true);
-set local role anon;
-select throws_ok($$select * from public.today_rings('2025-01-08')$$,'42501',null,'anon cannot call rings');
-select throws_ok($$select * from public.ratings_compare('2025-01-08','week')$$,'42501',null,'anon cannot compare');
-select throws_ok($$select * from public.trackers_due('2025-01-08')$$,'42501',null,'anon cannot read scheduled trackers');
-reset role;
+select ok(not has_function_privilege('anon','public.today_rings(date)','EXECUTE'),'anon cannot call rings');
+select ok(not has_function_privilege('anon','public.ratings_compare(date,text)','EXECUTE'),'anon cannot compare');
+select ok(not has_function_privilege('anon','public.trackers_due(date)','EXECUTE'),'anon cannot read scheduled trackers');
 set local role authenticated;
 select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',true);
 select set_config('request.jwt.claims','{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated"}',true);

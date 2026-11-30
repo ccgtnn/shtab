@@ -1,2 +1,7 @@
 export { authRepository } from './auth'
 export type { UserSession } from './auth'
+
+export { todayRepository, BackendPendingError, ConnectionError } from './today'
+export { ensureSettings } from './settings'
+export type * from './today.models'
+export { writeService } from './writes'

@@ -18,3 +18,5 @@ it('persists queued writes, isolates users and rejects duplicate idempotency key
   await writeQueue.clearUser('fictional-b'); expect(await writeQueue.list('fictional-a')).toHaveLength(1)
   await writeQueue.clearUser('fictional-a'); expect(await writeQueue.list('fictional-a')).toEqual([])
 })
+
+it('does not acknowledge another user queue entry', async()=>{const key=crypto.randomUUID();await writeQueue.enqueue({idempotency_key:key,user_id:'fictional-a',module:'example',payload:{},queued_at:new Date().toISOString()});await writeQueue.remove('fictional-b',key);expect(await writeQueue.list('fictional-a')).toHaveLength(1);await writeQueue.remove('fictional-a',key);expect(await writeQueue.list('fictional-a')).toEqual([])})

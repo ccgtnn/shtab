@@ -27,5 +27,14 @@ export const writeQueue = {
     const writes = await this.list(userId)
     for (const write of writes) await transaction('readwrite', (store) => store.delete(write.idempotency_key))
   },
-  // Transport/retries and server-side idempotency will be added with the first writing module.
+  async remove(userId: string, key: string): Promise<void> {
+    const db = await database()
+    return new Promise<void>((resolve, reject) => {
+      const tx = db.transaction('writes', 'readwrite'), store = tx.objectStore('writes')
+      const request = store.get(key)
+      request.onsuccess = () => { if ((request.result as PendingWrite | undefined)?.user_id === userId) store.delete(key) }
+      tx.oncomplete = () => { db.close(); resolve() }
+      tx.onabort = tx.onerror = () => { db.close(); reject(tx.error) }
+    })
+  },
 }

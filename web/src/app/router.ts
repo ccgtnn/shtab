@@ -1,4 +1,5 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
+import { trackerRoutes } from '@/modules/trackers'
 import { todayRoutes } from '@/modules/today'
 import { sectionRoutes } from '@/modules/sections'
 import { historyRoutes } from '@/modules/history'
@@ -17,6 +18,7 @@ export const router = createRouter({
     { path: '/', redirect: '/today' },
     ...sectionRoutes,
     ...todayRoutes,
+    ...trackerRoutes,
     ...historyRoutes,
     ...overviewRoutes,
     { path: '/more', component: () => import('./views/SettingsView.vue'), meta: { title: 'Ещё' } },

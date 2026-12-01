@@ -1,0 +1,113 @@
+.task-list {
+  display: grid;
+  gap: 2px;
+}
+.task-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  font-size: var(--text-sm);
+  border-radius: 6px;
+  padding: 0 2px;
+}
+.task-row.main {
+  background: color-mix(in srgb, var(--yellow) 14%, var(--card));
+  color: var(--yellow);
+  font-weight: var(--weight-medium);
+  padding-left: 8px;
+  margin-bottom: 6px;
+}
+.task-row.done .task-title {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+.task-row.dragging {
+  outline: 1px solid var(--purple);
+  background: var(--card);
+}
+.drag-handle,
+.timer-button,
+.menu-button {
+  background: none;
+  border: 0;
+  color: var(--muted);
+  min-width: 28px;
+  min-height: 40px;
+  padding: 0;
+  font-size: 1.15rem;
+  cursor: pointer;
+}
+.drag-handle {
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  flex-shrink: 0;
+}
+.task-row input[type='checkbox'] {
+  accent-color: var(--yellow);
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  flex-shrink: 0;
+}
+.task-title {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.task-title small {
+  display: block;
+  font-weight: normal;
+  text-decoration: none;
+  font-size: 0.65rem;
+}
+.main-star {
+  font-size: 1rem;
+}
+.timer-button {
+  font-size: 0.75rem;
+  opacity: 0.55;
+}
+.timer-button.running {
+  color: var(--blue);
+  opacity: 1;
+}
+.task-menu {
+  position: relative;
+  flex-shrink: 0;
+}
+.menu-button {
+  font-size: 1.4rem;
+}
+.main .menu-button {
+  color: var(--yellow);
+}
+.task-popover {
+  position: absolute;
+  right: 0;
+  top: 100%;
+  z-index: 15;
+  min-width: 190px;
+  display: grid;
+  padding: 6px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow);
+}
+.task-popover button {
+  border: 0;
+  background: none;
+  text-align: left;
+  color: var(--text);
+  padding: 10px;
+  font-size: var(--text-sm);
+}
+.task-popover button:hover {
+  background: var(--track);
+}
+.task-popover button.error {
+  color: var(--red);
+}

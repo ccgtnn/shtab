@@ -35,6 +35,6 @@ async function logout() {
         <p v-if="error" class="error" role="alert">{{ error }}</p>
       </div></Card
     >
-    <p class="muted">Штаб · V1b</p>
+    <p class="muted">Штаб</p>
   </div>
 </template>

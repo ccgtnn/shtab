@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { TrackerCell, TrackerStats } from '@/api'
-import { cellColor, dateShift } from '../trackerDashboardPresentation'
+import { cellColor } from '../trackerDashboardPresentation'
+import { shiftIsoDate as dateShift } from '@/shared'
 const props = defineProps<{ tracker: TrackerStats; cells: TrackerCell[]; from: string; today: string; busy?: boolean; lockedToday?: boolean; loading?: boolean }>()
 const emit = defineEmits<{ select: [cell: TrackerCell] }>()
 const values = computed(() => props.cells.filter(c => c.state === 'done' && c.number != null).map(c => c.number!))

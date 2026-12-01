@@ -9,6 +9,7 @@ export interface Tracker {
   impact: number
   scheduleType: 'daily' | 'weekdays' | 'weekly'
   scheduleDays: number[]
+  unlockAt?: string | null
   time: string | null
   unit: string | null
   startsOn: string

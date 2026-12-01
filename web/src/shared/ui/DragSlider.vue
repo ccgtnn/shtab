@@ -38,5 +38,88 @@ function end(event: PointerEvent) {
   if (element.hasPointerCapture?.(event.pointerId)) element.releasePointerCapture(event.pointerId)
 }
 </script>
-<template><div class="field drag-slider" :style="{ '--slider-tone': `var(--${tone})` }"><div class="drag-slider-heading"><label :for="id">{{ label }}</label><output :for="id" class="drag-slider-output" :class="{ changed }"><template v-if="changed">{{ format(originalValue!) }} → {{ format(modelValue) }}</template><template v-else>{{ format(modelValue) }}{{ suffix }}</template></output></div><input :id="id" ref="native" class="drag-slider-native" type="range" :min="min" :max="max" :step="step" :value="Math.max(min, Math.min(max, modelValue))" :aria-label="label" :aria-valuetext="format(modelValue)" :style="{ accentColor: `var(--${tone})` }" @input="emit('update:modelValue', Number(($event.target as HTMLInputElement).value))" /><div ref="track" class="drag-slider-track"><div class="drag-slider-rail"><i :style="{ width: `${position(modelValue)}%` }" /></div><b v-if="changed" class="drag-slider-original" :style="{ left: `${position(originalValue!)}%` }" aria-hidden="true" /><button type="button" class="drag-slider-thumb" :style="{ left: `${position(modelValue)}%` }" tabindex="-1" aria-hidden="true" @pointerdown="down" @pointermove="move" @pointerup="end" @pointercancel="cancel" @lostpointercapture="cancel" @click.stop.prevent /></div><div v-if="bounds" class="drag-slider-bounds"><span>{{ format(min) }}</span><span>{{ format(max) }}</span></div></div></template>
-<style scoped>.drag-slider { gap: 0; min-width: 0; }.drag-slider-heading { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: var(--space-3); align-items: center; }.drag-slider-output { white-space: nowrap; font-variant-numeric: tabular-nums; }.drag-slider-output.changed { color: var(--slider-tone); font-weight: var(--weight-medium); }.drag-slider-track { grid-column: 1 / -1; height: 44px; position: relative; margin-inline: 14px; touch-action: pan-y; }.drag-slider-rail { position: absolute; top: 19px; height: 6px; width: 100%; background: var(--track); border-radius: var(--radius); overflow: hidden; }.drag-slider-rail i { display: block; height: 100%; background: var(--slider-tone); }.drag-slider-thumb { position: absolute; width: 44px; height: 44px; top: 0; transform: translateX(-50%); border: 0; padding: 0; background: none; touch-action: pan-y; cursor: ew-resize; }.drag-slider-thumb::after { content: ''; display: block; width: 18px; height: 18px; border-radius: 50%; background: var(--text); margin: auto; box-shadow: 0 0 0 2px var(--card); }.drag-slider-original { position: absolute; top: 12px; bottom: 12px; width: 1px; background: var(--text); pointer-events: none; }.drag-slider-native { position: absolute !important; width: 1px !important; height: 1px !important; margin: -1px !important; padding: 0 !important; overflow: hidden; clip-path: inset(50%); pointer-events: none; }.drag-slider:focus-within .drag-slider-rail { outline: 1px solid var(--blue); outline-offset: 4px; }.drag-slider-bounds { grid-column: 1 / -1; display: flex; justify-content: space-between; color: var(--muted); font-size: .65rem; }</style>
+<template><div class="field drag-slider" :style="{ '--slider-tone': `var(--${tone})` }"><div class="drag-slider-heading"><label :for="id">{{ label }}</label><output :for="id" class="drag-slider-output" :class="{ changed }"><template v-if="changed">{{ format(originalValue!) }} → {{ format(modelValue) }}</template><template v-else>{{ format(modelValue) }}{{ suffix }}</template></output></div><input :id="id" ref="native" class="sr-only" type="range" :min="min" :max="max" :step="step" :value="Math.max(min, Math.min(max, modelValue))" :aria-label="label" :aria-valuetext="format(modelValue)" :style="{ accentColor: `var(--${tone})` }" @input="emit('update:modelValue', Number(($event.target as HTMLInputElement).value))" /><div ref="track" class="drag-slider-track"><div class="drag-slider-rail"><i :style="{ width: `${position(modelValue)}%` }" /></div><b v-if="changed" class="drag-slider-original" :style="{ left: `${position(originalValue!)}%` }" aria-hidden="true" /><button type="button" class="drag-slider-thumb" :style="{ left: `${position(modelValue)}%` }" tabindex="-1" aria-hidden="true" @pointerdown="down" @pointermove="move" @pointerup="end" @pointercancel="cancel" @lostpointercapture="cancel" @click.stop.prevent /></div><div v-if="bounds" class="drag-slider-bounds"><span>{{ format(min) }}</span><span>{{ format(max) }}</span></div></div></template>
+<style scoped>
+.drag-slider {
+  gap: 0;
+  min-width: 0;
+}
+.drag-slider-heading {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  align-items: center;
+}
+.drag-slider-output {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.drag-slider-output.changed {
+  color: var(--slider-tone);
+  font-weight: var(--weight-medium);
+}
+.drag-slider-track {
+  grid-column: 1 / -1;
+  height: 44px;
+  position: relative;
+  margin-inline: 14px;
+  touch-action: pan-y;
+}
+.drag-slider-rail {
+  position: absolute;
+  top: 19px;
+  height: 6px;
+  width: 100%;
+  background: var(--track);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.drag-slider-rail i {
+  display: block;
+  height: 100%;
+  background: var(--slider-tone);
+}
+.drag-slider-thumb {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  top: 0;
+  transform: translateX(-50%);
+  border: 0;
+  padding: 0;
+  background: none;
+  touch-action: pan-y;
+  cursor: ew-resize;
+}
+.drag-slider-thumb::after {
+  content: '';
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--text);
+  margin: auto;
+  box-shadow: 0 0 0 2px var(--card);
+}
+.drag-slider-original {
+  position: absolute;
+  top: 12px;
+  bottom: 12px;
+  width: 1px;
+  background: var(--text);
+  pointer-events: none;
+}
+.drag-slider:focus-within .drag-slider-rail {
+  outline: 1px solid var(--blue);
+  outline-offset: 4px;
+}
+.drag-slider-bounds {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: .65rem;
+}
+
+</style>

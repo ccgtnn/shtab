@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { dayTitle, shiftDate } from '../presentation'
+import { dayTitle } from '../presentation'
+import { shiftIsoDate as shiftDate } from '@/shared'
 const props = defineProps<{ date: string; today: string; loading: boolean }>()
 const emit = defineEmits<{ select: [date: string] }>()
 const open = ref(false),

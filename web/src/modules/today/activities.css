@@ -1,0 +1,207 @@
+.panel-links {
+  display: flex;
+  gap: var(--space-4);
+  margin-top: var(--space-2);
+  font-size: var(--text-sm);
+}
+.actions-timeline {
+  position: relative;
+  height: 50px;
+  margin: 0 8px;
+}
+.action-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 7px;
+  height: 1px;
+  background: var(--muted);
+  opacity: 0.5;
+}
+.action-point {
+  position: absolute;
+  bottom: -12.5px;
+  z-index: 2;
+}
+.action-dot {
+  display: block;
+  border: 0;
+  border-radius: 50%;
+  height: 40px;
+  width: 40px;
+  background: transparent;
+  position: relative;
+  transform: translateX(-50%);
+  cursor: pointer;
+  box-shadow: 0 0 0 6px transparent;
+}
+.action-dot::after {
+  content: '';
+  position: absolute;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--point-color);
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+.action-dot:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 4px;
+}
+.action-label {
+  position: absolute;
+  bottom: 39px;
+  left: 0;
+  transform: translateX(-50%);
+  padding: 2px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--card);
+  font-size: 0.7rem;
+  max-width: 140px;
+  min-width: 64px;
+  white-space: normal;
+  box-shadow: var(--shadow);
+  line-height: 1.3;
+  cursor: pointer;
+}
+.action-label span {
+  display: block;
+  color: var(--muted);
+  font-size: 0.6rem;
+}
+.actions-axis {
+  display: flex;
+  justify-content: space-between;
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 0.62rem;
+}
+.tracker-capsules {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.tracker-capsule {
+  border: 0;
+  border-radius: 20px;
+  background: var(--track);
+  color: var(--muted);
+  padding: 6px 12px;
+  font-size: var(--text-sm);
+  min-height: 35px;
+  cursor: pointer;
+}
+.tracker-capsule.marked {
+  background: color-mix(in srgb, var(--green) 40%, var(--card));
+  color: var(--text);
+}
+.quick-actions {
+  display: flex;
+  gap: var(--space-3);
+  padding: 0 var(--space-1) var(--space-2);
+}
+.quick-actions > button {
+  flex: 1;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--quick-bg);
+  color: var(--text);
+  font-weight: normal;
+  min-height: 46px;
+}
+.inbox-choice {
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: var(--space-3);
+  text-align: left;
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+@media (min-width: 600px) {
+  .today-page {
+    gap: 20px;
+  }
+  .today-page .card {
+    padding: 22px;
+  }
+  .pill-period {
+    flex-basis: 70px;
+  }
+  .day-rings {
+    padding: 12px 20px;
+  }
+  .save-indicator {
+    font-size: var(--text-sm);
+  }
+}
+
+.task-plan-caption {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.task-plan-caption output {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.task-plan-control input {
+  width: 100%;
+  height: 40px;
+  margin: 0;
+  accent-color: var(--blue);
+}
+
+.tracker-mark-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding-block: var(--space-3);
+  border-bottom: 1px solid var(--border);
+}
+.tracker-mark-row:last-child {
+  border: 0;
+}
+.tracker-mark-row > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.tracker-mark-row small {
+  display: block;
+  font-size: var(--text-sm);
+  margin-top: var(--space-1);
+}
+.tracker-mark-row input {
+  width: 1.4rem;
+  height: 1.4rem;
+  flex-shrink: 0;
+  accent-color: var(--purple);
+}
+.tracker-mark-row.unavailable {
+  opacity: 0.4;
+}
+
+.health-save {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+.health-draft-note {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--yellow);
+  font-size: var(--text-sm);
+}
+.health-panel .health-save-button.dirty {
+  background: var(--yellow);
+  color: var(--bg);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--yellow) 35%, transparent);
+}

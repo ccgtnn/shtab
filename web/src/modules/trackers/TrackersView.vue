@@ -2,11 +2,10 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import type { TrackerCell, TrackerStats } from '@/api'
-import { Card, Button, Sheet, draftsFor } from '@/shared'
+import { Card, Button, Sheet, draftsFor, numberForm } from '@/shared'
 import { useTrackerDashboard } from './useTrackerDashboard'
 import { trackerGroups } from './trackerLabels'
 import { percentLabel, streakText } from './trackerDashboardPresentation'
-import { numberForm } from './forms'
 import TrackerGrid from './components/TrackerGrid.vue'
 import './trackerDashboard.css'
 const vm = reactive(useTrackerDashboard())

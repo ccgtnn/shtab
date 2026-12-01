@@ -1,0 +1,168 @@
+.compare select {
+  font-size: 0.67rem;
+  color: var(--blue);
+  border: 1px solid var(--border);
+  background: transparent;
+  border-radius: 4px;
+  padding: 3px;
+  max-width: 150px;
+  min-height: 30px;
+}
+.compare option {
+  background: var(--card);
+  color: var(--text);
+}
+.health-form {
+  gap: var(--space-4);
+}
+.sleep-input {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.sleep-input output {
+  color: var(--text);
+  font-weight: var(--weight-medium);
+}
+.sleep-input input {
+  grid-column: 1/-1;
+  accent-color: var(--blue);
+  width: 100%;
+  height: 38px;
+  margin: 0;
+  cursor: pointer;
+}
+.axis-ends {
+  grid-column: 1/-1;
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.65rem;
+  color: var(--muted);
+}
+.rating-input {
+  position: relative;
+}
+.rating-input .field {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.rating-input output {
+  color: var(--text);
+}
+.rating-input input {
+  grid-column: 1/-1;
+  margin: 0;
+}
+.health-form .wellbeing-link {
+  width: 100%;
+  font-size: var(--text-sm);
+  border: 1px solid color-mix(in srgb, var(--green) 55%, transparent);
+  border-radius: var(--radius-sm);
+  padding: var(--space-2);
+  color: var(--green);
+  text-align: left;
+  min-height: 38px;
+}
+.sleep-summary-button {
+  border: 0;
+  background: transparent;
+  display: block;
+  width: 100%;
+  padding: 0;
+}
+.sleep-caption {
+  font-size: 0.72rem;
+  color: var(--text);
+  margin-bottom: var(--space-3);
+  line-height: 1.6;
+}
+.rating-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 24px;
+}
+.rating-bar-button {
+  display: block;
+  flex: 1;
+  border: 0;
+  background: none;
+  padding: 6px 0;
+  min-width: 0;
+  cursor: pointer;
+}
+.rating-track {
+  display: block;
+  position: relative;
+  background: var(--track);
+  height: 10px;
+  border-radius: 8px;
+}
+.rating-track i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+}
+.rating-track b {
+  position: absolute;
+  top: -4px;
+  height: 18px;
+  width: 1.5px;
+  background: var(--text);
+}
+.rating-value {
+  width: 18px;
+  font-size: 0.75rem;
+  text-align: right;
+  color: var(--muted);
+}
+.symptom-icons {
+  display: flex;
+  gap: 4px;
+}
+.symptom-icons:empty {
+  display: none;
+}
+.symptom-icons > span {
+  border: 1px solid var(--green);
+  background: transparent;
+  border-radius: 4px;
+  color: var(--green);
+  font-size: 0.7rem;
+  padding: 0 3px;
+  min-height: 20px;
+  min-width: 20px;
+}
+.bar-tip {
+  margin: var(--space-2) 0 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.health-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  align-items: center;
+  font-size: 0.72rem;
+  margin-top: var(--space-2);
+}
+.health-footer > .text-button {
+  margin-left: auto;
+}
+.availability {
+  font-size: var(--text-sm);
+  margin: 0;
+  padding: var(--space-2) 0;
+}
+.empty-inline {
+  font-size: var(--text-sm);
+  margin: 0;
+}
+.empty-inline a {
+  white-space: nowrap;
+}

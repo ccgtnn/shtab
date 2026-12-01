@@ -1,8 +1,7 @@
 <script setup lang="ts">
+import { duration, Card, ScaleSlider, TimeSlider, Button, SleepBar, clock, decimal } from '@/shared'
 import { ref } from 'vue'
-import { Card, ScaleSlider, TimeSlider, Button, SleepBar } from '@/shared'
 import type { Comparison, ComparePeriod, TodaySnapshot } from '@/api'
-import { clock, decimal } from '../presentation'
 import { hasSavedRatings } from '../useHealthDraft'
 const props = defineProps<{
   snapshot: TodaySnapshot
@@ -97,8 +96,7 @@ function showTip(key: (typeof rows)[number]['key'], label: string) {
         <template v-if="snapshot.sleep"
           >лёг {{ clock(snapshot.sleep.bedMinute) }} · встал {{ clock(snapshot.sleep.wakeMinute)
           }}<template v-if="snapshot.sleep.duration != null">
-            · {{ Math.floor(snapshot.sleep.duration / 60) }} ч
-            {{ Math.round(snapshot.sleep.duration % 60) }} мин</template
+            · {{ duration(snapshot.sleep.duration) }}</template
           ></template
         ><template v-else>Сон ещё не записан</template
         ><span class="muted">

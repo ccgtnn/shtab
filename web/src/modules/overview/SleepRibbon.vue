@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { SleepBar } from '@/shared'
+import { SleepBar, clock, decimal, duration } from '@/shared'
 import type { OverviewStats, OverviewDay, SleepRecord } from '@/api'
-import { clock, dayColor, decimal, duration } from './presentation'
+import { dayColor } from './presentation'
 defineProps<{ days: OverviewDay[]; records: Map<string, SleepRecord | null>; errors: Set<string>; averages: OverviewStats | null; averagesLoading: boolean; more: boolean }>()
 defineEmits<{ select: [day: OverviewDay]; more: []; retry: [] }>()
 </script>

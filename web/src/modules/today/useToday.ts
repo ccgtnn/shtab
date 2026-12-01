@@ -12,7 +12,7 @@ import {
   type RunningTask,
   type WriteOperation,
 } from '@/api'
-import { shiftDate } from './presentation'
+import { shiftIsoDate as shiftDate } from '@/shared'
 import { hasSavedHealth, useHealthDraft } from './useHealthDraft'
 export function useToday(requestedDate?: () => string | undefined) {
   const snapshot = ref<TodaySnapshot | null>(null),

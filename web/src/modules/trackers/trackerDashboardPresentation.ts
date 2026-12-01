@@ -2,7 +2,6 @@ import { addDays, format, parseISO, startOfWeek } from 'date-fns'
 import type { TrackerCell, TrackerGroup, TrackerStats } from '@/api'
 import type { Tone } from '@/shared'
 export const groupTones: Record<TrackerGroup, Tone> = { pills: 'green', habits: 'yellow', body: 'blue', symptoms: 'red', other: 'purple' }
-export const dateShift = (date: string, days: number) => format(addDays(parseISO(date), days), 'yyyy-MM-dd')
 export function gridRange(today: string) {
   const monday = startOfWeek(parseISO(today), { weekStartsOn: 1 })
   return { from: format(addDays(monday, -77), 'yyyy-MM-dd'), to: format(addDays(monday, 6), 'yyyy-MM-dd') }

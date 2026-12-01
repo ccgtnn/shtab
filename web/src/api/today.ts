@@ -81,6 +81,7 @@ export function mapTracker(value: unknown): Tracker {
     scheduleType: scheduleType as Tracker['scheduleType'],
     scheduleDays: t.schedule_days == null ? [] : array(t.schedule_days).map(num),
     time: nullableStr(t.time_of_day),
+    unlockAt: nullableStr(t.unlock_at),
     unit: nullableStr(t.unit),
     startsOn: str(t.starts_on),
     marked: t.marked === true,
@@ -198,30 +199,6 @@ export const todayRepository = {
     return (data ?? []).map((task) => ({ ...mapTask(task), date: nullableStr(task.date) }))
   },
   async execute(op: WriteOperation) {
-    if (op.module === 'today-v1a' && op.kind === 'entry_clear') {
-      const { data, error } = await getClient().from('tracker_entries')
-        .update({ deleted_at: op.eventAt }).eq('id', str(op.body.id)).eq('tracker_id', str(op.body.tracker_id))
-        .eq('date', op.date).is('deleted_at', null)
-      checkError(error)
-      return data
-    }
-    if (op.module === 'today-v1a' && op.kind === 'task_inbox_create') {
-      // A stable task UUID makes offline create retries harmless without a temporary Today task.
-      const { data, error } = await getClient()
-        .from('tasks')
-        .upsert(
-          {
-            id: str(op.body.id),
-            title: str(op.body.title),
-            list: 'inbox',
-            date: null,
-            plan_min: nullableNum(op.body.plan_min),
-          },
-          { onConflict: 'id', ignoreDuplicates: true },
-        )
-      checkError(error)
-      return data
-    }
     if (op.module === 'tracker-v1a') return rpc('tracker_write', { p_payload: op.body })
     return rpc('today_write', {
       p_date: op.date,

@@ -30,13 +30,3 @@ export function dayColor(value: number | null, metric: OverviewMetric): string {
   const percent = (position <= 0.5 ? position * 2 : (position - 0.5) * 2) * 100
   return `color-mix(in srgb, var(${left}) ${100 - percent}%, var(${right}) ${percent}%)`
 }
-export function clock(minute: number) {
-  const value = ((Math.round(minute) % 1440) + 1440) % 1440
-  return `${Math.floor(value / 60).toString().padStart(2, '0')}:${(value % 60).toString().padStart(2, '0')}`
-}
-export function duration(minutes: number | null) {
-  if (minutes == null) return '—'
-  const rounded = Math.round(minutes)
-  return `${Math.floor(rounded / 60)} ч ${rounded % 60} мин`
-}
-export const decimal = (value: number | null) => value == null ? '—' : new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 }).format(value)

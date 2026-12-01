@@ -1,6 +1,7 @@
 import { computed, onBeforeUnmount, ref, shallowRef, watch, type Ref } from 'vue'
 import { overviewRepository, type OverviewStats, type OverviewDay, type OverviewMetric, type SleepRecord, type WeightOverview } from '@/api'
-import { chartLines, rangeStart, newestSleepFirst, shiftDay, type ChartPeriod } from './chartPresentation'
+import { chartLines, rangeStart, newestSleepFirst, type ChartPeriod } from './chartPresentation'
+import { shiftIsoDate as shiftDay } from '@/shared'
 
 const key = 'shtab:overview:lines'
 function storedLines(): OverviewMetric[] {

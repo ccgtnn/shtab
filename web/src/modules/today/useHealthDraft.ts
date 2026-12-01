@@ -203,5 +203,11 @@ export function useHealthDraft(
       if (snapshot.value?.date === date) hydrate(snapshot.value)
     }
   }
-  return { health, dirty, saving, symptoms, hydrate, remember, rememberSymptom, save }
+  function discard() {
+    const data = snapshot.value
+    if (!data || !userId.value || saving.value) return
+    for (const part of ['sleep', 'day', 'symptoms']) persist(data.date, part, null)
+    hydrate(data)
+  }
+  return { health, dirty, saving, symptoms, hydrate, remember, rememberSymptom, save, discard }
 }

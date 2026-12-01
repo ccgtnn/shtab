@@ -8,3 +8,5 @@ export { writeService } from './writes'
 
 export { historyRepository } from './history'
 export type * from './history.models'
+export { overviewRepository } from './overview'
+export type * from './overview.models'

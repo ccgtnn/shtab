@@ -14,7 +14,7 @@ import {
 } from '@/api'
 import { shiftDate } from './presentation'
 import { hasSavedHealth, useHealthDraft } from './useHealthDraft'
-export function useToday() {
+export function useToday(requestedDate?: () => string | undefined) {
   const snapshot = ref<TodaySnapshot | null>(null),
     comparison = ref<Comparison | null>(null),
     period = ref<ComparePeriod>('week')
@@ -91,6 +91,7 @@ export function useToday() {
         todayRepository.runningTasks(),
       ])
       if (disposed || id !== generation) return
+      if (data.date > data.today) return await load(undefined, initial)
       snapshot.value = data
       runningTasks.value = active
       timersReady.value = true
@@ -158,6 +159,12 @@ export function useToday() {
     entryOverrides.clear()
     await load(next, true)
   }
+  function cancelHealth() {
+    if (healthDraft.saving.value || !snapshot.value) return
+    healthDraft.discard()
+    expanded.value = !hasSavedHealth(snapshot.value)
+    error.value = ''
+  }
   async function navigate(amount: number) {
     if (selectedDate.value) await selectDate(shiftDate(selectedDate.value, amount))
   }
@@ -217,7 +224,7 @@ export function useToday() {
       userId.value = session.userId
       const result = await writeService.flush(userId.value)
       pending.value = result.pending
-      await load(undefined, true)
+      await load(requestedDate?.(), true)
       if (result.errors.size)
         error.value = 'Не удалось отправить часть записей. Черновики сохранены.'
     } catch (cause) {
@@ -230,6 +237,9 @@ export function useToday() {
     else await reconnect()
   }
   watch(period, compare)
+  if (requestedDate) watch(requestedDate, date => {
+    if (date && snapshot.value && date !== selectedDate.value) void selectDate(date)
+  })
   onMounted(() => {
     void initialize()
     globalThis.addEventListener('online', retry)
@@ -276,6 +286,7 @@ export function useToday() {
     load,
     write,
     saveHealth,
+    cancelHealth,
     navigate,
     selectDate,
     setEntry,

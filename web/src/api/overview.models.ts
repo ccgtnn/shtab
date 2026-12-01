@@ -1,0 +1,16 @@
+export type OverviewMetric = 'efficiency' | 'mood' | 'energy' | 'wellbeing' | 'sleepScore'
+export interface OverviewDay {
+  date: string
+  mood: number | null
+  energy: number | null
+  wellbeing: number | null
+  efficiency: number | null
+  hasNotes: boolean
+  bedLocal: string | null
+  wakeLocal: string | null
+  sleepMinutes: number | null
+  sleepScore: number | null
+  rings: { tasks: number | null; sleep: number | null; pills: number | null; trackers: number | null }
+  actionsGood: number | null
+  actionsBad: number | null
+}

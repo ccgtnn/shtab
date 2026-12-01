@@ -87,6 +87,7 @@ export function mapTracker(value: unknown): Tracker {
     bool: t.value_bool == null ? null : t.value_bool === true,
     number: nullableNum(t.value_num),
     available: t.is_available !== false,
+    note: nullableStr(t.note) ?? '',
   }
 }
 function mapTask(value: unknown): Task {
@@ -121,6 +122,7 @@ function mapDay(value: unknown): DayRatings | null {
     wellbeing: nullableNum(d.wellbeing),
     efficiency: nullableNum(d.efficiency),
     note: nullableStr(d.wellbeing_note) ?? '',
+    notes: nullableStr(d.notes) ?? '',
   }
 }
 function mapSleep(value: unknown): SleepRecord | null {

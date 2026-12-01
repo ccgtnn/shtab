@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { RouterLink } from 'vue-router'
 import { computed, onMounted, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import {
   authRepository,
@@ -175,9 +176,10 @@ onBeforeUnmount(() => globalThis.removeEventListener('online', load))
 <template>
   <div class="tracker-page">
     <header class="panel-heading">
-      <h1>Трекеры</h1>
-      <Button @click="edit()">+ добавить</Button>
+      <h1>Настройки трекеров</h1>
+      <RouterLink to="/trackers">Назад</RouterLink>
     </header>
+    <div><Button class="tracker-add" @click="edit()">+ добавить</Button></div>
     <p class="muted">Настройте, что отмечать и в какие дни.</p>
     <p v-if="error" role="alert" class="error">{{ error }}</p>
     <p v-if="notice" role="status" class="offline-notice">{{ notice }}</p>

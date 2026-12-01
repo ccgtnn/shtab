@@ -443,6 +443,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      discipline_score: { Args: { p_days: number }; Returns: Json }
       import_history: { Args: { p_payload: Json }; Returns: Json }
       logical_date: {
         Args: { boundary_hour?: number; ts: string; tz: string }
@@ -469,6 +470,7 @@ export type Database = {
           wellbeing: number
         }[]
       }
+      overview_stats: { Args: { p_from: string; p_to: string }; Returns: Json }
       ratings_compare: {
         Args: { p_date: string; p_period: string }
         Returns: {
@@ -522,6 +524,33 @@ export type Database = {
           p_payload: Json
         }
         Returns: Json
+      }
+      tracker_grid: {
+        Args: { p_from: string; p_to: string; p_tracker: string }
+        Returns: {
+          date: string
+          due: boolean
+          note: string
+          state: string
+          value_bool: boolean
+          value_num: number
+        }[]
+      }
+      tracker_stats: {
+        Args: { p_from: string; p_to: string }
+        Returns: {
+          best_streak: number
+          current_streak: number
+          done_days: number
+          due_days: number
+          grp: string
+          id: string
+          impact: number
+          kind: string
+          missed_days: number
+          name: string
+          unmarked_days: number
+        }[]
       }
       tracker_write: { Args: { p_payload: Json }; Returns: Json }
       trackers_due: {

@@ -174,6 +174,7 @@ export type Database = {
           timezone: string
           updated_at: string
           user_id: string
+          weight_tracker_id: string | null
         }
         Insert: {
           created_at?: string
@@ -185,6 +186,7 @@ export type Database = {
           timezone?: string
           updated_at?: string
           user_id?: string
+          weight_tracker_id?: string | null
         }
         Update: {
           created_at?: string
@@ -196,8 +198,17 @@ export type Database = {
           timezone?: string
           updated_at?: string
           user_id?: string
+          weight_tracker_id?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "settings_weight_tracker_owner_fk"
+            columns: ["weight_tracker_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "trackers"
+            referencedColumns: ["id", "user_id"]
+          },
+        ]
       }
       sleep: {
         Row: {
@@ -437,6 +448,27 @@ export type Database = {
         Args: { boundary_hour?: number; ts: string; tz: string }
         Returns: string
       }
+      overview_days: {
+        Args: { p_from: string; p_to: string }
+        Returns: {
+          actions_bad: number
+          actions_good: number
+          bed_local: string
+          date: string
+          efficiency: number
+          energy: number
+          has_notes: boolean
+          mood: number
+          ring_pills: number
+          ring_sleep: number
+          ring_tasks: number
+          ring_trackers: number
+          sleep_minutes: number
+          sleep_score: number
+          wake_local: string
+          wellbeing: number
+        }[]
+      }
       ratings_compare: {
         Args: { p_date: string; p_period: string }
         Returns: {
@@ -466,6 +498,10 @@ export type Database = {
           p_type: string
         }
         Returns: boolean
+      }
+      sleep_score: {
+        Args: { p_bed: string; p_tz: string; p_wake: string }
+        Returns: number
       }
       today_rings: {
         Args: { p_date: string }
@@ -510,6 +546,7 @@ export type Database = {
           value_num: number
         }[]
       }
+      weight_overview: { Args: { p_from: string; p_to: string }; Returns: Json }
     }
     Enums: {
       [_ in never]: never

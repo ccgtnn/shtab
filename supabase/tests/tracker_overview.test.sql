@@ -67,10 +67,16 @@ select lives_ok($$select public.overview_stats('2024-01-01','2025-02-03')$$,'400
 select throws_ok($$select public.overview_stats('2024-01-01','2025-02-04')$$,'22023',null,'401 stats dates are rejected');
 select throws_ok($$select public.overview_stats('2025-01-08','2025-01-07')$$,'22023',null,'reversed stats range is rejected');
 select throws_ok($$select public.overview_stats(null,'2025-01-07')$$,'22023',null,'null stats range is rejected');
+reset role; -- Test-owner fixture setup; never grant write access back to authenticated.
 insert into public.sleep(date,bed_at,wake_at,tz) values ('2025-01-09','2025-01-08 23:00Z',null,'UTC');
+set local role authenticated;
 select is(public.overview_stats('2025-01-09','2025-01-09')->'counts','{"mood":0,"energy":0,"wellbeing":0,"efficiency":0,"sleep_score":0,"sleep_minutes":0,"bedtime_minutes":1}'::jsonb,'incomplete sleep contributes bedtime only');
+reset role; -- Test-owner fixture setup; never grant write access back to authenticated.
 insert into public.days(date,mood) select c.today+1,10 from public.shtab_clock() c;
+set local role authenticated;
+reset role; -- Test-owner fixture setup; never grant write access back to authenticated.
 insert into public.sleep(date,bed_at,wake_at,tz) select c.today+1,(c.today+time '23:30') at time zone 'UTC',(c.today+1+time '07:30') at time zone 'UTC','UTC' from public.shtab_clock() c;
+set local role authenticated;
 select is(public.overview_stats((select today+1 from public.shtab_clock()),(select today+2 from public.shtab_clock()))->'counts','{"mood":0,"energy":0,"wellbeing":0,"efficiency":0,"sleep_score":0,"sleep_minutes":0,"bedtime_minutes":0}'::jsonb,'future stored data do not contribute');
 
 select is(public.weight_overview('2025-01-20','2025-01-20')->'trend_line','{"from":{"date":"2025-01-06","value":90},"to":{"date":"2025-01-20","value":88}}'::jsonb,'regression line starts at the earliest fit point, not the visible start');
@@ -94,7 +100,9 @@ select is((select value_num from public.tracker_grid('a2000000-0000-4000-8000-00
 select is((select note from public.tracker_grid('a2000000-0000-4000-8000-000000000001','2025-01-01','2025-01-01')),'Заметка А','entry note is returned');
 select is((select state from public.tracker_grid('a2000000-0000-4000-8000-000000000001','2025-01-04','2025-01-04')),'unmarked','soft-deleted mark is absent');
 select is((select state from public.tracker_grid('a2000000-0000-4000-8000-000000000007','2025-01-01','2025-01-01')),'done','owned archived history remains inspectable');
+reset role; -- Test-owner fixture setup; never grant write access back to authenticated.
 insert into public.tracker_entries(tracker_id,date,value_bool,note) select 'a2000000-0000-4000-8000-000000000001',c.today+1,true,'Будущая отметка' from public.shtab_clock() c;
+set local role authenticated;
 select is((select state from public.tracker_grid('a2000000-0000-4000-8000-000000000001',(select today+1 from public.shtab_clock()),(select today+1 from public.shtab_clock()))),'future','future state takes precedence');
 select ok((select value_bool is null and value_num is null and note is null from public.tracker_grid('a2000000-0000-4000-8000-000000000001',(select today+1 from public.shtab_clock()),(select today+1 from public.shtab_clock()))),'future values are hidden');
 select is((select count(*) from public.tracker_grid('a2000000-0000-4000-8000-000000000101','2025-01-01','2025-01-03')),0::bigint,'foreign tracker grid is empty');
@@ -108,86 +116,164 @@ select ok((select current_streak is null and best_streak is null from public.tra
 select ok((select bool_and(s.due_days=0 and s.done_days=0 and s.missed_days=0 and s.unmarked_days=0) from public.tracker_stats((select today+1 from public.shtab_clock()),(select today+2 from public.shtab_clock())) s),'future dates do not inflate counters');
 
 -- Dynamic dates use the same stable logical clock as production, so midnight does not make tests flaky.
+reset role; -- Test-owner fixture setup; never grant write access back to authenticated.
 insert into public.trackers(id,name,kind,grp,impact,starts_on) select 'a2000000-0000-4000-8000-000000000009','Серия К','check','habits',2,c.today-6 from public.shtab_clock() c;
+set local role authenticated;
+reset role; -- Test-owner fixture setup; never grant write access back to authenticated.
 insert into public.trackers(id,name,kind,grp,impact,starts_on) select 'a2000000-0000-4000-8000-000000000010','Серия Л','check','other',-3,c.today-6 from public.shtab_clock() c;
+set local role authenticated;
+reset role; -- Test-owner fixture setup; never grant write access back to authenticated.
 insert into public.tracker_entries(tracker_id,date,value_bool)
  select 'a2000000-0000-4000-8000-000000000009',c.today+i,i<>-4 from public.shtab_clock() c cross join generate_series(-6,-1) i;
+set local role authenticated;
+reset role; -- Test-owner fixture setup; never grant write access back to authenticated.
 insert into public.tracker_entries(tracker_id,date,value_bool)
  select 'a2000000-0000-4000-8000-000000000010',c.today+i,i=-4 from public.shtab_clock() c cross join unnest(array[-5,-4,-2]) i;
+set local role authenticated;
 select is((select current_streak from public.tracker_stats((select today-6 from public.shtab_clock()),(select today from public.shtab_clock())) s where s.id='a2000000-0000-4000-8000-000000000009'),3::bigint,'today unmarked does not break the useful current streak');
 select is((select best_streak from public.tracker_stats((select today-6 from public.shtab_clock()),(select today from public.shtab_clock())) s where s.id='a2000000-0000-4000-8000-000000000009'),3::bigint,'best useful streak respects an explicit false break');
 select is((select current_streak from public.tracker_stats((select today-2 from public.shtab_clock()),(select today from public.shtab_clock())) s where s.id='a2000000-0000-4000-8000-000000000009'),2::bigint,'streaks are bounded by the selected range');
 select is((select current_streak from public.tracker_stats((select today-6 from public.shtab_clock()),(select today from public.shtab_clock())) s where s.id='a2000000-0000-4000-8000-000000000010'),4::bigint,'harmful days without include today and explicit false');
 select is((select best_streak from public.tracker_stats((select today-6 from public.shtab_clock()),(select today from public.shtab_clock())) s where s.id='a2000000-0000-4000-8000-000000000010'),4::bigint,'best harmful abstinence streak includes today');
+reset role; -- Test-owner fixture setup; never grant write access back to authenticated.
 insert into public.tracker_entries(tracker_id,date,value_bool) select 'a2000000-0000-4000-8000-000000000009',today,false from public.shtab_clock();
+set local role authenticated;
 select is((select current_streak from public.tracker_stats((select today-6 from public.shtab_clock()),(select today from public.shtab_clock())) s where s.id='a2000000-0000-4000-8000-000000000009'),0::bigint,'today explicit false breaks useful streak');
+reset role; -- Test-owner fixture setup; never grant write access back to authenticated.
 update public.tracker_entries set value_bool=true where tracker_id='a2000000-0000-4000-8000-000000000009' and date>=(select today-4 from public.shtab_clock());
+set local role authenticated;
 select is((select current_streak from public.tracker_stats((select today-6 from public.shtab_clock()),(select today from public.shtab_clock())) s where s.id='a2000000-0000-4000-8000-000000000009'),7::bigint,'today done extends the useful streak');
+reset role; -- Test-owner fixture setup; never grant write access back to authenticated.
 insert into public.tracker_entries(tracker_id,date,value_bool) select 'a2000000-0000-4000-8000-000000000010',today,true from public.shtab_clock();
+set local role authenticated;
 select is((select current_streak from public.tracker_stats((select today-6 from public.shtab_clock()),(select today from public.shtab_clock())) s where s.id='a2000000-0000-4000-8000-000000000010'),0::bigint,'today harmful true breaks abstinence');
+reset role; -- Test-owner fixture setup; never grant write access back to authenticated.
 update public.tracker_entries set deleted_at=now() where tracker_id='a2000000-0000-4000-8000-000000000010' and date=(select today from public.shtab_clock());
+set local role authenticated;
 select is((select current_streak from public.tracker_stats((select today-6 from public.shtab_clock()),(select today from public.shtab_clock())) s where s.id='a2000000-0000-4000-8000-000000000010'),4::bigint,'deleted harmful mark does not break abstinence');
+reset role; -- Test-owner fixture setup; never grant write access back to authenticated.
 insert into public.trackers(id,name,kind,grp,impact,schedule_type,schedule_days,starts_on) values ('a2000000-0000-4000-8000-000000000011','Серия М','check','habits',1,'weekly',array[1,3,5]::smallint[],'2025-01-01');
+set local role authenticated;
+reset role; -- Test-owner fixture setup; never grant write access back to authenticated.
 insert into public.tracker_entries(tracker_id,date,value_bool) values
  ('a2000000-0000-4000-8000-000000000011','2025-01-01',true),('a2000000-0000-4000-8000-000000000011','2025-01-03',true),('a2000000-0000-4000-8000-000000000011','2025-01-06',true);
+set local role authenticated;
 select is((select current_streak from public.tracker_stats('2025-01-01','2025-01-07') s where s.id='a2000000-0000-4000-8000-000000000011'),3::bigint,'non-due days do not interrupt a weekly streak');
 
 -- Isolate discipline cases using archival, never DELETE; RLS leaves the other user untouched.
-update public.trackers set archived_at=now();
+reset role; -- Test-owner fixture setup; never grant write access back to authenticated.
+update public.trackers set archived_at=now() where user_id=auth.uid();
+set local role authenticated;
 select is(public.discipline_score(7)->>'score',null::text,'no active trackers returns a null score despite foreign trackers');
 select is(public.discipline_score(30)->>'score',null::text,'empty 30-day window also returns null');
 select throws_ok($$select public.discipline_score(8)$$,'22023',null,'unsupported discipline period is rejected');
 select throws_ok($$select public.discipline_score(null)$$,'22023',null,'null discipline period is rejected');
+reset role; -- Test-owner fixture setup; never grant write access back to authenticated.
 insert into public.trackers(id,name,kind,grp,impact,starts_on) select 'a2000000-0000-4000-8000-000000000020','Нейтральная Н','check','other',0,today-6 from public.shtab_clock();
+set local role authenticated;
 select is((public.discipline_score(7)->>'score')::numeric,100::numeric,'neutral-only trackers have H=1 B=0 and score 100');
 select is((public.discipline_score(7)->>'helpful_ratio')::numeric,1::numeric,'neutral trackers do not enter helpful denominator');
 select is((public.discipline_score(7)->>'harmful_ratio')::numeric,0::numeric,'neutral trackers do not enter harmful denominator');
-update public.trackers set archived_at=now();
+reset role; -- Test-owner fixture setup; never grant write access back to authenticated.
+update public.trackers set archived_at=now() where user_id=auth.uid();
+set local role authenticated;
+reset role; -- Test-owner fixture setup; never grant write access back to authenticated.
 insert into public.trackers(id,name,kind,grp,impact,starts_on) select 'a2000000-0000-4000-8000-000000000021','Вредная О','check','other',-3,today-6 from public.shtab_clock();
+set local role authenticated;
+reset role; -- Test-owner fixture setup; never grant write access back to authenticated.
 insert into public.tracker_entries(tracker_id,date,value_bool) select 'a2000000-0000-4000-8000-000000000021',today-6,true from public.shtab_clock();
+set local role authenticated;
 select is((public.discipline_score(7)->>'score')::numeric,93::numeric,'harmful-only score has a nonzero base and a weighted occurrence penalty');
 select is((public.discipline_score(7)->>'helpful_ratio')::numeric,1::numeric,'no useful due gives helpful ratio one');
 select cmp_ok(abs((public.discipline_score(7)->>'harmful_ratio')::numeric-1::numeric/7),'<',0.000000001::numeric,'harmful denominator includes unmarked today');
+reset role; -- Test-owner fixture setup; never grant write access back to authenticated.
 insert into public.tracker_entries(tracker_id,date,value_bool) select 'a2000000-0000-4000-8000-000000000021',today+i,true from public.shtab_clock() cross join generate_series(-5,0) i;
+set local role authenticated;
 select is((public.discipline_score(7)->>'score')::numeric,50::numeric,'harmful on every due day halves the base score');
-update public.trackers set archived_at=now();
+reset role; -- Test-owner fixture setup; never grant write access back to authenticated.
+update public.trackers set archived_at=now() where user_id=auth.uid();
+set local role authenticated;
+reset role; -- Test-owner fixture setup; never grant write access back to authenticated.
 insert into public.trackers(id,name,kind,grp,impact,starts_on) select 'a2000000-0000-4000-8000-000000000022','Вредная П','check','other',-1,today-6 from public.shtab_clock();
+set local role authenticated;
 select is((public.discipline_score(7)->>'score')::numeric,100::numeric,'unmarked harmful tracker has no occurrence penalty');
-update public.trackers set archived_at=now();
+reset role; -- Test-owner fixture setup; never grant write access back to authenticated.
+update public.trackers set archived_at=now() where user_id=auth.uid();
+set local role authenticated;
+reset role; -- Test-owner fixture setup; never grant write access back to authenticated.
 insert into public.trackers(id,name,kind,grp,impact,starts_on) select 'a2000000-0000-4000-8000-000000000023','Показатель Р','number','other',-1,today-6 from public.shtab_clock();
+set local role authenticated;
+reset role; -- Test-owner fixture setup; never grant write access back to authenticated.
 insert into public.tracker_entries(tracker_id,date,value_num) select 'a2000000-0000-4000-8000-000000000023',today,0 from public.shtab_clock();
+set local role authenticated;
 select is((public.discipline_score(7)->>'score')::numeric,93::numeric,'numeric non-null done is consistently an occurrence, including zero');
-update public.trackers set archived_at=now();
+reset role; -- Test-owner fixture setup; never grant write access back to authenticated.
+update public.trackers set archived_at=now() where user_id=auth.uid();
+set local role authenticated;
+reset role; -- Test-owner fixture setup; never grant write access back to authenticated.
 insert into public.trackers(id,name,kind,grp,impact,starts_on) select 'a2000000-0000-4000-8000-000000000024','Полезная С','check','habits',3,today-6 from public.shtab_clock();
+set local role authenticated;
+reset role; -- Test-owner fixture setup; never grant write access back to authenticated.
 insert into public.tracker_entries(tracker_id,date,value_bool) select 'a2000000-0000-4000-8000-000000000024',today+i,true from public.shtab_clock() cross join generate_series(-6,-1) i;
+set local role authenticated;
 select is((public.discipline_score(7)->>'score')::numeric,100::numeric,'unmarked useful today is excluded and does not penalize six completed days');
 select is((public.discipline_score(7)->>'helpful_ratio')::numeric,1::numeric,'today unmarked is excluded from useful denominator');
+reset role; -- Test-owner fixture setup; never grant write access back to authenticated.
 insert into public.tracker_entries(tracker_id,date,value_bool) select 'a2000000-0000-4000-8000-000000000024',today,false from public.shtab_clock();
+set local role authenticated;
 select is((public.discipline_score(7)->>'score')::numeric,86::numeric,'today explicit false is an included failure');
+reset role; -- Test-owner fixture setup; never grant write access back to authenticated.
 update public.tracker_entries set value_bool=true where tracker_id='a2000000-0000-4000-8000-000000000024' and date=(select today from public.shtab_clock());
+set local role authenticated;
 select is((public.discipline_score(7)->>'score')::numeric,100::numeric,'today true is included as done');
+reset role; -- Test-owner fixture setup; never grant write access back to authenticated.
 update public.tracker_entries set value_bool=false where tracker_id='a2000000-0000-4000-8000-000000000024' and date=(select today-1 from public.shtab_clock());
+set local role authenticated;
 select is((public.discipline_score(7)->>'score')::numeric,86::numeric,'a past failed useful day is penalized');
+reset role; -- Test-owner fixture setup; never grant write access back to authenticated.
 update public.tracker_entries set deleted_at=now() where tracker_id='a2000000-0000-4000-8000-000000000024' and date=(select today-1 from public.shtab_clock());
+set local role authenticated;
 select is((public.discipline_score(7)->>'score')::numeric,86::numeric,'past unmarked due is still a failure after soft delete');
+reset role; -- Test-owner fixture setup; never grant write access back to authenticated.
 insert into public.trackers(id,name,kind,grp,impact,starts_on) select 'a2000000-0000-4000-8000-000000000025','Вредная Т','check','other',-1,today-6 from public.shtab_clock();
+set local role authenticated;
+reset role; -- Test-owner fixture setup; never grant write access back to authenticated.
 insert into public.tracker_entries(tracker_id,date,value_bool) select 'a2000000-0000-4000-8000-000000000025',today+i,true from public.shtab_clock() cross join generate_series(-6,0) i;
+set local role authenticated;
 select is((public.discipline_score(7)->>'score')::numeric,43::numeric,'helpful fraction is multiplied by the harmful penalty before rounding');
+reset role; -- Test-owner fixture setup; never grant write access back to authenticated.
 insert into public.trackers(id,name,kind,grp,impact,starts_on) select 'a2000000-0000-4000-8000-000000000026','Полезная У','check','habits',1,today-6 from public.shtab_clock();
+set local role authenticated;
+reset role; -- Test-owner fixture setup; never grant write access back to authenticated.
 insert into public.tracker_entries(tracker_id,date,value_bool) select 'a2000000-0000-4000-8000-000000000026',today+i,false from public.shtab_clock() cross join generate_series(-6,0) i;
+set local role authenticated;
 select cmp_ok(abs((public.discipline_score(7)->>'helpful_ratio')::numeric-18::numeric/28),'<',0.000000001::numeric,'impact weights are used across useful trackers');
 select is((public.discipline_score(7)->>'score')::numeric,32::numeric,'weighted useful ratio gives the expected discipline score');
-update public.trackers set archived_at=now();
+reset role; -- Test-owner fixture setup; never grant write access back to authenticated.
+update public.trackers set archived_at=now() where user_id=auth.uid();
+set local role authenticated;
+reset role; -- Test-owner fixture setup; never grant write access back to authenticated.
 insert into public.trackers(id,name,kind,grp,impact,starts_on) select 'a2000000-0000-4000-8000-000000000027','Полезная Ф','check','habits',1,today from public.shtab_clock();
+set local role authenticated;
 select is((public.discipline_score(7)->>'score')::numeric,100::numeric,'new useful tracker with only unmarked today is not penalized');
+reset role; -- Test-owner fixture setup; never grant write access back to authenticated.
 insert into public.tracker_entries(tracker_id,date,value_bool) select 'a2000000-0000-4000-8000-000000000027',today,false from public.shtab_clock();
+set local role authenticated;
 select is((public.discipline_score(7)->>'score')::numeric,0::numeric,'due useful but nothing done yields zero, not the no-due fallback');
 select is((public.discipline_score(30)->>'days')::integer,30,'30-day response identifies its window');
-update public.trackers set archived_at=now();
+reset role; -- Test-owner fixture setup; never grant write access back to authenticated.
+update public.trackers set archived_at=now() where user_id=auth.uid();
+set local role authenticated;
+reset role; -- Test-owner fixture setup; never grant write access back to authenticated.
 insert into public.trackers(id,name,kind,grp,impact,starts_on) select 'a2000000-0000-4000-8000-000000000028','Полезная Х','check','habits',1,today-30 from public.shtab_clock();
+set local role authenticated;
+reset role; -- Test-owner fixture setup; never grant write access back to authenticated.
 insert into public.tracker_entries(tracker_id,date,value_bool) select 'a2000000-0000-4000-8000-000000000028',today+i,i<>-30 from public.shtab_clock() cross join generate_series(-30,-1) i;
+set local role authenticated;
 select is((public.discipline_score(30)->>'score')::numeric,100::numeric,'30-day score excludes the 31st date and unmarked today');
+reset role; -- Test-owner fixture setup; never grant write access back to authenticated.
 update public.tracker_entries set value_bool=false where tracker_id='a2000000-0000-4000-8000-000000000028' and date=(select today-8 from public.shtab_clock());
+set local role authenticated;
 select is((public.discipline_score(7)->>'score')::numeric,100::numeric,'failure eight days ago does not enter a 7-day window');
 select is((public.discipline_score(30)->>'score')::numeric,97::numeric,'the same failure is included in a 30-day window');
 

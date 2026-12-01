@@ -571,6 +571,7 @@ export type Database = {
           starts_on: string
           time_of_day: string
           unit: string
+          unlock_at: string
           value_bool: boolean
           value_num: number
         }[]

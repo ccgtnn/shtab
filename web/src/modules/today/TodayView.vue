@@ -85,7 +85,7 @@ function openTask(value?: Task, destination: 'today' | 'inbox' = 'today') {
     editing: !!value,
     destination,
   })
-  const saved = restoreDraft('task', value?.id ?? `new:${destination}`)
+  const saved = restoreDraft('task', value?.id ?? (destination === 'today' ? 'new' : 'new:inbox'))
   if (saved) Object.assign(task, saved)
   formError.value = ''
   sheet.value = 'task'

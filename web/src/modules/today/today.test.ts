@@ -209,8 +209,15 @@ it('renders the wired Today route, blocks future navigation and sends new tasks 
   expect(w.text()).not.toContain('+ трата')
   expect(w.get('[aria-label="Следующий день"]').attributes('disabled')).toBeDefined()
   const add = w.findAll('.quick-actions button').find((b) => b.text().includes('дело'))
+  draftsFor('fictional-user').save('form:2025-01-08:task:new', {
+    id: 'draft-task-a',
+    title: 'Черновик А',
+    plan: '',
+    editing: false,
+  })
   await add?.trigger('click')
   await w.get('.task-add-menu button').trigger('click')
+  expect((w.get('[data-test-sheet] input').element as HTMLInputElement).value).toBe('Черновик А')
   await w.get('[data-test-sheet] input').setValue('Дело А')
   await w.get('[data-test-sheet] form').trigger('submit')
   await flushPromises()

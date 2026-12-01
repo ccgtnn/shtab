@@ -24,8 +24,8 @@
 - shared не зависит от app/api/modules; modules не зависят от app или чужих модулей.
 - API не раскрывает типы Supabase наружу; строки БД переводятся в контракты модулей.
 - Цвета, размеры, типографика — CSS-переменные web/src/shared/theme.css.
-- API writes.ts отправляет очередь последовательно; PR A добавляет SQL operation_receipts для идемпотентности.
-- PR B не содержит supabase/; при недоступных RPC экран показывает ожидание, без формул в TS.
+- API writes.ts отправляет очередь последовательно; SQL operation_receipts обеспечивает идемпотентность.
+- При недоступных RPC экран показывает ожидание, без подмены формул в TS.
 - Черновики и очередь разделены user_id; выход очищает локальные записи текущего пользователя.
 - PWA кеширует только статические ресурсы, не запросы Auth/Data API.
 
@@ -56,6 +56,6 @@
 - npm test
 - npm run build
 - npm run check — полный локальный набор.
-- После PR ядра: supabase start; supabase test db.
+- База: supabase start; supabase test db.
 - После изменения схемы: supabase gen types typescript --local > web/src/api/database.types.ts.
 - Рабочие секреты хранятся в GitHub Actions Secrets, локально только игнорируемый .env.

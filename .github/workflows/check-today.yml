@@ -5,9 +5,6 @@ on:
     workflows: [CI]
     types: [completed]
     branches: [main]
-  # Initial verification before merging this workflow; no PR or fork code executes.
-  push:
-    branches: [codex/v1a-live-check]
 permissions:
   contents: read
 concurrency:

@@ -1,5 +1,5 @@
 import { addDays, format, parseISO } from 'date-fns'
-import type { Comparison, OverviewDay, OverviewMetric, WeightOverview } from '@/api'
+import type { OverviewStats, OverviewDay, OverviewMetric, WeightOverview } from '@/api'
 import type { PlotLabel, PlotSeries, Tone } from '@/shared'
 
 export type ChartPeriod = '7' | '30' | '90' | 'all'
@@ -24,25 +24,24 @@ export function rangeStart(today: string, period: ChartPeriod, days: OverviewDay
 }
 export function weightSeries(weight: WeightOverview, from: string, to: string): { series: PlotSeries[]; labels: PlotLabel[] } {
   const points = weight.points.filter(point => point.date >= from && point.date <= to)
-  const last = points.at(-1)
-  if (!last) return { series: [], labels: [] }
+  if (!points.length && !weight.trendLine) return { series: [], labels: [] }
   const end = weight.forecastDate && weight.forecastDate > to ? weight.forecastDate : to
   const series: PlotSeries[] = [
     { id: 'weight', label: 'Вес', tone: 'blue', showLine: false, showValues: true, pointRadius: 4, points: points.map(point => ({ x: dayX(point.date), y: point.value })) },
     { id: 'goal', label: 'Цель', tone: 'green', pointRadius: 0, points: [{ x: dayX(from), y: weight.target }, { x: dayX(end), y: weight.target }] },
   ]
-  // Connect provided endpoints only. Regression slope/date are SQL outputs;
-  // the RPC does not expose an intercept, so a fitted regression is not invented.
-  if (weight.forecastDate) series.push({ id: 'forecast', label: 'До цели (прогноз)', tone: 'purple', dashed: true, pointRadius: 0,
-    points: [{ x: dayX(last.date), y: last.value }, { x: dayX(weight.forecastDate), y: weight.target }] })
-  const dates = [...new Set([from, ...points.map(p => p.date), to, ...(weight.forecastDate ? [weight.forecastDate] : [])])].sort()
+  if (weight.trendLine) series.push({ id: 'regression', label: 'Тренд', tone: 'purple', pointRadius: 0,
+    points: [weight.trendLine.from, weight.trendLine.to].map(point => ({ x: dayX(point.date), y: point.value })) })
+  if (weight.forecastDate && weight.trendLine) series.push({ id: 'forecast', label: 'До цели (прогноз)', tone: 'purple', dashed: true, pointRadius: 0,
+    points: [{ x: dayX(weight.trendLine.to.date), y: weight.trendLine.to.value }, { x: dayX(weight.forecastDate), y: weight.target }] })
+  const dates = [...new Set([from, ...points.map(p => p.date), to, ...(weight.trendLine ? [weight.trendLine.from.date, weight.trendLine.to.date] : []), ...(weight.forecastDate ? [weight.forecastDate] : [])])].sort()
   return { series, labels: dates.map(date => ({ day: date, x: dayX(date), label: format(parseISO(date), 'dd.MM') })) }
 }
 const number = (value: number | null) => value == null ? '—' : new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 }).format(value)
 export const trendLabel = (value: number | null) => value == null ? '—' : `${value > 0 ? '+' : value < 0 ? '−' : ''}${new Intl.NumberFormat('ru-RU', { maximumSignificantDigits: 3 }).format(Math.abs(value))} кг/нед`
-export function buildAnalysisPrompt(from: string, to: string, days: OverviewDay[], selected: OverviewMetric[], averages: Comparison | null): string {
+export function buildAnalysisPrompt(from: string, to: string, days: OverviewDay[], selected: OverviewMetric[], averages: OverviewStats | null): string {
   const lines = chartLines.filter(line => selected.includes(line.key))
   const table = ['Дата; ' + lines.map(line => line.label).join('; '), ...days.map(day => [day.date, ...lines.map(line => number(day[line.key]))].join('; '))]
-  const means = lines.map(line => `${line.label}: ${line.key === 'sleepScore' || !averages ? 'недоступно' : number(averages[line.key])}`).join('; ')
+  const means = lines.map(line => `${line.label}: ${!averages ? 'недоступно' : number(averages[line.key])}`).join('; ')
   return `Проанализируй мои показатели за ${from} — ${to}:\n${table.join('\n')}\n\nСредние за период: ${means}.\nПропуски обозначены «—», это не нули. Недоступные средние не подменены расчётом. Отметь динамику, возможные связи и ограничения данных; предложи несколько практичных наблюдений без медицинских диагнозов.`
 }

@@ -1,4 +1,10 @@
+import type { Comparison } from './today.models'
 export type OverviewMetric = 'efficiency' | 'mood' | 'energy' | 'wellbeing' | 'sleepScore'
+export interface OverviewStats extends Comparison {
+  sleepScore: number | null
+  sleepMinutes: number | null
+  counts: Record<OverviewMetric | 'sleepMinutes' | 'bedtime', number>
+}
 export interface OverviewDay {
   date: string
   mood: number | null
@@ -20,4 +26,5 @@ export interface WeightOverview {
   points: { date: string; value: number }[]
   trendKgPerWeek: number | null
   forecastDate: string | null
+  trendLine: { from: { date: string; value: number }; to: { date: string; value: number } } | null
 }

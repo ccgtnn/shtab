@@ -1,7 +1,6 @@
 import { getClient } from './client'
 import { BackendPendingError, mapTracker, object, todayRepository } from './today'
-import type { OverviewDay, WeightOverview } from './overview.models'
-import { addDays, format, parseISO, subMonths } from 'date-fns'
+import type { OverviewDay, OverviewStats, WeightOverview } from './overview.models'
 
 const numeric = (value: unknown): number | null => {
   if (value == null) return null
@@ -13,6 +12,11 @@ const text = (value: unknown): string => {
   return value
 }
 const optionalText = (value: unknown) => value == null ? null : text(value)
+const point = (value: unknown) => {
+  const p = object(value), number = numeric(p.value)
+  if (number == null) throw new Error('Неверная точка тренда.')
+  return { date: text(p.date), value: number }
+}
 function list(value: unknown): unknown[] {
   if (!Array.isArray(value)) throw new Error('Неверный ответ обзора.')
   return value
@@ -44,22 +48,23 @@ export const overviewRepository = {
         const p = object(point), value = numeric(p.value)
         if (value == null) throw new Error('Неверная точка веса.')
         return { date: text(p.date), value }
-      }), trendKgPerWeek: numeric(value.trend_kg_per_week), forecastDate: optionalText(value.forecast_date) }
+      }), trendKgPerWeek: numeric(value.trend_kg_per_week), forecastDate: optionalText(value.forecast_date),
+      trendLine: value.trend_line == null ? null : { from: point(object(value.trend_line).from), to: point(object(value.trend_line).to) } }
   },
-  async averages(from: string, to: string) {
-    const iso = (date: Date) => format(date, 'yyyy-MM-dd')
-    const exclusive = iso(addDays(parseISO(to), 1))
-    if (from === iso(addDays(parseISO(exclusive), -7))) return todayRepository.compare(exclusive, 'week')
-    if (from === iso(subMonths(parseISO(exclusive), 1))) return todayRepository.compare(exclusive, 'month')
-    // Existing RPC supports calendar periods only. "all" is exact if no earlier
-    // active day/main-sleep rows exist. Never calculate substitute averages in TS.
-    const [days, sleep] = await Promise.all([
-      getClient().from('days').select('date').is('deleted_at', null).order('date').limit(1),
-      getClient().from('sleep').select('date').is('deleted_at', null).eq('is_main', true).order('date').limit(1),
-    ])
-    check(days.error); check(sleep.error)
-    if ([days.data?.[0]?.date, sleep.data?.[0]?.date].some(date => date != null && date < from)) return null
-    return todayRepository.compare(exclusive, 'all')
+  async averages(from: string, to: string): Promise<OverviewStats> {
+    const { data, error } = await getClient().rpc('overview_stats', { p_from: from, p_to: to })
+    check(error)
+    const value = object(data), counts = object(value.counts)
+    const count = (key: string) => {
+      const n = numeric(counts[key])
+      if (n == null || n < 0 || !Number.isInteger(n)) throw new Error('Неверное число дней.')
+      return n
+    }
+    return { mood: numeric(value.mood), energy: numeric(value.energy), wellbeing: numeric(value.wellbeing),
+      efficiency: numeric(value.efficiency), bedtime: numeric(value.bedtime_minutes),
+      sleepScore: numeric(value.sleep_score), sleepMinutes: numeric(value.sleep_minutes),
+      counts: { mood: count('mood'), energy: count('energy'), wellbeing: count('wellbeing'), efficiency: count('efficiency'),
+        sleepScore: count('sleep_score'), sleepMinutes: count('sleep_minutes'), bedtime: count('bedtime_minutes') } }
   },
   async sleep(date: string) { return (await todayRepository.load(date)).sleep },
   async clock(): Promise<{ today: string }> {

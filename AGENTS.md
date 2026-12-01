@@ -24,7 +24,9 @@
 - Vue script setup, TypeScript strict + noUncheckedIndexedAccess, Vite, Router hash.
 - Pinia только для сессии и настроек. Zod только для форм.
 - Все бизнес-формулы, logical_date и сводки только в SQL. Не дублировать в TS.
-- Средние графиков берутся из ratings_compare только при точном совпадении окна; недоступные средние и координаты регрессии не достраивать в TS.
+- Средние Обзора из overview_stats; регрессия из weight_overview.trend_line; дисциплина/серии из SQL RPC. В TS только форматирование и масштаб цвета клеток.
+- DragSlider переиспользуется во всех ползунках: pointer только за точку, полоса пропускает прокрутку; originalValue берётся из сохранённого снимка.
+- Трекеры: tracker_stats за 7/30 дней, tracker_grid за 12 недель. entry_clear мягко удаляет числовую отметку через общую офлайн-очередь, без DELETE.
 - shared не зависит от app/api/modules; modules не зависят от app или чужих модулей.
 - API не раскрывает типы Supabase наружу; строки БД переводятся в контракты модулей.
 - Цвета, размеры, типографика — CSS-переменные web/src/shared/theme.css.

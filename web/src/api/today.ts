@@ -198,6 +198,13 @@ export const todayRepository = {
     return (data ?? []).map((task) => ({ ...mapTask(task), date: nullableStr(task.date) }))
   },
   async execute(op: WriteOperation) {
+    if (op.module === 'today-v1a' && op.kind === 'entry_clear') {
+      const { data, error } = await getClient().from('tracker_entries')
+        .update({ deleted_at: op.eventAt }).eq('id', str(op.body.id)).eq('tracker_id', str(op.body.tracker_id))
+        .eq('date', op.date).is('deleted_at', null)
+      checkError(error)
+      return data
+    }
     if (op.module === 'today-v1a' && op.kind === 'task_inbox_create') {
       // A stable task UUID makes offline create retries harmless without a temporary Today task.
       const { data, error } = await getClient()

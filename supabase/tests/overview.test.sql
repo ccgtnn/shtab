@@ -41,7 +41,7 @@ select ok(not has_function_privilege('anon','public.sleep_score(timestamptz,time
 select ok(not has_function_privilege('anon','public.overview_days(date,date)','EXECUTE'),'anon cannot read overview');
 select ok(not has_function_privilege('anon','public.weight_overview(date,date)','EXECUTE'),'anon cannot read weight');
 select ok(has_function_privilege('authenticated','public.overview_days(date,date)','EXECUTE'),'authenticated can read overview');
-select is((select provolatile::text from pg_proc where oid='public.sleep_score(timestamptz,timestamptz,text)'::regprocedure),'i','sleep score is immutable');
+select is((select provolatile::text from pg_proc where oid='public.sleep_score(timestamptz,timestamptz,text)'::regprocedure),'s','sleep score is stable');
 select ok((select bool_and(not prosecdef and proconfig @> array['search_path=""']::text[]) from pg_proc where oid in ('public.sleep_score(timestamptz,timestamptz,text)'::regprocedure,'public.overview_days(date,date)'::regprocedure,'public.weight_overview(date,date)'::regprocedure)),'new RPCs are invoker with empty search_path');
 set local role authenticated;
 select set_config('request.jwt.claim.sub','33333333-aaaa-4aaa-8aaa-333333333333',true);

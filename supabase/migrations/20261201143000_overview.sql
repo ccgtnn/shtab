@@ -4,7 +4,7 @@ alter table public.settings add constraint settings_weight_tracker_owner_fk
  foreign key (weight_tracker_id,user_id) references public.trackers(id,user_id);
 
 create function public.sleep_score(p_bed timestamptz,p_wake timestamptz,p_tz text)
-returns numeric language plpgsql immutable strict security invoker set search_path = '' as $$
+returns numeric language plpgsql stable strict security invoker set search_path = '' as $$
 declare
  c_ideal_min_hours constant numeric:=7.5;
  c_ideal_max_hours constant numeric:=9;

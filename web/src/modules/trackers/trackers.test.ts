@@ -3,7 +3,8 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { authRepository, todayRepository, trackerDashboardRepository, writeService, type Tracker, type TrackerCell, type TrackerStats } from '@/api'
 import TrackersView from './TrackersView.vue'
 import { snapshot } from './testing/fixtures'
-import { cellColor, gridRange, streakText, dateShift } from './trackerDashboardPresentation'
+import { cellColor, gridRange, streakText } from './trackerDashboardPresentation'
+import { shiftIsoDate as dateShift } from '@/shared'
 vi.mock('@/api', async original => ({ ...await original<typeof import('@/api')>(), authRepository: { session: vi.fn() }, todayRepository: { load: vi.fn(), trackers: vi.fn() }, trackerDashboardRepository: { discipline: vi.fn(), stats: vi.fn(), grid: vi.fn() }, writeService: { flush: vi.fn(), submit: vi.fn() } }))
 const wrappers: { unmount: () => void }[] = []
 afterEach(() => { wrappers.splice(0).forEach(w => w.unmount()); vi.clearAllMocks(); localStorage.clear() })

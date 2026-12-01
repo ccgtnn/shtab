@@ -1,0 +1,70 @@
+.pill-row {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-height: 43px;
+  font-size: var(--text-sm);
+}
+.pill-period {
+  flex: 0 0 50px;
+}
+.pill-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pill-name time {
+  color: var(--muted);
+  white-space: nowrap;
+}
+.pill-row.unavailable {
+  opacity: 0.4;
+}
+.pill-switch {
+  display: inline-flex;
+  position: relative;
+  width: 45px;
+  height: 27px;
+  flex-shrink: 0;
+  align-items: center;
+}
+.pill-switch input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: pointer;
+}
+.pill-switch > span:last-child {
+  width: 45px;
+  height: 25px;
+  border-radius: 20px;
+  background: var(--track);
+  pointer-events: none;
+}
+.pill-switch > span:last-child:after {
+  content: '';
+  display: block;
+  height: 19px;
+  width: 19px;
+  border-radius: 50%;
+  background: var(--muted);
+  margin: 3px;
+  transition: transform 0.16s;
+}
+.pill-switch input:checked + span {
+  background: var(--green);
+}
+.pill-switch input:checked + span:after {
+  background: var(--text);
+  transform: translateX(20px);
+}
+.pill-switch input:focus-visible + span {
+  outline: 2px solid var(--blue);
+  outline-offset: 3px;
+}
+.pill-switch input:disabled {
+  cursor: default;
+}

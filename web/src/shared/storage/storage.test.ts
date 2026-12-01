@@ -20,3 +20,14 @@ it('persists queued writes, isolates users and rejects duplicate idempotency key
 })
 
 it('does not acknowledge another user queue entry', async()=>{const key=crypto.randomUUID();await writeQueue.enqueue({idempotency_key:key,user_id:'fictional-a',module:'example',payload:{},queued_at:new Date().toISOString()});await writeQueue.remove('fictional-b',key);expect(await writeQueue.list('fictional-a')).toHaveLength(1);await writeQueue.remove('fictional-a',key);expect(await writeQueue.list('fictional-a')).toEqual([])})
+
+it('ignores quota failures during draft saves and removals', async () => {
+  const { vi } = await import('vitest')
+  const save = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('Full', 'QuotaExceededError') })
+  const remove = vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => { throw new DOMException('Full', 'QuotaExceededError') })
+  const drafts = draftsFor('fictional-quota')
+  expect(() => drafts.save('form', { value: 3 })).not.toThrow()
+  expect(() => drafts.remove('form')).not.toThrow()
+  expect(() => drafts.clear()).not.toThrow()
+  save.mockRestore(); remove.mockRestore()
+})

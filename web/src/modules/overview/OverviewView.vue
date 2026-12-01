@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, reactive } from 'vue'
-import { Card } from '@/shared'
+import { Card, decimal } from '@/shared'
 import { useOverview } from './useOverview'
-import { calendarCells, dateTitle, dayColor, decimal, metrics, monthTitle } from './presentation'
+import { calendarCells, dateTitle, dayColor, metrics, monthTitle } from './presentation'
 import DayDetail from './DayDetail.vue'
 import OverviewCharts from './OverviewCharts.vue'
 import './overview.css'

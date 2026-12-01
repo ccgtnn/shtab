@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed, reactive, ref, toRef } from 'vue'
 import { RouterLink } from 'vue-router'
-import { Button, Card, LineChart, Toast } from '@/shared'
+import { Button, Card, LineChart, Toast, decimal } from '@/shared'
 import type { OverviewDay } from '@/api'
 import { useOverviewCharts } from './useOverviewCharts'
 import { buildAnalysisPrompt, chartLines, healthSeries, plotLabels, weightSeries, trendLabel } from './chartPresentation'
-import { dateTitle, decimal } from './presentation'
+import { dateTitle } from './presentation'
 import ActionsRibbon from './ActionsRibbon.vue'
 import SleepRibbon from './SleepRibbon.vue'
 const props = defineProps<{ today: string }>()

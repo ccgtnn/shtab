@@ -71,3 +71,34 @@ it('surfaces validation errors without trapping all later operations', async () 
   await expect(writeService.submit(op())).resolves.toEqual({ pending: false })
   expect(await writeQueue.list('fictional-a')).toEqual([])
 })
+
+it('shares one flush for repeated requests and drains writes arriving during it', async () => {
+  const first = op(), second = op()
+  let release!: () => void
+  const gate = new Promise<void>(resolve => { release = resolve })
+  let started!: () => void
+  const executing = new Promise<void>(resolve => { started = resolve })
+  vi.mocked(todayRepository.execute).mockImplementationOnce(async () => { started(); await gate; return null }).mockResolvedValue(null)
+  const initial = writeService.submit(first)
+  await executing
+  const current = writeService.flush(first.userId)
+  const repeated = Array.from({ length: 20 }, () => writeService.flush(first.userId))
+  expect(repeated.every(promise => promise === current)).toBe(true)
+  const next = writeService.submit(second)
+  // Wait until the second operation is durable while the first RPC is held.
+  await vi.waitFor(async () => expect(await writeQueue.list(first.userId)).toHaveLength(2))
+  release()
+  await expect(initial).resolves.toEqual({ pending: false })
+  await expect(next).resolves.toEqual({ pending: false })
+  await Promise.all(repeated)
+  expect(vi.mocked(todayRepository.execute).mock.calls.map(([value]) => value.id)).toEqual([first.id, second.id])
+})
+it('does not loop network failures when many flush callers share the same run', async () => {
+  const operation = op()
+  await writeQueue.enqueue({ idempotency_key: operation.id, user_id: operation.userId, module: operation.module, payload: operation, queued_at: operation.eventAt })
+  vi.mocked(todayRepository.execute).mockRejectedValue(new ConnectionError())
+  const results = await Promise.all(Array.from({ length: 20 }, () => writeService.flush(operation.userId)))
+  expect(results.every(result => result.pending)).toBe(true)
+  expect(todayRepository.execute).toHaveBeenCalledTimes(1)
+  expect(await writeQueue.list(operation.userId)).toHaveLength(1)
+})

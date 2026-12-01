@@ -1,4 +1,5 @@
-import { addDays, format, parseISO } from 'date-fns'
+import { shiftIsoDate as shiftDay } from '@/shared'
+import { format, parseISO } from 'date-fns'
 import type { OverviewStats, OverviewDay, OverviewMetric, WeightOverview } from '@/api'
 import type { PlotLabel, PlotSeries, Tone } from '@/shared'
 
@@ -8,7 +9,6 @@ export const chartLines: { key: OverviewMetric; label: string; tone: Tone }[] = 
   { key: 'wellbeing', label: 'Самочувствие', tone: 'green' }, { key: 'efficiency', label: 'Эффективность', tone: 'purple' },
   { key: 'sleepScore', label: 'Оценка сна', tone: 'blue' },
 ]
-export const shiftDay = (date: string, amount: number) => format(addDays(parseISO(date), amount), 'yyyy-MM-dd')
 export const dayX = (date: string) => Date.parse(date + 'T00:00:00Z') / 86400000
 export const plotLabels = (days: OverviewDay[]): PlotLabel[] => days.map(day => ({ day: day.date, x: dayX(day.date), label: format(parseISO(day.date), 'dd.MM') }))
 export function healthSeries(days: OverviewDay[], selected: OverviewMetric[]): PlotSeries[] {

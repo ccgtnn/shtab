@@ -11,7 +11,8 @@
 - web/src/app/index.ts: запуск, роутер hash, сессия/настройки Pinia, вход, каркас, PWA.
 - web/src/shared/index.ts: UI, тема, отображение дат, черновики и очередь IndexedDB.
 - web/src/api/index.ts: единственный доступ к supabase-js, репозитории и преобразования строк БД в типы модулей.
-- web/src/modules/today/index.ts: Сегодня, отметки/настройки трекеров, формы и ручные черновики здоровья.
+- web/src/modules/today/index.ts: Сегодня, формы и ручные черновики здоровья.
+- web/src/modules/trackers/index.ts: Трекеры, настройки, SQL-статистика и 12-недельные сетки.
 - web/src/modules/history/index.ts: импорт JSON, предпросмотр и итог только в памяти.
 - web/src/modules/overview/index.ts: календарь месяца и просмотр дня; данные/оценка сна из SQL, в TS только отображение.
 - shared/charts: обёртка Chart.js с обновлением экземпляра и общий SVG SleepBar; SQL-сегменты сна переиспользуются в Сегодня и Обзоре.

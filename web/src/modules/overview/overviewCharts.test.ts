@@ -2,7 +2,7 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { overviewRepository, type OverviewDay } from '@/api'
 import OverviewCharts from './OverviewCharts.vue'
-import { shiftDay } from './chartPresentation'
+import { shiftIsoDate as shiftDay } from '@/shared'
 vi.mock('@/api', async original => ({ ...await original<typeof import('@/api')>(), overviewRepository: { days: vi.fn(), weight: vi.fn(), averages: vi.fn(), sleep: vi.fn() } }))
 const wrappers: { unmount: () => void }[] = []
 const clipboardDescriptor = Object.getOwnPropertyDescriptor(globalThis.navigator, 'clipboard')

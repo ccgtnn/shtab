@@ -1,7 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { getClient } from './client'
 import { trackerDashboardRepository } from './tracker-dashboard'
-import { todayRepository } from './today'
 vi.mock('./client', () => ({ getClient: vi.fn() }))
 afterEach(() => vi.clearAllMocks())
 it('maps SQL score zero and neutral/null streaks without recomputing them', async () => {
@@ -22,19 +21,4 @@ it('keeps all five grid states and zero numeric values, rejecting unknown states
   expect(rows[0]?.number).toBe(0)
   rpc.mockResolvedValue({ error:null, data:[{ state:'unknown' }] })
   await expect(trackerDashboardRepository.grid('tracker-a','2025-01-01','2025-01-07')).rejects.toThrow('состояние')
-})
-it('clears only the selected active entry using a retry-stable soft-delete timestamp', async () => {
-  const query = { update:vi.fn(), eq:vi.fn(), is:vi.fn().mockResolvedValue({ data:null, error:null }) }
-  query.update.mockReturnValue(query); query.eq.mockReturnValue(query)
-  const from = vi.fn().mockReturnValue(query)
-  vi.mocked(getClient).mockReturnValue({ from } as unknown as ReturnType<typeof getClient>)
-  const op = { id:'op-a', userId:'user-a', date:'2025-01-07', kind:'entry_clear', body:{ id:'entry-a', tracker_id:'tracker-a' }, eventAt:'2025-01-08T12:00:00Z', module:'today-v1a' as const }
-  await todayRepository.execute(op); await todayRepository.execute(op)
-  expect(from).toHaveBeenCalledWith('tracker_entries')
-  expect(query.update).toHaveBeenNthCalledWith(1,{ deleted_at:op.eventAt })
-  expect(query.update).toHaveBeenNthCalledWith(2,{ deleted_at:op.eventAt })
-  expect(query.eq).toHaveBeenCalledWith('tracker_id','tracker-a')
-  expect(query.eq).toHaveBeenCalledWith('id','entry-a')
-  expect(query.eq).toHaveBeenCalledWith('date','2025-01-07')
-  expect(query.is).toHaveBeenCalledWith('deleted_at',null)
 })

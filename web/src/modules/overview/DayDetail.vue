@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { RouterLink } from 'vue-router'
-import { Button, Sheet } from '@/shared'
+import { Button, Sheet, clock, decimal, duration } from '@/shared'
 import type { OverviewDay, TodaySnapshot, Tracker } from '@/api'
-import { clock, dateTitle, decimal, duration } from './presentation'
+import { dateTitle } from './presentation'
 defineProps<{ date: string | null; snapshot: TodaySnapshot | null; overview: OverviewDay | null; loading: boolean; error: string }>()
 const emit = defineEmits<{ close: []; retry: [] }>()
 const ratings = [

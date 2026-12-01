@@ -5,45 +5,20 @@ import type { WriteOperation } from './today.models'
 vi.mock('./client', () => ({ getClient: vi.fn() }))
 afterEach(() => vi.clearAllMocks())
 
-it('creates inbox tasks directly and retries using the same UUID without overwriting a row', async () => {
-  const upsert = vi.fn().mockResolvedValue({ data: null, error: null })
-  const from = vi.fn().mockReturnValue({ upsert })
-  vi.mocked(getClient).mockReturnValue({ from } as unknown as ReturnType<typeof getClient>)
-  const op: WriteOperation = {
-    id: 'op-a',
-    userId: 'user-a',
-    date: '2025-01-08',
-    kind: 'task_inbox_create',
-    body: { id: 'task-a', title: 'Дело А', plan_min: 20 },
-    eventAt: '2025-01-08T12:00:00Z',
-    module: 'today-v1a',
-  }
+it.each(['task_inbox_create', 'entry_clear'])('replays %s only through today_write with identical metadata', async kind => {
+  const rpc = vi.fn().mockResolvedValue({ data: {}, error: null })
+  const from = vi.fn()
+  vi.mocked(getClient).mockReturnValue({ rpc, from } as unknown as ReturnType<typeof getClient>)
+  const op: WriteOperation = { id: 'op-a', userId: 'user-a', date: '2025-01-08', kind, body: { id: 'row-a', title: 'Дело А' }, eventAt: '2025-01-08T12:00:00Z', module: 'today-v1a' }
   await todayRepository.execute(op)
   await todayRepository.execute(op)
-  expect(from).toHaveBeenCalledWith('tasks')
-  expect(upsert).toHaveBeenNthCalledWith(
-    1,
-    { id: 'task-a', title: 'Дело А', plan_min: 20, list: 'inbox', date: null },
-    { onConflict: 'id', ignoreDuplicates: true },
-  )
-  expect(upsert.mock.calls[1]).toEqual(upsert.mock.calls[0])
+  expect(from).not.toHaveBeenCalled()
+  expect(rpc).toHaveBeenCalledWith('today_write', { p_date: op.date, p_kind: kind, p_payload: op.body, p_idempotency_key: op.id, p_event_at: op.eventAt })
+  expect(rpc.mock.calls[1]).toEqual(rpc.mock.calls[0])
 })
-
-it('preserves offline inbox creation in the existing retry queue', async () => {
-  vi.mocked(getClient).mockReturnValue({
-    from: () => ({ upsert: async () => ({ error: { message: 'Failed to fetch' } }) }),
-  } as unknown as ReturnType<typeof getClient>)
-  await expect(
-    todayRepository.execute({
-      id: 'op-a',
-      userId: 'user-a',
-      date: '2025-01-08',
-      kind: 'task_inbox_create',
-      body: { id: 'task-a', title: 'Дело А' },
-      eventAt: '2025-01-08T12:00:00Z',
-      module: 'today-v1a',
-    }),
-  ).rejects.toBeInstanceOf(ConnectionError)
+it('keeps offline inbox RPC errors in the retry queue', async () => {
+  vi.mocked(getClient).mockReturnValue({ rpc: async () => ({ error: { message: 'Failed to fetch' } }) } as unknown as ReturnType<typeof getClient>)
+  await expect(todayRepository.execute({ id: 'op-a', userId: 'user-a', date: '2025-01-08', kind: 'task_inbox_create', body: { id: 'task-a', title: 'Дело А' }, eventAt: '2025-01-08T12:00:00Z', module: 'today-v1a' })).rejects.toBeInstanceOf(ConnectionError)
 })
 
 it('loads running tasks across dates using the session RLS and excludes completed or deleted rows', async () => {
@@ -91,4 +66,11 @@ it('loads running tasks across dates using the session RLS and excludes complete
     ['done_at', null],
     ['deleted_at', null],
   ])
+})
+
+it('maps SQL unlock_at without deriving it from the scheduled time', async () => {
+  const { mapTracker } = await import('./today')
+  const tracker = mapTracker({ id: 'pill-a', name: 'Таблетка А', kind: 'check', grp: 'pills', impact: 0, schedule_type: 'daily', starts_on: '2025-01-01', time_of_day: '21:00:00', unlock_at: '19:45:00' })
+  expect(tracker.unlockAt).toBe('19:45:00')
+  expect(tracker.time).toBe('21:00:00')
 })

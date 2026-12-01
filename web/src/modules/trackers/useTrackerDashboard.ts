@@ -1,6 +1,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { authRepository, trackerDashboardRepository, todayRepository, writeService, type Discipline, type JsonValue, type Tracker, type TrackerCell, type TrackerStats, type TodaySnapshot } from '@/api'
-import { dateShift, gridRange } from './trackerDashboardPresentation'
+import { gridRange } from './trackerDashboardPresentation'
+import { shiftIsoDate as dateShift } from '@/shared'
 export function useTrackerDashboard() {
   const userId = ref(''), today = ref(''), period = ref<7 | 30>(7), loading = ref(true), error = ref(''), pending = ref(false), busy = ref(false)
   const discipline = shallowRef<Discipline | null>(null), trackers = shallowRef<TrackerStats[]>([]), metadata = shallowRef<Tracker[]>([]), current = shallowRef<TodaySnapshot | null>(null)

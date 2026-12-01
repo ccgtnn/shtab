@@ -14,6 +14,7 @@
 - web/src/modules/today/index.ts: Сегодня, отметки/настройки трекеров, формы и ручные черновики здоровья.
 - web/src/modules/history/index.ts: импорт JSON, предпросмотр и итог только в памяти.
 - web/src/modules/overview/index.ts: календарь месяца и просмотр дня; данные/оценка сна из SQL, в TS только отображение.
+- shared/charts: обёртка Chart.js с обновлением экземпляра и общий SVG SleepBar; SQL-сегменты сна переиспользуются в Сегодня и Обзоре.
 - web/src/modules/<module>/index.ts: публичный вход раздела. Не импортировать внутренности чужих зон.
 - web/src/api/database.types.ts: генерируемые типы после введения ядра; не редактировать вручную.
 - supabase/: конфиг, добавляющие миграции, pgTAP, Edge Functions (после PR ядра).
@@ -23,6 +24,7 @@
 - Vue script setup, TypeScript strict + noUncheckedIndexedAccess, Vite, Router hash.
 - Pinia только для сессии и настроек. Zod только для форм.
 - Все бизнес-формулы, logical_date и сводки только в SQL. Не дублировать в TS.
+- Средние графиков берутся из ratings_compare только при точном совпадении окна; недоступные средние и координаты регрессии не достраивать в TS.
 - shared не зависит от app/api/modules; modules не зависят от app или чужих модулей.
 - API не раскрывает типы Supabase наружу; строки БД переводятся в контракты модулей.
 - Цвета, размеры, типографика — CSS-переменные web/src/shared/theme.css.

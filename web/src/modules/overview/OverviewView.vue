@@ -4,6 +4,7 @@ import { Card } from '@/shared'
 import { useOverview } from './useOverview'
 import { calendarCells, dateTitle, dayColor, decimal, metrics, monthTitle } from './presentation'
 import DayDetail from './DayDetail.vue'
+import OverviewCharts from './OverviewCharts.vue'
 import './overview.css'
 const vm = reactive(useOverview())
 const cells = computed(() => vm.month ? calendarCells(vm.month) : Array<null>(42).fill(null))
@@ -30,7 +31,7 @@ function cellLabel(date: string) {
       <div class="overview-legend"><span>{{ vm.metric === 'sleepScore' ? '0' : '1' }}</span><i /><span>10</span><span class="overview-legend-empty"><b /> Нет данных</span></div>
       <p class="overview-empty muted"><template v-if="!vm.loading && !vm.error && !vm.days.some(day => day[vm.metric] != null)">За этот месяц пока нет данных по показателю «{{ label }}».</template></p>
     </Card>
-    <Card class="overview-chart-placeholder"><span aria-hidden="true">▥</span><h2>Графики — скоро</h2></Card>
+    <OverviewCharts :today="vm.today" @select="vm.openDay($event.date, $event)" />
     <DayDetail :date="vm.selected" :snapshot="vm.detail" :overview="vm.selectedOverview" :loading="vm.detailLoading" :error="vm.detailError" @close="vm.closeDay" @retry="vm.selected && vm.openDay(vm.selected)" />
   </div>
 </template>

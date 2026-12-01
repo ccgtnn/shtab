@@ -14,3 +14,10 @@ export interface OverviewDay {
   actionsGood: number | null
   actionsBad: number | null
 }
+export interface WeightOverview {
+  trackerId: string | null
+  target: number
+  points: { date: string; value: number }[]
+  trendKgPerWeek: number | null
+  forecastDate: string | null
+}

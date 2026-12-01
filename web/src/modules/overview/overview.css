@@ -24,9 +24,6 @@
 .overview-legend-empty { display: flex; gap: var(--space-2); align-items: center; margin-left: auto; }
 .overview-legend-empty b { width: 12px; height: 12px; border-radius: 3px; background: var(--overview-empty); }
 .overview-empty { min-height: 3em; margin: var(--space-4) 0 0; font-size: var(--text-sm); }
-.overview-chart-placeholder { min-height: 10rem; display: grid; align-content: center; justify-items: center; gap: var(--space-3); color: var(--muted); }
-.overview-chart-placeholder > span { font-size: var(--text-title); color: var(--blue); }
-.overview-chart-placeholder h2 { margin: 0; }
 .overview-detail { display: grid; gap: var(--space-4); }
 .overview-day-sheet { height: 85dvh; }
 .overview-detail-placeholder { min-height: 22rem; display: grid; align-content: center; justify-items: start; gap: var(--space-3); color: var(--muted); }
@@ -48,3 +45,40 @@
 .overview-record-list .overview-note { margin: var(--space-2) 0 0; }
 .overview-open-day { display: flex; justify-content: space-between; align-items: center; padding: var(--space-3) var(--space-4); background: var(--quick-bg); color: var(--text); border-radius: var(--radius); text-decoration: none; min-height: 48px; }
 @media (max-width: 380px) { .overview-metrics { gap: var(--space-1); } .overview-metrics button { padding-inline: var(--space-2); } }
+.overview-charts, .overview-charts > .card { min-width: 0; max-width: 100%; }
+.chart-heading { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); margin-bottom: var(--space-3); }
+.chart-heading h2 { margin: 0; }
+.chart-sources, .chart-controls { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-4); }
+.chart-sources button, .chart-chip, .chart-more { min-height: 44px; padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius); background: var(--card-low); color: var(--muted); font-size: var(--text-sm); }
+.chart-sources button[aria-pressed=true] { color: var(--text); border-color: var(--blue); }
+.chart-sources button:disabled { cursor: default; opacity: .45; }
+.chart-sources small { display: block; font-size: .65rem; }
+.chart-chip::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: var(--space-2); background: var(--chip-color); }
+.chart-chip[aria-pressed=true] { color: var(--text); border-color: var(--chip-color); }
+.chart-chip[aria-pressed=false]::before { opacity: .3; }
+.chart-period { display: flex; align-items: center; gap: var(--space-3); color: var(--muted); font-size: var(--text-sm); }
+.chart-period select { max-width: 15rem; min-width: 0; }
+.chart-note { font-size: var(--text-sm); margin: var(--space-3) 0; overflow-wrap: anywhere; }
+.chart-health-plot { min-height: 18rem; }
+.chart-state { min-height: 17rem; display: grid; align-content: center; justify-items: start; }
+.actions-ribbon { margin-left: 40px; margin-right: 8px; font-size: .7rem; }
+.actions-ribbon svg { width: 100%; height: 36px; display: block; overflow: visible; }
+.actions-ribbon g { cursor: pointer; }
+.actions-ribbon g:focus-visible { outline: 1px solid var(--blue); }
+.actions-ribbon small { display: block; }
+.legend-dot { display: inline-block; height: 6px; width: 6px; border-radius: 50%; }
+.legend-dot.good { background: var(--green); }.legend-dot.bad { background: var(--red); }
+.overview-sleep-means { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-3); font-size: var(--text-sm); color: var(--muted); }
+.overview-sleep-means strong { color: var(--text); display: block; font-size: var(--text-lg); }
+.sleep-ribbon-row { display: grid; grid-template-columns: 3rem minmax(0, 1fr) 2.75rem; align-items: start; gap: var(--space-2); padding-block: var(--space-2); }
+.sleep-ribbon-date { padding: 0; min-height: 40px; color: var(--muted); font-size: var(--text-sm); background: none; border: 0; font-variant-numeric: tabular-nums; }
+.sleep-ribbon-bar { min-height: 3.3rem; padding-top: var(--space-2); min-width: 0; }
+.sleep-ribbon-bar > small { font-size: .65rem; display: block; margin-top: -.4rem; }
+.sleep-ribbon-bar button { color: var(--blue); background: none; border: 0; padding: 0; }
+.sleep-score-badge { min-height: 36px; padding: var(--space-1); margin-top: var(--space-1); border: 0; color: var(--text); border-radius: var(--radius-sm); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.chart-more { width: 100%; color: var(--blue); }
+.weight-summary { display: grid; gap: var(--space-2); color: var(--blue); font-size: var(--text-sm); margin-block: var(--space-4); }
+.weight-values { display: flex; align-items: center; gap: var(--space-2); min-height: 44px; font-size: var(--text-sm); }
+.weight-values input { accent-color: var(--blue); width: 18px; height: 18px; }
+.weight-empty { min-height: 12rem; display: grid; align-content: center; font-size: var(--text-sm); }
+@media (max-width: 420px) { .overview-charts > .card { padding: var(--space-3); }.chart-sources { gap: var(--space-1); }.chart-sources button { padding-inline: var(--space-2); }.chart-controls { gap: var(--space-1); } }

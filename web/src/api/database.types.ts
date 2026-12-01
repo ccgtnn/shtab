@@ -133,6 +133,36 @@ export type Database = {
         }
         Relationships: []
       }
+      operation_receipts: {
+        Row: {
+          created_at: string
+          id: string
+          idempotency_key: string
+          request_hash: string
+          source: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          idempotency_key: string
+          request_hash: string
+          source?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          idempotency_key?: string
+          request_hash?: string
+          source?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       settings: {
         Row: {
           created_at: string
@@ -405,6 +435,79 @@ export type Database = {
       logical_date: {
         Args: { boundary_hour?: number; ts: string; tz: string }
         Returns: string
+      }
+      ratings_compare: {
+        Args: { p_date: string; p_period: string }
+        Returns: {
+          bedtime_minutes: number
+          efficiency: number
+          energy: number
+          mood: number
+          wellbeing: number
+        }[]
+      }
+      shtab_clock: {
+        Args: never
+        Returns: {
+          boundary: number
+          local_now: string
+          target_bedtime: string
+          timezone: string
+          today: string
+          user_id: string
+        }[]
+      }
+      shtab_scheduled: {
+        Args: {
+          p_date: string
+          p_days: number[]
+          p_starts: string
+          p_type: string
+        }
+        Returns: boolean
+      }
+      today_rings: {
+        Args: { p_date: string }
+        Returns: {
+          pills: number
+          sleep: number
+          tasks: number
+          trackers: number
+        }[]
+      }
+      today_snapshot: { Args: { p_date?: string }; Returns: Json }
+      today_write: {
+        Args: {
+          p_date: string
+          p_event_at: string
+          p_idempotency_key: string
+          p_kind: string
+          p_payload: Json
+        }
+        Returns: Json
+      }
+      tracker_write: { Args: { p_payload: Json }; Returns: Json }
+      trackers_due: {
+        Args: { p_date: string }
+        Returns: {
+          entry_id: string
+          grp: string
+          id: string
+          impact: number
+          is_available: boolean
+          kind: string
+          marked: boolean
+          name: string
+          note: string
+          schedule_days: number[]
+          schedule_type: string
+          sort_order: number
+          starts_on: string
+          time_of_day: string
+          unit: string
+          value_bool: boolean
+          value_num: number
+        }[]
       }
     }
     Enums: {

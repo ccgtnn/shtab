@@ -68,7 +68,7 @@ export function mapTracker(value: unknown): Tracker {
     scheduleType = str(t.schedule_type)
   if (
     !['check', 'number', 'scale'].includes(kind) ||
-    !['pills', 'habits', 'body', 'symptoms'].includes(group) ||
+    !['pills', 'habits', 'body', 'symptoms', 'other'].includes(group) ||
     !['daily', 'weekdays', 'weekly'].includes(scheduleType)
   )
     throw new Error('Неверный тип трекера.')

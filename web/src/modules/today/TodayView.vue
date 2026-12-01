@@ -10,8 +10,8 @@ import DateSelector from './components/DateSelector.vue'
 import HealthPanel from './components/HealthPanel.vue'
 import TaskList from './components/TaskList.vue'
 import ActionsPanel from './components/ActionsPanel.vue'
-import { actionForm, numberForm, taskForm } from './forms'
-import { decimal, pillUnlockTime } from './presentation'
+import { actionForm, numberForm, taskForm, taskPlanInput } from './forms'
+import { decimal, pillUnlockTime, planLabel } from './presentation'
 const vm = reactive(useToday()),
   sheet = ref<'task' | 'action' | 'number' | 'wellbeing' | 'inbox' | 'task-menu' | null>(null),
   formError = ref(''),
@@ -19,7 +19,7 @@ const vm = reactive(useToday()),
 const task = reactive({
     id: '',
     title: '',
-    plan: '' as string | number,
+    plan: 0,
     editing: false,
     destination: 'today' as 'today' | 'inbox',
   }),
@@ -81,12 +81,13 @@ function openTask(value?: Task, destination: 'today' | 'inbox' = 'today') {
   Object.assign(task, {
     id: value?.id ?? crypto.randomUUID(),
     title: value?.title ?? '',
-    plan: value?.planMin ?? '',
+    plan: value?.planMin ?? 0,
     editing: !!value,
     destination,
   })
   const saved = restoreDraft('task', value?.id ?? (destination === 'today' ? 'new' : 'new:inbox'))
   if (saved) Object.assign(task, saved)
+  task.plan = taskPlanInput(task.plan)
   formError.value = ''
   sheet.value = 'task'
 }
@@ -131,7 +132,7 @@ async function saveTask() {
         {
           id: task.id,
           title: parsed.data.title,
-          plan_min: parsed.data.plan === '' ? null : Number(parsed.data.plan),
+          plan_min: Number(parsed.data.plan) === 0 ? null : Number(parsed.data.plan),
         },
       )
     )
@@ -359,16 +360,21 @@ async function moveFromInbox(id: string) {
             autofocus
             maxlength="500"
             required /></label
-        ><label class="field"
-          >План, минут<input
-            v-model="task.plan"
-            class="input"
-            type="number"
+        ><label class="field task-plan-control" for="task-plan">
+          <span class="task-plan-caption"
+            ><span>План</span><output for="task-plan">{{ planLabel(task.plan) }}</output></span
+          >
+          <input
+            id="task-plan"
+            v-model.number="task.plan"
+            type="range"
             min="0"
-            max="1440"
-            step="1"
-            inputmode="numeric"
-        /></label>
+            max="240"
+            step="5"
+            aria-label="План, минут"
+            :aria-valuetext="planLabel(task.plan)"
+          />
+        </label>
         <p v-if="formError || vm.error" class="error" role="alert">{{ formError || vm.error }}</p>
         <Button type="submit" :disabled="submitting">Сохранить</Button>
       </form></Sheet

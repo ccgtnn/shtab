@@ -321,6 +321,64 @@ function mockToday(data = snapshot()) {
     bedtime: null,
   })
 }
+it('Cancel discards all unsaved health parts, restores saved values and performs no write', async () => {
+  const data = snapshot('2025-01-07')
+  data.day = { mood: 4, energy: 5, wellbeing: 6, efficiency: 7, note: 'Комментарий А' }
+  data.sleep = { id: 'sleep-a', bedMinute: 1380, wakeMinute: 1920, duration: 540, segments: [] }
+  data.trackers = [{ id: 'symptom-a', name: 'Симптом А', group: 'symptoms', kind: 'check', impact: -1, scheduleType: 'daily', scheduleDays: [], time: null, unit: null, startsOn: '2025-01-01', bool: false, number: null, marked: false, available: true }]
+  mockToday(data)
+  const w = mount(TodayView, viewOptions)
+  await flushPromises()
+  await w.get('.health-footer button').trigger('click')
+  await w.get('input[aria-label="Лёг"]').setValue('1455')
+  const rating = w.findAll('.rating-input input[type="range"]')[0]!
+  await rating.setValue('9')
+  expect(w.get('.save-indicator').text()).toBe('черновик')
+  const cancel = w.findAll('.health-save button').find(button => button.text() === 'Отмена')!
+  await cancel.trigger('click')
+  expect(writeService.submit).not.toHaveBeenCalled()
+  expect(w.find('.health-form').exists()).toBe(false)
+  expect(w.get('.save-indicator').text()).toBe('сохранено')
+  expect(localStorage.getItem('shtab:draft:fictional-user:today:2025-01-07:sleep')).toBeNull()
+  expect(localStorage.getItem('shtab:draft:fictional-user:today:2025-01-07:day')).toBeNull()
+  await w.get('.health-footer button').trigger('click')
+  expect(w.get('input[aria-label="Лёг"]').element).toHaveProperty('value', '1380')
+  expect(w.findAll('.rating-input input[type="range"]')[0]!.element).toHaveProperty('value', '4')
+  w.unmount()
+})
+
+it('Cancel clears an empty date back to form defaults and does not persist the draft on remount', async () => {
+  const data = snapshot('2025-01-07')
+  data.trackers = [{ id: 'symptom-a', name: 'Симптом А', group: 'symptoms', kind: 'check', impact: -1, scheduleType: 'daily', scheduleDays: [], time: null, unit: null, startsOn: '2025-01-01', bool: false, number: null, marked: false, available: true }]
+  mockToday(data)
+  const first = await controller()
+  first.vm.health.bedMinute = 1455; first.vm.rememberHealth('sleep')
+  first.vm.health.note = 'Комментарий Б'; first.vm.rememberHealth('day', 'wellbeing_note')
+  first.vm.rememberSymptom('symptom-a', true)
+  first.vm.cancelHealth()
+  expect(first.vm.expanded.value).toBe(true)
+  expect(first.vm.health.note).toBe('')
+  expect(first.vm.health.bedMinute).toBe(1380)
+  expect(first.vm.healthDirty.value).toBe(false)
+  expect(first.vm.symptomDraft.value).toEqual({})
+  expect(localStorage.getItem('shtab:draft:fictional-user:today:2025-01-07:symptoms')).toBeNull()
+  expect(writeService.submit).not.toHaveBeenCalled()
+  first.w.unmount()
+  const second = await controller()
+  expect(second.vm.healthDirty.value).toBe(false)
+  expect(second.vm.health.note).toBe('')
+  second.w.unmount()
+})
+
+it('opens the requested Today date from the Overview link without writing', async () => {
+  mockToday(snapshot())
+  const w = mount(TodayView, { ...viewOptions, props: { date: '2025-01-07' } })
+  await flushPromises()
+  expect(todayRepository.load).toHaveBeenCalledWith('2025-01-07')
+  expect(w.get('.today-heading').text()).toContain('7 января')
+  expect(writeService.submit).not.toHaveBeenCalled()
+  w.unmount()
+})
 async function controller() {
   let vm!: ReturnType<typeof useToday>
   const w = mount(

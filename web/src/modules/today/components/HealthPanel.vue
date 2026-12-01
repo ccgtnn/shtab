@@ -27,6 +27,7 @@ const emit = defineEmits<{
   sleep: []
   rating: [field: 'mood' | 'energy' | 'wellbeing' | 'efficiency']
   save: []
+  cancel: []
   wellbeing: []
   health: [value: typeof props.health]
 }>()
@@ -184,6 +185,7 @@ function showTip(key: (typeof rows)[number]['key'], label: string) {
         @click="emit('save')"
         >{{ saving ? 'Сохраняю…' : 'Сохранить' }}</Button
       >
+      <Button v-if="expanded" :disabled="saving" @click="emit('cancel')">Отмена</Button>
     </div>
   </Card>
 </template>

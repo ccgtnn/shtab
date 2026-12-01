@@ -12,7 +12,8 @@ import TaskList from './components/TaskList.vue'
 import ActionsPanel from './components/ActionsPanel.vue'
 import { actionForm, numberForm, taskForm, taskPlanInput } from './forms'
 import { decimal, pillUnlockTime, planLabel } from './presentation'
-const vm = reactive(useToday()),
+const props = defineProps<{ date?: string }>()
+const vm = reactive(useToday(() => props.date)),
   sheet = ref<'task' | 'action' | 'number' | 'wellbeing' | 'inbox' | 'task-menu' | null>(null),
   formError = ref(''),
   submitting = ref(false)
@@ -242,6 +243,7 @@ async function moveFromInbox(id: string) {
         @sleep="vm.rememberHealth('sleep')"
         @rating="vm.rememberHealth('day', $event)"
         @save="vm.saveHealth"
+        @cancel="vm.cancelHealth"
         @wellbeing="sheet = 'wellbeing'"
       />
       <Card class="pills-panel"

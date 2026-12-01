@@ -16,6 +16,7 @@ export interface Tracker {
   bool: boolean | null
   number: number | null
   available: boolean
+  note?: string
 }
 export interface Task {
   id: string
@@ -42,6 +43,7 @@ export interface DayRatings {
   wellbeing: number | null
   efficiency: number | null
   note: string
+  notes?: string
 }
 export interface SleepRecord {
   id: string

@@ -121,9 +121,9 @@ begin
      if v_tid=any(v_seen_entries) then raise exception 'Отметка трекера повторяется в строке' using errcode='22023'; end if;
      v_seen_entries:=array_append(v_seen_entries,v_tid);
      if v_tr.kind='check' then
-       if jsonb_typeof(v_entry->'value_bool') is distinct from 'boolean' or coalesce(v_entry->'value_num','null')<>'null'::jsonb then raise exception 'Нужна логическая отметка трекера' using errcode='22023'; end if;
+       if coalesce(jsonb_typeof(v_entry->'value_bool'),'null') not in ('boolean','null') or coalesce(v_entry->'value_num','null')<>'null'::jsonb then raise exception 'Нужна логическая отметка трекера' using errcode='22023'; end if;
      else
-       if jsonb_typeof(v_entry->'value_num') is distinct from 'number' or coalesce(v_entry->'value_bool','null')<>'null'::jsonb then raise exception 'Нужно числовое значение трекера' using errcode='22023'; end if;
+       if coalesce(jsonb_typeof(v_entry->'value_num'),'null') not in ('number','null') or coalesce(v_entry->'value_bool','null')<>'null'::jsonb then raise exception 'Нужно числовое значение трекера' using errcode='22023'; end if;
        v_number:=(v_entry->>'value_num')::numeric;
        if v_tr.kind='scale' and (v_number<1 or v_number>10) then raise exception 'Значение шкалы должно быть 1–10' using errcode='22023'; end if;
      end if;

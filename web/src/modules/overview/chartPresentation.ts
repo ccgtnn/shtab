@@ -45,3 +45,12 @@ export function buildAnalysisPrompt(from: string, to: string, days: OverviewDay[
   const means = lines.map(line => `${line.label}: ${!averages ? 'недоступно' : number(averages[line.key])}`).join('; ')
   return `Проанализируй мои показатели за ${from} — ${to}:\n${table.join('\n')}\n\nСредние за период: ${means}.\nПропуски обозначены «—», это не нули. Недоступные средние не подменены расчётом. Отметь динамику, возможные связи и ограничения данных; предложи несколько практичных наблюдений без медицинских диагнозов.`
 }
+
+// Viewport bounds only; regression and forecast coordinates always come from SQL.
+export function weightWindow(weight: WeightOverview | null, today: string) {
+  const from = weight?.points[0]?.date ?? today
+  const preview = shiftDay(today, 28)
+  const end = weight?.forecastDate && weight.forecastDate > preview ? weight.forecastDate : preview
+  return { bounds: [dayX(from), dayX(end)] as [number, number], initial: [dayX(from), dayX(preview)] as [number, number], from, end }
+}
+export const axisDate = (x: number) => new Intl.DateTimeFormat('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' }).format(new Date(x * 86400000))

@@ -25,3 +25,6 @@ export { default as DragSlider } from './ui/DragSlider.vue'
 
 export { numberForm } from './forms'
 import './layout.css'
+export { default as RangeSlider } from './ui/RangeSlider.vue'
+export { clampRange } from './ui/range'
+export type { SliderRange } from './ui/range'

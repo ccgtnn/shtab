@@ -3,7 +3,7 @@ import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Chart, LineController, LineElement, PointElement, LinearScale, Tooltip, type ChartDataset, type Plugin } from 'chart.js'
 import type { PlotLabel, PlotPoint, PlotSeries } from './types'
 Chart.register(LineController, LineElement, PointElement, LinearScale, Tooltip)
-const props = defineProps<{ title: string; series: PlotSeries[]; labels: PlotLabel[]; yMin?: number; yMax?: number; values?: boolean }>()
+const props = defineProps<{ title: string; series: PlotSeries[]; labels: PlotLabel[]; yMin?: number; yMax?: number; values?: boolean; xMin?: number; xMax?: number }>()
 const emit = defineEmits<{ select: [date: string] }>()
 const canvas = ref<InstanceType<typeof globalThis.HTMLCanvasElement>>()
 let chart: Chart<'line', PlotPoint[]> | undefined
@@ -24,7 +24,7 @@ const pointLabels: Plugin<'line'> = {
       if (!series.showValues) return
       instance.getDatasetMeta(dataset).data.forEach((element, index) => {
         const point = series.points[index]
-        if (point?.y == null) return
+        if (point?.y == null || (props.xMin != null && point.x < props.xMin) || (props.xMax != null && point.x > props.xMax)) return
         const x = Math.max(instance.chartArea.left + 16, Math.min(instance.chartArea.right - 16, element.x))
         ctx.fillText(new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 }).format(point.y), x, Math.max(instance.chartArea.top + 12, element.y - 9))
       })
@@ -40,7 +40,7 @@ onMounted(() => {
       layout: { padding: { top: 16, right: 8 } },
       interaction: { mode: 'nearest', axis: 'x', intersect: false },
       plugins: { tooltip: { callbacks: { title: items => props.labels.find(label => label.x === items[0]?.parsed.x)?.day ?? '' } } },
-      scales: { x: { type: 'linear', min: props.labels[0]?.x, max: props.labels.at(-1)?.x, ticks: { maxTicksLimit: 6, precision: 0, color: color('muted'), callback: value => new Intl.DateTimeFormat('ru-RU', { day: '2-digit', month: '2-digit', timeZone: 'UTC' }).format(new Date(Number(value) * 86400000)) }, grid: { display: false } },
+      scales: { x: { type: 'linear', min: props.xMin ?? props.labels[0]?.x, max: props.xMax ?? props.labels.at(-1)?.x, ticks: { maxTicksLimit: 6, precision: 0, color: color('muted'), callback: value => new Intl.DateTimeFormat('ru-RU', { day: '2-digit', month: '2-digit', timeZone: 'UTC' }).format(new Date(Number(value) * 86400000)) }, grid: { display: false } },
         y: { min: props.yMin, max: props.yMax, ticks: { color: color('muted'), maxTicksLimit: 6 }, grid: { color: color('border') }, afterFit: axis => { axis.width = 40 } } },
       onClick(event) {
         if (event.x == null || !chart?.scales.x) return
@@ -52,13 +52,13 @@ onMounted(() => {
     },
   })
 })
-watch([() => props.series, () => props.labels, () => props.yMin, () => props.yMax, () => props.values], () => {
+watch([() => props.series, () => props.labels, () => props.yMin, () => props.yMax, () => props.values, () => props.xMin, () => props.xMax], () => {
   if (!chart) return
   chart.data.datasets = datasets()
   const y = chart.options.scales?.y
   if (y) { y.min = props.yMin; y.max = props.yMax }
   const x = chart.options.scales?.x
-  if (x) { x.min = props.labels[0]?.x; x.max = props.labels.at(-1)?.x }
+  if (x) { x.min = props.xMin ?? props.labels[0]?.x; x.max = props.xMax ?? props.labels.at(-1)?.x }
   chart.update('none')
 })
 onBeforeUnmount(() => { chart?.destroy(); chart = undefined })

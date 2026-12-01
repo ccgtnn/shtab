@@ -20,7 +20,7 @@ beforeEach(() => {
   vi.mocked(overviewRepository.averages).mockResolvedValue({ mood: 5, energy: null, wellbeing: 6, efficiency: null, bedtime: 1395, sleepScore: 8, sleepMinutes: 480, counts: { mood: 30, energy: 0, wellbeing: 30, efficiency: 0, sleepScore: 30, sleepMinutes: 30, bedtime: 30 } })
   vi.mocked(overviewRepository.sleep).mockImplementation(async date => ({ id: `sleep-${date}`, bedMinute: 1395, wakeMinute: 1875, duration: 480, segments: [{ from: 1395, to: 1875, tone: 'green' }] }))
 })
-const options = { global: { stubs: { LineChart: { props: ['series', 'labels', 'values'], template: '<div data-plot />' }, RouterLink: { template: '<a><slot /></a>' } } } }
+const options = { global: { stubs: { LineChart: { name: 'LineChart', props: ['series', 'labels', 'values', 'xMin', 'xMax'], template: '<div data-plot />' }, RouterLink: { template: '<a><slot /></a>' } } } }
 it('loads at most 400 days once, reuses data across chips/periods, and expands the sleep ribbon in order', async () => {
   const w = mount(OverviewCharts, { ...options, props: { today: '2025-01-30' } }); wrappers.push(w)
   await flushPromises()
@@ -63,5 +63,47 @@ it('shows the weight setup hint and tolerates unsupported SQL averages without i
   expect(w.text()).toContain('Средние временно недоступны')
   expect(w.text()).toContain('тип «Число», группа «Тело», единица «кг»')
   expect(w.text()).not.toContain('Средняя оценка сна пока недоступна')
-  expect(w.findAll('.chart-sources button[disabled]')).toHaveLength(3)
+  expect(w.findAll('select[aria-label="Источник графика"] option[disabled]')).toHaveLength(3)
+})
+
+it('keeps source selection in the chart header and marks unavailable sources as soon', async () => {
+  const w = mount(OverviewCharts, { ...options, props: { today: '2025-01-30' } }); wrappers.push(w)
+  await flushPromises()
+  const source = w.get('select[aria-label="Источник графика"]')
+  expect(source.element.parentElement?.classList.contains('chart-main-heading')).toBe(true)
+  expect(source.findAll('option').map(option => option.text())).toEqual(['Самочувствие', 'Трекеры · скоро', 'Финансы · скоро', 'Тренировки · скоро'])
+  await source.setValue('health')
+  expect(source.element).toHaveProperty('value', 'health')
+  await source.setValue('finance')
+  expect(source.element).toHaveProperty('value', 'health')
+  expect(w.find('.chart-health-plot').exists()).toBe(true)
+})
+it('zooms charts without refetching SQL data and resets health to the whole selected period', async () => {
+  const w = mount(OverviewCharts, { ...options, props: { today: '2025-01-30' } }); wrappers.push(w)
+  await flushPromises()
+  const zoom = w.findAllComponents({ name: 'RangeSlider' })[0]!
+  await zoom.findAll('input')[0]!.setValue(String(Date.parse('2025-01-20T00:00:00Z') / 86400000))
+  expect(w.findAll('.actions-ribbon g')).toHaveLength(11)
+  const plot = w.findAllComponents({ name: 'LineChart' })[0]!
+  expect(plot.props('xMin')).toBe(Date.parse('2025-01-20T00:00:00Z') / 86400000)
+  await zoom.get('.range-heading button').trigger('click')
+  expect(w.findAll('.actions-ribbon g')).toHaveLength(30)
+  expect(overviewRepository.days).toHaveBeenCalledOnce()
+  await w.get('select[aria-label="Период графиков"]').setValue('7')
+  await flushPromises()
+  expect(plot.props('xMin')).toBe(Date.parse('2025-01-24T00:00:00Z') / 86400000)
+  expect(plot.props('xMax')).toBe(Date.parse('2025-01-30T00:00:00Z') / 86400000)
+})
+it('keeps full weight history when the health period changes and expands the viewport to the SQL forecast', async () => {
+  vi.mocked(overviewRepository.weight).mockResolvedValue({ trackerId: 'tracker-a', target: 80, points: [{ date: '2025-01-01', value: 90 }, { date: '2025-01-20', value: 89 }], trendKgPerWeek: -1, forecastDate: '2025-06-01', trendLine: { from: { date: '2025-01-01', value: 90 }, to: { date: '2025-01-20', value: 89 } } })
+  const w = mount(OverviewCharts, { ...options, props: { today: '2025-01-30' } }); wrappers.push(w)
+  await flushPromises()
+  const plots = w.findAllComponents({ name: 'LineChart' }), weight = plots[1]!
+  expect(weight.props('xMin')).toBe(Date.parse('2025-01-01T00:00:00Z') / 86400000)
+  expect(weight.props('xMax')).toBe(Date.parse('2025-02-27T00:00:00Z') / 86400000)
+  await w.get('select[aria-label="Период графиков"]').setValue('7'); await flushPromises()
+  expect(weight.props('xMin')).toBe(Date.parse('2025-01-01T00:00:00Z') / 86400000)
+  await w.findAllComponents({ name: 'RangeSlider' })[1]!.get('.range-heading button').trigger('click')
+  expect(weight.props('xMax')).toBe(Date.parse('2025-06-01T00:00:00Z') / 86400000)
+  expect(overviewRepository.weight).toHaveBeenCalledOnce()
 })

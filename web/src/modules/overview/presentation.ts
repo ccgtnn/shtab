@@ -35,6 +35,8 @@ export function clock(minute: number) {
   return `${Math.floor(value / 60).toString().padStart(2, '0')}:${(value % 60).toString().padStart(2, '0')}`
 }
 export function duration(minutes: number | null) {
-  return minutes == null ? '—' : `${Math.floor(minutes / 60)} ч ${Math.round(minutes % 60)} мин`
+  if (minutes == null) return '—'
+  const rounded = Math.round(minutes)
+  return `${Math.floor(rounded / 60)} ч ${rounded % 60} мин`
 }
 export const decimal = (value: number | null) => value == null ? '—' : new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 }).format(value)

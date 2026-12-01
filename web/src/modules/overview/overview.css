@@ -81,4 +81,7 @@
 .weight-values { display: flex; align-items: center; gap: var(--space-2); min-height: 44px; font-size: var(--text-sm); }
 .weight-values input { accent-color: var(--blue); width: 18px; height: 18px; }
 .weight-empty { min-height: 12rem; display: grid; align-content: center; font-size: var(--text-sm); }
+.chart-averages { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-4); min-height: 5rem; margin-block: var(--space-4); }
+.chart-averages > span { display: grid; font-size: .7rem; color: var(--muted); gap: var(--space-1); }
+.chart-averages strong { color: var(--mean-tone); font-size: var(--text-lg); font-variant-numeric: tabular-nums; }
 @media (max-width: 420px) { .overview-charts > .card { padding: var(--space-3); }.chart-sources { gap: var(--space-1); }.chart-sources button { padding-inline: var(--space-2); }.chart-controls { gap: var(--space-1); } }

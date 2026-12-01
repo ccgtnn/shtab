@@ -1,120 +1,79 @@
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
-import { authRepository, todayRepository, writeService } from '@/api'
+import { authRepository, todayRepository, trackerDashboardRepository, writeService, type Tracker, type TrackerCell, type TrackerStats } from '@/api'
 import TrackersView from './TrackersView.vue'
 import { snapshot } from './testing/fixtures'
-vi.mock('@/api', async (original) => ({
-  ...(await original<typeof import('@/api')>()),
-  authRepository: { session: vi.fn() },
-  todayRepository: { load: vi.fn(), compare: vi.fn(), runningTasks: vi.fn() },
-  writeService: { flush: vi.fn(), submit: vi.fn() },
-}))
-afterEach(() => {
-  vi.clearAllMocks()
-  localStorage.clear()
-})
-it('lets neutral and harmful trackers be marked on the Trackers page', async () => {
-  const data = snapshot()
-  data.trackers = [0, -1].map((impact, i) => ({
-    id: `tracker-${i}`,
-    name: `Привычка ${i}`,
-    group: 'habits',
-    kind: 'check',
-    impact,
-    scheduleType: 'daily',
-    scheduleDays: [],
-    startsOn: '2025-01-01',
-    unit: null,
-    time: null,
-    marked: false,
-    bool: null,
-    number: null,
-    available: true,
-  }))
+import { cellColor, gridRange, streakText, dateShift } from './trackerDashboardPresentation'
+vi.mock('@/api', async original => ({ ...await original<typeof import('@/api')>(), authRepository: { session: vi.fn() }, todayRepository: { load: vi.fn(), trackers: vi.fn() }, trackerDashboardRepository: { discipline: vi.fn(), stats: vi.fn(), grid: vi.fn() }, writeService: { flush: vi.fn(), submit: vi.fn() } }))
+const wrappers: { unmount: () => void }[] = []
+afterEach(() => { wrappers.splice(0).forEach(w => w.unmount()); vi.clearAllMocks(); localStorage.clear() })
+let metadata: Tracker[], stats: TrackerStats[], grids: Map<string, TrackerCell[]>
+const options = { global: { stubs: { RouterLink: { template: '<a><slot /></a>' }, Sheet: { props: ['open','title'], template: '<section v-if="open"><h2>{{ title }}</h2><slot /></section>' } } } }
+function setupTrackers(impacts: number[] = [0,-1,2], kind: Tracker['kind'] = 'check') {
+  metadata = impacts.map((impact,n) => ({ id: `tracker-${n}`, name: `Привычка ${n}`, group: 'habits', kind, impact, scheduleType: 'daily', scheduleDays: [], startsOn: '2024-01-01', unit: kind === 'check' ? null : 'ед', time: null, marked: false, bool: null, number: kind === 'check' ? null : 10, available: true }))
+  stats = metadata.map(t => ({ id: t.id, name: t.name, group: t.group, kind: t.kind, impact: t.impact, dueDays: 7, doneDays: 3, missedDays: 1, unmarkedDays: 3, currentStreak: t.impact === 0 ? null : 3, bestStreak: t.impact === 0 ? null : 5 }))
+  const dates = gridRange('2025-01-08')
+  grids = new Map(metadata.map(t => [t.id, Array.from({ length: 84 }, (_,n): TrackerCell => { const date = dateShift(dates.from,n); return { date, entryId: `entry-${t.id}-${date}`, due: true, state: date > '2025-01-08' ? 'future' : kind === 'check' ? 'unmarked' : 'done', bool: null, number: kind === 'check' ? null : 10, note: '' } })]))
   vi.mocked(authRepository.session).mockResolvedValue({ userId: 'user-a' })
-  vi.mocked(todayRepository.load).mockResolvedValue(data)
-  vi.mocked(todayRepository.runningTasks).mockResolvedValue([])
-  vi.mocked(todayRepository.compare).mockResolvedValue({
-    mood: null,
-    energy: null,
-    wellbeing: null,
-    efficiency: null,
-    bedtime: null,
-  })
+  vi.mocked(todayRepository.load).mockResolvedValue({ ...snapshot(), trackers: metadata })
+  vi.mocked(todayRepository.trackers).mockResolvedValue(metadata)
+  vi.mocked(trackerDashboardRepository.discipline).mockImplementation(async days => ({ score: 75, helpfulRatio: 0.8, harmfulRatio: 0.125, days }))
+  vi.mocked(trackerDashboardRepository.stats).mockImplementation(async () => stats)
+  vi.mocked(trackerDashboardRepository.grid).mockImplementation(async id => grids.get(id) ?? [])
   vi.mocked(writeService.flush).mockResolvedValue({ pending: false, errors: new Map() })
-  vi.mocked(writeService.submit).mockImplementation(async (op) => {
-    const tracker = data.trackers.find((t) => t.id === op.body.tracker_id)
-    if (tracker) tracker.bool = op.body.value_bool === true
+  vi.mocked(writeService.submit).mockImplementation(async op => {
+    const row = grids.get(String(op.body.tracker_id))?.find(c => c.date === op.date)
+    if (row) { row.bool = typeof op.body.value_bool === 'boolean' ? op.body.value_bool : null; row.number = typeof op.body.value_num === 'number' ? op.body.value_num : null; row.state = op.kind === 'entry_clear' ? 'unmarked' : row.bool === false ? 'missed' : 'done' }
     return { pending: false }
   })
-  const w = mount(TrackersView, {
-    global: { stubs: { RouterLink: { template: '<a><slot /></a>' }, Sheet: true } },
-  })
-  await flushPromises()
-  const inputs = w.findAll('input[type=checkbox]')
-  expect(inputs).toHaveLength(2)
-  await inputs[1]?.setValue(true)
-  await flushPromises()
-  expect(vi.mocked(writeService.submit).mock.calls[0]?.[0]).toMatchObject({
-    kind: 'entry',
-    body: { tracker_id: 'tracker-1', value_bool: true },
-  })
-  expect((w.get('[aria-label="Привычка 1"]').element as HTMLInputElement).checked).toBe(true)
-  w.unmount()
+}
+beforeEach(() => setupTrackers())
+it('uses distinct state colors and numeric min/max only as a visual scale', () => {
+  const cell: TrackerCell = { date:'2025-01-08', due:true, state:'done', bool:true, number:null, note:'' }
+  expect(cellColor(cell,'pills',[])).toBe('var(--green)')
+  expect(cellColor({ ...cell, state:'missed' },'habits',[])).toBe('var(--tracker-missed)')
+  expect(cellColor({ ...cell, state:'unmarked' },'habits',[])).toBe('transparent')
+  expect(cellColor({ ...cell, state:'not_due' },'habits',[])).toBe('var(--tracker-not-due)')
+  expect(cellColor({ ...cell, state:'future' },'habits',[])).toBe('transparent')
+  expect(cellColor({ ...cell, number:0 },'body',[0,10])).not.toBe(cellColor({ ...cell, number:10 },'body',[0,10]))
 })
-
-it('accepts numeric neutral tracker values and retains a draft while offline', async () => {
-  const data = snapshot()
-  data.trackers = [
-    {
-      id: 'number-a',
-      name: 'Число А',
-      group: 'other',
-      kind: 'number',
-      impact: 0,
-      scheduleType: 'daily',
-      scheduleDays: [],
-      startsOn: '2025-01-01',
-      unit: 'ед',
-      time: null,
-      marked: false,
-      bool: null,
-      number: 10,
-      available: true,
-    },
-  ]
-  vi.mocked(authRepository.session).mockResolvedValue({ userId: 'user-a' })
-  vi.mocked(todayRepository.load).mockResolvedValue(data)
-  vi.mocked(todayRepository.runningTasks).mockResolvedValue([])
-  vi.mocked(todayRepository.compare).mockResolvedValue({
-    mood: null,
-    energy: null,
-    wellbeing: null,
-    efficiency: null,
-    bedtime: null,
-  })
-  vi.mocked(writeService.flush).mockResolvedValue({ pending: false, errors: new Map() })
-  vi.mocked(writeService.submit).mockResolvedValue({ pending: true })
-  const w = mount(TrackersView, {
-    global: {
-      stubs: {
-        RouterLink: { template: '<a><slot /></a>' },
-        Sheet: { props: ['open'], template: '<section v-if="open"><slot /></section>' },
-      },
-    },
-  })
-  await flushPromises()
-  await w.get('[aria-label="Значение: Число А"]').trigger('click')
-  await w.get('input[type=number]').setValue('12.5')
-  await w.get('form').trigger('submit')
-  await flushPromises()
-  expect(vi.mocked(writeService.submit).mock.calls[0]?.[0]).toMatchObject({
-    kind: 'entry',
-    body: { tracker_id: 'number-a', value_num: 12.5 },
-  })
-  expect(localStorage.getItem('shtab:draft:user-a:tracker-value:2025-01-08:number-a')).toContain(
-    '12.5',
-  )
+it('uses SQL streaks for positive/negative influence and omits neutral streak text', () => {
+  expect(streakText(stats[0]!)).toBe('')
+  expect(streakText(stats[1]!)).toBe('3 дней без')
+  expect(streakText(stats[2]!)).toBe('🔥 3 дней подряд')
+})
+it('shows discipline and all influence kinds, hides future cells, and edits a past day via existing entry writes', async () => {
+  const w = mount(TrackersView,options); wrappers.push(w); await flushPromises()
+  expect(w.get('.discipline-score').text()).toBe('75')
+  expect(w.get('.discipline-ratios').text()).toContain('полезные 80%, вредные 13%')
+  expect(w.findAll('.tracker-series')).toHaveLength(2)
+  expect(w.find('[data-date="2025-01-09"]').exists()).toBe(false)
+  const harmful = w.findAll('.tracker-stat-card')[1]!
+  await harmful.get('[data-date="2025-01-07"]').trigger('click'); await flushPromises()
+  expect(vi.mocked(writeService.submit).mock.calls[0]?.[0]).toMatchObject({ kind:'entry', date:'2025-01-07', body:{ tracker_id:'tracker-1', value_bool:true } })
+  await harmful.get('[data-date="2025-01-07"]').trigger('click'); await flushPromises()
+  expect(vi.mocked(writeService.submit).mock.calls[1]?.[0].body.value_bool).toBe(false)
+  await w.findAll('.discipline-period button')[1]!.trigger('click'); await flushPromises()
+  expect(trackerDashboardRepository.discipline).toHaveBeenLastCalledWith(30)
+  expect(trackerDashboardRepository.stats).toHaveBeenLastCalledWith('2024-12-10','2025-01-08')
+  expect(w.get('header a').text()).toBe('Настроить')
+})
+it('retains an offline numeric draft with its selected date', async () => {
+  setupTrackers([0],'number'); vi.mocked(writeService.submit).mockResolvedValue({ pending:true })
+  const w = mount(TrackersView,options); wrappers.push(w); await flushPromises()
+  await w.get('[data-date="2025-01-08"]').trigger('click')
+  expect(w.get('input[type=number]').element).toHaveProperty('value','10')
+  await w.get('input[type=number]').setValue('12.5'); await w.get('form').trigger('submit'); await flushPromises()
+  expect(vi.mocked(writeService.submit).mock.calls[0]?.[0]).toMatchObject({ kind:'entry', date:'2025-01-08', body:{ tracker_id:'tracker-0', value_num:12.5 } })
+  expect(localStorage.getItem('shtab:draft:user-a:tracker-value:2025-01-08:tracker-0')).toContain('12.5')
   expect(w.find('form').exists()).toBe(true)
-  w.unmount()
+})
+it('can clear a numeric mark and shows the null discipline hint', async () => {
+  setupTrackers([1],'number')
+  vi.mocked(trackerDashboardRepository.discipline).mockResolvedValue({ score:null, helpfulRatio:1, harmfulRatio:0, days:7 })
+  const w = mount(TrackersView,options); wrappers.push(w); await flushPromises()
+  expect(w.text()).toContain('Добавьте полезные трекеры')
+  await w.get('[data-date="2025-01-08"]').trigger('click')
+  await w.findAll('button').find(b => b.text() === 'Снять отметку')!.trigger('click'); await flushPromises()
+  expect(vi.mocked(writeService.submit).mock.calls[0]?.[0]).toMatchObject({ kind:'entry_clear', date:'2025-01-08', body:{ tracker_id:'tracker-0' } })
 })

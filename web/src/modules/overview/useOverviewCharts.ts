@@ -1,5 +1,5 @@
 import { computed, onBeforeUnmount, ref, shallowRef, watch, type Ref } from 'vue'
-import { overviewRepository, type Comparison, type OverviewDay, type OverviewMetric, type SleepRecord, type WeightOverview } from '@/api'
+import { overviewRepository, type OverviewStats, type OverviewDay, type OverviewMetric, type SleepRecord, type WeightOverview } from '@/api'
 import { chartLines, rangeStart, newestSleepFirst, shiftDay, type ChartPeriod } from './chartPresentation'
 
 const key = 'shtab:overview:lines'
@@ -14,7 +14,7 @@ export function useOverviewCharts(today: Ref<string>) {
   const history = shallowRef<OverviewDay[]>([]), weight = shallowRef<WeightOverview | null>(null)
   const period = ref<ChartPeriod>('30'), selected = ref<OverviewMetric[]>(storedLines())
   const loading = ref(false), error = ref(''), weightError = ref(''), averagesError = ref('')
-  const averages = shallowRef<Comparison | null>(null), averagesLoading = ref(false)
+  const averages = shallowRef<OverviewStats | null>(null), averagesLoading = ref(false)
   const sleepCount = ref(14), sleepRecords = ref(new Map<string, SleepRecord | null>()), sleepErrors = ref(new Set<string>())
   const ready = ref(false)
   const from = computed(() => today.value ? rangeStart(today.value, period.value, history.value, weight.value?.points) : '')

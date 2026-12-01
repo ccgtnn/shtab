@@ -1,10 +1,7 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-defineProps<{ modelValue: number; label: string }>()
-const emit = defineEmits<{ 'update:modelValue': [value: number] }>()
-const id = `time-${crypto.randomUUID()}`
-const display = (minutes: number) => `${Math.floor(minutes / 60).toString().padStart(2, '0')}:${(minutes % 60).toString().padStart(2, '0')}`
-const limits = computed(() => ({ min: 0, max: 1425, step: 15 }))
+import DragSlider from './DragSlider.vue'
+withDefaults(defineProps<{ modelValue: number; originalValue?: number | null; label: string; min?: number; max?: number; bounds?: boolean }>(), { min: 0, max: 1425, bounds: false })
+defineEmits<{ 'update:modelValue': [value: number] }>()
+const display = (minutes: number) => { const n = ((Math.round(minutes) % 1440) + 1440) % 1440; return `${Math.floor(n / 60).toString().padStart(2, '0')}:${(n % 60).toString().padStart(2, '0')}` }
 </script>
-<template><label :for="id" class="field">{{ label }}<output :for="id">{{ display(modelValue) }}</output><input :id="id" type="range" v-bind="limits" :value="modelValue" :aria-valuetext="display(modelValue)" @input="emit('update:modelValue', Number(($event.target as HTMLInputElement).value))"></label></template>
-<style scoped>input { width: 100%; min-height: 44px; accent-color: var(--blue); }</style>
+<template><DragSlider :model-value="modelValue" :original-value="originalValue" :label="label" :min="min" :max="max" :step="15" tone="blue" :format-value="display" :bounds="bounds" @update:model-value="$emit('update:modelValue', $event)" /></template>

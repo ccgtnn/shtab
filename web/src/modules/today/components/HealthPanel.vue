@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { Card, ScaleSlider, Button, SleepBar } from '@/shared'
+import { Card, ScaleSlider, TimeSlider, Button, SleepBar } from '@/shared'
 import type { Comparison, ComparePeriod, TodaySnapshot } from '@/api'
 import { clock, decimal } from '../presentation'
 import { hasSavedRatings } from '../useHealthDraft'
@@ -38,8 +38,8 @@ const rows = [
   { key: 'wellbeing', label: 'Самочувствие', tone: 'green' },
   { key: 'efficiency', label: 'Эффективность', tone: 'purple' },
 ] as const
-function slider(which: 'bedMinute' | 'wakeMinute', event: Event) {
-  emit('health', { ...props.health, [which]: Number((event.target as HTMLInputElement).value) })
+function slider(which: 'bedMinute' | 'wakeMinute', value: number) {
+  emit('health', { ...props.health, [which]: value })
   emit('sleep')
 }
 function rating(which: 'mood' | 'energy' | 'wellbeing' | 'efficiency', value: number) {
@@ -68,30 +68,12 @@ function showTip(key: (typeof rows)[number]['key'], label: string) {
       >
     </div>
     <div v-if="expanded" class="health-form stack">
-      <label
-        v-for="item in [
-          { key: 'bedMinute', label: 'Лёг' },
-          { key: 'wakeMinute', label: 'Встал' },
-        ] as const"
-        :key="item.key"
-        class="sleep-input"
-        ><span>{{ item.label }}</span
-        ><output>{{ clock(health[item.key]) }}</output
-        ><input
-          type="range"
-          min="1260"
-          max="2160"
-          step="15"
-          :value="Math.max(1260, Math.min(2160, health[item.key]))"
-          :aria-label="item.label"
-          :aria-valuetext="clock(health[item.key])"
-          @input="slider(item.key, $event)"
-        /><span class="axis-ends"><span>21:00</span><span>12:00</span></span></label
-      >
+      <TimeSlider v-for="item in [{ key: 'bedMinute', saved: snapshot.sleep?.bedMinute, label: 'Лёг' }, { key: 'wakeMinute', saved: snapshot.sleep?.wakeMinute, label: 'Встал' }] as const" :key="item.key" class="sleep-input" :label="item.label" :model-value="health[item.key]" :original-value="item.saved" :min="1260" :max="2160" bounds @update:model-value="slider(item.key, $event)" />
       <template v-if="snapshot.ratingsAvailable"
         ><div v-for="row in rows" :key="row.key" class="rating-input">
           <ScaleSlider
             :model-value="health[row.key]"
+            :original-value="snapshot.day?.[row.key]"
             :label="row.label"
             :tone="row.tone"
             @update:model-value="rating(row.key, $event)"

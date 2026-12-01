@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
-import { Card, Button, Sheet, Toggle, draftsFor, formatLocalTime } from '@/shared'
+import { Card, Button, Sheet, Toggle, DragSlider, draftsFor, formatLocalTime } from '@/shared'
 import type { Action, Task, Tracker } from '@/api'
 import { useToday } from './useToday'
 import DayRings from './components/DayRings.vue'
@@ -367,21 +367,7 @@ async function moveFromInbox(id: string) {
             autofocus
             maxlength="500"
             required /></label
-        ><label class="field task-plan-control" for="task-plan">
-          <span class="task-plan-caption"
-            ><span>План</span><output for="task-plan">{{ planLabel(task.plan) }}</output></span
-          >
-          <input
-            id="task-plan"
-            v-model.number="task.plan"
-            type="range"
-            min="0"
-            max="240"
-            step="5"
-            aria-label="План, минут"
-            :aria-valuetext="planLabel(task.plan)"
-          />
-        </label>
+        ><DragSlider id="task-plan" v-model="task.plan" class="task-plan-control" label="План, минут" :min="0" :max="240" :step="5" :format-value="planLabel" tone="yellow" :original-value="task.editing ? (vm.snapshot?.tasks.find(t => t.id === task.id)?.planMin ?? 0) : null" />
         <p v-if="formError || vm.error" class="error" role="alert">{{ formError || vm.error }}</p>
         <Button type="submit" :disabled="submitting">Сохранить</Button>
       </form></Sheet

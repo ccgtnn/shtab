@@ -5,28 +5,11 @@ import { BackendPendingError, mapSnapshot, todayRepository } from './today'
 vi.mock('./client', () => ({ getClient: vi.fn() }))
 afterEach(() => { vi.clearAllMocks(); vi.restoreAllMocks() })
 
-it('uses SQL averages for exactly seven dates, including midnight-normalized bedtime', async () => {
-  const compare = vi.spyOn(todayRepository, 'compare').mockResolvedValue({ mood: 6, energy: null, wellbeing: 4.5, efficiency: 8, bedtime: 15 })
-  expect(await overviewRepository.averages('2025-01-01', '2025-01-07')).toEqual({ mood: 6, energy: null, wellbeing: 4.5, efficiency: 8, bedtime: 15 })
-  expect(compare).toHaveBeenCalledWith('2025-01-08', 'week')
-})
-
-it('does not replace a missing arbitrary-range aggregate with a TS calculation or an all-time average', async () => {
-  const compare = vi.spyOn(todayRepository, 'compare')
-  const query = { select: vi.fn(), is: vi.fn(), eq: vi.fn(), order: vi.fn(), limit: vi.fn().mockResolvedValue({ data: [{ date: '2024-01-01' }], error: null }) }
-  for (const method of ['select', 'is', 'eq', 'order'] as const) query[method].mockReturnValue(query)
-  vi.mocked(getClient).mockReturnValue({ from: () => query } as unknown as ReturnType<typeof getClient>)
-  expect(await overviewRepository.averages('2025-01-01', '2025-03-31')).toBeNull()
-  expect(compare).not.toHaveBeenCalled()
-})
-
-it('uses the all-time SQL average only when both histories fit inside the selected range', async () => {
-  const compare = vi.spyOn(todayRepository, 'compare').mockResolvedValue({ mood: 5, energy: 6, wellbeing: null, efficiency: null, bedtime: null })
-  const query = { select: vi.fn(), is: vi.fn(), eq: vi.fn(), order: vi.fn(), limit: vi.fn().mockResolvedValue({ data: [{ date: '2025-03-01' }], error: null }) }
-  for (const method of ['select', 'is', 'eq', 'order'] as const) query[method].mockReturnValue(query)
-  vi.mocked(getClient).mockReturnValue({ from: () => query } as unknown as ReturnType<typeof getClient>)
-  expect((await overviewRepository.averages('2025-01-01', '2025-03-31'))?.mood).toBe(5)
-  expect(compare).toHaveBeenCalledWith('2025-04-01', 'all')
+it('loads arbitrary-range SQL averages, sleep metrics and independent counts', async () => {
+  const rpc = vi.fn().mockResolvedValue({ error: null, data: { mood: 6, energy: null, wellbeing: 4.5, efficiency: 8, bedtime_minutes: 15, sleep_score: 7.8, sleep_minutes: 450, counts: { mood: 2, energy: 0, wellbeing: 1, efficiency: 2, bedtime_minutes: 3, sleep_score: 2, sleep_minutes: 2 } } })
+  vi.mocked(getClient).mockReturnValue({ rpc } as unknown as ReturnType<typeof getClient>)
+  expect(await overviewRepository.averages('2025-01-01','2025-03-31')).toMatchObject({ mood: 6, sleepScore: 7.8, sleepMinutes: 450, bedtime: 15, counts: { mood: 2, energy: 0, sleepScore: 2 } })
+  expect(rpc).toHaveBeenCalledWith('overview_stats', { p_from: '2025-01-01', p_to: '2025-03-31' })
 })
 
 it('maps the existing SQL weight response and preserves unavailable forecasts', async () => {
@@ -34,6 +17,11 @@ it('maps the existing SQL weight response and preserves unavailable forecasts', 
   vi.mocked(getClient).mockReturnValue({ rpc } as unknown as ReturnType<typeof getClient>)
   expect(await overviewRepository.weight('2025-01-01', '2025-01-07')).toMatchObject({ target: 80, trendKgPerWeek: null, forecastDate: null })
   expect(rpc).toHaveBeenCalledWith('weight_overview', { p_from: '2025-01-01', p_to: '2025-01-07' })
+})
+it('preserves both regression endpoints from SQL without reconstructing an intercept', async () => {
+  const rpc = vi.fn().mockResolvedValue({ error:null, data:{ tracker_id:'tracker-a', target_weight:80, points:[], trend_kg_per_week:-1, forecast_date:'2025-03-12', trend_line:{ from:{ date:'2025-01-01', value:90.5 }, to:{ date:'2025-01-08', value:89.5 } } } })
+  vi.mocked(getClient).mockReturnValue({ rpc } as unknown as ReturnType<typeof getClient>)
+  expect((await overviewRepository.weight('2025-01-01','2025-01-08')).trendLine).toEqual({ from:{ date:'2025-01-01', value:90.5 }, to:{ date:'2025-01-08', value:89.5 } })
 })
 
 it('maps empty nullable RPC values without turning missing scores into zero', () => {

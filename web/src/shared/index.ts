@@ -20,3 +20,5 @@ import './theme.css'
 export { default as LineChart } from './charts/LineChart.vue'
 export { default as SleepBar } from './charts/SleepBar.vue'
 export type { PlotPoint, PlotSeries, PlotLabel, SleepSegment } from './charts/types'
+
+export { default as DragSlider } from './ui/DragSlider.vue'

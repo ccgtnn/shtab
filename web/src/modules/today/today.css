@@ -857,3 +857,33 @@
   margin: 0;
   accent-color: var(--blue);
 }
+
+.tracker-mark-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding-block: var(--space-3);
+  border-bottom: 1px solid var(--border);
+}
+.tracker-mark-row:last-child {
+  border: 0;
+}
+.tracker-mark-row > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.tracker-mark-row small {
+  display: block;
+  font-size: var(--text-sm);
+  margin-top: var(--space-1);
+}
+.tracker-mark-row input {
+  width: 1.4rem;
+  height: 1.4rem;
+  flex-shrink: 0;
+  accent-color: var(--purple);
+}
+.tracker-mark-row.unavailable {
+  opacity: 0.4;
+}

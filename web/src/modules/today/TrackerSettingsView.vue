@@ -9,6 +9,7 @@ import {
 } from '@/api'
 import { Button, Card, Sheet, draftsFor } from '@/shared'
 import { trackerForm } from './forms'
+import { trackerGroups } from './trackerLabels'
 const trackers = ref<Tracker[]>([]),
   userId = ref(''),
   today = ref(''),
@@ -32,13 +33,7 @@ const draftKey = ref('tracker:new')
 const form = reactive(initial()),
   weekdays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
 const kinds = { check: 'Переключатель', number: 'Число', scale: 'Шкала' },
-  groups = {
-    pills: 'Таблетки',
-    habits: 'Привычки',
-    body: 'Тело',
-    symptoms: 'Симптомы',
-    other: 'Прочее',
-  } satisfies Record<Tracker['group'], string>
+  groups = trackerGroups
 const groupedTrackers = computed(() =>
   Object.entries(groups)
     .map(([key, label]) => ({

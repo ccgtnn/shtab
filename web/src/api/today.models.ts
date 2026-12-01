@@ -1,5 +1,5 @@
 export type TrackerKind = 'check' | 'number' | 'scale'
-export type TrackerGroup = 'pills' | 'habits' | 'body' | 'symptoms'
+export type TrackerGroup = 'pills' | 'habits' | 'body' | 'symptoms' | 'other'
 export type ComparePeriod = 'day' | 'week' | 'month' | 'all'
 export interface Tracker {
   id: string

@@ -13,7 +13,7 @@ export const trackerForm = z
   .object({
     name: z.string().trim().min(1, 'Введите название').max(200),
     kind: z.enum(['check', 'number', 'scale']),
-    group: z.enum(['pills', 'habits', 'body', 'symptoms']),
+    group: z.enum(['pills', 'habits', 'body', 'symptoms', 'other']),
     impact: z.coerce.number().int().min(-3).max(3),
     scheduleType: z.enum(['daily', 'weekdays', 'weekly']),
     scheduleDays: z.array(z.number().int().min(1).max(7)),

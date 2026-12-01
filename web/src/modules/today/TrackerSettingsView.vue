@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { computed, onMounted, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import {
   authRepository,
   todayRepository,
@@ -32,7 +32,22 @@ const draftKey = ref('tracker:new')
 const form = reactive(initial()),
   weekdays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
 const kinds = { check: 'Переключатель', number: 'Число', scale: 'Шкала' },
-  groups = { pills: 'Таблетки', habits: 'Привычки', body: 'Тело', symptoms: 'Симптомы' }
+  groups = {
+    pills: 'Таблетки',
+    habits: 'Привычки',
+    body: 'Тело',
+    symptoms: 'Симптомы',
+    other: 'Прочее',
+  } satisfies Record<Tracker['group'], string>
+const groupedTrackers = computed(() =>
+  Object.entries(groups)
+    .map(([key, label]) => ({
+      key,
+      label,
+      items: trackers.value.filter((tracker) => tracker.group === key),
+    }))
+    .filter((group) => group.items.length),
+)
 async function load() {
   try {
     const session = await authRepository.session()
@@ -171,9 +186,14 @@ onBeforeUnmount(() => globalThis.removeEventListener('online', load))
     <p class="muted">Настройте, что отмечать и в какие дни.</p>
     <p v-if="error" role="alert" class="error">{{ error }}</p>
     <p v-if="notice" role="status" class="offline-notice">{{ notice }}</p>
+    <Card v-if="!trackers.length"><p class="muted">Трекеров пока нет.</p></Card>
     <Card
-      ><p v-if="!trackers.length" class="muted">Трекеров пока нет.</p>
-      <div v-for="tracker in trackers" :key="tracker.id" class="tracker-settings-row">
+      v-for="group in groupedTrackers"
+      :key="group.key"
+      :title="group.label"
+      class="tracker-group"
+    >
+      <div v-for="tracker in group.items" :key="tracker.id" class="tracker-settings-row">
         <button type="button" class="tracker-edit" @click="edit(tracker)">
           <strong>{{ tracker.name }}</strong
           ><span class="muted"
@@ -212,7 +232,7 @@ onBeforeUnmount(() => globalThis.removeEventListener('online', load))
               <option value="scale">Шкала 1–10</option>
             </select></label
           ><label class="field"
-            >Группа<select v-model="form.group" class="input">
+            >Группа<select v-model="form.group" class="input" aria-label="Группа">
               <option v-for="(label, key) in groups" :key="key" :value="key">{{ label }}</option>
             </select></label
           >

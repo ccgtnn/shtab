@@ -1,0 +1,31 @@
+export interface McpConfig {
+  resource: string;
+  issuer: string;
+  allowedOrigins: readonly string[];
+}
+
+function endpoint(value: string | undefined, name: string): string {
+  if (!value) throw new Error(`Missing ${name}`);
+  const url = new URL(value);
+  const local = url.hostname === "localhost" || url.hostname === "127.0.0.1";
+  if (
+    (url.protocol !== "https:" && !(local && url.protocol === "http:")) ||
+    url.username || url.password || url.search || url.hash
+  ) throw new Error(`Invalid ${name}`);
+  return url.href.replace(/\/$/, "");
+}
+
+export function readConfig(
+  env: (name: string) => string | undefined,
+): McpConfig {
+  return {
+    resource: endpoint(env("MCP_RESOURCE_URL"), "MCP_RESOURCE_URL"),
+    issuer: endpoint(env("MCP_AUTH_ISSUER"), "MCP_AUTH_ISSUER"),
+    allowedOrigins: (env("MCP_ALLOWED_ORIGINS") ?? "").split(",")
+      .map((origin) => origin.trim()).filter(Boolean).map((origin) => {
+        const value = endpoint(origin, "MCP_ALLOWED_ORIGINS");
+        if (new URL(value).origin !== value) throw new Error("Invalid origin");
+        return value;
+      }),
+  };
+}

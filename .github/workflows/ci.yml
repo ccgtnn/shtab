@@ -22,6 +22,17 @@ jobs:
       - run: npm run lint
       - run: npm run check:types
       - run: npm test
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: '2.9.6'
+      - name: Cache pinned MCP dependencies
+        working-directory: supabase/functions/shtab-mcp-ro
+        run: deno cache --frozen index.ts *_test.ts
+      - name: Check MCP and test without network access
+        working-directory: supabase/functions/shtab-mcp-ro
+        run: |
+          deno task check
+          deno task test
       - name: Validate production pooler configuration without connecting
         if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
         run: node scripts/validate-pooler.mjs

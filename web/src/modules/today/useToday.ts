@@ -9,6 +9,7 @@ import {
   type JsonValue,
   type TodaySnapshot,
   type Task,
+  type RunningTask,
   type WriteOperation,
 } from '@/api'
 import { draftsFor } from '@/shared'
@@ -26,7 +27,9 @@ export function useToday() {
     loading = ref(true),
     saving = ref(0),
     pending = ref(false),
-    expanded = ref(true)
+    expanded = ref(true),
+    sleepDraft = ref(false),
+    timersReady = ref(false)
   const health = reactive({
     bedMinute: 1380,
     wakeMinute: 1920,
@@ -41,6 +44,24 @@ export function useToday() {
   const displayTasks = computed(() =>
     (snapshot.value?.tasks ?? []).map((task) => ({ ...task, ...taskOverrides.get(task.id) })),
   )
+  const runningTasks = ref<RunningTask[]>([])
+  const activeTimer = computed(() => {
+    const all = new Map(runningTasks.value.map((task) => [task.id, task]))
+    for (const task of [...(snapshot.value?.tasks ?? []), ...(snapshot.value?.inbox ?? [])]) {
+      if (task.timerStartedAt && !task.doneAt && !all.has(task.id))
+        all.set(task.id, { ...task, date: snapshot.value?.date ?? null })
+    }
+    for (const [id, override] of taskOverrides) {
+      if (override.timerStartedAt === null || override.doneAt) all.delete(id)
+      else if (override.timerStartedAt) {
+        const current = snapshot.value?.tasks.find((task) => task.id === id)
+        const original =
+          all.get(id) ?? (current ? { ...current, date: selectedDate.value } : undefined)
+        if (original) all.set(id, { ...original, ...override })
+      }
+    }
+    return [...all.values()].find((task) => task.timerStartedAt && !task.doneAt) ?? null
+  })
   const entryOverrides = reactive(new Map<string, { bool?: boolean; number?: number }>())
   const timers = new Map<string, ReturnType<typeof globalThis.setTimeout>>(),
     revisions = new Map<string, number>(),
@@ -59,14 +80,24 @@ export function useToday() {
           ? 'saving'
           : pending.value
             ? 'offline'
-            : 'saved',
+            : sleepDraft.value
+              ? 'draft'
+              : 'saved',
   )
   const key = (date: string, kind: string) => `today:${date}:${kind}`
   function hydrate(data: TodaySnapshot) {
-    const sleep = userId.value
-      ? draftsFor(userId.value).read(key(data.date, 'sleep'), isBody)
-      : null
+    let sleep = userId.value ? draftsFor(userId.value).read(key(data.date, 'sleep'), isBody) : null
     const day = userId.value ? draftsFor(userId.value).read(key(data.date, 'day'), isBody) : null
+    if (
+      sleep &&
+      data.sleep &&
+      sleep.bed_minute === data.sleep.bedMinute &&
+      sleep.wake_minute === data.sleep.wakeMinute
+    ) {
+      draftsFor(userId.value).remove(key(data.date, 'sleep'))
+      sleep = null
+    }
+    sleepDraft.value = !!sleep
     const values = data.day
     health.bedMinute =
       typeof sleep?.bed_minute === 'number' ? sleep.bed_minute : (data.sleep?.bedMinute ?? 1380)
@@ -94,15 +125,21 @@ export function useToday() {
     const id = ++generation
     if (initial) loading.value = true
     try {
-      const data = await todayRepository.load(date)
+      const [data, active] = await Promise.all([
+        todayRepository.load(date),
+        todayRepository.runningTasks(),
+      ])
       if (disposed || id !== generation) return
       snapshot.value = data
+      runningTasks.value = active
+      timersReady.value = true
       selectedDate.value = data.date
       backendPending.value = false
       error.value = ''
       hydrate(data)
       if (initial)
         expanded.value =
+          sleepDraft.value ||
           data.date !== data.today ||
           !data.sleep ||
           data.sleep.duration == null ||
@@ -162,6 +199,10 @@ export function useToday() {
       revision = (revisions.get(draftKey) ?? 0) + 1
     revisions.set(draftKey, revision)
     draftsFor(userId.value).save(draftKey, body)
+    if (kind === 'sleep') {
+      sleepDraft.value = true
+      return // Sleep is a durable draft until the explicit Save button is pressed.
+    }
     const old = timers.get(draftKey)
     if (old) globalThis.clearTimeout(old)
     const save = async () => {
@@ -193,36 +234,57 @@ export function useToday() {
     for (const [, save] of saves) await save()
   }
   async function saveHealth() {
+    const date = selectedDate.value
     schedule('sleep')
+    const draftKey = key(date, 'sleep'),
+      revision = revisions.get(draftKey)
+    const body = { bed_minute: health.bedMinute, wake_minute: health.wakeMinute }
     if (snapshot.value?.ratingsAvailable) schedule('day')
+    const saved = await write('sleep', body, date)
+    if (saved && revisions.get(draftKey) === revision) {
+      draftsFor(userId.value).remove(draftKey)
+      if (snapshot.value?.date === date) hydrate(snapshot.value)
+    }
     await flushForms()
-    if (!error.value && !pending.value) expanded.value = false
+    if (date === selectedDate.value && saved && !error.value && !pending.value)
+      expanded.value = false
   }
   async function saveWellbeing() {
     schedule('day')
     await flushForms()
   }
-  async function navigate(amount: number) {
-    if (!snapshot.value) return
-    const next = shiftDate(selectedDate.value, amount)
-    if (next > snapshot.value.today) return
+  async function selectDate(next: string) {
+    if (!snapshot.value || loading.value || next > snapshot.value.today) return
     await flushForms()
     entryOverrides.clear()
     await load(next, true)
   }
-  async function taskCommand(id: string, command: string, done?: boolean) {
+  async function navigate(amount: number) {
+    if (selectedDate.value) await selectDate(shiftDate(selectedDate.value, amount))
+  }
+  async function taskCommand(
+    id: string,
+    command: string,
+    done?: boolean,
+    date = selectedDate.value,
+  ) {
+    if (command === 'task_start' && (!timersReady.value || activeTimer.value)) return
+
     const revision = (taskRevisions.get(id) ?? 0) + 1
     taskRevisions.set(id, revision)
     const local = { ...taskOverrides.get(id) }
     if (command === 'task_start')
       local.timerStartedAt = local.timerStartedAt ?? new Date().toISOString()
-    if (command === 'task_stop') local.timerStartedAt = null
+    if (command === 'task_stop' || command === 'task_delete') local.timerStartedAt = null
     if (command === 'task_done') {
       local.doneAt = done ? new Date().toISOString() : null
       local.timerStartedAt = null
     }
     taskOverrides.set(id, local)
-    const saved = await write(command, { id, ...(done == null ? {} : { done }) })
+    const saved = await write(command, { id, ...(done == null ? {} : { done }) }, date)
+    if (saved && (command === 'task_stop' || command === 'task_done' || command === 'task_delete'))
+      runningTasks.value = runningTasks.value.filter((task) => task.id !== id)
+    if (saved && date !== selectedDate.value) await load(selectedDate.value)
     if (taskRevisions.get(id) === revision && (saved || !pending.value)) taskOverrides.delete(id)
   }
   async function setEntry(trackerId: string, value: boolean | number) {
@@ -260,7 +322,7 @@ export function useToday() {
       if (result.errors.size)
         error.value = 'Не удалось отправить часть записей. Черновики сохранены.'
       if (snapshot.value) {
-        for (const kind of ['sleep', 'day'] as const)
+        for (const kind of ['day'] as const)
           if (draftsFor(userId.value).read(key(snapshot.value.date, kind), isBody)) schedule(kind)
       }
     } catch (cause) {
@@ -304,6 +366,8 @@ export function useToday() {
     health,
     entryOverrides,
     displayTasks,
+    activeTimer,
+    timersReady,
     taskCommand,
     status,
     load,
@@ -312,6 +376,7 @@ export function useToday() {
     saveHealth,
     saveWellbeing,
     navigate,
+    selectDate,
     setEntry,
     reconnect,
     retry,

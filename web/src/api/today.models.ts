@@ -26,6 +26,9 @@ export interface Task {
   planMin: number | null
   factMin: number | null
 }
+export interface RunningTask extends Task {
+  date: string | null
+}
 export interface Action {
   id: string
   text: string

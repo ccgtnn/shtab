@@ -7,6 +7,7 @@ import type {
   JsonValue,
   SleepRecord,
   Task,
+  RunningTask,
   TodaySnapshot,
   Tracker,
   WriteOperation,
@@ -28,18 +29,19 @@ interface RpcTransport {
     args: Record<string, JsonValue | undefined>,
   ): PromiseLike<{ data: unknown; error: { code?: string; message?: string } | null }>
 }
-// Versioned RPC boundary: PR B must build against core while PR A remains unmerged.
-// Generated database.types.ts continues to match the actual main schema. Runtime responses are checked here.
+// RPC transport stays inside api; runtime responses are checked before reaching modules.
 async function rpc(name: RpcName, args: Record<string, JsonValue | undefined>): Promise<unknown> {
   const transport = getClient() as unknown as RpcTransport
   const { data, error } = await transport.rpc(name, args)
-  if (error) {
-    if (error.code === 'PGRST202' || error.code === '42883') throw new BackendPendingError()
-    if (!error.code || /fetch|network|connection/i.test(error.message ?? ''))
-      throw new ConnectionError()
-    throw new Error('Не удалось сохранить данные. Проверьте значения и повторите.')
-  }
+  checkError(error)
   return data
+}
+function checkError(error: { code?: string; message?: string } | null) {
+  if (!error) return
+  if (error.code === 'PGRST202' || error.code === '42883') throw new BackendPendingError()
+  if (!error.code || /fetch|network|connection/i.test(error.message ?? ''))
+    throw new ConnectionError()
+  throw new Error('Не удалось сохранить данные. Проверьте значения и повторите.')
 }
 export const object = (v: unknown): Record<string, unknown> => {
   if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('Неверный ответ сервера.')
@@ -182,7 +184,35 @@ export const todayRepository = {
       bedtime: nullableNum(r.bedtime_minutes),
     }
   },
+  async runningTasks(): Promise<RunningTask[]> {
+    const { data, error } = await getClient()
+      .from('tasks')
+      .select('*')
+      .not('timer_started_at', 'is', null)
+      .is('done_at', null)
+      .is('deleted_at', null)
+      .order('timer_started_at')
+    checkError(error)
+    return (data ?? []).map((task) => ({ ...mapTask(task), date: nullableStr(task.date) }))
+  },
   async execute(op: WriteOperation) {
+    if (op.module === 'today-v1a' && op.kind === 'task_inbox_create') {
+      // A stable task UUID makes offline create retries harmless without a temporary Today task.
+      const { data, error } = await getClient()
+        .from('tasks')
+        .upsert(
+          {
+            id: str(op.body.id),
+            title: str(op.body.title),
+            list: 'inbox',
+            date: null,
+            plan_min: nullableNum(op.body.plan_min),
+          },
+          { onConflict: 'id', ignoreDuplicates: true },
+        )
+      checkError(error)
+      return data
+    }
     if (op.module === 'tracker-v1a') return rpc('tracker_write', { p_payload: op.body })
     return rpc('today_write', {
       p_date: op.date,

@@ -75,3 +75,11 @@ it('never treats a scrolling swipe as one of the taps for reset', () => {
   pointer(rail, 'pointerdown', 50, 20, true); pointer(rail, 'pointermove', 50, 80, true); pointer(rail, 'pointerup', 50, 80, true)
   expect(w.emitted('reset')).toBeUndefined()
 })
+
+it('renders disabled loading coordinates before dates exist', () => {
+  const w = mount(RangeSlider, { props: { modelValue: [0, 0], min: 0, max: 0, label: 'Загрузка масштаба' } })
+  wrappers.push(w)
+  expect(w.findAll('input').every(input => input.attributes('disabled') !== undefined)).toBe(true)
+  expect(w.findAll('.range-thumb').every(input => input.attributes('disabled') !== undefined)).toBe(true)
+  expect(w.html()).not.toContain('NaN')
+})

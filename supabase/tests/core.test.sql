@@ -50,12 +50,15 @@ select results_eq(format('select count(*) from public.%I',t),'values (1::bigint)
 from unnest(array['settings','days','sleep','trackers','tracker_entries','actions','tasks']) t;
 select throws_ok(format('delete from public.%I',t),'42501',null,format('authenticated cannot delete %s',t))
 from unnest(array['settings','days','sleep','trackers','tracker_entries','actions','tasks']) t;
-select lives_ok(format('update public.%I set source=%L',t,'test-own'),format('can update own %s',t))
-from unnest(array['settings','days','sleep','trackers','tracker_entries','actions','tasks']) t;
+select lives_ok($$update public.settings set source='test-own'$$,'settings remain writable');
+select throws_ok(format('insert into public.%I default values',t),'42501',null,format('authenticated cannot insert %s',t))
+from unnest(array['days','sleep','trackers','tracker_entries','actions','tasks']) t;
+select throws_ok(format('update public.%I set source=%L',t,'forbidden'),'42501',null,format('authenticated cannot update %s',t))
+from unnest(array['days','sleep','trackers','tracker_entries','actions','tasks']) t;
 select throws_ok($$insert into public.days(user_id,date) values ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','2025-01-02')$$,'42501',null,'cannot insert for another user');
 select throws_ok($$update public.days set user_id='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'$$,'42501',null,'cannot transfer ownership');
-select lives_ok($$update public.days set notes='forbidden' where user_id='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'$$,'foreign UPDATE affects no rows');
-select throws_ok($$insert into public.tracker_entries(tracker_id,date) values ('22222222-2222-4222-8222-222222222222','2025-01-02')$$,'23503',null,'cannot link another user tracker');
+select throws_ok($$update public.days set notes='forbidden' where user_id='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'$$,'42501',null,'foreign UPDATE is forbidden');
+select throws_ok($$insert into public.tracker_entries(tracker_id,date) values ('22222222-2222-4222-8222-222222222222','2025-01-02')$$,'42501',null,'direct tracker entry write is forbidden');
 
 select is(public.logical_date('2025-01-02 01:30:00+05','Asia/Yekaterinburg',4),'2025-01-01'::date,'01:30 belongs to previous day');
 select is(public.logical_date('2025-01-02 04:00:00+05','Asia/Yekaterinburg',4),'2025-01-02'::date,'04:00 begins new day');
@@ -63,23 +66,24 @@ select is(public.logical_date('2025-01-01 20:30:00+00','Asia/Yekaterinburg'),'20
 select is(public.logical_date('2025-03-30 02:30:00+00','Europe/Berlin',4),'2025-03-30'::date,'boundary follows local time across DST');
 select throws_ok($$select public.logical_date(now(),'UTC',24)$$,'22023',null,'invalid boundary rejected');
 
+reset role; -- Constraint checks run as the test owner, RPC access is covered separately.
 select throws_ok($$insert into public.days(date) values ('2025-01-01')$$,'23505',null,'duplicate active day rejected');
-update public.days set deleted_at=now() where date='2025-01-01';
+update public.days set deleted_at=now() where date='2025-01-01' and user_id=auth.uid();
 select lives_ok($$insert into public.days(date) values ('2025-01-01')$$,'can recreate soft-deleted day');
 select throws_ok($$insert into public.sleep(date,tz) values ('2025-01-01','UTC')$$,'23505',null,'duplicate main sleep rejected');
-update public.sleep set deleted_at=now();
+update public.sleep set deleted_at=now() where user_id=auth.uid();
 select lives_ok($$insert into public.sleep(date,tz) values ('2025-01-01','UTC')$$,'can recreate soft-deleted main sleep');
 select lives_ok($$insert into public.sleep(date,tz,is_main) values ('2025-01-01','UTC',false),('2025-01-01','UTC',false)$$,'multiple naps allowed');
 select throws_ok($$insert into public.tracker_entries(tracker_id,date) values ('11111111-1111-4111-8111-111111111111','2025-01-01')$$,'23505',null,'duplicate active entry rejected');
-update public.tracker_entries set deleted_at=now();
+update public.tracker_entries set deleted_at=now() where user_id=auth.uid();
 select lives_ok($$insert into public.tracker_entries(tracker_id,date) values ('11111111-1111-4111-8111-111111111111','2025-01-01')$$,'can recreate soft-deleted entry');
 insert into public.actions(date,text,kind,external_id,deleted_at) values ('2025-01-02','Импорт А','good','fictional-import-a',now());
 select throws_ok($$insert into public.actions(date,text,kind,external_id) values ('2025-01-02','Импорт А','good','fictional-import-a')$$,'23505',null,'external id stays unique after soft delete');
 select throws_ok($$insert into public.days(date,mood) values ('2025-01-03',11)$$,'23514',null,'rating outside 1–10 rejected');
 select throws_ok($$insert into public.trackers(name,kind,grp,schedule_days) values ('Пример','check','habits',array[8]::smallint[])$$,'23514',null,'weekday outside 1–7 rejected');
-select is((select user_id from public.days where deleted_at is null),'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid,'user_id defaults to auth.uid()');
-select is((select day_boundary_hour from public.settings),4::smallint,'default day boundary');
-select is((select target_weight from public.settings),80.0::numeric,'default target weight');
+select is((select user_id from public.days where deleted_at is null and user_id=auth.uid()),'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid,'user_id defaults to auth.uid()');
+select is((select day_boundary_hour from public.settings where user_id=auth.uid()),4::smallint,'default day boundary');
+select is((select target_weight from public.settings where user_id=auth.uid()),80.0::numeric,'default target weight');
 reset role;
 
 select results_eq(format('select source from public.%I where user_id=%L',t,'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'),'values (''site''::text)',format('B %s unchanged',t))

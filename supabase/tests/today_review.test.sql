@@ -22,22 +22,32 @@ insert into public.tasks(id,user_id,title,list,date,is_main,sort_order) values
 set local role authenticated;
 select set_config('request.jwt.claim.sub','dddddddd-dddd-4ddd-8ddd-dddddddddddd',true);
 select set_config('request.jwt.claims','{"sub":"dddddddd-dddd-4ddd-8ddd-dddddddddddd","role":"authenticated"}',true);
+reset role; -- Test-owner fixture setup.
 insert into public.tracker_entries(tracker_id,date,value_bool)
  select id,today,true from public.shtab_clock() cross join (values
  ('40000000-0000-4000-8000-000000000001'::uuid),('40000000-0000-4000-8000-000000000004'::uuid)) t(id);
+set local role authenticated;
+reset role; -- Test-owner fixture setup.
 insert into public.tracker_entries(tracker_id,date,value_bool) values ('40000000-0000-4000-8000-000000000001','2025-01-08',true);
+set local role authenticated;
 select is((select is_available from public.trackers_due((select today from public.shtab_clock())) where id='40000000-0000-4000-8000-000000000003'),false,'evening habit is not due at noon');
 select is((select trackers from public.today_rings((select today from public.shtab_clock()))),0.75::numeric,'tracker ring excludes positive-impact pills and not-yet-due habits');
 select is((select pills from public.today_rings((select today from public.shtab_clock()))),1::numeric,'pills retain their independent ring');
 select is((select trackers from public.today_rings('2025-01-08')),0.5::numeric,'past day counts all scheduled habits but never pills');
 select lives_ok($$select public.today_write((select today from public.shtab_clock()),'entry','{"tracker_id":"40000000-0000-4000-8000-000000000003","value_bool":true}',gen_random_uuid(),now())$$,'non-pill trackers can still be marked early');
 select is((select trackers from public.today_rings((select today from public.shtab_clock()))),0.75::numeric,'early marked habit enters neither numerator nor denominator before its window');
+reset role; -- Test-owner fixture setup.
 update public.trackers set time_of_day=(select (local_now+interval '1 hour')::time from public.shtab_clock()) where id='40000000-0000-4000-8000-000000000003';
+set local role authenticated;
 select is((select is_available from public.trackers_due((select today from public.shtab_clock())) where id='40000000-0000-4000-8000-000000000003'),true,'exact one-hour window is inclusive for a habit');
 select is((select trackers from public.today_rings((select today from public.shtab_clock()))),5::numeric/6,'habit contributes its impact once its window opens');
+reset role; -- Test-owner fixture setup.
 update public.trackers set time_of_day=(select (local_now+interval '1 hour 1 second')::time from public.shtab_clock()) where id='40000000-0000-4000-8000-000000000003';
+set local role authenticated;
 select is((select is_available from public.trackers_due((select today from public.shtab_clock())) where id='40000000-0000-4000-8000-000000000003'),false,'habit beyond one hour remains not due');
+reset role; -- Test-owner fixture setup.
 update public.trackers set time_of_day='01:30' where id='40000000-0000-4000-8000-000000000003';
+set local role authenticated;
 select is((select is_available from public.trackers_due((select today from public.shtab_clock())) where id='40000000-0000-4000-8000-000000000003'),false,'habit before the day boundary belongs to the following calendar night');
 select throws_ok($$select public.today_write((select today from public.shtab_clock()),'entry','{"tracker_id":"40000000-0000-4000-8000-000000000005","value_bool":true}',gen_random_uuid(),now())$$,'22023',null,'evening pills remain locked before their window');
 select throws_ok($$select public.today_write('2025-01-08','task_main','{"id":"50000000-0000-4000-8000-000000000002"}',gen_random_uuid(),now())$$,'22023',null,'inbox task cannot become main without moving to Today');

@@ -12,6 +12,7 @@ insert into public.settings(user_id) values (auth.uid()) on conflict(user_id) do
 do $smoke$
 declare
  d date; snapshot jsonb; tracker_id uuid:=gen_random_uuid();
+ number_id uuid:=gen_random_uuid(); inbox_id uuid:=gen_random_uuid();
  task_a uuid:=gen_random_uuid(); task_b uuid:=gen_random_uuid(); action_id uuid:=gen_random_uuid();
 begin
  select today-1 into d from public.shtab_clock();
@@ -23,6 +24,12 @@ begin
  assert (snapshot->'sleep'->>'duration_minutes')::numeric=510, 'sleep save';
  perform public.tracker_write(jsonb_build_object('id',tracker_id,'name','Привычка А','kind','check','grp','habits','impact',1,'schedule_type','daily','schedule_days','[]'::jsonb,'starts_on',d));
  snapshot:=public.today_write(d,'entry',jsonb_build_object('tracker_id',tracker_id,'value_bool',true),gen_random_uuid(),now());
+ perform public.tracker_write(jsonb_build_object('id',number_id,'name','Число А','kind','number','grp','other','impact',0,'schedule_type','daily','schedule_days','[]'::jsonb,'starts_on',d));
+ perform public.today_write(d,'entry',jsonb_build_object('tracker_id',number_id,'value_num',3),gen_random_uuid(),now());
+ snapshot:=public.today_write(d,'entry_clear',jsonb_build_object('id',(select entry_id from public.trackers_due(d) where id=number_id),'tracker_id',number_id),gen_random_uuid(),now());
+ assert not (select marked from public.trackers_due(d) where id=number_id), 'entry clear';
+ snapshot:=public.today_write(d,'task_inbox_create',jsonb_build_object('id',inbox_id,'title','Куча А'),gen_random_uuid(),now());
+ assert jsonb_array_length(snapshot->'inbox')=1, 'inbox create';
  assert (select value_bool from public.trackers_due(d) where id=tracker_id), 'entry save';
  snapshot:=public.today_write(d,'action',jsonb_build_object('id',action_id,'text','Действие А','kind','good','time','10:15'),gen_random_uuid(),now());
  assert jsonb_array_length(snapshot->'actions')=1, 'action save';

@@ -5,3 +5,6 @@ export { todayRepository, BackendPendingError, ConnectionError } from './today'
 export { ensureSettings } from './settings'
 export type * from './today.models'
 export { writeService } from './writes'
+
+export { historyRepository } from './history'
+export type * from './history.models'

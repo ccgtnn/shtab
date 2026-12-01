@@ -29,7 +29,10 @@ const numeric = reactive({ tracker: null as Tracker | null, value: '' as string 
 
 const pills = computed(() => vm.snapshot?.trackers.filter((t) => t.group === 'pills') ?? []),
   trackers = computed(
-    () => vm.snapshot?.trackers.filter((t) => t.group !== 'pills' && t.group !== 'symptoms') ?? [],
+    () =>
+      vm.snapshot?.trackers.filter(
+        (t) => t.impact > 0 && t.group !== 'pills' && t.group !== 'symptoms',
+      ) ?? [],
   ),
   symptoms = computed(() => vm.snapshot?.trackers.filter((t) => t.group === 'symptoms') ?? [])
 const saveLabel = computed(

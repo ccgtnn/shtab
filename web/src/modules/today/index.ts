@@ -9,7 +9,7 @@ export const todayRoutes: RouteRecordRaw[] = [
   },
   {
     path: '/trackers',
-    component: () => import('./TrackerSettingsView.vue'),
+    component: () => import('./TrackersView.vue'),
     meta: { title: 'Трекеры' },
   },
 ]

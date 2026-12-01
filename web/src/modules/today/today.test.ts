@@ -698,3 +698,30 @@ it('keeps oversized legacy plans unchanged until explicitly saving the bounded f
   expect(writeService.submit).not.toHaveBeenCalled()
   w.unmount()
 })
+
+it('shows only positive-impact tracker capsules while keeping zero-impact pills in their own block', async () => {
+  const data = snapshot()
+  data.trackers = [1, 0, -1].map((impact, i) => ({
+    id: `tracker-${i}`,
+    name: `Привычка ${i}`,
+    group: 'habits',
+    kind: 'check',
+    impact,
+    scheduleType: 'daily',
+    scheduleDays: [],
+    startsOn: '2025-01-01',
+    unit: null,
+    time: null,
+    marked: false,
+    bool: null,
+    number: null,
+    available: true,
+  }))
+  data.trackers.push({ ...data.trackers[1]!, id: 'pill-a', name: 'Таблетка А', group: 'pills' })
+  mockToday(data)
+  const w = mount(TodayView, viewOptions)
+  await flushPromises()
+  expect(w.findAll('.tracker-capsule').map((button) => button.text())).toEqual(['Привычка 0'])
+  expect(w.get('.pills-panel').text()).toContain('Таблетка А')
+  w.unmount()
+})

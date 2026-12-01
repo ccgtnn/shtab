@@ -48,9 +48,10 @@ export function buildAnalysisPrompt(from: string, to: string, days: OverviewDay[
 
 // Viewport bounds only; regression and forecast coordinates always come from SQL.
 export function weightWindow(weight: WeightOverview | null, today: string) {
+  if (!today) return { bounds: [0, 0] as [number, number], initial: [0, 0] as [number, number], from: '', end: '' }
   const from = weight?.points[0]?.date ?? today
   const preview = shiftDay(today, 28)
   const end = weight?.forecastDate && weight.forecastDate > preview ? weight.forecastDate : preview
   return { bounds: [dayX(from), dayX(end)] as [number, number], initial: [dayX(from), dayX(preview)] as [number, number], from, end }
 }
-export const axisDate = (x: number) => new Intl.DateTimeFormat('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' }).format(new Date(x * 86400000))
+export const axisDate = (x: number) => !Number.isFinite(x) ? '—' : new Intl.DateTimeFormat('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' }).format(new Date(x * 86400000))

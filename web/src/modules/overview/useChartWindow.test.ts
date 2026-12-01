@@ -28,3 +28,16 @@ it('defaults weight to the first measurement through today plus four weeks, keep
   range.value = [dayX('2020-01-01'), dayX('2030-01-01')]
   expect(range.value).toEqual(dates.bounds)
 })
+
+it('keeps loading bounds finite until the server date arrives, with null weight or no points', async () => {
+  const empty = weightWindow(null, '')
+  expect(empty).toEqual({ bounds: [0, 0], initial: [0, 0], from: '', end: '' })
+  const bounds = ref(empty.bounds), initial = ref(empty.initial)
+  const range = useChartWindow(bounds, initial)
+  expect(range.value).toEqual([0, 0])
+  const loaded = weightWindow(null, '2025-01-30')
+  bounds.value = loaded.bounds; initial.value = loaded.initial
+  await nextTick()
+  expect(range.value).toEqual([dayX('2025-01-30'), dayX('2025-02-27')])
+  expect(weightWindow({ trackerId: null, target: 80, points: [], trendLine: null, forecastDate: null, trendKgPerWeek: null }, '2025-01-30')).toEqual(loaded)
+})

@@ -432,6 +432,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      import_history: { Args: { p_payload: Json }; Returns: Json }
       logical_date: {
         Args: { boundary_hour?: number; ts: string; tz: string }
         Returns: string

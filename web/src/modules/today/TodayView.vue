@@ -5,16 +5,24 @@ import { Card, Button, Sheet, Toggle, draftsFor, formatLocalTime } from '@/share
 import type { Action, Task, Tracker } from '@/api'
 import { useToday } from './useToday'
 import DayRings from './components/DayRings.vue'
+import ActiveTimer from './components/ActiveTimer.vue'
+import DateSelector from './components/DateSelector.vue'
 import HealthPanel from './components/HealthPanel.vue'
 import TaskList from './components/TaskList.vue'
 import ActionsPanel from './components/ActionsPanel.vue'
 import { actionForm, numberForm, taskForm } from './forms'
-import { dayTitle, decimal } from './presentation'
+import { decimal, pillUnlockTime } from './presentation'
 const vm = reactive(useToday()),
-  sheet = ref<'task' | 'action' | 'number' | 'wellbeing' | 'inbox' | null>(null),
+  sheet = ref<'task' | 'action' | 'number' | 'wellbeing' | 'inbox' | 'task-menu' | null>(null),
   formError = ref(''),
   submitting = ref(false)
-const task = reactive({ id: '', title: '', plan: '' as string | number, editing: false }),
+const task = reactive({
+    id: '',
+    title: '',
+    plan: '' as string | number,
+    editing: false,
+    destination: 'today' as 'today' | 'inbox',
+  }),
   action = reactive({ id: '', text: '', kind: 'good' as 'good' | 'bad', time: '' })
 const formDraftKey = ref('')
 const numeric = reactive({ tracker: null as Tracker | null, value: '' as string | number })
@@ -30,6 +38,7 @@ const saveLabel = computed(
       pending: 'ожидает обновления',
       saving: 'сохраняю…',
       saved: 'сохранено',
+      draft: 'черновик сна',
       offline: 'на устройстве',
       error: 'не сохранено',
     })[vm.status],
@@ -43,7 +52,7 @@ function trackerNumber(t: Tracker) {
 function pillPeriod(time: string | null) {
   if (!time) return 'Без времени'
   const hour = Number(time.slice(0, 2))
-  return hour < 6 ? 'Ночь' : hour < 12 ? 'Утро' : hour < 18 ? 'День' : 'Вечер'
+  return hour < 6 ? 'Ночь' : hour < 12 ? 'Утро' : hour < 18 ? 'Обед' : 'Вечер'
 }
 function restoreDraft(kind: string, id: string) {
   formDraftKey.value = `form:${vm.selectedDate}:${kind}:${id}`
@@ -68,14 +77,15 @@ function clearFormDraft() {
   sheet.value = null
   if (vm.userId && formDraftKey.value) draftsFor(vm.userId).remove(formDraftKey.value)
 }
-function openTask(value?: Task) {
+function openTask(value?: Task, destination: 'today' | 'inbox' = 'today') {
   Object.assign(task, {
     id: value?.id ?? crypto.randomUUID(),
     title: value?.title ?? '',
     plan: value?.planMin ?? '',
     editing: !!value,
+    destination,
   })
-  const saved = restoreDraft('task', value?.id ?? 'new')
+  const saved = restoreDraft('task', value?.id ?? `new:${destination}`)
   if (saved) Object.assign(task, saved)
   formError.value = ''
   sheet.value = 'task'
@@ -112,11 +122,18 @@ async function saveTask() {
   submitting.value = true
   try {
     if (
-      await vm.write(task.editing ? 'task_update' : 'task_create', {
-        id: task.id,
-        title: parsed.data.title,
-        plan_min: parsed.data.plan === '' ? null : Number(parsed.data.plan),
-      })
+      await vm.write(
+        task.editing
+          ? 'task_update'
+          : task.destination === 'inbox'
+            ? 'task_inbox_create'
+            : 'task_create',
+        {
+          id: task.id,
+          title: parsed.data.title,
+          plan_min: parsed.data.plan === '' ? null : Number(parsed.data.plan),
+        },
+      )
     )
       clearFormDraft()
   } finally {
@@ -169,25 +186,12 @@ async function moveFromInbox(id: string) {
 <template>
   <div class="today-page">
     <header class="today-heading">
-      <div class="date-picker">
-        <button
-          type="button"
-          aria-label="Предыдущий день"
-          :disabled="!vm.snapshot || vm.loading"
-          @click="vm.navigate(-1)"
-        >
-          ‹
-        </button>
-        <h1>{{ vm.selectedDate ? dayTitle(vm.selectedDate) : 'Сегодня' }}</h1>
-        <button
-          type="button"
-          aria-label="Следующий день"
-          :disabled="!vm.snapshot || vm.selectedDate >= vm.snapshot.today || vm.loading"
-          @click="vm.navigate(1)"
-        >
-          ›
-        </button>
-      </div>
+      <DateSelector
+        :date="vm.selectedDate"
+        :today="vm.snapshot?.today ?? ''"
+        :loading="vm.loading"
+        @select="vm.selectDate"
+      />
       <span class="save-indicator" :class="vm.status" role="status"
         ><i />{{ vm.loading ? 'загрузка…' : saveLabel }}</span
       >
@@ -198,7 +202,27 @@ async function moveFromInbox(id: string) {
     <p v-if="vm.pending" class="offline-notice" role="status">
       Изменения сохранены на устройстве. Отправлю их при восстановлении связи.
     </p>
-    <Card class="rings-panel"><DayRings :values="vm.snapshot?.rings ?? null" /></Card>
+    <ActiveTimer
+      v-if="vm.activeTimer"
+      :task="vm.activeTimer"
+      @stop="
+        vm.taskCommand(
+          vm.activeTimer.id,
+          'task_stop',
+          undefined,
+          vm.activeTimer.date ?? vm.snapshot?.today,
+        )
+      "
+    />
+    <Card class="rings-panel"
+      ><DayRings
+        :values="vm.snapshot?.rings ?? null"
+        :has-trackers="
+          vm.snapshot
+            ? vm.snapshot.trackers.some((t) => t.group !== 'pills' && t.impact > 0)
+            : undefined
+        "
+    /></Card>
     <template v-if="vm.snapshot">
       <HealthPanel
         :snapshot="vm.snapshot"
@@ -230,7 +254,11 @@ async function moveFromInbox(id: string) {
         >
           <span class="pill-period">{{ pillPeriod(pill.time) }}</span
           ><span class="pill-name"
-            ><time>{{ pill.time?.slice(0, 5) ?? '—' }}</time> · {{ pill.name }}</span
+            ><time>{{ pill.time?.slice(0, 5) ?? '—' }}</time> · {{ pill.name
+            }}<small v-if="!pill.available" class="pill-lock"
+              ><span role="img" aria-label="Заблокировано">🔒</span> откроется в
+              {{ pillUnlockTime(pill.time) }}</small
+            ></span
           ><label class="pill-switch"
             ><span class="sr-only">{{ pill.name }}</span
             ><input
@@ -238,16 +266,15 @@ async function moveFromInbox(id: string) {
               role="switch"
               :checked="checked(pill)"
               :disabled="!pill.available"
-              :title="!pill.available ? 'Доступно за час до приёма' : pill.name"
+              :title="!pill.available ? `откроется в ${pillUnlockTime(pill.time)}` : pill.name"
               @change="vm.setEntry(pill.id, ($event.target as HTMLInputElement).checked)" /><span
           /></label></div
       ></Card>
       <TaskList
         :tasks="vm.displayTasks"
+        :timer-blocked="!vm.timersReady || !!vm.activeTimer"
         @change="taskChange"
         @edit="openTask"
-        @create="openTask()"
-        @inbox="sheet = 'inbox'"
         @reorder="vm.write('reorder', { ids: $event })"
       />
       <ActionsPanel
@@ -285,7 +312,7 @@ async function moveFromInbox(id: string) {
       >
       <div class="quick-actions">
         <Button tone="blue" @click="openAction()">+ действие</Button
-        ><Button tone="blue" @click="openTask()">+ дело</Button>
+        ><Button tone="blue" @click="sheet = 'task-menu'">+ дело</Button>
       </div>
     </template>
     <template v-else
@@ -305,9 +332,24 @@ async function moveFromInbox(id: string) {
         </p></Card
       ></template
     >
+    <Sheet :open="sheet === 'task-menu'" title="Добавить дело" @close="sheet = null">
+      <div class="stack task-add-menu">
+        <button type="button" @click="openTask()">Новое дело на сегодня</button>
+        <button type="button" @click="openTask(undefined, 'inbox')">Новое дело в кучу</button>
+        <button v-if="vm.snapshot?.inbox.length" type="button" @click="sheet = 'inbox'">
+          Из кучи
+        </button>
+      </div>
+    </Sheet>
     <Sheet
       :open="sheet === 'task'"
-      :title="task.editing ? 'Править дело' : 'Новое дело'"
+      :title="
+        task.editing
+          ? 'Править дело'
+          : task.destination === 'inbox'
+            ? 'Новое дело в кучу'
+            : 'Новое дело на сегодня'
+      "
       @close="sheet = null"
       ><form class="stack" @submit.prevent="saveTask">
         <label class="field"

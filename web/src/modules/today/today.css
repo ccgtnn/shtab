@@ -98,7 +98,119 @@
   stroke: var(--track);
 }
 .ring-fill {
-  transition: stroke-dasharray 0.25s ease;
+  transition: stroke-dashoffset 0.25s ease;
+}
+.ring-empty {
+  width: min(100%, 94px);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  opacity: 0.5;
+  font-size: 2rem;
+}
+.date-selector {
+  position: relative;
+  min-width: 0;
+}
+.date-picker {
+  flex-wrap: wrap;
+}
+.date-picker .date-label {
+  color: var(--text);
+  font: inherit;
+}
+.date-picker .return-today {
+  font-size: 0.75rem;
+  color: var(--blue);
+  padding-inline: 5px;
+}
+.recent-days {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 22;
+  width: min(22rem, calc(100vw - 2rem));
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+  padding: var(--space-2);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.recent-days button {
+  display: grid;
+  gap: 5px;
+  padding: 8px 2px;
+  min-height: 52px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+.recent-days .calendar-today {
+  border-color: var(--blue);
+}
+.recent-days [aria-pressed='true'] {
+  background: var(--blue);
+  color: var(--bg);
+}
+.active-timer {
+  position: sticky;
+  top: var(--space-2);
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--blue);
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+.active-timer-title {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: var(--weight-medium);
+}
+.active-timer output {
+  color: var(--blue);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.active-timer button {
+  min-height: 44px;
+  padding-inline: 10px;
+  color: var(--blue);
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.pill-lock {
+  display: block;
+  color: var(--muted);
+  font-size: 0.7rem;
+  margin-top: 3px;
+}
+.timer-button:disabled {
+  opacity: 0.2;
+  cursor: default;
+}
+.task-add-menu button {
+  text-align: left;
+  min-height: 48px;
+  padding: var(--space-3);
+  color: var(--text);
+  background: var(--card-low);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.save-indicator.draft {
+  color: var(--blue);
 }
 .panel-heading {
   display: flex;

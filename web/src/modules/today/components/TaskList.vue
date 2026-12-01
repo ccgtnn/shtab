@@ -2,13 +2,11 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { Card } from '@/shared'
 import type { Task } from '@/api'
-const props = defineProps<{ tasks: Task[] }>()
+const props = defineProps<{ tasks: Task[]; timerBlocked?: boolean }>()
 const emit = defineEmits<{
   change: [id: string, command: string, done?: boolean]
   edit: [task: Task]
   reorder: [ids: string[]]
-  create: []
-  inbox: []
 }>()
 const ordered = ref<Task[]>([]),
   menu = ref<string | null>(null),
@@ -84,7 +82,7 @@ onBeforeUnmount(() => cleanup?.())
 <template>
   <Card class="tasks-panel"
     ><div class="panel-heading"><h2>Дела на сегодня</h2></div>
-    <p v-if="!tasks.length" class="muted empty-inline">Пока дел нет. Начнём с одного?</p>
+    <p v-if="!tasks.length" class="muted empty-inline">Пока дел нет</p>
     <div class="task-list">
       <div
         v-for="task in ordered"
@@ -123,6 +121,10 @@ onBeforeUnmount(() => cleanup?.())
           type="button"
           class="timer-button"
           :class="{ running: task.timerStartedAt }"
+          :disabled="
+            !task.timerStartedAt &&
+            (!!timerBlocked || tasks.some((other) => !!other.timerStartedAt))
+          "
           :aria-label="task.timerStartedAt ? 'Остановить таймер' : 'Запустить таймер'"
           @click="emit('change', task.id, task.timerStartedAt ? 'task_stop' : 'task_start')"
         >
@@ -150,9 +152,5 @@ onBeforeUnmount(() => cleanup?.())
         </div>
       </div>
     </div>
-    <div class="panel-links">
-      <button class="text-button" type="button" @click="emit('inbox')">+ из кучи</button
-      ><button class="text-button" type="button" @click="emit('create')">+ новое</button>
-    </div></Card
-  >
+  </Card>
 </template>

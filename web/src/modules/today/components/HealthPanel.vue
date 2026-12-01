@@ -144,39 +144,41 @@ function showTip(key: (typeof rows)[number]['key'], label: string) {
           · ср. отбой {{ comparison?.bedtime == null ? '—' : clock(comparison.bedtime) }}</span
         >
       </p>
-      <div v-for="row in rows" :key="row.key" class="rating-row">
-        <button
-          type="button"
-          class="rating-bar-button"
-          :aria-label="row.label"
-          @click="showTip(row.key, row.label)"
-        >
-          <span class="rating-track"
-            ><i
-              :style="{
-                width: `${(snapshot.day?.[row.key] ?? 0) * 10}%`,
-                background: `var(--${row.tone})`,
-              }" /><b
-              v-if="comparison?.[row.key] != null"
-              :style="{ left: `${comparison[row.key]! * 10}%` }"
-          /></span></button
-        ><span v-if="row.key === 'wellbeing'" class="symptom-icons"
-          ><button
-            v-for="tracker in snapshot.trackers.filter((t) => t.group === 'symptoms' && t.bool)"
-            :key="tracker.id"
+      <template v-if="snapshot.ratingsAvailable">
+        <div v-for="row in rows" :key="row.key" class="rating-row">
+          <button
             type="button"
-            :title="tracker.name"
-            :aria-label="tracker.name"
-            @click="emit('wellbeing')"
+            class="rating-bar-button"
+            :aria-label="row.label"
+            @click="showTip(row.key, row.label)"
           >
-            {{ tracker.name.charAt(0).toUpperCase() }}
-          </button></span
-        ><span class="rating-value">{{ snapshot.day?.[row.key] ?? '—' }}</span>
-      </div>
-      <p v-if="tip" class="bar-tip" role="status">{{ tip }}</p>
+            <span class="rating-track"
+              ><i
+                :style="{
+                  width: `${(snapshot.day?.[row.key] ?? 0) * 10}%`,
+                  background: `var(--${row.tone})`,
+                }" /><b
+                v-if="comparison?.[row.key] != null"
+                :style="{ left: `${comparison[row.key]! * 10}%` }"
+            /></span></button
+          ><span v-if="row.key === 'wellbeing'" class="symptom-icons"
+            ><button
+              v-for="tracker in snapshot.trackers.filter((t) => t.group === 'symptoms' && t.bool)"
+              :key="tracker.id"
+              type="button"
+              :title="tracker.name"
+              :aria-label="tracker.name"
+              @click="emit('wellbeing')"
+            >
+              {{ tracker.name.charAt(0).toUpperCase() }}
+            </button></span
+          ><span class="rating-value">{{ snapshot.day?.[row.key] ?? '—' }}</span>
+        </div>
+        <p v-if="tip" class="bar-tip" role="status">{{ tip }}</p>
+      </template>
+      <p v-else class="muted availability">Оценки откроются в 19:00</p>
       <div class="health-footer">
-        <span v-if="!snapshot.ratingsAvailable" class="muted">Оценки откроются в 19:00</span
-        ><button type="button" class="text-button" @click="emit('expanded', true)">Изменить</button>
+        <button type="button" class="text-button" @click="emit('expanded', true)">Изменить</button>
       </div>
     </div></Card
   >

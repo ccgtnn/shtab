@@ -7,6 +7,9 @@ import { snapshot } from './testing/fixtures'
 import HealthPanel from './components/HealthPanel.vue'
 import TaskList from './components/TaskList.vue'
 import DayRings from './components/DayRings.vue'
+import ActiveTimer from './components/ActiveTimer.vue'
+import DateSelector from './components/DateSelector.vue'
+import { draftsFor } from '@/shared'
 import TodayView from './TodayView.vue'
 import { taskForm, trackerForm } from './forms'
 vi.mock('@/api', async (original) => {
@@ -14,13 +17,18 @@ vi.mock('@/api', async (original) => {
   return {
     ...actual,
     authRepository: { session: vi.fn() },
-    todayRepository: { load: vi.fn(), compare: vi.fn() },
+    todayRepository: {
+      load: vi.fn(),
+      compare: vi.fn(),
+      runningTasks: vi.fn().mockResolvedValue([]),
+    },
     writeService: { submit: vi.fn(), flush: vi.fn() },
   }
 })
 afterEach(() => {
   vi.useRealTimers()
   vi.clearAllMocks()
+  vi.mocked(todayRepository.runningTasks).mockResolvedValue([])
   localStorage.clear()
 })
 const health = {
@@ -36,7 +44,10 @@ describe('Today UI contracts', () => {
   it('uses server ring fractions and exposes four labels', () => {
     const w = mount(DayRings, { props: { values: snapshot().rings } })
     expect(w.findAll('svg')).toHaveLength(4)
-    expect(w.findAll('.ring-fill')[0]?.attributes('stroke-dasharray')).toBe('0.75 1')
+    const ring = w.findAll('.ring-fill')[0]!
+    const circumference = Number(ring.attributes('stroke-dasharray')?.split(' ')[0])
+    expect(Number(ring.attributes('stroke-dashoffset')) / circumference).toBeCloseTo(0.25)
+    expect(w.findAll('svg')[0]?.attributes('aria-label')).toBe('дела: 75%')
     expect(w.text()).not.toContain('74')
   })
   it('locks only ratings before server says 19:00, keeping sleep editable', () => {
@@ -199,6 +210,7 @@ it('renders the wired Today route, blocks future navigation and sends new tasks 
   expect(w.get('[aria-label="Следующий день"]').attributes('disabled')).toBeDefined()
   const add = w.findAll('.quick-actions button').find((b) => b.text().includes('дело'))
   await add?.trigger('click')
+  await w.get('.task-add-menu button').trigger('click')
   await w.get('[data-test-sheet] input').setValue('Дело А')
   await w.get('[data-test-sheet] form').trigger('submit')
   await flushPromises()
@@ -282,5 +294,319 @@ it('can stop a just-started offline timer without inventing fact minutes', async
     'task_start',
     'task_stop',
   ])
+  w.unmount()
+})
+
+function mockToday(data = snapshot()) {
+  vi.mocked(authRepository.session).mockResolvedValue({ userId: 'fictional-user' })
+  vi.mocked(writeService.flush).mockResolvedValue({ pending: false, errors: new Map() })
+  vi.mocked(writeService.submit).mockResolvedValue({ pending: false })
+  vi.mocked(todayRepository.load).mockImplementation(async (date) =>
+    date ? { ...data, date } : data,
+  )
+  vi.mocked(todayRepository.compare).mockResolvedValue({
+    mood: null,
+    energy: null,
+    wellbeing: null,
+    efficiency: null,
+    bedtime: null,
+  })
+}
+async function controller() {
+  let vm!: ReturnType<typeof useToday>
+  const w = mount(
+    defineComponent({
+      setup() {
+        vm = useToday()
+        return () => null
+      },
+    }),
+  )
+  for (let i = 0; i < 20; i++) await Promise.resolve()
+  return { w, vm }
+}
+const viewOptions = {
+  global: {
+    stubs: {
+      RouterLink: { template: '<a><slot /></a>' },
+      Sheet: {
+        props: ['open', 'title'],
+        template: '<section v-if="open" data-test-sheet><h2>{{ title }}</h2><slot /></section>',
+      },
+    },
+  },
+}
+
+it('keeps sleep as a draft through rating autosave, refresh and remount until explicit Save', async () => {
+  mockToday()
+  vi.useFakeTimers()
+  const first = await controller()
+  first.vm.health.bedMinute = 1455
+  first.vm.schedule('sleep')
+  await vi.advanceTimersByTimeAsync(1500)
+  expect(writeService.submit).not.toHaveBeenCalled()
+  first.vm.health.energy = 7
+  first.vm.schedule('day')
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(vi.mocked(writeService.submit).mock.calls.map(([op]) => op.kind)).toEqual(['day'])
+  expect(first.vm.health.bedMinute).toBe(1455)
+  first.w.unmount()
+  const second = await controller()
+  expect(second.vm.health.bedMinute).toBe(1455)
+  expect(second.vm.status.value).toBe('draft')
+  await vi.advanceTimersByTimeAsync(1500)
+  expect(vi.mocked(writeService.submit).mock.calls.map(([op]) => op.kind)).not.toContain('sleep')
+  await second.vm.saveHealth()
+  expect(
+    vi.mocked(writeService.submit).mock.calls.find(([op]) => op.kind === 'sleep')?.[0].body
+      .bed_minute,
+  ).toBe(1455)
+  second.w.unmount()
+})
+
+it('clears an explicitly queued sleep draft after reconnect confirms the same values', async () => {
+  const data = snapshot()
+  mockToday(data)
+  vi.mocked(writeService.submit).mockResolvedValue({ pending: true })
+  const { w, vm } = await controller()
+  vm.health.bedMinute = 1440
+  vm.schedule('sleep')
+  await vm.saveHealth()
+  expect(vm.status.value).toBe('offline')
+  data.sleep = { id: 'sleep-a', bedMinute: 1440, wakeMinute: 1920, duration: 480, segments: [] }
+  await vm.reconnect()
+  expect(
+    draftsFor('fictional-user').read('today:2025-01-08:sleep', (v): v is object => !!v),
+  ).toBeNull()
+  expect(vm.status.value).toBe('saved')
+  w.unmount()
+})
+
+it('hides all collapsed rating bars until the server unlocks ratings', async () => {
+  const data = snapshot()
+  data.day = { mood: 6, energy: 5, wellbeing: 7, efficiency: 8, note: '' }
+  const w = mount(HealthPanel, {
+    props: { snapshot: data, comparison: null, period: 'week', expanded: false, health },
+  })
+  expect(w.findAll('.rating-row')).toHaveLength(0)
+  expect(w.text().match(/Оценки откроются в 19:00/g)).toHaveLength(1)
+  await w.setProps({ snapshot: { ...data, ratingsAvailable: true } })
+  expect(w.findAll('.rating-row')).toHaveLength(4)
+  w.unmount()
+})
+
+it('offers exactly the last seven logical days and a return-to-today button', async () => {
+  const w = mount(DateSelector, {
+    props: { date: '2025-01-08', today: '2025-01-08', loading: false },
+  })
+  await w.get('.date-label').trigger('click')
+  const days = w.findAll('.recent-days button')
+  expect(days).toHaveLength(7)
+  expect(days[0]?.text()).toContain('2')
+  expect(days[6]?.text()).toContain('8')
+  await days[0]?.trigger('click')
+  expect(w.emitted('select')?.[0]).toEqual(['2025-01-02'])
+  expect(w.find('.recent-days').exists()).toBe(false)
+  await w.setProps({ date: '2025-01-02' })
+  await w.get('.return-today').trigger('click')
+  expect(w.emitted('select')?.[1]).toEqual(['2025-01-08'])
+  w.unmount()
+})
+
+it('replaces an unplanned tracker ring with a dash, keeping a scheduled zero as a ring', async () => {
+  const w = mount(DayRings, { props: { values: snapshot().rings, hasTrackers: false } })
+  expect(w.findAll('svg')).toHaveLength(3)
+  expect(w.get('.ring-empty').attributes('aria-label')).toContain('не запланированы')
+  await w.setProps({ hasTrackers: true })
+  expect(w.findAll('svg')).toHaveLength(4)
+  expect(w.find('.ring-empty').exists()).toBe(false)
+  w.unmount()
+})
+
+it('ticks the pinned timer display, switches to hours and emits Stop without calculating fact_min', async () => {
+  vi.useFakeTimers()
+  vi.setSystemTime('2025-01-08T12:02:05Z')
+  const task = {
+    id: 'a',
+    title: 'Дело А',
+    date: '2025-01-08',
+    main: false,
+    doneAt: null,
+    timerStartedAt: '2025-01-08T12:00:00Z',
+    planMin: null,
+    factMin: 3,
+  }
+  const w = mount(ActiveTimer, { props: { task } })
+  expect(w.get('output').text()).toBe('02:05')
+  await vi.advanceTimersByTimeAsync(2000)
+  expect(w.get('output').text()).toBe('02:07')
+  await w.setProps({ task: { ...task, timerStartedAt: '2025-01-08T11:00:00Z' } })
+  expect(w.get('output').text()).toBe('1:02')
+  await w.get('button').trigger('click')
+  expect(w.emitted('stop')).toHaveLength(1)
+  expect(task.factMin).toBe(3)
+  w.unmount()
+  expect(vi.getTimerCount()).toBe(0)
+})
+
+it('blocks starts while a task on another date runs, and stops it using its own date', async () => {
+  const data = snapshot()
+  const task = {
+    id: 'current',
+    title: 'Дело А',
+    main: false,
+    doneAt: null,
+    timerStartedAt: null,
+    planMin: null,
+    factMin: null,
+  }
+  data.tasks = [task]
+  mockToday(data)
+  vi.mocked(todayRepository.runningTasks).mockResolvedValue([
+    {
+      ...task,
+      id: 'previous',
+      title: 'Дело Б',
+      date: '2025-01-07',
+      timerStartedAt: '2025-01-08T11:00:00Z',
+    },
+  ])
+  const { w, vm } = await controller()
+  expect(vm.activeTimer.value?.id).toBe('previous')
+  await vm.taskCommand('current', 'task_start')
+  expect(writeService.submit).not.toHaveBeenCalled()
+  vi.mocked(todayRepository.runningTasks).mockResolvedValue([])
+  await vm.taskCommand('previous', 'task_stop', undefined, '2025-01-07')
+  expect(vi.mocked(writeService.submit).mock.calls[0]?.[0]).toMatchObject({
+    date: '2025-01-07',
+    kind: 'task_stop',
+    body: { id: 'previous' },
+  })
+  expect(vm.activeTimer.value).toBeNull()
+  w.unmount()
+})
+
+it('blocks a second timer immediately while the first start is still in flight', async () => {
+  const data = snapshot()
+  data.tasks = ['a', 'b'].map((id) => ({
+    id,
+    title: `Дело ${id}`,
+    main: false,
+    doneAt: null,
+    timerStartedAt: null,
+    planMin: null,
+    factMin: null,
+  }))
+  mockToday(data)
+  let finish!: (value: { pending: boolean }) => void
+  vi.mocked(writeService.submit).mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve
+      }),
+  )
+  const { w, vm } = await controller()
+  const first = vm.taskCommand('a', 'task_start')
+  await vm.taskCommand('b', 'task_start')
+  expect(writeService.submit).toHaveBeenCalledTimes(1)
+  expect(vm.activeTimer.value?.id).toBe('a')
+  finish({ pending: true })
+  await first
+  const list = mount(TaskList, { props: { tasks: vm.displayTasks.value } })
+  expect(list.findAll('.timer-button')[0]?.attributes('disabled')).toBeUndefined()
+  expect(list.findAll('.timer-button')[1]?.attributes('disabled')).toBeDefined()
+  expect(list.find('.panel-links').exists()).toBe(false)
+  list.unmount()
+  w.unmount()
+})
+
+it('shows all daily pills with server availability and unlock captions, and adds inbox tasks from the sole menu', async () => {
+  const data = snapshot()
+  data.trackers = ['08:00:00', '13:00:00', '21:00:00'].map((time, i) => ({
+    id: `pill-${i}`,
+    name: `Таблетка ${i}`,
+    kind: 'check',
+    group: 'pills',
+    impact: 1,
+    scheduleType: 'daily',
+    scheduleDays: [],
+    time,
+    unit: null,
+    startsOn: '2025-01-01',
+    marked: false,
+    bool: null,
+    number: null,
+    available: i === 0,
+  }))
+  mockToday(data)
+  const w = mount(TodayView, viewOptions)
+  await flushPromises()
+  expect(w.findAll('.pill-row')).toHaveLength(3)
+  expect(w.findAll('.pill-row.unavailable')).toHaveLength(2)
+  expect(w.findAll('.pill-lock').map((caption) => caption.text())).toEqual(
+    expect.arrayContaining([expect.stringContaining('12:00'), expect.stringContaining('20:00')]),
+  )
+  expect(
+    w.findAll('.pill-switch input').filter((input) => input.attributes('disabled') !== undefined),
+  ).toHaveLength(2)
+  expect(w.get('.tasks-panel').text()).toBe('Дела на сегодняПока дел нет')
+  await w.findAll('.quick-actions button')[1]?.trigger('click')
+  expect(w.findAll('.task-add-menu button').map((b) => b.text())).toEqual([
+    'Новое дело на сегодня',
+    'Новое дело в кучу',
+  ])
+  await w.findAll('.task-add-menu button')[1]?.trigger('click')
+  await w.get('[data-test-sheet] input').setValue('Дело в куче А')
+  await w.get('[data-test-sheet] form').trigger('submit')
+  await flushPromises()
+  expect(vi.mocked(writeService.submit).mock.calls[0]?.[0]).toMatchObject({
+    kind: 'task_inbox_create',
+    body: { title: 'Дело в куче А' },
+  })
+  w.unmount()
+})
+
+it('switches dates from the calendar without saving sleep and offers existing inbox tasks only in the bottom menu', async () => {
+  const data = snapshot()
+  data.inbox = [
+    {
+      id: 'inbox-a',
+      title: 'Дело из кучи А',
+      main: false,
+      doneAt: null,
+      timerStartedAt: null,
+      planMin: null,
+      factMin: null,
+    },
+  ]
+  mockToday(data)
+  vi.mocked(todayRepository.load).mockImplementation(async (date) => ({
+    ...snapshot(date),
+    inbox: data.inbox,
+  }))
+  const w = mount(TodayView, viewOptions)
+  await flushPromises()
+  await w.get('input[aria-label="Лёг"]').setValue('1455')
+  await w.get('.date-label').trigger('click')
+  await w.findAll('.recent-days button')[0]?.trigger('click')
+  await flushPromises()
+  expect(todayRepository.load).toHaveBeenLastCalledWith('2025-01-02')
+  expect(writeService.submit).not.toHaveBeenCalled()
+  await w.get('.return-today').trigger('click')
+  await flushPromises()
+  expect((w.get('input[aria-label="Лёг"]').element as HTMLInputElement).value).toBe('1455')
+  await w.findAll('.quick-actions button')[1]?.trigger('click')
+  expect(w.findAll('.task-add-menu button').map((button) => button.text())).toEqual([
+    'Новое дело на сегодня',
+    'Новое дело в кучу',
+    'Из кучи',
+  ])
+  await w.findAll('.task-add-menu button')[2]?.trigger('click')
+  await w.get('.inbox-choice').trigger('click')
+  await flushPromises()
+  expect(vi.mocked(writeService.submit).mock.calls[0]?.[0]).toMatchObject({
+    kind: 'task_today',
+    body: { id: 'inbox-a' },
+  })
   w.unmount()
 })

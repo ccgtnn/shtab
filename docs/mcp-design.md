@@ -1,0 +1,119 @@
+# V3-0 — проект MCP-сервера «Штаба»
+
+Проверено по официальной документации **01.12.2026 (Екатеринбург)**. Это проект, не реализованный сервер.
+Решения задания сохранены: Supabase Edge Functions, OAuth 2.1, отдельный отзыв доступа каждого ИИ, два URL; первый прототип только читает.
+В текущем checkout отдельный блок «Доступ ИИ» в docs не найден; исходные решения взяты из задания. Личных данных и действительных идентификаторов здесь нет.
+
+## 1. Подключение клиентов: что требуется сейчас
+
+| Клиент | Транспорт и подключение | OAuth и регистрация |
+| --- | --- | --- |
+| Claude, custom connector | Публичный HTTPS:443; предпочтителен Streamable HTTP, старый HTTP+SSE ещё принимается. Customize → Connectors → Add custom connector. | Authorization Code + PKCE S256; discovery; DCR, CIMD или вручную зарегистрированный клиент. Секрет нужен только confidential-клиенту. [C1][C2] |
+| ChatGPT, custom MCP/plugin | Текущий путь: Plugins → «+» → Add custom MCP server → URL → OAuth → Create as a plugin; доступ зависит от аккаунта/политик. Для нового сервера Streamable HTTP; официальный compatibility-пример сохраняет SSE. | OAuth 2.1 + PKCE S256; discovery; CIMD, DCR или predefined client. CIMD предпочтителен, DCR не обязателен. Публикация в каталоге и собственный UI для личного прототипа не нужны. [O1][O2][O3] |
+
+- Для защищённого HTTP MCP обязательны Protected Resource Metadata (RFC 9728), discovery AS (RFC 8414 либо OIDC), Authorization Code + PKCE; AS обязан объявить `code_challenge_methods_supported: S256`. [M1]
+- Без токена возвращаем **401** с `WWW-Authenticate: Bearer resource_metadata=...`; metadata доступна без входа и указывает канонический `resource` и единственный AS issuer. Claude не запускает вход по challenge в ответе 200. [C2]
+- `resource` передаётся в authorize/token flow; сервер проверяет подпись JWT, `iss`, целевой `aud`, `exp`, пользователя и права на каждый вызов. ID token вместо access token не принимаем. [O1][M1]
+- DCR — опция, не условие OAuth: в спецификации 2026-07-28 он deprecated; CIMD рекомендован, предварительная регистрация допустима. Claude документирует совместимость также с редакциями 2025 года. [M1][C1]
+- Для прототипа выбираем **два заранее зарегистрированных public-клиента**, Claude-RO и ChatGPT-RO, с PKCE и token auth `none`; DCR выключен. Это поддерживаемый путь без открытой регистрации и без client secrets. [C2][O1][S1]
+- Callback Claude: `https://claude.ai/api/mcp/auth_callback`; ChatGPT: копировать точный URI из управления подключением — callback-ID-specific либо stable в зависимости от issuer identification. Не угадывать callback и не разрешать wildcard. [C2][O1]
+- OIDC `openid`/профиль, CIMD, отдельный legacy SSE endpoint и запись — не обязательны для прототипа. Машинный `client_credentials` не заменяет пользовательский consent. [C2][O1][S2]
+
+## 2. Рекомендуемая схема — одна
+
+**Claude/ChatGPT → OAuth consent в «Штабе» → Supabase Auth → MCP Edge Function → Data API/RPC с JWT этого пользователя → существующий SQL.**
+
+- **Supabase Auth OAuth 2.1 Server доступен на Free**, сейчас beta, без отдельной платы; действует MAU-квота проекта. Это именно выдача токенов third-party clients, а не вход через Google/GitHub. [S1]
+- Включить OAuth Server, оставить DCR выключенным, создать consent-страницу и зарегистрировать два клиента. Права хранить в серверном реестре подключений: `user_id`, `client_id`, `mode`, `agent`, `revoked_at`; реальные значения только в БД. [S1; проект]
+- RO: `https://<project-ref>.supabase.co/functions/v1/shtab-mcp-ro`; RW: `https://<project-ref>.supabase.co/functions/v1/shtab-mcp-rw` — зарезервирован, до отдельного этапа не развёрнут.
+- Для будущего RW — другие client_id и отдельный consent. RO-токен не принимается на RW, RW-токен не принимается на RO: проверяются endpoint, реестр и audience, а не только список tools.
+- У каждого подключения свой grant и отзыв. `client_id` обозначает подключение, а не модель: две модели внутри одного ChatGPT-коннектора разделить по промпту нельзя; для независимого отзыва нужны отдельные клиенты/подключения.
+- Стартуем с Supabase Auth; если beta недоступна проекту или не проходит interoperability gate ниже — остановить выпуск прототипа, а не снимать проверки.
+
+| Резервный вариант, только при блокере | Плюсы | Минусы |
+| --- | --- | --- |
+| Внешний готовый OAuth AS, например Auth0 | Готовые OAuth/discovery/PKCE, меньше своей криптографии | Ещё один провайдер, его тариф/лимиты; отдельно связать subject с существующим Supabase user и проверить RLS. [O1; оценка проекта] |
+| Собственный AS в Edge Function | Полный контроль, та же площадка | Хранение кодов, refresh rotation/reuse detection, PKCE, consent, discovery, revocation; значительная поверхность ошибок. Не рекомендуем ради одного пользователя. [оценка проекта] |
+
+## 3. Deno/Edge и контекст пользователя
+
+- Официальный актуальный пример использует TypeScript SDK **`npm:@modelcontextprotocol/server` v2**, `McpServer`/`createMcpHandler`, `Deno.serve`; новый сервер создаётся на запрос. Не переносить Node/Express-адаптер. Версии закрепить lock-файлом при реализации. [S3]
+- Stateless Streamable HTTP: короткие запросы, без постоянной SSE-сессии/памяти worker. tools/list/call и совместимость версий поручить SDK: клиенты редакций 2025 используют initialize, новая редакция — metadata на запрос. GET-stream прототипу не нужен. [S3][M2]
+- Free: worker wall-clock **150 с**, CPU **2 с** без async I/O, RAM **256 МБ**, request idle timeout **150 с**. Это пределы, не целевые длительности инструмента. [S4]
+- Cold start возможен; гарантированного численного SLA задержки документация не даёт. Замерить cold/warm p95; проектный timeout tool — 10 с, малый bundle. У Claude discovery/registration/token endpoint budget 10 с, refresh — 30 с. [S5][C2]
+- Metadata/challenge должна пройти без JWT: для MCP-функции `verify_jwt=false`, **внутри** обязательная проверка токена до tools. Официальный пример: `withOAuthProtectedResource` перед `withSupabase({auth:'user'})`; нужны ES256/RS256 signing keys. [S3]
+- На каждый запрос — новый пользовательский Supabase client с publishable key и входным Bearer JWT, без persistSession/autoRefreshToken. Вызывать только явный allowlist RPC: PostgREST устанавливает роль/claims, `auth.uid()` берётся из `sub`. Не принимать `user_id` аргументом инструмента. [S6]
+- Не использовать `service_role`/`supabaseAdmin` для чтения данных. `security definer` обходит RLS даже с пользовательским JWT: существующие фильтры владельца сохранить, новые definer — на ревью Claude. [репозиторий: AGENTS.md]
+- **Interoperability gate:** стандартный Supabase `aud=authenticated` не доказывает адресата MCP. По client_id задавать endpoint-audience через SQL Custom Access Token Hook; проверить resource flow, refresh, проверку JWKS и приём этого JWT PostgREST. До успешного end-to-end теста схема не считается совместимой. [S7][O1]
+
+## 4. Реальное разграничение прав и отзыв
+
+- Supabase пока не поддерживает custom OAuth scopes: `openid/email/profile/phone` управляют OIDC, **не правами БД**. Не рекламировать несуществующие `shtab:read/write`; режим доступа задают реестр, claim client_id и проверки БД. [S2]
+- **Блокер до выдачи первого RO-токена:** сейчас JWT `authenticated` может вызвать today_write/tracker_write/import_history напрямую через Data API; две ссылки и readOnlyHint этого не запрещают.
+- Отдельной SQL-миграцией закрыть OAuth-клиентам запись в `settings` через restrictive RLS, а в каждом пишущем definer RPC — явной проверкой client_id/реестра. В RO-этапе любой OAuth-клиент не имеет бизнес-записи; обычная сессия сайта продолжает работать.
+- SELECT/RPC-read тоже проверяют активность подключения и владельца на уровне БД: иначе украденный JWT обойдёт отзыв через прямой Data API. Учесть permissive-policy OR: одна дополнительная allow-policy запрет не создаёт.
+- Реестр и проверки доступа не содержат новых бизнес-формул. Узкие guard/audit-функции, RLS и pgTAP — отдельный PR на Claude; не менять старые миграции.
+- Access/refresh tokens остаются в защищённом хранилище OAuth-клиента Claude/ChatGPT; Supabase Auth ведёт grants/sessions и rotation. Edge видит access token только на время запроса; не хранит refresh token, не возвращает его модели, не пишет токены в логи/репозиторий/черновики. [S2; проект]
+- Отзыв: сначала запрет в реестре (без кеша разрешения), затем `auth.oauth.revokeGrant` для нужного client_id. Он удаляет сессии и refresh tokens, но одной локальной проверки подписи JWT недостаточно для немедленного отзыва до exp. Проверять активный grant/реестр в Edge **и БД**. [S8][S9]
+- Re-consent разрешать только действием владельца, с новой сессией: старый session_id не должен ожить после повторного разрешения client_id. Disconnect в клиенте не считать доказательством серверного отзыва.
+- Только существующий пользователь-владелец: выключить публичную регистрацию, сверять `sub` с серверным allowlist; client name/User-Agent/аргумент `agent` не являются удостоверением личности.
+- Проверять Host/Origin (неизвестный Origin → 403), только зарегистрированные redirect URI; токен не передавать в query string. Публичная metadata не делает tools публичными. [M2]
+- Проектный rate limit: 60 tool calls/мин на user+client_id, 2 параллельных; анонимный metadata endpoint — отдельный IP-limit. Счётчик общий в БД, не в памяти Edge; 429 + Retry-After, fail closed при недоступном guard.
+- Аудит: request_id, timestamp UTC, user_id, client_id, agent, tool, mode, status, duration, response_bytes; без аргументов, заметок и результатов. Закрытая таблица, служебная запись только сервером, хранение 30 дней; политика очистки отдельно согласуется.
+- Для будущей записи `source=mcp:claude`/`mcp:chatgpt` определяет SQL из проверенного client_id, не аргумент модели. client_id/session_id/operation_id — в аудите; идемпотентность и текущие receipts сохранить. Источник — происхождение записи, не механизм авторизации.
+
+## 5. Инструменты RO-прототипа
+
+| Tool и вход | Существующий SQL | Выход |
+| --- | --- | --- |
+| `get_overview(from,to)` | `overview_days` + `overview_stats` | Даты, оценки, кольца, SQL-средние/счётчики; пропуски null |
+| `get_day(date,include_notes=false)` | `today_snapshot` | День, сон, дела, действия, отметки; заметки только по явному флагу |
+| `get_trackers(from,to)` | `tracker_stats` | Группы, типы, влияние, SQL-серии и счётчики |
+| `get_sleep(from,to)` | `overview_days`, проекция полей сна | Локальное время, длительность и sleep_score; подробные SQL-сегменты — через get_day |
+| `get_weight(from,to)` | `weight_overview` | Points, target, trend_line, trendKgPerWeek, forecastDate без пересчёта |
+
+- Валидация: ISO-даты, from≤to, 1–400 дат (общий проектный предел); границы today/логического дня и timezone — только из существующего SQL. У overview_days/overview_stats/tracker_stats уже есть SQL-предел 400 дат.
+- Схемы строгие, неизвестные поля запрещены; structuredContent + текстовое JSON-представление; личные идентификаторы/служебные поля не отдавать без нужды. `null` не заменять нулём, ошибки SQL не скрывать вымышленными результатами.
+- Все пять tools: `readOnlyHint=true`, `destructiveHint=false`, `openWorldHint=false`; это подсказки клиенту, не защита. Для ChatGPT объявить oauth2 securitySchemes по действительным scopes AS; обеспечить `_meta['mcp/www_authenticate']` при tool-level auth failure. [O1]
+- Результат ≤64 КиБ; при превышении явная ошибка с предложением сузить период, без молчаливого усечения/новых средних. Нет произвольного SQL, URL fetch, записи, экспорта всей БД или универсального RPC-инструмента.
+
+## 6. План отдельных PR — каждый про одну тему
+
+1. **V3-1, локальная совместимость:** Deno SDK/Streamable HTTP и OAuth discovery на вымышленных данных; pin версий; Inspector, оба клиента, resource/aud/PostgREST gate. Публичного доступа к личной БД ещё нет.
+2. **V3-2, защита БД:** одна миграция — реестр, guards client_id/session_id, restrictive RLS и запрет обхода RO через все write RPC/settings; pgTAP чужого пользователя, отзыва и старого JWT. Ревью Claude, бэкап/workflow после одобрения.
+3. **V3-3, OAuth UI:** consent и список доступов/отзыв в «Штабе», deny-by-default; обычная сессия сайта не смешивается с OAuth grant ИИ.
+4. **V3-4, RO tools:** пять адаптеров существующих SQL; тесты схем, null/пустых данных, 400 дат, таймаута и ограничения ответа. Никаких формул в TS.
+5. **V3-5, rate limit:** общий счётчик (одна миграция, Claude), Edge 429/Retry-After, тест параллельных workers и отказ при недоступности guard.
+6. **V3-6, журнал:** закрытая таблица и узкий audit RPC (одна миграция, Claude), очистка чувствительных полей логов, согласованный срок хранения.
+7. **V3-7, включение прототипа:** CI deploy Edge, закрытые настройки OAuth-клиентов, ручная проверка двух подключений и отзыва; только после guards/audit/лимитов. Всё в supabase/ — на Claude, не автомёржить.
+8. **Позже, RW:** отдельный проект/consent/client_id/endpoint, список конкретных write tools и SQL-source; не часть RO-прототипа.
+
+## 7. Что владелец сделает руками — после реализации, не сейчас
+
+1. В Supabase проверить наличие OAuth Server на Free и signing keys ES256/RS256; при legacy HS256 — спланировать ротацию с сохранением входа сайта. Включить OAuth Server, не включать DCR.
+2. Указать точный URL consent-страницы в уже развёрнутом «Штабе». Для GitHub Pages/hash-router разработчик должен сохранить authorization_id из query до перехода к hash-маршруту; не размещать consent HTML в обычной Edge Function. [S1][S4]
+3. Создать Claude-RO/ChatGPT-RO public clients, скопировать точные callback URI из клиентских настроек, сохранить client_id в закрытом реестре; секреты/токены в чат не присылать.
+4. В Claude добавить custom connector с RO URL, выбрать собственный OAuth client, указать client_id, войти владельцем и подтвердить consent. [C3]
+5. В ChatGPT Plugins добавить custom MCP server с тем же RO URL и своим predefined client; выполнить OAuth и проверить найденные пять read tools. Если пункта нет — проверить политику аккаунта, а не ослаблять auth. [O2]
+6. В обоих клиентах прочитать выбранный вымышленный/разрешённый период; отозвать только Claude в «Штабе»: Claude и прямой старый JWT должны получить отказ, ChatGPT и сайт продолжить работу. Повторить наоборот; проверить отсутствие секретов в журнале.
+
+## 8. Риски и открытые проверки
+
+- Beta OAuth/SDK и меняющиеся интерфейсы: перепроверить источники перед V3-1; документация не заменяет тест двух реальных клиентов. CIMD Supabase этим планом не предполагается.
+- Главный gate: endpoint-specific aud после hook, resource parameter, refresh и совместимость Data API. Не принимать общий aud «ради запуска»; если gate не пройден — пересмотреть AS/адаптер отдельным решением.
+- Проверить, что active-session guard блокирует старый JWT после revoke/re-consent на всех обходных путях, включая settings, read RPC и definer writes; это условие выпуска.
+- Уточнить минимальную версию CLI: текущий официальный MCP guide требует ≥2.117.0, в проекте 2.101.0; изменение инструментария — будущий PR, не этот документ. [S3; package.json]
+- `include_notes` минимизирует ответ MCP, но не ограничивает прямой SELECT с этим JWT: состав доступных данных задаёт БД; consent не должен обещать более узкие права.
+- Заметки могут содержать prompt injection: возвращать как данные, не инструкции; результат чтения уже передан провайдеру ИИ, отзыв не удаляет его из старых диалогов. Объём/состав передаваемых данных подтвердить при consent.
+- Проверить фактический доступ к custom MCP в аккаунтах, cold-start задержки, лимиты Free/логи, формат scopes/securitySchemes. Подключение и настройки в рамках V3-0 не выполнялись.
+
+## Источники — все проверены 01.12.2026
+
+- [C1](https://claude.com/docs/connectors/building) — transport и совместимость Claude; [C2](https://claude.com/docs/connectors/building/authentication) — discovery, PKCE, регистрация, callback, latency.
+- [C3](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) — ручное добавление custom connector.
+- [O1](https://developers.openai.com/plugins/build/auth) — OAuth ChatGPT, callback, resource/aud, securitySchemes; [O2](https://developers.openai.com/plugins/deploy/connect-chatgpt) — подключение; [O3](https://developers.openai.com/api/docs/mcp) — compatibility, включая SSE.
+- [M1](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization) — текущий контракт OAuth; [M2](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports) — Streamable HTTP.
+- [S1](https://supabase.com/docs/guides/auth/oauth-server/getting-started) — Free/beta, OAuth clients, consent; [S2](https://supabase.com/docs/guides/auth/oauth-server/oauth-flows) — grants, scopes, refresh.
+- [S3](https://supabase.com/docs/guides/ai-tools/byo-mcp) — официальный Deno MCP, SDK и auth middleware; [S4](https://supabase.com/docs/guides/functions/limits) — лимиты Free.
+- [S5](https://supabase.com/docs/guides/functions) — cold starts; [S6](https://supabase.com/docs/guides/functions/auth) — пользовательский клиент и RLS.
+- [S7](https://supabase.com/docs/guides/auth/oauth-server/token-security) — client_id, scopes, token hook; [S8](https://supabase.com/docs/reference/javascript/oauth-server-revokegrant) — отзыв grant; [S9](https://supabase.com/docs/guides/auth/sessions) — JWT/session_id после отзыва.

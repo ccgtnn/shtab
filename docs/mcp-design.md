@@ -79,7 +79,7 @@
 
 ## 6. План отдельных PR — каждый про одну тему
 
-1. **V3-1, локальная совместимость:** Deno SDK/Streamable HTTP и OAuth discovery на вымышленных данных; pin версий; Inspector, оба клиента, resource/aud/PostgREST gate. Публичного доступа к личной БД ещё нет.
+1. **V3-1, локальная совместимость:** Deno SDK/Streamable HTTP и OAuth discovery на вымышленных данных; pin версий; офлайн ping/JWKS-тесты; реальные клиенты и полный gate — только V3-7. Публичного доступа к личной БД ещё нет.
 2. **V3-2, защита БД:** одна миграция — реестр, guards client_id/session_id, restrictive RLS и запрет обхода RO через все write RPC/settings; pgTAP чужого пользователя, отзыва и старого JWT. Ревью Claude, бэкап/workflow после одобрения.
 3. **V3-3, OAuth UI:** consent и список доступов/отзыв в «Штабе», deny-by-default; обычная сессия сайта не смешивается с OAuth grant ИИ.
 4. **V3-4, RO tools:** пять адаптеров существующих SQL; тесты схем, null/пустых данных, 400 дат, таймаута и ограничения ответа. Никаких формул в TS.
@@ -102,7 +102,7 @@
 - Beta OAuth/SDK и меняющиеся интерфейсы: перепроверить источники перед V3-1; документация не заменяет тест двух реальных клиентов. CIMD Supabase этим планом не предполагается.
 - Главный gate: endpoint-specific aud после hook, resource parameter, refresh и совместимость Data API. Не принимать общий aud «ради запуска»; если gate не пройден — пересмотреть AS/адаптер отдельным решением.
 - Проверить, что active-session guard блокирует старый JWT после revoke/re-consent на всех обходных путях, включая settings, read RPC и definer writes; это условие выпуска.
-- Уточнить минимальную версию CLI: текущий официальный MCP guide требует ≥2.117.0, в проекте 2.101.0; изменение инструментария — будущий PR, не этот документ. [S3; package.json]
+- Уточнить минимальную версию CLI: официальный MCP guide требует ≥2.117.0; в V3-1 закреплён CLI 2.117.0. [S3; package.json]
 - `include_notes` минимизирует ответ MCP, но не ограничивает прямой SELECT с этим JWT: состав доступных данных задаёт БД; consent не должен обещать более узкие права.
 - Заметки могут содержать prompt injection: возвращать как данные, не инструкции; результат чтения уже передан провайдеру ИИ, отзыв не удаляет его из старых диалогов. Объём/состав передаваемых данных подтвердить при consent.
 - Проверить фактический доступ к custom MCP в аккаунтах, cold-start задержки, лимиты Free/логи, формат scopes/securitySchemes. Подключение и настройки в рамках V3-0 не выполнялись.
@@ -117,3 +117,13 @@
 - [S3](https://supabase.com/docs/guides/ai-tools/byo-mcp) — официальный Deno MCP, SDK и auth middleware; [S4](https://supabase.com/docs/guides/functions/limits) — лимиты Free.
 - [S5](https://supabase.com/docs/guides/functions) — cold starts; [S6](https://supabase.com/docs/guides/functions/auth) — пользовательский клиент и RLS.
 - [S7](https://supabase.com/docs/guides/auth/oauth-server/token-security) — client_id, scopes, token hook; [S8](https://supabase.com/docs/reference/javascript/oauth-server-revokegrant) — отзыв grant; [S9](https://supabase.com/docs/guides/auth/sessions) — JWT/session_id после отзыва.
+
+## V3-1: результат
+
+- 01.12.2026: CLI **2.117.0** (отдельный коммит), Deno **2.9.6**, официальный `npm:@modelcontextprotocol/server` **2.4.0**, `jose` **6.2.18**, Zod **4.6.7**; зависимости закреплены `deno.lock`.
+- Локальный `shtab-mcp-ro`: stateless Streamable HTTP, новый сервер на запрос, только `ping` (`readOnlyHint=true`) → `{ok:true,sub}`; обращений к БД нет.
+- 13 офлайн-тестов: MCP 2025-11-25/2026-07-28, metadata/challenge, ES256/JWKS (подпись, iss, обязательные exp/sub), запрет неизвестного Origin и токенов query покрыты тестами с локальной ключевой парой; `deno task test` работает с `--cached-only --frozen --deny-net`.
+- Конфигурация только из `MCP_RESOURCE_URL`, `MCP_AUTH_ISSUER`, `MCP_ALLOWED_ORIGINS` (список через запятую; пустой запрещает любой переданный Origin). Запуск из каталога функции: `deno cache --frozen index.ts *_test.ts`, затем `deno task check && deno task test`; локальный listener — `deno run --allow-env --allow-net index.ts` с вымышленными URL.
+- CLI применяет существующие миграции в локальной CI-базе; все 488 pgTAP проходят. Генерируемые типы обновлены точным артефактом CI (изменилось форматирование генератора), без ручных правок и изменения схемы.
+- `aud` **намеренно не проверяется**: TODO политики в V3-2. Полный interoperability gate **только в V3-7 с реальными Claude/ChatGPT**: endpoint-specific aud, `resource`, refresh, приём JWT PostgREST/RLS/auth.uid(), отзыв и gateway discovery. До gate прототип не готов к работе с данными.
+- Функция не развёрнута, настройки Supabase/OAuth/gateway не менялись; внешний маршрут well-known и cold start ещё не проверены. Пять read tools — V3-4, вне этого PR.

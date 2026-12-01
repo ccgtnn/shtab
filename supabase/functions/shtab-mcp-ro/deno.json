@@ -1,0 +1,15 @@
+{
+  "imports": {
+    "@modelcontextprotocol/server": "npm:@modelcontextprotocol/server@2.4.0",
+    "jose": "npm:jose@6.2.18",
+    "zod": "npm:zod@4.6.7"
+  },
+  "compilerOptions": {
+    "strict": true,
+    "noUncheckedIndexedAccess": true
+  },
+  "tasks": {
+    "check": "deno fmt --check && deno lint && deno check index.ts *_test.ts",
+    "test": "deno test --cached-only --frozen --deny-net"
+  }
+}

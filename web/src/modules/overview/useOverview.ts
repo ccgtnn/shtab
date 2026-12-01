@@ -11,9 +11,10 @@ export function useOverview() {
   const today = ref(''), month = ref(''), metric = ref<OverviewMetric>(savedMetric())
   const days = ref<OverviewDay[]>([]), loading = ref(true), error = ref('')
   const selected = ref<string | null>(null), detail = ref<TodaySnapshot | null>(null)
+  const externalOverview = ref<OverviewDay | null>(null)
   const detailLoading = ref(false), detailError = ref('')
   const byDate = computed(() => new Map(days.value.map(day => [day.date, day])))
-  const selectedOverview = computed(() => selected.value ? byDate.value.get(selected.value) ?? null : null)
+  const selectedOverview = computed(() => selected.value ? externalOverview.value ?? byDate.value.get(selected.value) ?? null : null)
   let generation = 0, detailGeneration = 0, disposed = false
   async function loadMonth() {
     const id = ++generation
@@ -38,8 +39,9 @@ export function useOverview() {
     month.value = shiftMonth(month.value, amount)
     void loadMonth()
   }
-  async function openDay(date: string) {
-    if (date > today.value || loading.value || !byDate.value.has(date)) return
+  async function openDay(date: string, overview?: OverviewDay) {
+    if (date > today.value || (overview ? overview.date !== date : loading.value || !byDate.value.has(date))) return
+    externalOverview.value = overview ?? null
     selected.value = date; detail.value = null; detailError.value = ''; detailLoading.value = true
     const id = ++detailGeneration
     try {
@@ -49,7 +51,7 @@ export function useOverview() {
       if (!disposed && id === detailGeneration) detailError.value = cause instanceof Error ? cause.message : 'Не удалось загрузить день.'
     } finally { if (!disposed && id === detailGeneration) detailLoading.value = false }
   }
-  function closeDay() { detailGeneration++; selected.value = null; detail.value = null; detailError.value = ''; detailLoading.value = false }
+  function closeDay() { detailGeneration++; selected.value = null; detail.value = null; externalOverview.value = null; detailError.value = ''; detailLoading.value = false }
   watch(metric, value => { try { localStorage.setItem(preferenceKey, value) } catch { /* The selection still works when storage is unavailable. */ } })
   onMounted(() => { void loadMonth() })
   onBeforeUnmount(() => { disposed = true; generation++; detailGeneration++ })

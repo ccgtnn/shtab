@@ -4,7 +4,6 @@
   margin: 0 auto;
   display: grid;
   gap: var(--space-4);
-  --sleep-gray: #81858c;
 }
 .today-page .card,
 .tracker-page .card {
@@ -305,35 +304,6 @@
   display: block;
   width: 100%;
   padding: 0;
-}
-.sleep-track {
-  height: 18px;
-  background: var(--track);
-  border-radius: 9px;
-  position: relative;
-  overflow: hidden;
-}
-.sleep-track > span {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-}
-.sleep-axis {
-  position: relative;
-  height: 22px;
-  margin-top: 4px;
-  color: var(--muted);
-  font-size: 0.65rem;
-}
-.sleep-axis > span {
-  position: absolute;
-  transform: translateX(-50%);
-}
-.sleep-axis > span:first-child {
-  transform: none;
-}
-.sleep-axis > span:last-child {
-  transform: translateX(-100%);
 }
 .sleep-caption {
   font-size: 0.72rem;

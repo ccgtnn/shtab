@@ -1,6 +1,7 @@
 import { getClient } from './client'
 import { BackendPendingError, mapTracker, object, todayRepository } from './today'
-import type { OverviewDay } from './overview.models'
+import type { OverviewDay, WeightOverview } from './overview.models'
+import { addDays, format, parseISO, subMonths } from 'date-fns'
 
 const numeric = (value: unknown): number | null => {
   if (value == null) return null
@@ -33,6 +34,34 @@ export function mapOverviewDay(value: unknown): OverviewDay {
   }
 }
 export const overviewRepository = {
+  async weight(from: string, to: string): Promise<WeightOverview> {
+    const { data, error } = await getClient().rpc('weight_overview', { p_from: from, p_to: to })
+    check(error)
+    const value = object(data), target = numeric(value.target_weight)
+    if (target == null) throw new Error('Неверная цель веса.')
+    return { trackerId: optionalText(value.tracker_id), target,
+      points: list(value.points).map(point => {
+        const p = object(point), value = numeric(p.value)
+        if (value == null) throw new Error('Неверная точка веса.')
+        return { date: text(p.date), value }
+      }), trendKgPerWeek: numeric(value.trend_kg_per_week), forecastDate: optionalText(value.forecast_date) }
+  },
+  async averages(from: string, to: string) {
+    const iso = (date: Date) => format(date, 'yyyy-MM-dd')
+    const exclusive = iso(addDays(parseISO(to), 1))
+    if (from === iso(addDays(parseISO(exclusive), -7))) return todayRepository.compare(exclusive, 'week')
+    if (from === iso(subMonths(parseISO(exclusive), 1))) return todayRepository.compare(exclusive, 'month')
+    // Existing RPC supports calendar periods only. "all" is exact if no earlier
+    // active day/main-sleep rows exist. Never calculate substitute averages in TS.
+    const [days, sleep] = await Promise.all([
+      getClient().from('days').select('date').is('deleted_at', null).order('date').limit(1),
+      getClient().from('sleep').select('date').is('deleted_at', null).eq('is_main', true).order('date').limit(1),
+    ])
+    check(days.error); check(sleep.error)
+    if ([days.data?.[0]?.date, sleep.data?.[0]?.date].some(date => date != null && date < from)) return null
+    return todayRepository.compare(exclusive, 'all')
+  },
+  async sleep(date: string) { return (await todayRepository.load(date)).sleep },
   async clock(): Promise<{ today: string }> {
     const { data, error } = await getClient().rpc('shtab_clock')
     check(error)

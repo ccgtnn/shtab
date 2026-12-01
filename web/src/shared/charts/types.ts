@@ -1,0 +1,14 @@
+import type { Tone } from '../ui/types'
+export interface PlotPoint { x: number; y: number | null }
+export interface PlotSeries {
+  id: string
+  label: string
+  tone: Tone
+  points: PlotPoint[]
+  dashed?: boolean
+  showLine?: boolean
+  showValues?: boolean
+  pointRadius?: number
+}
+export interface PlotLabel { x: number; day: string; label: string }
+export interface SleepSegment { from: number; to: number; tone: string }

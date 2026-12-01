@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { Card, ScaleSlider, Button } from '@/shared'
+import { Card, ScaleSlider, Button, SleepBar } from '@/shared'
 import type { Comparison, ComparePeriod, TodaySnapshot } from '@/api'
-import { clock, decimal, position } from '../presentation'
+import { clock, decimal } from '../presentation'
 import { hasSavedRatings } from '../useHealthDraft'
 const props = defineProps<{
   snapshot: TodaySnapshot
@@ -109,25 +109,7 @@ function showTip(key: (typeof rows)[number]['key'], label: string) {
     </div>
     <div v-else class="health-summary">
       <div class="sleep-summary-button">
-        <div class="sleep-track">
-          <span
-            v-for="(segment, index) in snapshot.sleep?.segments ?? []"
-            :key="index"
-            :style="{
-              left: position(segment.from, 1260, 2160),
-              width: position(segment.to - segment.from, 0, 900),
-              background: segment.tone === 'gray' ? 'var(--sleep-gray)' : `var(--${segment.tone})`,
-            }"
-          />
-        </div>
-        <div class="sleep-axis">
-          <span
-            v-for="hour in [21, 23, 26, 29, 32, 36]"
-            :key="hour"
-            :style="{ left: position(hour * 60, 1260, 2160) }"
-            >{{ hour % 24 }}</span
-          >
-        </div>
+        <SleepBar :segments="snapshot.sleep?.segments ?? []" />
       </div>
       <p class="sleep-caption">
         <template v-if="snapshot.sleep"

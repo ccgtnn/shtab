@@ -7,7 +7,7 @@ import { calendarCells, dayColor } from './presentation'
 vi.mock('@/api', async original => ({ ...await original<typeof import('@/api')>(), overviewRepository: { clock: vi.fn(), days: vi.fn(), day: vi.fn() } }))
 const wrappers: { unmount: () => void }[] = []
 afterEach(() => { wrappers.splice(0).forEach(w => w.unmount()); vi.clearAllMocks(); localStorage.clear() })
-const options = { global: { stubs: { Sheet: { props: ['open', 'title'], template: '<section v-if="open"><h2>{{ title }}</h2><slot /></section>' }, RouterLink: { props: ['to'], template: '<a :data-to="JSON.stringify(to)"><slot /></a>' } } } }
+const options = { global: { stubs: { OverviewCharts: true, Sheet: { props: ['open', 'title'], template: '<section v-if="open"><h2>{{ title }}</h2><slot /></section>' }, RouterLink: { props: ['to'], template: '<a :data-to="JSON.stringify(to)"><slot /></a>' } } } }
 function row(date = '2025-01-07'): OverviewDay {
   return { date, efficiency: 8, mood: 4, energy: null, wellbeing: null, hasNotes: true, bedLocal: '23:15:00', wakeLocal: '07:15:00', sleepMinutes: 480, sleepScore: 10, rings: { tasks: 0.75, sleep: 1, pills: 0, trackers: 0 }, actionsGood: 1, actionsBad: 0 }
 }
@@ -23,6 +23,15 @@ beforeEach(() => {
   vi.mocked(overviewRepository.clock).mockResolvedValue({ today: '2025-01-08' })
   vi.mocked(overviewRepository.days).mockResolvedValue([row()])
   vi.mocked(overviewRepository.day).mockResolvedValue(detail())
+})
+it('opens a chart day outside the visible calendar month using the same detail sheet', async () => {
+  const w = mount(OverviewView, options); wrappers.push(w); await flushPromises()
+  const external = { ...row('2024-12-20'), sleepScore: 9.3 }
+  w.findComponent({ name: 'OverviewCharts' }).vm.$emit('select', external)
+  await flushPromises()
+  expect(overviewRepository.day).toHaveBeenCalledWith('2024-12-20')
+  expect(w.text()).toContain('9,3 / 10')
+  expect(w.get('.overview-open-day').attributes('data-to')).toBe(JSON.stringify({ path: '/today', query: { date: '2024-12-20' } }))
 })
 it('interpolates the display scale, preserves sleep zero, and renders empty days neutrally', () => {
   expect(dayColor(null, 'mood')).toBe('var(--overview-empty)')

@@ -26,7 +26,7 @@ insert into history_case(payload) values ('{
 grant select,update on history_case to authenticated;
 select ok(not has_function_privilege('anon','public.import_history(jsonb)','EXECUTE'),'anon cannot import');
 select ok(has_function_privilege('authenticated','public.import_history(jsonb)','EXECUTE'),'authenticated can import');
-select ok(not (select prosecdef from pg_proc where oid='public.import_history(jsonb)'::regprocedure),'import is security invoker');
+select ok((select prosecdef from pg_proc where oid='public.import_history(jsonb)'::regprocedure),'import is an owner-scoped security definer');
 select ok((select proconfig @> array['search_path=""']::text[] from pg_proc where oid='public.import_history(jsonb)'::regprocedure),'import search_path is empty');
 set local role authenticated;
 select set_config('request.jwt.claim.sub','11111111-aaaa-4aaa-8aaa-111111111111',true);
@@ -65,9 +65,15 @@ select is((select (result->>'skipped')::int from pg_temp.history_case),3,'replay
 select is((select mood from public.days where date='2025-01-08'),2::smallint,'site day edit survives replay');
 select is((select wake_at from public.sleep where date='2025-01-08'),'2025-01-08 03:00Z'::timestamptz,'site sleep edit survives replay');
 select is((select value_bool from public.tracker_entries where date='2025-01-08' and tracker_id=(select id from public.trackers where name='Таблетка А' and archived_at is null)),false,'site entry edit survives replay');
+reset role; -- Test-owner fixture setup; never grant write access back to authenticated.
 insert into public.days(date,mood) values ('2025-01-06',9);
+set local role authenticated;
+reset role; -- Test-owner fixture setup; never grant write access back to authenticated.
 insert into public.sleep(date,bed_at,wake_at,tz) values ('2025-01-06','2025-01-05 18:00Z','2025-01-06 03:00Z','Asia/Yekaterinburg');
+set local role authenticated;
+reset role; -- Test-owner fixture setup; never grant write access back to authenticated.
 insert into public.tracker_entries(tracker_id,date,value_num) values ('81000000-0000-4000-8000-000000000001','2025-01-06',99);
+set local role authenticated;
 update pg_temp.history_case set result=public.import_history(jsonb_set(payload,'{days}','[{"date":"2025-01-06","mood":1,"bed":"00:00","wake":"07:00","entries":[{"tracker":"existing","value_num":1}]}]'));
 select is((select (result->>'skipped')::int from pg_temp.history_case),3,'pre-existing site records also win independently');
 select is((select mood from public.days where date='2025-01-06'),9::smallint,'pre-existing site day unchanged');
@@ -89,7 +95,9 @@ select is((select count(*) from public.days where date='2025-01-13'),0::bigint,'
 update pg_temp.history_case set result=public.import_history('{"source":"notion","trackers":[{"key":"foreign","id":"81000000-0000-4000-8000-000000000003","user_id":"22222222-bbbb-4bbb-8bbb-222222222222","name":"Чужой трекер","kind":"number","grp":"other","impact":1}],"days":[{"date":"2025-01-14","entries":[{"tracker":"foreign","value_num":8}]}]}');
 select is((select (result->>'trackers_created')::int from pg_temp.history_case),1,'same-named foreign tracker is not reused');
 select is((select count(*) from public.tracker_entries where date='2025-01-14' and tracker_id<>'81000000-0000-4000-8000-000000000003'),1::bigint,'spoofed id and user_id are ignored; entry links an owned tracker');
+reset role; -- Test-owner fixture setup; never grant write access back to authenticated.
 update public.days set deleted_at=now() where date='2025-01-12';
+set local role authenticated;
 update pg_temp.history_case set result=public.import_history('{"source":"notion","trackers":[],"days":[{"date":"2025-01-12","mood":7}]}');
 select is((select (result->>'skipped')::int from pg_temp.history_case),1,'soft-deleted external id is skipped rather than resurrected');
 select is((select count(*) from public.days where date='2025-01-12' and deleted_at is null),0::bigint,'soft delete survives replay');

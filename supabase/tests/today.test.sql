@@ -47,11 +47,17 @@ select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 select set_config('request.jwt.claims','{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated"}',true);
 select is((select tasks from public.today_rings('2025-01-08')),0.75::numeric,'main task is three shares, ordinary one; inbox/deleted/foreign ignored');
 select is((select sleep from public.today_rings('2025-01-08')),0.5::numeric,'90-minute delay across midnight gives half sleep ring');
+reset role; -- Test-owner fixture setup; never grant write access back to authenticated.
 update public.sleep set bed_at='2025-01-07 22:30Z' where date='2025-01-08';
+set local role authenticated;
 select is((select sleep from public.today_rings('2025-01-08')),1::numeric,'early bedtime fills sleep ring');
+reset role; -- Test-owner fixture setup; never grant write access back to authenticated.
 update public.sleep set bed_at='2025-01-08 02:00Z' where date='2025-01-08';
+set local role authenticated;
 select is((select sleep from public.today_rings('2025-01-08')),0::numeric,'three hours late empties sleep ring');
+reset role; -- Test-owner fixture setup; never grant write access back to authenticated.
 update public.sleep set deleted_at=now() where date='2025-01-08';
+set local role authenticated;
 select is((select sleep from public.today_rings('2025-01-08')),0::numeric,'missing active sleep gives zero');
 select is((select tasks from public.today_rings('2025-01-01')),0::numeric,'empty tasks gives zero');
 select is((select pills from public.today_rings('2025-01-08')),0.5::numeric,'past day includes every scheduled pill');
@@ -64,7 +70,9 @@ select ok(exists(select 1 from public.trackers_due('2025-01-06') where name='П�
 select ok(not exists(select 1 from public.trackers_due('2025-01-08') where name in ('Архив','Позже','Чужой','По понедельникам')),'archived/future/foreign/unscheduled trackers hidden');
 select ok((select bool_and(is_available) from public.trackers_due('2025-01-08') where grp='pills'),'past pills have no time restriction');
 select is((select is_available from public.trackers_due((select today from public.shtab_clock())) where name='Таблетка Б'),false,'today evening pill is unavailable before its one-hour window');
+reset role; -- Test-owner fixture setup; never grant write access back to authenticated.
 insert into public.tracker_entries(tracker_id,date,value_bool) select '20000000-0000-4000-8000-000000000004',today,true from public.shtab_clock();
+set local role authenticated;
 select is((select pills from public.today_rings((select today from public.shtab_clock()))),1::numeric,'today denominator includes only due pills');
 select is((select mood from public.ratings_compare('2025-01-08','day')),2::numeric,'day compares previous day, not selected or foreign rows');
 select is((select energy from public.ratings_compare('2025-01-08','week')),5::numeric,'week averages prior seven days');

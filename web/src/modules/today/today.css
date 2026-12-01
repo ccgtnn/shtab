@@ -841,3 +841,19 @@
     font-size: var(--text-sm);
   }
 }
+
+.task-plan-caption {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.task-plan-caption output {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.task-plan-control input {
+  width: 100%;
+  height: 40px;
+  margin: 0;
+  accent-color: var(--blue);
+}

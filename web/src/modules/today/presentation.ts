@@ -31,3 +31,10 @@ export function pillUnlockTime(time: string | null) {
   if (!time) return '—'
   return clock(Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5)) - 60)
 }
+
+export function planLabel(minutes: number) {
+  if (!minutes) return 'без плана'
+  const hours = Math.floor(minutes / 60),
+    rest = minutes % 60
+  return hours ? `${hours} ч${rest ? ` ${rest} мин` : ''}` : `${rest} мин`
+}

@@ -12,10 +12,8 @@ import {
   type RunningTask,
   type WriteOperation,
 } from '@/api'
-import { draftsFor } from '@/shared'
 import { shiftDate } from './presentation'
-const isBody = (v: unknown): v is Record<string, JsonValue> =>
-  !!v && typeof v === 'object' && !Array.isArray(v)
+import { hasSavedHealth, useHealthDraft } from './useHealthDraft'
 export function useToday() {
   const snapshot = ref<TodaySnapshot | null>(null),
     comparison = ref<Comparison | null>(null),
@@ -28,17 +26,9 @@ export function useToday() {
     saving = ref(0),
     pending = ref(false),
     expanded = ref(true),
-    sleepDraft = ref(false),
     timersReady = ref(false)
-  const health = reactive({
-    bedMinute: 1380,
-    wakeMinute: 1920,
-    mood: 5,
-    energy: 5,
-    wellbeing: 5,
-    efficiency: 5,
-    note: '',
-  })
+  const healthDraft = useHealthDraft(snapshot, userId, write, pending)
+  const health = healthDraft.health
   const taskOverrides = reactive(new Map<string, Partial<Task>>())
   const taskRevisions = new Map<string, number>()
   const displayTasks = computed(() =>
@@ -63,10 +53,6 @@ export function useToday() {
     return [...all.values()].find((task) => task.timerStartedAt && !task.doneAt) ?? null
   })
   const entryOverrides = reactive(new Map<string, { bool?: boolean; number?: number }>())
-  const timers = new Map<string, ReturnType<typeof globalThis.setTimeout>>(),
-    revisions = new Map<string, number>(),
-    scheduled = new Map<string, () => Promise<void>>()
-  const scheduledCount = ref(0)
   let generation = 0,
     compareGeneration = 0,
     interval: ReturnType<typeof globalThis.setInterval> | undefined,
@@ -74,41 +60,16 @@ export function useToday() {
   const status = computed(() =>
     backendPending.value
       ? 'pending'
-      : error.value
-        ? 'error'
-        : saving.value || scheduledCount.value > 0
-          ? 'saving'
-          : pending.value
-            ? 'offline'
-            : sleepDraft.value
-              ? 'draft'
+      : saving.value || healthDraft.saving.value
+        ? 'saving'
+        : healthDraft.dirty.value
+          ? 'draft'
+          : error.value
+            ? 'error'
+            : pending.value
+              ? 'offline'
               : 'saved',
   )
-  const key = (date: string, kind: string) => `today:${date}:${kind}`
-  function hydrate(data: TodaySnapshot) {
-    let sleep = userId.value ? draftsFor(userId.value).read(key(data.date, 'sleep'), isBody) : null
-    const day = userId.value ? draftsFor(userId.value).read(key(data.date, 'day'), isBody) : null
-    if (
-      sleep &&
-      data.sleep &&
-      sleep.bed_minute === data.sleep.bedMinute &&
-      sleep.wake_minute === data.sleep.wakeMinute
-    ) {
-      draftsFor(userId.value).remove(key(data.date, 'sleep'))
-      sleep = null
-    }
-    sleepDraft.value = !!sleep
-    const values = data.day
-    health.bedMinute =
-      typeof sleep?.bed_minute === 'number' ? sleep.bed_minute : (data.sleep?.bedMinute ?? 1380)
-    health.wakeMinute =
-      typeof sleep?.wake_minute === 'number' ? sleep.wake_minute : (data.sleep?.wakeMinute ?? 1920)
-    for (const field of ['mood', 'energy', 'wellbeing', 'efficiency'] as const)
-      health[field] =
-        typeof day?.[field] === 'number' ? (day[field] as number) : (values?.[field] ?? 5)
-    health.note =
-      typeof day?.wellbeing_note === 'string' ? day.wellbeing_note : (values?.note ?? '')
-  }
   async function compare() {
     if (!snapshot.value) return
     const id = ++compareGeneration,
@@ -136,14 +97,8 @@ export function useToday() {
       selectedDate.value = data.date
       backendPending.value = false
       error.value = ''
-      hydrate(data)
-      if (initial)
-        expanded.value =
-          sleepDraft.value ||
-          data.date !== data.today ||
-          !data.sleep ||
-          data.sleep.duration == null ||
-          (data.ratingsAvailable && !data.day)
+      healthDraft.hydrate(data)
+      if (initial) expanded.value = !hasSavedHealth(data)
       void compare()
     } catch (cause) {
       if (disposed || id !== generation) return
@@ -182,80 +137,24 @@ export function useToday() {
       saving.value--
     }
   }
-  function schedule(kind: 'sleep' | 'day') {
-    const date = selectedDate.value
-    if (!date || !userId.value) return
-    const body =
-      kind === 'sleep'
-        ? { bed_minute: health.bedMinute, wake_minute: health.wakeMinute }
-        : {
-            mood: health.mood,
-            energy: health.energy,
-            wellbeing: health.wellbeing,
-            efficiency: health.efficiency,
-            wellbeing_note: health.note,
-          }
-    const draftKey = key(date, kind),
-      revision = (revisions.get(draftKey) ?? 0) + 1
-    revisions.set(draftKey, revision)
-    draftsFor(userId.value).save(draftKey, body)
-    if (kind === 'sleep') {
-      sleepDraft.value = true
-      return // Sleep is a durable draft until the explicit Save button is pressed.
-    }
-    const old = timers.get(draftKey)
-    if (old) globalThis.clearTimeout(old)
-    const save = async () => {
-      timers.delete(draftKey)
-      scheduled.delete(draftKey)
-      scheduledCount.value = timers.size
-      const saved = await write(kind, body, date)
-      if (saved && revisions.get(draftKey) === revision) {
-        draftsFor(userId.value).remove(draftKey)
-        if (snapshot.value?.date === date) hydrate(snapshot.value)
-      }
-    }
-    scheduled.set(draftKey, save)
-    timers.set(
-      draftKey,
-      globalThis.setTimeout(() => {
-        void save()
-      }, 1000),
-    )
-    scheduledCount.value = timers.size
-  }
-  async function flushForms() {
-    const saves = [...scheduled.entries()]
-    for (const [k] of saves) {
-      globalThis.clearTimeout(timers.get(k))
-      timers.delete(k)
-    }
-    scheduledCount.value = timers.size
-    for (const [, save] of saves) await save()
-  }
   async function saveHealth() {
+    if (healthDraft.saving.value) return
     const date = selectedDate.value
-    schedule('sleep')
-    const draftKey = key(date, 'sleep'),
-      revision = revisions.get(draftKey)
-    const body = { bed_minute: health.bedMinute, wake_minute: health.wakeMinute }
-    if (snapshot.value?.ratingsAvailable) schedule('day')
-    const saved = await write('sleep', body, date)
-    if (saved && revisions.get(draftKey) === revision) {
-      draftsFor(userId.value).remove(draftKey)
-      if (snapshot.value?.date === date) hydrate(snapshot.value)
-    }
-    await flushForms()
-    if (date === selectedDate.value && saved && !error.value && !pending.value)
+    const result = await healthDraft.save()
+    if (result.message) error.value = result.message
+    if (!result.ok && !error.value && !pending.value)
+      error.value = 'Часть изменений не сохранена. Черновик сохранён.'
+    if (
+      date === selectedDate.value &&
+      result.ok &&
+      !healthDraft.dirty.value &&
+      !error.value &&
+      !pending.value
+    )
       expanded.value = false
-  }
-  async function saveWellbeing() {
-    schedule('day')
-    await flushForms()
   }
   async function selectDate(next: string) {
     if (!snapshot.value || loading.value || next > snapshot.value.today) return
-    await flushForms()
     entryOverrides.clear()
     await load(next, true)
   }
@@ -321,10 +220,6 @@ export function useToday() {
       await load(undefined, true)
       if (result.errors.size)
         error.value = 'Не удалось отправить часть записей. Черновики сохранены.'
-      if (snapshot.value) {
-        for (const kind of ['day'] as const)
-          if (draftsFor(userId.value).read(key(snapshot.value.date, kind), isBody)) schedule(kind)
-      }
     } catch (cause) {
       error.value = cause instanceof Error ? cause.message : 'Не удалось загрузить день.'
       loading.value = false
@@ -339,12 +234,15 @@ export function useToday() {
     void initialize()
     globalThis.addEventListener('online', retry)
     interval = globalThis.setInterval(() => {
-      if (globalThis.document.visibilityState === 'visible' && !saving.value && !timers.size)
+      if (
+        globalThis.document.visibilityState === 'visible' &&
+        !saving.value &&
+        !healthDraft.saving.value
+      )
         void retry()
     }, 60000)
   })
   onBeforeUnmount(() => {
-    void flushForms()
     disposed = true
     generation++
     compareGeneration++
@@ -364,6 +262,11 @@ export function useToday() {
     pending,
     expanded,
     health,
+    healthDirty: healthDraft.dirty,
+    healthSaving: healthDraft.saving,
+    symptomDraft: healthDraft.symptoms,
+    rememberHealth: healthDraft.remember,
+    rememberSymptom: healthDraft.rememberSymptom,
     entryOverrides,
     displayTasks,
     activeTimer,
@@ -372,9 +275,7 @@ export function useToday() {
     status,
     load,
     write,
-    schedule,
     saveHealth,
-    saveWellbeing,
     navigate,
     selectDate,
     setEntry,

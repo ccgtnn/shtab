@@ -3,11 +3,14 @@ import { ref } from 'vue'
 import { Card, ScaleSlider, Button } from '@/shared'
 import type { Comparison, ComparePeriod, TodaySnapshot } from '@/api'
 import { clock, decimal, position } from '../presentation'
+import { hasSavedRatings } from '../useHealthDraft'
 const props = defineProps<{
   snapshot: TodaySnapshot
   comparison: Comparison | null
   period: ComparePeriod
   expanded: boolean
+  dirty?: boolean
+  saving?: boolean
   health: {
     bedMinute: number
     wakeMinute: number
@@ -22,7 +25,7 @@ const emit = defineEmits<{
   period: [value: ComparePeriod]
   expanded: [value: boolean]
   sleep: []
-  rating: []
+  rating: [field: 'mood' | 'energy' | 'wellbeing' | 'efficiency']
   save: []
   wellbeing: []
   health: [value: typeof props.health]
@@ -40,11 +43,10 @@ function slider(which: 'bedMinute' | 'wakeMinute', event: Event) {
 }
 function rating(which: 'mood' | 'energy' | 'wellbeing' | 'efficiency', value: number) {
   emit('health', { ...props.health, [which]: value })
-  emit('rating')
+  emit('rating', which)
 }
 function showTip(key: (typeof rows)[number]['key'], label: string) {
   tip.value = `${label} ${props.snapshot.day?.[key] ?? '—'} · среднее ${decimal(props.comparison?.[key] ?? null)}`
-  if (key === 'wellbeing' && props.snapshot.ratingsAvailable) emit('wellbeing')
 }
 </script>
 <template>
@@ -103,15 +105,9 @@ function showTip(key: (typeof rows)[number]['key'], label: string) {
         </div></template
       >
       <p v-else class="muted availability">Оценки откроются в 19:00</p>
-      <Button @click="emit('save')">Сохранить ✓</Button>
     </div>
     <div v-else class="health-summary">
-      <button
-        class="sleep-summary-button"
-        type="button"
-        aria-label="Изменить сон и оценки"
-        @click="emit('expanded', true)"
-      >
+      <div class="sleep-summary-button">
         <div class="sleep-track">
           <span
             v-for="(segment, index) in snapshot.sleep?.segments ?? []"
@@ -131,7 +127,7 @@ function showTip(key: (typeof rows)[number]['key'], label: string) {
             >{{ hour % 24 }}</span
           >
         </div>
-      </button>
+      </div>
       <p class="sleep-caption">
         <template v-if="snapshot.sleep"
           >лёг {{ clock(snapshot.sleep.bedMinute) }} · встал {{ clock(snapshot.sleep.wakeMinute)
@@ -144,7 +140,7 @@ function showTip(key: (typeof rows)[number]['key'], label: string) {
           · ср. отбой {{ comparison?.bedtime == null ? '—' : clock(comparison.bedtime) }}</span
         >
       </p>
-      <template v-if="snapshot.ratingsAvailable">
+      <template v-if="snapshot.ratingsAvailable || hasSavedRatings(snapshot)">
         <div v-for="row in rows" :key="row.key" class="rating-row">
           <button
             type="button"
@@ -162,16 +158,14 @@ function showTip(key: (typeof rows)[number]['key'], label: string) {
                 :style="{ left: `${comparison[row.key]! * 10}%` }"
             /></span></button
           ><span v-if="row.key === 'wellbeing'" class="symptom-icons"
-            ><button
+            ><span
               v-for="tracker in snapshot.trackers.filter((t) => t.group === 'symptoms' && t.bool)"
               :key="tracker.id"
-              type="button"
               :title="tracker.name"
               :aria-label="tracker.name"
-              @click="emit('wellbeing')"
             >
               {{ tracker.name.charAt(0).toUpperCase() }}
-            </button></span
+            </span></span
           ><span class="rating-value">{{ snapshot.day?.[row.key] ?? '—' }}</span>
         </div>
         <p v-if="tip" class="bar-tip" role="status">{{ tip }}</p>
@@ -180,6 +174,16 @@ function showTip(key: (typeof rows)[number]['key'], label: string) {
       <div class="health-footer">
         <button type="button" class="text-button" @click="emit('expanded', true)">Изменить</button>
       </div>
-    </div></Card
-  >
+    </div>
+    <div v-if="expanded || dirty" class="health-save">
+      <p v-if="dirty" class="health-draft-note">Есть несохранённые изменения</p>
+      <Button
+        class="health-save-button"
+        :class="{ dirty }"
+        :disabled="saving"
+        @click="emit('save')"
+        >{{ saving ? 'Сохраняю…' : 'Сохранить' }}</Button
+      >
+    </div>
+  </Card>
 </template>

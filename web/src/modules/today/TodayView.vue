@@ -41,7 +41,7 @@ const saveLabel = computed(
       pending: 'ожидает обновления',
       saving: 'сохраняю…',
       saved: 'сохранено',
-      draft: 'черновик сна',
+      draft: 'черновик',
       offline: 'на устройстве',
       error: 'не сохранено',
     })[vm.status],
@@ -234,11 +234,13 @@ async function moveFromInbox(id: string) {
         :period="vm.period"
         :expanded="vm.expanded"
         :health="vm.health"
+        :dirty="vm.healthDirty"
+        :saving="vm.healthSaving"
         @health="Object.assign(vm.health, $event)"
         @period="vm.period = $event"
         @expanded="vm.expanded = $event"
-        @sleep="vm.schedule('sleep')"
-        @rating="vm.schedule('day')"
+        @sleep="vm.rememberHealth('sleep')"
+        @rating="vm.rememberHealth('day', $event)"
         @save="vm.saveHealth"
         @wellbeing="sheet = 'wellbeing'"
       />
@@ -438,7 +440,7 @@ async function moveFromInbox(id: string) {
     <Sheet :open="sheet === 'wellbeing'" title="Самочувствие" @close="sheet = null"
       ><div class="stack">
         <p class="muted">
-          Самочувствие {{ vm.snapshot?.day?.wellbeing ?? '—' }} · среднее
+          Самочувствие {{ vm.health.wellbeing }} · среднее
           {{ decimal(vm.comparison?.wellbeing ?? null) }}
         </p>
         <label class="field"
@@ -446,24 +448,18 @@ async function moveFromInbox(id: string) {
             v-model="vm.health.note"
             class="input"
             rows="4"
-            @input="vm.schedule('day')"
+            @input="vm.rememberHealth('day', 'wellbeing_note')"
           /></label
         ><Toggle
           v-for="symptom in symptoms.filter((t) => t.kind === 'check')"
           :key="symptom.id"
           :label="symptom.name"
-          :model-value="checked(symptom)"
-          @update:model-value="vm.setEntry(symptom.id, $event)"
+          :model-value="vm.symptomDraft[symptom.id] ?? checked(symptom)"
+          @update:model-value="vm.rememberSymptom(symptom.id, $event)"
         />
         <p v-if="!symptoms.length" class="muted">Симптомы можно добавить в настройках трекеров.</p>
-        <Button
-          @click="
-            vm.saveWellbeing().then(() => {
-              if (!vm.error && !vm.pending) sheet = null
-            })
-          "
-          >Сохранить</Button
-        >
+        <p class="muted">Изменения остаются в черновике до сохранения блока.</p>
+        <Button @click="sheet = null">Готово</Button>
       </div></Sheet
     >
     <Sheet :open="sheet === 'inbox'" title="Из кучи" @close="sheet = null"

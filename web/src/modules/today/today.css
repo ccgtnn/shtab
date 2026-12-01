@@ -305,7 +305,6 @@
   display: block;
   width: 100%;
   padding: 0;
-  cursor: pointer;
 }
 .sleep-track {
   height: 18px;
@@ -389,7 +388,7 @@
 .symptom-icons:empty {
   display: none;
 }
-.symptom-icons button {
+.symptom-icons > span {
   border: 1px solid var(--green);
   background: transparent;
   border-radius: 4px;
@@ -886,4 +885,20 @@
 }
 .tracker-mark-row.unavailable {
   opacity: 0.4;
+}
+
+.health-save {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+.health-draft-note {
+  margin: 0;
+  color: var(--yellow);
+  font-size: var(--text-sm);
+}
+.health-panel .health-save-button.dirty {
+  background: var(--yellow);
+  color: var(--bg);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--yellow) 35%, transparent);
 }

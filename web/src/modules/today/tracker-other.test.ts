@@ -39,6 +39,7 @@ it('groups trackers in category order, offers Other last, and submits it through
   const w = mount(TrackerSettingsView, {
     global: {
       stubs: {
+        RouterLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
         Sheet: { props: ['open'], template: '<section v-if="open"><slot /></section>' },
       },
     },
@@ -51,7 +52,9 @@ it('groups trackers in category order, offers Other last, and submits it through
     'Симптомы',
     'Прочее',
   ])
-  await w.get('header button').trigger('click')
+  expect(w.get('header a').text()).toBe('Назад')
+  expect(w.get('header a').attributes('href')).toBe('/trackers')
+  await w.get('.tracker-add').trigger('click')
   expect(w.get('[aria-label="Группа"]').findAll('option').at(-1)?.text()).toBe('Прочее')
   await w.get('input[maxlength="200"]').setValue('Трекер А')
   await w.get('[aria-label="Группа"]').setValue('other')

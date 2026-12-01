@@ -125,7 +125,7 @@ describe('Today UI contracts', () => {
     ).toBe(false)
   })
 })
-it('debounces health saves, persists drafts immediately and refuses a future date', async () => {
+it('persists rating drafts without submitting until Save and refuses a future date', async () => {
   vi.useFakeTimers()
   const data = snapshot('2025-01-07')
   vi.mocked(authRepository.session).mockResolvedValue({ userId: 'fictional-user' })
@@ -150,11 +150,13 @@ it('debounces health saves, persists drafts immediately and refuses a future dat
   )
   for (let i = 0; i < 12; i++) await Promise.resolve()
   vm.health.mood = 7
-  vm.schedule('day')
+  vm.rememberHealth('day')
   expect(localStorage.getItem('shtab:draft:fictional-user:today:2025-01-07:day')).toContain('7')
   await vi.advanceTimersByTimeAsync(999)
   expect(writeService.submit).not.toHaveBeenCalled()
-  await vi.advanceTimersByTimeAsync(1)
+  await vi.advanceTimersByTimeAsync(10000)
+  expect(writeService.submit).not.toHaveBeenCalled()
+  await vm.saveHealth()
   expect(writeService.submit).toHaveBeenCalledTimes(1)
   expect(vi.mocked(writeService.submit).mock.calls[0]?.[0].body.mood).toBe(7)
   const calls = vi.mocked(todayRepository.load).mock.calls.length
@@ -344,22 +346,25 @@ const viewOptions = {
   },
 }
 
-it('keeps sleep as a draft through rating autosave, refresh and remount until explicit Save', async () => {
-  mockToday()
+it('keeps sleep, ratings and comment as drafts through refresh and remount until explicit Save', async () => {
+  mockToday(snapshot('2025-01-07'))
   vi.useFakeTimers()
   const first = await controller()
   first.vm.health.bedMinute = 1455
-  first.vm.schedule('sleep')
+  first.vm.rememberHealth('sleep')
   await vi.advanceTimersByTimeAsync(1500)
   expect(writeService.submit).not.toHaveBeenCalled()
   first.vm.health.energy = 7
-  first.vm.schedule('day')
-  await vi.advanceTimersByTimeAsync(1000)
-  expect(vi.mocked(writeService.submit).mock.calls.map(([op]) => op.kind)).toEqual(['day'])
+  first.vm.health.note = 'Комментарий А'
+  first.vm.rememberHealth('day')
+  await vi.advanceTimersByTimeAsync(65000)
+  expect(writeService.submit).not.toHaveBeenCalled()
   expect(first.vm.health.bedMinute).toBe(1455)
   first.w.unmount()
   const second = await controller()
   expect(second.vm.health.bedMinute).toBe(1455)
+  expect(second.vm.health.energy).toBe(7)
+  expect(second.vm.health.note).toBe('Комментарий А')
   expect(second.vm.status.value).toBe('draft')
   await vi.advanceTimersByTimeAsync(1500)
   expect(vi.mocked(writeService.submit).mock.calls.map(([op]) => op.kind)).not.toContain('sleep')
@@ -377,9 +382,9 @@ it('clears an explicitly queued sleep draft after reconnect confirms the same va
   vi.mocked(writeService.submit).mockResolvedValue({ pending: true })
   const { w, vm } = await controller()
   vm.health.bedMinute = 1440
-  vm.schedule('sleep')
+  vm.rememberHealth('sleep')
   await vm.saveHealth()
-  expect(vm.status.value).toBe('offline')
+  expect(vm.status.value).toBe('draft')
   data.sleep = { id: 'sleep-a', bedMinute: 1440, wakeMinute: 1920, duration: 480, segments: [] }
   await vm.reconnect()
   expect(
@@ -389,15 +394,16 @@ it('clears an explicitly queued sleep draft after reconnect confirms the same va
   w.unmount()
 })
 
-it('hides all collapsed rating bars until the server unlocks ratings', async () => {
+it('hides empty rating bars before 19:00 but displays already saved ratings in view mode', async () => {
   const data = snapshot()
-  data.day = { mood: 6, energy: 5, wellbeing: 7, efficiency: 8, note: '' }
   const w = mount(HealthPanel, {
     props: { snapshot: data, comparison: null, period: 'week', expanded: false, health },
   })
   expect(w.findAll('.rating-row')).toHaveLength(0)
   expect(w.text().match(/Оценки откроются в 19:00/g)).toHaveLength(1)
-  await w.setProps({ snapshot: { ...data, ratingsAvailable: true } })
+  await w.setProps({
+    snapshot: { ...data, day: { mood: 6, energy: 5, wellbeing: 7, efficiency: 8, note: '' } },
+  })
   expect(w.findAll('.rating-row')).toHaveLength(4)
   w.unmount()
 })
@@ -724,4 +730,246 @@ it('shows only positive-impact tracker capsules while keeping zero-impact pills 
   expect(w.findAll('.tracker-capsule').map((button) => button.text())).toEqual(['Привычка 0'])
   expect(w.get('.pills-panel').text()).toContain('Таблетка А')
   w.unmount()
+})
+
+it.each(['2025-01-08', '2025-01-07'])(
+  'opens saved sleep or ratings in view mode and an empty date in edit mode: %s',
+  async (date) => {
+    for (const kind of ['sleep', 'ratings', 'empty'] as const) {
+      const data = snapshot(date)
+      if (kind === 'sleep')
+        data.sleep = {
+          id: 'sleep-a',
+          bedMinute: 1380,
+          wakeMinute: 1920,
+          duration: 540,
+          segments: [],
+        }
+      if (kind === 'ratings')
+        data.day = { mood: 7, energy: null, wellbeing: null, efficiency: null, note: '' }
+      mockToday(data)
+      const { w, vm } = await controller()
+      expect(vm.expanded.value).toBe(kind === 'empty')
+      expect(writeService.submit).not.toHaveBeenCalled()
+      w.unmount()
+    }
+  },
+)
+
+it('restores a rating/comment draft without auto-opening edit mode over saved data', async () => {
+  const data = snapshot('2025-01-07')
+  data.day = { mood: 5, energy: null, wellbeing: null, efficiency: null, note: 'Комментарий А' }
+  draftsFor('fictional-user').save('today:2025-01-07:day', {
+    mood: 8,
+    energy: null,
+    wellbeing: null,
+    efficiency: null,
+    wellbeing_note: 'Комментарий Б',
+  })
+  mockToday(data)
+  const { w, vm } = await controller()
+  expect(vm.expanded.value).toBe(false)
+  expect(vm.health.mood).toBe(8)
+  expect(vm.health.note).toBe('Комментарий Б')
+  expect(vm.status.value).toBe('draft')
+  expect(writeService.submit).not.toHaveBeenCalled()
+  w.unmount()
+})
+
+it('keeps ratings, comment and symptoms local until the single block Save button is clicked', async () => {
+  const data = snapshot('2025-01-07')
+  data.sleep = { id: 'sleep-a', bedMinute: 1380, wakeMinute: 1920, duration: 540, segments: [] }
+  data.day = { mood: 4, energy: null, wellbeing: 6, efficiency: null, note: 'Комментарий А' }
+  data.trackers = [
+    {
+      id: 'symptom-a',
+      name: 'Симптом А',
+      kind: 'check',
+      group: 'symptoms',
+      impact: 0,
+      scheduleType: 'daily',
+      scheduleDays: [],
+      time: null,
+      unit: null,
+      startsOn: '2025-01-01',
+      marked: false,
+      bool: false,
+      number: null,
+      available: true,
+    },
+  ]
+  mockToday(data)
+  vi.mocked(writeService.submit).mockImplementation(async (op) => {
+    if (op.kind === 'day')
+      data.day = {
+        mood: Number(op.body.mood),
+        energy: null,
+        wellbeing: Number(op.body.wellbeing),
+        efficiency: null,
+        note: String(op.body.wellbeing_note),
+      }
+    if (op.kind === 'entry') data.trackers[0]!.bool = op.body.value_bool === true
+    return { pending: false }
+  })
+  vi.useFakeTimers()
+  const w = mount(TodayView, viewOptions)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(w.find('.health-form').exists()).toBe(false)
+  await w.get('.sleep-summary-button').trigger('click')
+  await w.get('[aria-label="Самочувствие"]').trigger('click')
+  expect(w.find('.health-form').exists()).toBe(false)
+  expect(w.find('[data-test-sheet]').exists()).toBe(false)
+  await w.get('.health-footer button').trigger('click')
+  await w.get('.rating-input input').setValue('7')
+  await w.get('.wellbeing-link').trigger('click')
+  await w.get('[data-test-sheet] textarea').setValue('Комментарий Б')
+  await w.get('[data-test-sheet] input[role=switch]').setValue(true)
+  await w.get('[data-test-sheet] button').trigger('click')
+  expect(w.find('[data-test-sheet]').exists()).toBe(false)
+  expect(w.get('.save-indicator').text()).toBe('черновик')
+  expect(w.get('.health-save-button').classes()).toContain('dirty')
+  await vi.advanceTimersByTimeAsync(65000)
+  expect(writeService.submit).not.toHaveBeenCalled()
+  await w.get('.health-save-button').trigger('click')
+  await vi.advanceTimersByTimeAsync(0)
+  expect(vi.mocked(writeService.submit).mock.calls.map(([op]) => op.kind)).toEqual(['day', 'entry'])
+  expect(vi.mocked(writeService.submit).mock.calls[0]?.[0].body).toMatchObject({
+    mood: 7,
+    energy: null,
+    efficiency: null,
+    wellbeing_note: 'Комментарий Б',
+  })
+  expect(w.get('.save-indicator').text()).toBe('сохранено')
+  expect(w.find('.health-form').exists()).toBe(false)
+  expect(localStorage.getItem('shtab:draft:fictional-user:today:2025-01-07:day')).toBeNull()
+  expect(localStorage.getItem('shtab:draft:fictional-user:today:2025-01-07:symptoms')).toBeNull()
+  w.unmount()
+})
+
+it('uses view mode for an imported date selected from the calendar and edit mode for an empty date', async () => {
+  const today = snapshot(),
+    past = snapshot('2025-01-07')
+  past.sleep = {
+    id: 'imported-sleep-a',
+    bedMinute: 1440,
+    wakeMinute: 1920,
+    duration: 480,
+    segments: [],
+  }
+  mockToday(today)
+  vi.mocked(todayRepository.load).mockImplementation(async (date) =>
+    date === past.date ? past : today,
+  )
+  const w = mount(TodayView, viewOptions)
+  await flushPromises()
+  expect(w.find('.health-form').exists()).toBe(true)
+  await w.get('.date-label').trigger('click')
+  await w.findAll('.recent-days button').at(-2)?.trigger('click')
+  await flushPromises()
+  expect(w.find('.health-form').exists()).toBe(false)
+  expect(w.find('.health-summary').exists()).toBe(true)
+  await w.get('.return-today').trigger('click')
+  await flushPromises()
+  expect(w.find('.health-form').exists()).toBe(true)
+  expect(writeService.submit).not.toHaveBeenCalled()
+  w.unmount()
+})
+
+it.each(['Комментарий А', 'Комментарий В'])(
+  'keeps the newer comment draft %s when an older Save completes',
+  async (latestNote) => {
+    const data = snapshot('2025-01-07')
+    data.day = { mood: 5, energy: null, wellbeing: null, efficiency: null, note: 'Комментарий А' }
+    mockToday(data)
+    let finish!: (value: { pending: boolean }) => void
+    vi.mocked(writeService.submit).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve
+        }),
+    )
+    const { w, vm } = await controller()
+    vm.expanded.value = true
+    vm.health.note = 'Комментарий Б'
+    vm.rememberHealth('day', 'wellbeing_note')
+    const saving = vm.saveHealth()
+    vm.health.note = latestNote
+    vm.rememberHealth('day', 'wellbeing_note')
+    data.day.note = 'Комментарий Б'
+    finish({ pending: false })
+    await saving
+    expect(vm.health.note).toBe(latestNote)
+    expect(vm.healthDirty.value).toBe(true)
+    expect(vm.expanded.value).toBe(true)
+    expect(vm.status.value).toBe('draft')
+    w.unmount()
+  },
+)
+
+it.each(['sleep', 'day'])(
+  'retains a failed %s part of manual Save and retries only that part',
+  async (failedPart) => {
+    const data = snapshot('2025-01-07')
+    data.sleep = { id: 'sleep-a', bedMinute: 1380, wakeMinute: 1920, duration: 540, segments: [] }
+    data.day = { mood: 5, energy: null, wellbeing: null, efficiency: null, note: '' }
+    mockToday(data)
+    vi.mocked(writeService.submit).mockImplementation(async (op) => {
+      if (op.kind === failedPart) throw new Error('Не удалось сохранить')
+      if (op.kind === 'sleep')
+        data.sleep = { ...data.sleep!, bedMinute: Number(op.body.bed_minute) }
+      if (op.kind === 'day') data.day!.mood = Number(op.body.mood)
+      return { pending: false }
+    })
+    const { w, vm } = await controller()
+    vm.expanded.value = true
+    vm.health.bedMinute = 1410
+    vm.rememberHealth('sleep')
+    vm.health.mood = 8
+    vm.rememberHealth('day', 'mood')
+    await vm.saveHealth()
+    expect(vm.healthDirty.value).toBe(true)
+    expect(vm.status.value).toBe('draft')
+    expect(vm.expanded.value).toBe(true)
+    expect(vm.error.value).toContain('сохран')
+    vi.mocked(writeService.submit).mockImplementation(async (op) => {
+      if (op.kind === 'sleep')
+        data.sleep = { ...data.sleep!, bedMinute: Number(op.body.bed_minute) }
+      if (op.kind === 'day') data.day!.mood = Number(op.body.mood)
+      return { pending: false }
+    })
+    await vm.saveHealth()
+    expect(vi.mocked(writeService.submit).mock.calls.map(([op]) => op.kind)).toEqual([
+      'sleep',
+      'day',
+      failedPart,
+    ])
+    expect(vm.status.value).toBe('saved')
+    expect(vm.expanded.value).toBe(false)
+    w.unmount()
+  },
+)
+
+it('keeps a newer draft across reload while an older explicit Save is queued offline', async () => {
+  const data = snapshot('2025-01-07')
+  data.day = { mood: 5, energy: null, wellbeing: null, efficiency: null, note: 'Комментарий А' }
+  mockToday(data)
+  vi.mocked(writeService.submit).mockResolvedValue({ pending: true })
+  const first = await controller()
+  first.vm.health.note = 'Комментарий Б'
+  first.vm.rememberHealth('day', 'wellbeing_note')
+  await first.vm.saveHealth()
+  first.vm.health.note = 'Комментарий А'
+  first.vm.rememberHealth('day', 'wellbeing_note')
+  first.w.unmount()
+  vi.mocked(writeService.flush).mockResolvedValue({ pending: true, errors: new Map() })
+  const second = await controller()
+  expect(second.vm.healthDirty.value).toBe(true)
+  expect(second.vm.health.note).toBe('Комментарий А')
+  data.day.note = 'Комментарий Б'
+  vi.mocked(writeService.flush).mockResolvedValue({ pending: false, errors: new Map() })
+  await second.vm.reconnect()
+  expect(second.vm.healthDirty.value).toBe(true)
+  expect(second.vm.health.note).toBe('Комментарий А')
+  expect(writeService.submit).toHaveBeenCalledTimes(1)
+  second.w.unmount()
 })

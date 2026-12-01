@@ -39,3 +39,15 @@ it('renders the SQL sleep segments without recalculating their colour rules', ()
   expect(w.findAll('.sleep-visual-axis span').map(t => t.text())).toEqual(['21', '23', '2', '5', '8', '12'])
   w.unmount()
 })
+
+it('updates only the visible x-axis bounds while preserving SQL line endpoints', async () => {
+  const series = [{ id: 'forecast', label: 'Прогноз А', tone: 'purple' as const, points: [{ x: 1, y: 90 }, { x: 120, y: 80 }] }]
+  const w = mount(LineChart, { props: { title: 'Вес А', series, labels: [{ x: 1, day: '2025-01-01', label: '01.01' }, { x: 120, day: '2025-04-30', label: '30.04' }], xMin: 1, xMax: 28 } })
+  const instance = spies.create.mock.calls[0]![0] as { options: { scales: { x: { min: number; max: number } } }; data: { datasets: { data: unknown }[] } }
+  expect(instance.options.scales.x).toMatchObject({ min: 1, max: 28 })
+  await w.setProps({ xMin: 5, xMax: 120 })
+  expect(instance.options.scales.x).toMatchObject({ min: 5, max: 120 })
+  expect(instance.data.datasets[0]?.data).toEqual(series[0]!.points)
+  expect(spies.create).toHaveBeenCalledOnce()
+  w.unmount()
+})

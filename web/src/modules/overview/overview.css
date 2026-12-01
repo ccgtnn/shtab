@@ -48,14 +48,15 @@
 .overview-charts, .overview-charts > .card { min-width: 0; max-width: 100%; }
 .chart-heading { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); margin-bottom: var(--space-3); }
 .chart-heading h2 { margin: 0; }
-.chart-sources, .chart-controls { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-4); }
-.chart-sources button, .chart-chip, .chart-more { min-height: 44px; padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius); background: var(--card-low); color: var(--muted); font-size: var(--text-sm); }
-.chart-sources button[aria-pressed=true] { color: var(--text); border-color: var(--blue); }
-.chart-sources button:disabled { cursor: default; opacity: .45; }
-.chart-sources small { display: block; font-size: .65rem; }
-.chart-chip::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: var(--space-2); background: var(--chip-color); }
-.chart-chip[aria-pressed=true] { color: var(--text); border-color: var(--chip-color); }
-.chart-chip[aria-pressed=false]::before { opacity: .3; }
+/* Compact chips keep the five lines within two phone rows. */
+.chart-controls { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-bottom: var(--space-3); }
+.chart-chip, .chart-more { min-height: 36px; padding: var(--space-1) var(--space-2); border: 1px solid var(--border); border-radius: var(--radius); background: var(--card-low); color: var(--muted); font-size: .75rem; line-height: 1.2; }
+.chart-chip[aria-pressed=true] { color: var(--chip-color); border-color: var(--chip-color); }
+.chart-chip[aria-pressed=false] { border-color: color-mix(in srgb, var(--chip-color) 35%, var(--border)); }
+.chart-main-heading { gap: var(--space-2); }
+.chart-main-heading h2 { flex-shrink: 0; }
+.chart-source { width: auto; max-width: 13rem; min-width: 0; flex: 1; font-size: .8rem; padding: var(--space-2); }
+.chart-main-heading .chart-ai { min-height: 32px; padding: var(--space-1) var(--space-2); font-size: .75rem; flex-shrink: 0; }
 .chart-period { display: flex; align-items: center; gap: var(--space-3); color: var(--muted); font-size: var(--text-sm); }
 .chart-period select { max-width: 15rem; min-width: 0; }
 .chart-note { font-size: var(--text-sm); margin: var(--space-3) 0; overflow-wrap: anywhere; }
@@ -84,4 +85,4 @@
 .chart-averages { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-4); min-height: 5rem; margin-block: var(--space-4); }
 .chart-averages > span { display: grid; font-size: .7rem; color: var(--muted); gap: var(--space-1); }
 .chart-averages strong { color: var(--mean-tone); font-size: var(--text-lg); font-variant-numeric: tabular-nums; }
-@media (max-width: 420px) { .overview-charts > .card { padding: var(--space-3); }.chart-sources { gap: var(--space-1); }.chart-sources button { padding-inline: var(--space-2); }.chart-controls { gap: var(--space-1); } }
+@media (max-width: 420px) { .overview-charts > .card { padding: var(--space-3); }.chart-controls { gap: var(--space-1); } }

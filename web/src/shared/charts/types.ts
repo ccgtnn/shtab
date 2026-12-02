@@ -11,5 +11,5 @@ export interface PlotSeries {
   pointStyle?: 'circle' | 'star'
   pointRadius?: number
 }
-export interface PlotLabel { x: number; day: string; label: string }
+export interface PlotLabel { x: number; day: string; label: string; tooltipTitle?: string }
 export interface SleepSegment { from: number; to: number; tone: string }

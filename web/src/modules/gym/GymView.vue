@@ -21,7 +21,26 @@ const days = computed(() => {
 })
 const visibleRows = computed(() => vm.rows.filter(r => vm.editing || r.reps.length))
 const catalog = computed(() => new Map((vm.original?.catalog ?? []).map(e => [e.id, e])))
-const chartCatalog = computed(() => vm.snapshot?.catalog ?? vm.original?.catalog ?? [])
+const chartCatalog = computed(() => [...(vm.snapshot?.catalog ?? vm.original?.catalog ?? [])].sort((a, b) => a.sort_order - b.sort_order))
+let swipeStart: { id: number; x: number; y: number } | undefined
+function startSwipe(event: InstanceType<typeof globalThis.TouchEvent>) {
+  const touch = event.touches.length === 1 ? event.touches[0] : undefined
+  swipeStart = touch && { id: touch.identifier, x: touch.clientX, y: touch.clientY }
+}
+function cancelSwipe() { swipeStart = undefined }
+function finishSwipe(event: InstanceType<typeof globalThis.TouchEvent>) {
+  const start = swipeStart
+  cancelSwipe()
+  if (!start || event.touches.length) return
+  const touch = Array.from(event.changedTouches).find(t => t.identifier === start.id)
+  if (!touch) return
+  const dx = touch.clientX - start.x, dy = touch.clientY - start.y
+  const catalog = chartCatalog.value
+  if (Math.abs(dx) < 40 || Math.abs(dx) <= Math.abs(dy) * 1.25 || catalog.length < 2) return
+  const current = catalog.findIndex(exercise => exercise.id === vm.selected)
+  const next = current < 0 ? (dx < 0 ? 0 : catalog.length - 1) : (current + (dx < 0 ? 1 : -1) + catalog.length) % catalog.length
+  vm.selected = catalog[next]!.id
+}
 function openDatePicker() {
   if (dateInput.value?.showPicker) dateInput.value.showPicker()
   else dateInput.value?.focus()
@@ -54,8 +73,13 @@ async function clear() { confirmClear.value = false; await vm.save(true) }
       </template>
       <Card v-else><p>{{ vm.loading ? 'Загружаю тренировку…' : 'Для начала редактирования нужна связь.' }}</p></Card>
     </BlockBoundary>
-    <label class="field">Упражнение для графика<select v-model="vm.selected" class="input"><option v-for="exercise in chartCatalog" :key="exercise.id" :value="exercise.id">{{ exercise.name }}</option></select></label>
-    <BlockBoundary label="Прогресс"><GymProgress :exercise-id="vm.selected" :name="chartCatalog.find(e => e.id === vm.selected)?.name ?? ''" :revision="vm.revision" /></BlockBoundary>
+    <BlockBoundary label="Прогресс">
+      <GymProgress :exercise-id="vm.selected" :name="chartCatalog.find(e => e.id === vm.selected)?.name ?? ''" :revision="vm.revision" @touchstart.passive="startSwipe" @touchend.passive="finishSwipe" @touchcancel.passive="cancelSwipe">
+        <nav v-if="chartCatalog.length > 1" class="gym-progress-dots" aria-label="Упражнение для графика">
+          <button v-for="exercise in chartCatalog" :key="exercise.id" type="button" :aria-label="exercise.name" :aria-current="exercise.id === vm.selected ? 'true' : undefined" @click="vm.selected = exercise.id" />
+        </nav>
+      </GymProgress>
+    </BlockBoundary>
     <BlockBoundary label="Сводка тренировок"><GymSummary :revision="vm.revision" /></BlockBoundary>
     <RouterLink to="/more/gym">Настроить упражнения</RouterLink>
   </div>

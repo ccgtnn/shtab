@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { Button, Card, DragSlider, Sheet, decimal } from '@/shared'
+import { Button, Card, DragSlider, Sheet } from '@/shared'
+import { gymNumber } from './gymPresentation'
 import type { GymExercise, GymRow } from '@/api'
 const props = defineProps<{ exercise: GymExercise; row: GymRow; originalWeight: number | null; editing: boolean; locked: boolean; selected: boolean }>()
 const emit = defineEmits<{ change: [row: GymRow]; select: [] }>()
@@ -39,7 +40,7 @@ function removeSet() {
   emit('change', { ...props.row, reps: props.row.reps.filter((_, i) => i !== editingSet.value) })
   editingSet.value = null
 }
-const weightText = (n: number | null) => n == null ? 'вес' : new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 }).format(n) + ' кг'
+const weightText = (n: number | null) => n == null ? 'вес' : gymNumber(n) + ' кг'
 function weight(n: number | null) { emit('change', { ...props.row, weight_kg: n }) }
 </script>
 <template>
@@ -51,7 +52,7 @@ function weight(n: number | null) { emit('change', { ...props.row, weight_kg: n 
     </div>
     <div v-if="exercise.kind === 'weighted' && editing && weightOpen" class="gym-weight-editor">
       <fieldset :disabled="locked">
-        <DragSlider :model-value="row.weight_kg ?? 0" :original-value="originalWeight" :min="0" :max="200" :step="0.5" label="Вес, кг" @update:model-value="weight($event)" />
+        <DragSlider :model-value="row.weight_kg ?? 0" :original-value="originalWeight" :min="0" :max="200" :step="0.5" label="Вес, кг" :format-value="gymNumber" @update:model-value="weight($event)" />
         <label class="field">Точный вес, кг<input class="input" type="number" min="0.01" max="1000" step="0.01" inputmode="decimal" :value="row.weight_kg" :aria-label="`Точный вес: ${exercise.name}`" @input="weight(($event.target as HTMLInputElement).value === '' ? null : Number(($event.target as HTMLInputElement).value))" /></label>
         <button type="button" class="gym-weight" @click="weightOpen = false">Готово</button>
       </fieldset>
@@ -73,6 +74,6 @@ function weight(n: number | null) { emit('change', { ...props.row, weight_kg: n 
         <Button tone="red" @click="removeSet">Удалить подход</Button>
       </form>
     </Sheet>
-    <p class="muted gym-previous"><template v-if="exercise.previous">Прошлый раз: <template v-if="exercise.kind === 'weighted'">{{ weightText(exercise.previous.weight_kg) }} · </template>{{ exercise.previous.reps.map(n => decimal(n)).join(' · ') }} <small>({{ exercise.previous.date.split('-').reverse().join('.') }})</small></template><template v-else>Первый раз</template></p>
+    <p class="muted gym-previous"><template v-if="exercise.previous">Прошлый раз: <template v-if="exercise.kind === 'weighted'">{{ weightText(exercise.previous.weight_kg) }} · </template>{{ exercise.previous.reps.map(gymNumber).join(' · ') }} <small>({{ exercise.previous.date.split('-').reverse().join('.') }})</small></template><template v-else>Первый раз</template></p>
   </Card>
 </template>

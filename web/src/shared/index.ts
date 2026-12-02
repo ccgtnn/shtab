@@ -30,3 +30,5 @@ export { clampRange } from './ui/range'
 export type { SliderRange } from './ui/range'
 export { default as BlockBoundary } from './ui/BlockBoundary.vue'
 export { leaveForOAuth } from './oauth/navigation'
+
+export { useChartWindow } from './charts/useChartWindow'

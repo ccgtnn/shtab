@@ -51,3 +51,8 @@
 .gym-progress-dots button::after { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
 .gym-progress-dots [aria-current]::after { background: var(--blue); width: 12px; height: 12px; }
 @media(min-width:900px) { .gym-actions { bottom: var(--space-4); } }
+.gym-volume { min-width: 0; }
+.gym-volume-legend { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); list-style: none; padding: 0; margin: var(--space-3) 0; }
+.gym-volume-legend li { display: flex; align-items: center; gap: var(--space-2); }
+.gym-volume-legend span { width: 1.5rem; border-top: 2px solid; }
+.gym-volume-legend .dashed { border-top-style: dashed; }

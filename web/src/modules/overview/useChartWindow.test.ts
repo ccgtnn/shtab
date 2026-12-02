@@ -1,6 +1,6 @@
 import { nextTick, ref } from 'vue'
 import { expect, it } from 'vitest'
-import { useChartWindow } from './useChartWindow'
+import { useChartWindow } from '@/shared'
 import { dayX, weightWindow } from './chartPresentation'
 import type { WeightOverview } from '@/api'
 it('clamps the visible interval and resets it when the selected period changes', async () => {

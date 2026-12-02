@@ -3,7 +3,9 @@ export interface PlotPoint { x: number; y: number | null }
 export interface PlotSeries {
   id: string
   label: string
-  tone: Tone
+  tone?: Tone
+  color?: string
+  axis?: 'reps'
   points: PlotPoint[]
   dashed?: boolean
   showLine?: boolean

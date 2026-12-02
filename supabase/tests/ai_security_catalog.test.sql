@@ -54,15 +54,15 @@ from unnest(array['anon','authenticated','service_role','authenticator']) r;
 -- V3-5 step 4: every data-reading invoker has its own first-statement guard.
 select is((select count(*) from pg_proc where pronamespace='public'::regnamespace
   and proname in ('shtab_clock','trackers_due','today_rings','ratings_compare','today_snapshot',
-    'overview_days','overview_stats','tracker_grid','tracker_stats','discipline_score','weight_overview','gym_snapshot','gym_progress','gym_summary','gym_overview_days')),
-  15::bigint,'exactly fifteen classified read dependencies');
+    'overview_days','overview_stats','tracker_grid','tracker_stats','discipline_score','weight_overview','gym_snapshot','gym_progress','gym_summary','gym_overview_days','gym_volume')),
+  16::bigint,'exactly sixteen classified read dependencies');
 select ok(not p.prosecdef and p.proowner='postgres'::regrole and p.provolatile='s'
   and p.proconfig @> array['search_path=""']
   and p.prosrc ~ $re$\mbegin\M\s+if public\.request_client_id\(\) is not null and current_user <> 'postgres' then$re$,
   p.proname||' is an invoker with a strict entry guard for postgres only')
 from pg_proc p where p.pronamespace='public'::regnamespace and p.proname in
   ('shtab_clock','trackers_due','today_rings','ratings_compare','today_snapshot','overview_days',
-   'overview_stats','tracker_grid','tracker_stats','discipline_score','weight_overview','gym_snapshot','gym_progress','gym_summary','gym_overview_days');
+   'overview_stats','tracker_grid','tracker_stats','discipline_score','weight_overview','gym_snapshot','gym_progress','gym_summary','gym_overview_days','gym_volume');
 -- Closed-world classification uses full signatures, including non-callable
 -- helpers and overloads; user_id presence and volatility are not classifiers.
 create temp table classified_functions(signature text primary key,kind text not null);
@@ -72,6 +72,7 @@ insert into classified_functions values
  ('public.gym_progress(uuid)','guarded-read'),
  ('public.gym_summary(date)','guarded-read'),
  ('public.gym_overview_days(date,date)','guarded-read'),
+ ('public.gym_volume(date,date)','guarded-read'),
  ('public.logical_date(timestamp with time zone,text,integer)','pure'),
  ('public.sleep_score(timestamp with time zone,timestamp with time zone,text)','pure'),
  ('public.shtab_scheduled(text,smallint[],date,date)','pure'),

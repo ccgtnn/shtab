@@ -10,7 +10,7 @@ let chart: Chart<'line', PlotPoint[]> | undefined
 function color(name: string) { return globalThis.getComputedStyle(document.documentElement).getPropertyValue(`--${name}`).trim() }
 function datasets(): ChartDataset<'line', PlotPoint[]>[] {
   return props.series.map(series => ({ label: series.label, data: series.points.map(p => ({ ...p })),
-    borderColor: color(series.tone), backgroundColor: color(series.tone), borderWidth: 2,
+    borderColor: series.color ?? color(series.tone ?? 'blue'), backgroundColor: series.color ?? color(series.tone ?? 'blue'), yAxisID: series.axis ?? 'y', borderWidth: 2,
     pointStyle: series.pointStyle ?? 'circle', pointRadius: series.pointRadius ?? 2, pointHitRadius: 10, borderDash: series.dashed ? [5, 5] : [],
     showLine: series.showLine !== false, spanGaps: false, tension: 0 }))
 }
@@ -36,7 +36,7 @@ onMounted(() => {
   if (!canvas.value) return
   chart = new Chart<'line', PlotPoint[]>(canvas.value, {
     type: 'line', data: { datasets: datasets() }, plugins: [pointLabels],
-    options: { responsive: true, maintainAspectRatio: false, animation: false, parsing: false,
+    options: { locale: 'ru-RU', responsive: true, maintainAspectRatio: false, animation: false, parsing: false,
       layout: { padding: { top: 16, right: 8 } },
       interaction: { mode: 'nearest', axis: 'x', intersect: false },
       plugins: { tooltip: { callbacks: { title: items => {
@@ -44,7 +44,10 @@ onMounted(() => {
         return label?.tooltipTitle ?? label?.day ?? ''
       } } } },
       scales: { x: { type: 'linear', min: props.xMin ?? props.labels[0]?.x, max: props.xMax ?? props.labels.at(-1)?.x, ticks: { maxTicksLimit: 6, precision: 0, color: color('muted'), callback: value => new Intl.DateTimeFormat('ru-RU', { day: '2-digit', month: '2-digit', timeZone: 'UTC' }).format(new Date(Number(value) * 86400000)) }, grid: { display: false } },
-        y: { min: props.yMin, max: props.yMax, ticks: { color: color('muted'), maxTicksLimit: 6 }, grid: { color: color('border') }, afterFit: axis => { axis.width = 40 } } },
+        y: { min: props.yMin, max: props.yMax, ticks: { color: color('muted'), maxTicksLimit: 6 }, grid: { color: color('border') }, afterFit: axis => { axis.width = 40 } },
+        reps: { axis: 'y', type: 'linear', position: 'right', display: props.series.some(series => series.axis === 'reps'),
+          beginAtZero: true, title: { display: true, text: 'Повторы', color: color('muted') },
+          ticks: { color: color('muted'), precision: 0 }, grid: { drawOnChartArea: false } } },
       onClick(event) {
         if (event.x == null || !chart?.scales.x) return
         const value = chart.scales.x.getValueForPixel(event.x)
@@ -60,6 +63,8 @@ watch([() => props.series, () => props.labels, () => props.yMin, () => props.yMa
   chart.data.datasets = datasets()
   const y = chart.options.scales?.y
   if (y) { y.min = props.yMin; y.max = props.yMax }
+  const reps = chart.options.scales?.reps
+  if (reps) reps.display = props.series.some(series => series.axis === 'reps')
   const x = chart.options.scales?.x
   if (x) { x.min = props.xMin ?? props.labels[0]?.x; x.max = props.xMax ?? props.labels.at(-1)?.x }
   chart.update('none')

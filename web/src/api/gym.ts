@@ -9,6 +9,7 @@ const previous = z.object({ date: z.string(), weight_kg: numeric.nullable(), rep
 const exercise = z.object({ id: z.string(), name: z.string(), kind: z.enum(['weighted', 'bodyweight']), sort_order: numeric, archived_at: z.string().nullable(), previous: previous.nullable() })
 export const gymSnapshotSchema = z.object({ today: z.string(), date: z.string(), version: numeric, exercises: z.array(row), catalog: z.array(exercise) })
 const progress = z.object({ exercise_id: z.string(), unit: z.enum(['kg', 'reps']), from: z.string(), to: z.string(), points: z.array(z.object({ date: z.string(), value: numeric, is_record: z.boolean(), is_personal_best: z.boolean() })), personal_best: z.object({ date: z.string(), value: numeric }).nullable() })
+const volume = z.array(z.object({ date: z.string(), exercise_id: z.string(), volume_kg: numeric.nullable(), reps: numeric, sets: numeric }))
 const summary = z.object({ from: z.string(), to: z.string(), workouts: numeric, sets: numeric, records: numeric })
 export class GymConflictError extends PermanentWriteError {
   constructor() { super('Тренировка изменена на другом устройстве. Сравните записи и начните исправление с актуальной версии.') }
@@ -29,6 +30,10 @@ export const gymRepository = {
   async progress(id: string) {
     const { data, error } = await getClient().rpc('gym_progress', { p_exercise_id: id })
     check(error); return progress.parse(data)
+  },
+  async volume(from: string, to: string) {
+    const { data, error } = await getClient().rpc('gym_volume', { p_from: from, p_to: to })
+    check(error); return volume.parse(data)
   },
   async summary() {
     const { data, error } = await getClient().rpc('gym_summary', {})

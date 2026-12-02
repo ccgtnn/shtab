@@ -38,7 +38,7 @@ it('rechecks registry and approves with automatic browser redirection disabled',
   expect(order).toHaveBeenCalled()
   expect(oauth.approveAuthorization).toHaveBeenCalledWith('fictional-request', { skipBrowserRedirect: true })
 })
-it.each([[], [{ ...row, revoked_at: '2025-01-09T12:00:00Z' }], [{ ...row, client_id: 'fictional-other' }]])('denies approval without a current matching active connection', async (...rows) => {
+it.each([[], [{ ...row, revoked_at: '2025-01-09T12:00:00Z' }], [{ ...row, client_id: 'fictional-other' }], [{ ...row, mode: 'rw' }]])('denies approval without a current matching active connection', async (...rows) => {
   order.mockResolvedValue({ data: rows, error: null })
   await expect(aiAccessRepository.approve('fictional-request')).rejects.toThrow('Сначала добавьте')
   expect(oauth.approveAuthorization).not.toHaveBeenCalled()
@@ -85,4 +85,18 @@ it('supports registry-only revoke when OAuth method is absent', async () => {
 it('turns an expired/unavailable OAuth response into a readable error', async () => {
   oauth.getAuthorizationDetails.mockResolvedValue({ error: { message: 'server detail' }, data: null })
   await expect(aiAccessRepository.details('fictional-request')).rejects.toThrow('просрочен')
+})
+
+it.each(['https://other.invalid/callback', 'https://example.invalid/other'])('rejects a mismatched OAuth callback %s', async (redirect_url) => {
+  oauth.approveAuthorization.mockResolvedValue({ data: { redirect_url }, error: null })
+  oauth.denyAuthorization.mockResolvedValue({ data: { redirect_url }, error: null })
+  await expect(aiAccessRepository.approve('fictional-request')).rejects.toThrow('адрес возврата')
+  await expect(aiAccessRepository.deny('fictional-request')).rejects.toThrow('адрес возврата')
+})
+it('rejects approval within a frame before calling OAuth', async () => {
+  vi.spyOn(window, 'self', 'get').mockReturnValue({} as Window & typeof globalThis)
+  try {
+    await expect(aiAccessRepository.approve('fictional-request')).rejects.toThrow('отдельном окне')
+    expect(oauth.approveAuthorization).not.toHaveBeenCalled()
+  } finally { vi.restoreAllMocks() }
 })

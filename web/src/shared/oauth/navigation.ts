@@ -4,5 +4,5 @@ export function leaveForOAuth(value: string): void {
   if ((url.protocol !== 'https:' && !(local && url.protocol === 'http:')) || url.username || url.password) {
     throw new Error('Сервер вернул небезопасный адрес возврата. Начните подключение заново.')
   }
-  window.location.assign(url.href)
+  window.location.replace(url.href)
 }

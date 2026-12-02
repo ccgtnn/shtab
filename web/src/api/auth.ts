@@ -4,11 +4,15 @@ import { ensureSettings } from './settings'
 
 export interface UserSession { userId: string }
 const mapSession = (session: Session | null): UserSession | null => session ? { userId: session.user.id } : null
+function prepareSettings(userId: string) {
+  if (navigator.onLine) void ensureSettings(userId).catch(() => {})
+  else window.addEventListener('online', () => { void authRepository.session().catch(() => {}) }, { once: true })
+}
 export const authRepository = {
   async session(): Promise<UserSession | null> {
     const { data, error } = await getClient().auth.getSession()
     if (error) throw new Error('Не удалось проверить вход. Попробуйте ещё раз.')
-    if (data.session) await ensureSettings(data.session.user.id)
+    if (data.session) prepareSettings(data.session.user.id)
     return mapSession(data.session)
   },
   onChange(callback: (session: UserSession | null) => void) {
@@ -18,7 +22,7 @@ export const authRepository = {
   async signIn(email: string, password: string) {
     const { data, error } = await getClient().auth.signInWithPassword({ email, password })
     if (error) throw new Error('Не удалось войти. Проверьте почту, пароль и подключение.')
-    if (data.session) await ensureSettings(data.session.user.id)
+    if (data.session) prepareSettings(data.session.user.id)
     return mapSession(data.session)
   },
   async signOut() {

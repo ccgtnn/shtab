@@ -82,3 +82,15 @@ it('handles approval failure without redirect and closes the allow gate', async 
   expect(button(wrapper, 'Разрешить').attributes('disabled')).toBeDefined()
   expect(shared.leaveForOAuth).not.toHaveBeenCalled()
 })
+it('blocks approval in a frame even for a registered client', async () => {
+  vi.spyOn(window, 'self', 'get').mockReturnValue({} as Window & typeof globalThis)
+  const { wrapper } = await view()
+  expect(button(wrapper, 'Разрешить').attributes('disabled')).toBeDefined()
+  await button(wrapper, 'Разрешить').trigger('click')
+  expect(aiAccessRepository.approve).not.toHaveBeenCalled()
+})
+it('does not approve an RW registry entry', async () => {
+  vi.mocked(aiAccessRepository.list).mockResolvedValue([{ ...connection, mode: 'rw' }])
+  const { wrapper } = await view()
+  expect(button(wrapper, 'Разрешить').attributes('disabled')).toBeDefined()
+})

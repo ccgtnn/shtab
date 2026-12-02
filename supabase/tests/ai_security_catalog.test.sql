@@ -57,8 +57,8 @@ select is((select count(*) from pg_proc where pronamespace='public'::regnamespac
   11::bigint,'exactly eleven classified read dependencies');
 select ok(not p.prosecdef and p.proowner='postgres'::regrole and p.provolatile='s'
   and p.proconfig @> array['search_path=""']
-  and p.prosrc ~ $re$\mbegin\M\s+if public\.request_client_id\(\) is not null and current_user <> 'postgres' then$re$,
-  p.proname||' is an invoker with an entry guard for the postgres-only AI chain')
+  and p.prosrc ~ $re$\mbegin\M\s+if public\.request_client_id\(\) is not null and current_user <> 'postgres' and not public\.ai_access_active\('ro'\) then$re$,
+  p.proname||' is an invoker with a compatible entry guard for active AI or postgres')
 from pg_proc p where p.pronamespace='public'::regnamespace and p.proname in
   ('shtab_clock','trackers_due','today_rings','ratings_compare','today_snapshot','overview_days',
    'overview_stats','tracker_grid','tracker_stats','discipline_score','weight_overview');

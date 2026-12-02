@@ -7,9 +7,11 @@ revoke all on schema private from public, anon, authenticated, service_role;
 -- Preserve signatures, grants, ownership, volatility and business SQL verbatim.
 -- Guards live in each invoker, including formerly SQL-language rings/due: the
 -- planner must not skip the guard for an empty table or a future date.
+-- Step 1 preserves active OAuth direct reads; postgres also passes for future
+-- audited wrappers. Only step 4 removes the active-client compatibility path.
 do $$
 declare v_signature text; v_oid oid; v_source text; v_new text; v_definition text; v_language text;
-  v_guard text := E'if public.request_client_id() is not null and current_user <> ''postgres'' then\n'
+  v_guard text := E'if public.request_client_id() is not null and current_user <> ''postgres'' and not public.ai_access_active(''ro'') then\n'
     || E'    raise exception ''AI connection is not active'' using errcode = ''42501'';\n  end if;';
 begin
   foreach v_signature in array array[

@@ -73,19 +73,39 @@ select set_config('request.jwt.claims',jsonb_build_object('sub','a3510000-0000-4
   'role','authenticated','client_id','fictional-chain','iat',floor(extract(epoch from now())))::text,true);
 select is(pg_temp.read_as_definer(tool),payload,'postgres graph for A equals owner-scoped site: '||tool)
 from pg_temp.source_baseline where owner_id=auth.uid() order by tool;
+select is(pg_temp.read_source(tool),payload,'active MCP direct graph for A matches owned data: '||tool)
+from pg_temp.source_baseline where owner_id=auth.uid() order by tool;
 select set_config('request.jwt.claims',jsonb_build_object('sub','a3510000-0000-4000-8000-000000000002',
   'role','authenticated','client_id','fictional-chain','iat',floor(extract(epoch from now())))::text,true);
 select is(pg_temp.read_as_definer(tool),payload,'postgres graph for B equals owner-scoped site: '||tool)
 from pg_temp.source_baseline where owner_id=auth.uid() order by tool;
-select throws_ok('select * from public.'||q,'42501','AI connection is not active','direct active AI RPC denied: '||q)
+select is(pg_temp.read_source(tool),payload,'active MCP direct graph for B matches owned data: '||tool)
+from pg_temp.source_baseline where owner_id=auth.uid() order by tool;
+select lives_ok('select * from public.'||q,'direct active AI RPC remains callable: '||q)
 from unnest(array[
  'shtab_clock()', 'today_snapshot(''2025-01-08'')', 'ratings_compare(''2025-01-08'',''week'')',
  'overview_days(''2025-01-08'',''2025-01-08'')', 'overview_stats(''2025-01-08'',''2025-01-08'')',
  'tracker_grid(''b3510000-0000-4000-8000-000000000001'',''2025-01-08'',''2025-01-08'')',
  'tracker_stats(''2025-01-08'',''2025-01-08'')', 'discipline_score(7)',
  'weight_overview(''2025-01-08'',''2025-01-08'')', 'today_rings(''2025-01-08'')', 'trackers_due(''2025-01-08'')',
- 'trackers_due(''9999-01-01'')', 'today_rings(''9999-01-01'')',
- 'overview_stats(null,null)', 'tracker_grid(null,null,null)'
+ 'trackers_due(''9999-01-01'')', 'today_rings(''9999-01-01'')'
+]) q;
+select throws_ok('select * from public.'||q,'22023',null,'active AI still reaches range validation: '||q)
+from unnest(array['overview_stats(null,null)','tracker_grid(null,null,null)']) q;
+-- Reuse the same signed-claims fixture after site revocation, without changing
+-- iat, subject or client. Only the grant changed; all eleven direct reads deny.
+reset role;
+update public.ai_connections set revoked_at=clock_timestamp()
+  where user_id=auth.uid() and client_id=public.request_client_id() and revoked_at is null;
+set local role authenticated;
+select ok(not public.ai_access_active('ro'),'same AI claims become inactive after revoke');
+select throws_ok('select * from public.'||q,'42501','AI connection is not active','revoked direct MCP RPC denied: '||q)
+from unnest(array[
+ 'shtab_clock()', 'today_snapshot(''2025-01-08'')', 'ratings_compare(''2025-01-08'',''week'')',
+ 'overview_days(''2025-01-08'',''2025-01-08'')', 'overview_stats(''2025-01-08'',''2025-01-08'')',
+ 'tracker_grid(''b3510000-0000-4000-8000-000000000002'',''2025-01-08'',''2025-01-08'')',
+ 'tracker_stats(''2025-01-08'',''2025-01-08'')', 'discipline_score(7)',
+ 'weight_overview(''2025-01-08'',''2025-01-08'')', 'today_rings(''2025-01-08'')', 'trackers_due(''2025-01-08'')'
 ]) q;
 select throws_ok($$select private.ai_audit_finish(gen_random_uuid(),'get_day','ok',0,10,true)$$,
  '42501',null,'API cannot manufacture trusted audit');

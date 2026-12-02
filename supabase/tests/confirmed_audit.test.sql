@@ -19,12 +19,12 @@ select ok(public.ai_access_active(),'fresh token active');
 select is((select count(*) from public.ai_connections),0::bigint,'AI cannot select registry');
 select is((select count(*) from public.ai_audit),0::bigint,'AI cannot select audit');
 select is((select count(*) from public.operation_receipts),0::bigint,'AI cannot select receipts');
-select throws_ok($$select public.today_snapshot('2025-01-08')$$,'42501',null,'direct AI read requires audited RPC');
-select throws_ok($$select public.overview_days('2025-01-01','2025-01-08')$$,'42501',null,'direct AI read requires audited RPC');
-select throws_ok($$select public.overview_stats('2025-01-01','2025-01-08')$$,'42501',null,'direct AI read requires audited RPC');
-select throws_ok($$select public.tracker_stats('2025-01-01','2025-01-08')$$,'42501',null,'direct AI read requires audited RPC');
-select throws_ok($$select public.weight_overview('2024-01-01','2025-02-03')$$,'42501',null,'direct AI read requires audited RPC');
-select throws_ok($$select public.weight_overview('2024-01-01','2025-02-04')$$,'42501','AI connection is not active','direct guard precedes range validation');
+select lives_ok($$select public.today_snapshot('2025-01-08')$$,'get_day RPC survives metadata RLS');
+select lives_ok($$select public.overview_days('2025-01-01','2025-01-08')$$,'get_overview/get_sleep rows survive metadata RLS');
+select lives_ok($$select public.overview_stats('2025-01-01','2025-01-08')$$,'get_overview summary survives metadata RLS');
+select lives_ok($$select public.tracker_stats('2025-01-01','2025-01-08')$$,'get_trackers RPC survives metadata RLS');
+select lives_ok($$select public.weight_overview('2024-01-01','2025-02-03')$$,'AI permits exactly 400 dates');
+select throws_ok($$select public.weight_overview('2024-01-01','2025-02-04')$$,'22023','AI weight range exceeds 400 dates','AI rejects 401 dates');
 -- Repeated calls in one transaction must still stop at 65; client scopes independent.
 select public.ai_audit_log('get_day','ok',1) from generate_series(1,70);
 select is((select count(*) from public.ai_audit),0::bigint,'even active logger cannot read its records');
@@ -75,7 +75,7 @@ select set_config('request.jwt.claims',jsonb_set(current_setting('request.jwt.cl
 select ok(not public.ai_access_active(),'malformed iat fails closed');
 select set_config('request.jwt.claims',jsonb_set(current_setting('request.jwt.claims')::jsonb,'{iat}',to_jsonb(floor(extract(epoch from now()+interval '9 seconds'))))::text,true);
 select ok(public.ai_access_active(),'one-second precision tolerance accepted');
-select throws_ok($$select public.today_snapshot('2025-01-08')$$,'42501',null,'direct AI read requires audited RPC');
+select lives_ok($$select public.today_snapshot('2025-01-08')$$,'fresh token reads after re-add');
 reset role;
 insert into public.tracker_entries(user_id,tracker_id,date,value_num) values ('aa000000-0000-4000-8000-000000000001','ab000000-0000-4000-8000-000000000001','2025-01-08','NaN'::numeric)
 on conflict(tracker_id,date) where deleted_at is null do update set value_num=excluded.value_num;

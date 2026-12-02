@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
-import { Button, Card, LineChart, RangeSlider, decimal } from '@/shared'
+import { useChartWindow, Button, Card, LineChart, RangeSlider, decimal } from '@/shared'
 import type { OverviewChartsModel } from './chartModels'
 import { weightWindow, weightSeries, trendLabel, axisDate } from './chartPresentation'
-import { useChartWindow } from './useChartWindow'
 import { dateTitle } from './presentation'
 const props = defineProps<{ today: string; model: OverviewChartsModel }>()
 const emit = defineEmits<{ select: [date: string] }>()

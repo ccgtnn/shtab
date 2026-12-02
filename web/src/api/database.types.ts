@@ -691,6 +691,7 @@ export type Database = {
       gym_progress: { Args: { p_exercise_id: string }; Returns: Json }
       gym_snapshot: { Args: { p_date?: string }; Returns: Json }
       gym_summary: { Args: { p_month?: string }; Returns: Json }
+      gym_volume: { Args: { p_from: string; p_to: string }; Returns: Json }
       gym_write: {
         Args: {
           p_date: string

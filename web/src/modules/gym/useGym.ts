@@ -8,6 +8,7 @@ const isDraft = (v: unknown): v is Draft => draftSchema.safeParse(v).success
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T
 export function useGym(requestedDate: () => string | undefined) {
   const userId = ref(''), date = ref(''), snapshot = ref<GymSnapshot | null>(null), original = ref<GymSnapshot | null>(null)
+  const chartSource = ref<GymSnapshot | null>(null)
   const rows = ref<GymRow[]>([]), version = ref(0), pendingId = ref<string | null>(null), failure = ref<Draft['failure']>(null)
   const editing = ref(false), dirty = ref(false), loading = ref(true), saving = ref(false), error = ref(''), revision = ref(0), selected = ref('')
   const locked = computed(() => loading.value || saving.value || !!pendingId.value)
@@ -23,6 +24,7 @@ export function useGym(requestedDate: () => string | undefined) {
   }
   function restore(draft: Draft) {
     original.value = clone(draft.snapshot); snapshot.value ??= clone(draft.snapshot)
+    chartSource.value ??= draft.snapshot
     date.value = draft.snapshot.date; rows.value = clone(draft.rows); version.value = draft.version
     pendingId.value = draft.pendingId; failure.value = draft.failure; editing.value = true; dirty.value = true
   }
@@ -51,6 +53,7 @@ export function useGym(requestedDate: () => string | undefined) {
       const data = await gymRepository.load(chosen)
       if (disposed || token !== generation) return
       if (data.date > data.today) { await load(); return }
+      chartSource.value = data
       date.value = data.date; snapshot.value = data; snapshots.set(data.date, clone(data))
       const draft = store().read(`gym:${data.date}`, isDraft)
       if (draft) restore(draft)
@@ -58,12 +61,12 @@ export function useGym(requestedDate: () => string | undefined) {
       const queued = (await writeQueue.list(userId.value)).find(w => w.module === 'gym-v1' && (w.payload as WriteOperation).date === data.date)
       if (disposed || token !== generation) return
       if (queued) pendingId.value = queued.idempotency_key
-      if (!selected.value || !data.catalog.some(e => e.id === selected.value)) selected.value = data.catalog[0]?.id ?? ''
+      if (!data.catalog.some(e => e.id === selected.value && !e.archived_at)) selected.value = data.catalog.find(e => !e.archived_at)?.id ?? ''
     } catch (cause) {
       if (disposed || token !== generation) return
       if (failure.value === 'conflict') snapshot.value = null
       error.value = original.value ? 'Не удалось обновить тренировку. Локальные значения доступны на устройстве.' : message(cause) + ' Для начала редактирования нужна связь.'
-      if (snapshot.value) selected.value ||= snapshot.value.catalog[0]?.id ?? ''
+      selected.value ||= chartSource.value?.catalog.find(e => !e.archived_at)?.id ?? ''
     } finally { if (token === generation) loading.value = false }
   }
   function cancel() {
@@ -139,7 +142,7 @@ export function useGym(requestedDate: () => string | undefined) {
       if (disposed || !session) return
       userId.value = session.userId
       authUnsubscribe = authRepository.onChange(next => {
-        if (next?.userId !== userId.value) { generation++; snapshot.value = null; original.value = null; rows.value = []; userId.value = ''; disposed = true }
+        if (next?.userId !== userId.value) { generation++; snapshot.value = null; original.value = null; chartSource.value = null; rows.value = []; userId.value = ''; disposed = true }
       })
       unsubscribe = writeService.subscribe(op => {
         if (!disposed && op.module === 'gym-v1' && op.userId === userId.value) {
@@ -154,6 +157,6 @@ export function useGym(requestedDate: () => string | undefined) {
   globalThis.addEventListener('online', flush)
   onBeforeUnmount(() => { disposed = true; generation++; unsubscribe?.(); authUnsubscribe?.(); globalThis.removeEventListener('online', flush) })
   watch(requestedDate, chosen => { if (userId.value && !saving.value) void load(chosen) })
-  return { date, snapshot, original, rows, version, pendingId, failure, editing, dirty, loading, saving, error, revision, selected, locked, status, remember, load, cancel, save, rebase, flush }
+  return { date, snapshot, original, chartSource, rows, version, pendingId, failure, editing, dirty, loading, saving, error, revision, selected, locked, status, remember, load, cancel, save, rebase, flush }
 }
 export function message(cause: unknown) { return cause instanceof Error ? cause.message : 'Не удалось загрузить тренировки.' }

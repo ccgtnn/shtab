@@ -7,10 +7,11 @@ import { draftsFor, writeQueue, LineChart } from '@/shared'
 import { useGym } from './useGym'
 import GymView from './GymView.vue'
 import GymProgress from './GymProgress.vue'
+import GymVolume from './GymVolume.vue'
 import GymSettingsView from './GymSettingsView.vue'
 import { gymRoutes } from './index'
 vi.mock('@/api/auth', () => ({ authRepository: { session: vi.fn(), onChange: vi.fn(() => () => {}) } }))
-vi.mock('@/api/gym', async importOriginal => ({ ...await importOriginal<Record<string, unknown>>(), gymRepository: { load: vi.fn(), progress: vi.fn(), summary: vi.fn(), execute: vi.fn() } }))
+vi.mock('@/api/gym', async importOriginal => ({ ...await importOriginal<Record<string, unknown>>(), gymRepository: { load: vi.fn(), progress: vi.fn(), volume: vi.fn(), summary: vi.fn(), execute: vi.fn() } }))
 const weighted = '00000000-0000-4000-8000-000000000001', bodyweight = '00000000-0000-4000-8000-000000000005'
 const data = (): GymSnapshot => ({ today: '2026-12-02', date: '2026-12-02', version: 0, exercises: [], catalog: [
   { id: weighted, name: 'Жим стоя', kind: 'weighted', sort_order: 1, archived_at: null, previous: { date: '2026-11-30', weight_kg: 37.5, reps: [8, 8, 6] } },
@@ -37,6 +38,7 @@ beforeEach(async () => {
   vi.mocked(gymRepository.load).mockImplementation(async date => ({ ...data(), date: date ?? data().date }))
   vi.mocked(gymRepository.execute).mockResolvedValue(data())
   vi.mocked(gymRepository.progress).mockResolvedValue({ exercise_id: weighted, unit: 'kg', from: '2026-09-02', to: '2026-12-02', points: [], personal_best: null })
+  vi.mocked(gymRepository.volume).mockResolvedValue([])
   vi.mocked(gymRepository.summary).mockResolvedValue({ from: '2026-12-01', to: '2026-12-31', workouts: 12, sets: 148, records: 4 })
 })
 describe('gym screen and drafts', () => {
@@ -73,7 +75,10 @@ describe('gym screen and drafts', () => {
     await vi.waitFor(() => expect(gymRepository.execute).toHaveBeenCalled())
     await ready(w)
     expect(gymRepository.execute).toHaveBeenCalledWith(expect.objectContaining({ module: 'gym-v1', body: { expected_version: 0, exercises: [{ exercise_id: bodyweight, weight_kg: null, reps: [15] }] } }))
-    expect(w.text()).toContain('148'); w.unmount()
+    expect(w.text()).toContain('148')
+    expect(gymRepository.progress).toHaveBeenCalledTimes(4)
+    expect(gymRepository.volume).toHaveBeenCalledTimes(2)
+    w.unmount()
   })
   it('edits one precise weight for all sets and uses the saved weight as slider original', async () => {
     vi.mocked(gymRepository.load).mockResolvedValue({ ...data(), version: 1, exercises: [{ exercise_id: weighted, weight_kg: 40, reps: [8, 8] }] })
@@ -89,7 +94,7 @@ describe('gym screen and drafts', () => {
     expect(w.find('input[type="range"]').exists()).toBe(false)
     await weightChip.trigger('click')
     await w.get('[aria-label="Точный вес: Жим стоя"]').setValue('42.34')
-    expect(w.text()).toContain('40 → 42.34')
+    expect(w.text()).toContain('40 → 42,34')
     await w.findAll('button').find(b => b.text() === 'Готово')!.trigger('click')
     expect(w.find('input[type="range"]').exists()).toBe(false)
     expect(weightChip.text()).toBe('42,34 кг')
@@ -155,10 +160,16 @@ describe('gym screen and drafts', () => {
   })
   it('cycles through the ordered progress catalog by swiping horizontally, preserving vertical scroll', async () => {
     const third = { ...data().catalog[0]!, id: 'third', sort_order: 3, name: 'Тяга' }
-    const catalog = [...data().catalog, third]
+    const catalog = [...data().catalog, third, { ...third, id: 'archived', archived_at: '2026-11-01' }]
     vi.mocked(gymRepository.load).mockResolvedValue({ ...data(), catalog })
+    let resolve!: (value: Awaited<ReturnType<typeof gymRepository.progress>>) => void
+    const pending = new Promise<Awaited<ReturnType<typeof gymRepository.progress>>>(done => { resolve = done })
+    vi.mocked(gymRepository.progress).mockReturnValue(pending)
     const w = mount(GymView, { global: { plugins: [await router()] } }); await ready(w)
     const card = w.get('.gym-progress')
+    expect(vi.mocked(gymRepository.progress).mock.calls.map(([id]) => id)).toEqual([weighted, third.id, bodyweight])
+    resolve({ exercise_id: weighted, unit: 'kg', from: '2026-09-02', to: '2026-12-02', points: [], personal_best: null })
+    await flushPromises()
     async function swipe(x: number, y: number) {
       await card.trigger('touchstart', { touches: [{ identifier: 1, clientX: 120, clientY: 100 }] })
       await card.trigger('touchend', { touches: [], changedTouches: [{ identifier: 1, clientX: x, clientY: y }] })
@@ -168,13 +179,14 @@ describe('gym screen and drafts', () => {
     expect(w.get('.gym-progress-dots [aria-current]').attributes('aria-label')).toBe('Жим стоя')
     await swipe(50, 105)
     expect(w.get('.gym-progress-dots [aria-current]').attributes('aria-label')).toBe('Тяга')
-    expect(gymRepository.progress).toHaveBeenLastCalledWith(third.id)
+    expect(card.find('[role=status]').exists()).toBe(false)
     await swipe(195, 105)
     await swipe(195, 105)
     expect(w.get('.gym-progress-dots [aria-current]').attributes('aria-label')).toBe('Отжимания')
     await swipe(50, 105)
     expect(w.get('.gym-progress-dots [aria-current]').attributes('aria-label')).toBe('Жим стоя')
-    await flushPromises()
+    expect(card.find('[role=status]').exists()).toBe(false)
+    expect(gymRepository.progress).toHaveBeenCalledTimes(3)
     w.unmount()
   })
   it('opens the date picker and selects a past date', async () => {
@@ -192,6 +204,8 @@ describe('gym screen and drafts', () => {
     await ready(w)
     expect(gymRepository.load).toHaveBeenLastCalledWith('2026-12-01')
     expect(button.text()).toBe('01.12.2026')
+    expect(gymRepository.progress).toHaveBeenCalledTimes(2)
+    expect(gymRepository.volume).toHaveBeenCalledOnce()
     w.unmount()
   })
   it('restores drafts after restart and date change, preserving original version', async () => {
@@ -267,11 +281,46 @@ describe('gym screen and drafts', () => {
   })
   it('renders SQL progress and marks the supplied personal best with a star', async () => {
     vi.mocked(gymRepository.progress).mockResolvedValue({ exercise_id: bodyweight, unit: 'reps', from: '2026-09-02', to: '2026-12-02', points: [{ date: '2026-12-01', value: 15, is_record: true, is_personal_best: true }], personal_best: { date: '2026-12-01', value: 15 } })
-    const w = mount(GymProgress, { props: { exerciseId: bodyweight, name: 'Отжимания', revision: 0 }, global: { stubs: { LineChart: { props: ['series', 'labels'], template: '<div class="chart-stub" />' } } } }); await flushPromises()
+    const w = mount(GymProgress, { props: { exerciseIds: [bodyweight], exerciseId: bodyweight, name: 'Отжимания', revision: 0 }, global: { stubs: { LineChart: { props: ['series', 'labels'], template: '<div class="chart-stub" />' } } } }); await flushPromises()
     expect(w.text()).toContain('★ 15 повторов'); expect(w.text()).toContain('Максимум повторов')
     expect(w.findComponent(LineChart).props('labels')).toMatchObject([{ day: '2026-12-01', tooltipTitle: '01.12.2026' }])
     const series = w.findComponent(LineChart).props('series')
     expect(series[1]).toMatchObject({ pointStyle: 'star', points: [{ y: 15 }] }); w.unmount()
+  })
+  it('shows separate volume lines, dashed reps on the right axis, and zooms via the shared slider', async () => {
+    const another = { ...data().catalog[0]!, id: 'another', name: 'Тяга', sort_order: 2 }
+    vi.mocked(gymRepository.volume).mockResolvedValue([
+      { date: '2026-12-01', exercise_id: weighted, volume_kg: 175, reps: 14, sets: 2 },
+      { date: '2026-12-02', exercise_id: another.id, volume_kg: 52.5, reps: 7, sets: 1 },
+      { date: '2026-12-02', exercise_id: bodyweight, volume_kg: null, reps: 21, sets: 2 },
+    ])
+    const w = mount(GymVolume, { props: { today: data().today, catalog: [...data().catalog, another], revision: 0 },
+      global: { stubs: { LineChart: { props: ['series', 'xMin', 'xMax'], template: '<div />' } } } })
+    await flushPromises()
+    const chart = w.findComponent(LineChart)
+    expect(chart.props('series')).toMatchObject([
+      { id: weighted, points: [{ y: 175 }] },
+      { id: another.id, points: [{ y: 52.5 }] },
+      { id: bodyweight, dashed: true, axis: 'reps', points: [{ y: 21 }] },
+    ])
+    expect(new Set(chart.props('series').map(line => line.color)).size).toBe(3)
+    expect(w.get('.gym-volume-legend').text()).toContain('Отжимания · повторы')
+    const zoom = w.findComponent({ name: 'RangeSlider' })
+    const from = chart.props('xMin')!, to = chart.props('xMax')!
+    expect(to - from).toBe(399)
+    zoom.vm.$emit('update:modelValue', [from + 30, to - 10])
+    await w.vm.$nextTick()
+    expect([chart.props('xMin'), chart.props('xMax')]).toEqual([from + 30, to - 10])
+    await zoom.get('.range-heading button').trigger('click')
+    expect([chart.props('xMin'), chart.props('xMax')]).toEqual([from, to])
+    expect(gymRepository.volume).toHaveBeenCalledTimes(1)
+    w.unmount()
+  })
+  it.each([['0,1', 0.1], ['13', 13], ['12,5', 12.5]])('formats weight as %s кг', async (label, value) => {
+    vi.mocked(gymRepository.load).mockResolvedValue({ ...data(), version: 1, exercises: [{ exercise_id: weighted, weight_kg: value, reps: [8] }] })
+    const w = mount(GymView, { global: { plugins: [await router()] } }); await ready(w)
+    expect(w.get('[aria-label="Вес: Жим стоя"]').text()).toBe(label + ' кг')
+    w.unmount()
   })
   it('isolates user drafts', async () => {
     draftsFor('other').save('gym:2026-12-02', { snapshot: data(), rows: [{ exercise_id: weighted, weight_kg: 99, reps: [99] }], version: 8, pendingId: null, failure: null })

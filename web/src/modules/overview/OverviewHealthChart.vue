@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { Button, Card, LineChart, Toast, decimal, RangeSlider, type SliderRange } from '@/shared'
+import { useChartWindow, Button, Card, LineChart, Toast, decimal, RangeSlider, type SliderRange } from '@/shared'
 import { buildAnalysisPrompt, chartLines, healthSeries, plotLabels, dayX, axisDate } from './chartPresentation'
-import { useChartWindow } from './useChartWindow'
 import type { OverviewChartsModel } from './chartModels'
 import ActionsRibbon from './ActionsRibbon.vue'
 const props = defineProps<{ today: string; model: OverviewChartsModel }>()

@@ -1,5 +1,5 @@
 import { computed, shallowRef, watch, type Ref } from 'vue'
-import { clampRange, type SliderRange } from '@/shared'
+import { clampRange, type SliderRange } from '../ui/range'
 export function useChartWindow(bounds: Ref<SliderRange>, initial: Ref<SliderRange> = bounds) {
   const chosen = shallowRef<SliderRange>([...initial.value])
   const range = computed({

@@ -51,3 +51,16 @@ it('updates only the visible x-axis bounds while preserving SQL line endpoints',
   expect(spies.create).toHaveBeenCalledOnce()
   w.unmount()
 })
+
+it('uses a separate right scale for dashed reps and Russian number formatting', async () => {
+  const weighted = { id: 'weighted', label: 'Вес, кг', points: [{ x: 1, y: 12.5 }] }
+  const bodyweight = { id: 'bodyweight', label: 'Повторы', axis: 'reps' as const, dashed: true, points: [{ x: 1, y: 21 }] }
+  const w = mount(LineChart, { props: { title: 'Тоннаж', series: [weighted, bodyweight], labels: [{ x: 1, day: '2026-12-02', label: '02.12', tooltipTitle: '02.12.2026' }] } })
+  const instance = spies.create.mock.calls[0]![0]
+  expect(instance.data.datasets).toMatchObject([{ yAxisID: 'y' }, { yAxisID: 'reps', borderDash: [5, 5] }])
+  expect(instance.options).toMatchObject({ locale: 'ru-RU', scales: { reps: { position: 'right', display: true } } })
+  expect(instance.options.plugins.tooltip.callbacks.title([{ parsed: { x: 1 } }])).toBe('02.12.2026')
+  await w.setProps({ series: [weighted] })
+  expect(instance.options.scales.reps.display).toBe(false)
+  w.unmount()
+})

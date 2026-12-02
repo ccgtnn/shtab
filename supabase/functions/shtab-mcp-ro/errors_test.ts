@@ -1,9 +1,7 @@
 import assert from "node:assert/strict";
 import { createApp } from "./app.ts";
-import { callTool, config, keys, request, rpc, token } from "./fixtures.ts";
-import type { McpRpc, ReadClient } from "./database.ts";
-
-Deno.test("SQL and thrown transport errors never log details or personal data", async () => {
+import { config, keys, request, token } from "./fixtures.ts";
+Deno.test("thrown transport/SQL failures fail closed without logging details or returning data", async () => {
   const logs: unknown[] = [];
   const originalError = console.error, originalWarn = console.warn;
   console.error = (...args: unknown[]) => {
@@ -14,45 +12,30 @@ Deno.test("SQL and thrown transport errors never log details or personal data", 
   };
   try {
     for (const fail of ["42501", "XX000", "throw"]) {
-      const client: ReadClient = {
-        rpc(name: McpRpc) {
-          if (name === "ai_access_active") {
-            return Promise.resolve({ data: true, error: null });
-          }
-          if (fail === "throw") {
-            throw new Error("FICTIONAL PRIVATE DATA");
-          }
+      let calls = 0;
+      const serve = createApp(config, keys, () => ({
+        rpc() {
+          calls++;
+          if (fail === "throw") throw new Error("FICTIONAL PRIVATE DATA");
           return Promise.resolve({
-            data: null,
-            error: { code: fail, details: "FICTIONAL PRIVATE DATA" },
+            data: { snapshot: "PRIVATE" },
+            error: { code: fail, details: "PRIVATE" },
           });
         },
-      };
-      const reply = await callTool("get_day", {
-        date: "2025-01-08",
-        include_notes: true,
-      }, createApp(config, keys, () => client));
-      assert.equal(reply.result.isError, true);
-      assert.ok(!JSON.stringify(reply).includes("PRIVATE"));
+      }));
+      const response = await serve(
+        request(await token(), {
+          method: "tools/call",
+          params: { name: "get_day", arguments: { date: "2025-01-08" } },
+        }),
+      );
+      assert.equal(response.status, 503);
+      assert.ok(!(await response.text()).includes("PRIVATE"));
+      assert.equal(calls, 1);
     }
     assert.deepEqual(logs, []);
   } finally {
     console.error = originalError;
     console.warn = originalWarn;
   }
-});
-Deno.test("registry is rechecked on every request, with no cached permission", async () => {
-  let active = true;
-  let checks = 0;
-  const serve = createApp(config, keys, () => ({
-    rpc: () => {
-      checks++;
-      return Promise.resolve({ data: active, error: null });
-    },
-  }));
-  const bearer = await token();
-  await rpc(await serve(request(bearer)));
-  active = false;
-  assert.equal((await serve(request(bearer))).status, 403);
-  assert.equal(checks, 2);
 });

@@ -1,9 +1,31 @@
 import assert from "node:assert/strict";
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from "jose";
 import { createApp } from "./app.ts";
-import type { ClientFactory, McpRpc, ReadClient } from "./database.ts";
+import type { ClientFactory, McpRpc, ReadClient, RpcArgs } from "./database.ts";
 import { overview, snapshot, stats, trackers, weight } from "./samples.ts";
 
+import {
+  daySnapshot,
+  overviewDays,
+  overviewStats,
+  pick,
+  rows,
+  sleepKeys,
+  trackerStats,
+  weightOverview,
+} from "./sample_projection.ts";
+
+export const requestId = "33333333-3333-4333-8333-333333333333";
+export const ok = (data: Record<string, unknown>) => ({
+  ok: true,
+  request_id: requestId,
+  data,
+});
+export const denied = (code: string, extra = {}) => ({
+  ok: false,
+  request_id: requestId,
+  error: { code, ...extra },
+});
 export const config = {
   ownerUserId: "11111111-1111-4111-8111-111111111111",
   resource: "https://example.supabase.co/functions/v1/shtab-mcp-ro",
@@ -25,26 +47,27 @@ export function mockDatabase(
 ) {
   const calls: {
     name: McpRpc;
-    args: Record<string, string | number>;
+    args: RpcArgs;
     token: string;
   }[] = [];
   const auditCalls: typeof calls = [];
   const events: string[] = [];
   const clients: ReadClient[] = [];
   const defaults: Record<McpRpc, unknown> = {
-    ai_access_active: true,
-    ai_audit_log: null,
-    overview_days: overview,
-    overview_stats: stats,
-    today_snapshot: snapshot,
-    tracker_stats: trackers,
-    weight_overview: weight,
+    ai_get_overview: ok({
+      days: overviewDays(overview),
+      stats: overviewStats(stats),
+    }),
+    ai_get_day: ok({ snapshot: daySnapshot(snapshot, false) }),
+    ai_get_trackers: ok({ trackers: trackerStats(trackers) }),
+    ai_get_sleep: ok({ sleep: rows(overview, (row) => pick(row, sleepKeys)) }),
+    ai_get_weight: ok({ weight: weightOverview(weight) }),
   };
   const factory: ClientFactory = (_config, bearer) => {
     const client: ReadClient = {
       rpc(name, args) {
         events.push(name);
-        (name === "ai_audit_log" ? auditCalls : calls).push({
+        calls.push({
           name,
           args,
           token: bearer,
@@ -52,6 +75,10 @@ export function mockDatabase(
         return Promise.resolve({
           data: Object.hasOwn(responses, name)
             ? responses[name]
+            : name === "ai_get_day"
+            ? ok({
+              snapshot: daySnapshot(snapshot, args.p_include_notes === true),
+            })
             : defaults[name],
           error: null,
         });

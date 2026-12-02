@@ -4,22 +4,9 @@ import {
 } from "@modelcontextprotocol/server";
 import { jwksUnavailable, projectKeys, verifyPrincipal } from "./auth.ts";
 import type { McpConfig } from "./config.ts";
-import {
-  type ClientFactory,
-  createUserClient,
-  type ReadClient,
-  ReadError,
-  readRpc,
-} from "./database.ts";
+import { type ClientFactory, createUserClient, ReadError } from "./database.ts";
 import { readServer } from "./tools.ts";
-import {
-  auditResponse,
-  type AuditStatus,
-  auditTool,
-  type BackgroundTask,
-  keepAlive,
-  logAudit,
-} from "./audit.ts";
+import { bufferResponse } from "./transport.ts";
 
 // Supabase's gateway removes /functions/v1 before invoking the function.
 // Normalize only routing comparisons; advertised URLs remain public URLs.
@@ -31,7 +18,6 @@ export function createApp(
   config: McpConfig,
   keys = projectKeys(config.issuer),
   clientFactory: ClientFactory = createUserClient,
-  background: BackgroundTask = keepAlive,
 ) {
   const resource = new URL(config.resource);
   const metadataUrl = `${config.resource}/.well-known/oauth-protected-resource`;
@@ -50,7 +36,7 @@ export function createApp(
       },
     });
 
-  return async (request: Request): Promise<Response> => {
+  const serve = async (request: Request): Promise<Response> => {
     const origin = request.headers.get("Origin");
     if (origin !== null && !config.allowedOrigins.includes(origin)) {
       return new Response("Forbidden origin", {
@@ -97,7 +83,6 @@ export function createApp(
         })
         : challenge();
     }
-    const started = performance.now();
     let body: unknown;
     if (request.method === "POST") {
       try {
@@ -117,85 +102,83 @@ export function createApp(
         });
       }
     }
-    const tool = auditTool(body);
-    let status: AuditStatus = "invalid";
-    let client: ReadClient;
-    let authFailed = false;
+    let failure: ReadError | undefined;
+    let requestId: string | undefined;
+    let client;
     try {
-      const underlying = clientFactory(config, match[1]);
-      client = {
-        async rpc(name, args) {
-          const result = await underlying.rpc(name, args);
-          if (
-            ["PGRST301", "PGRST302"].includes(result.error?.code ?? "")
-          ) authFailed = true;
-          return result;
-        },
-      };
+      client = clientFactory(config, match[1]);
     } catch {
-      return Response.json({ error: "Access check unavailable" }, {
+      return Response.json({ error: "Data unavailable" }, {
         status: 503,
-      });
-    }
-    const complete = (response: Response) =>
-      tool === undefined ? response : auditResponse(response, (failed) => {
-        logAudit(
-          client,
-          tool,
-          failed ? "error" : status,
-          performance.now() - started,
-          background,
-        );
-      });
-    try {
-      if (
-        await readRpc(client, "ai_access_active", { p_mode: "ro" }) !== true
-      ) {
-        return Response.json({
-          error: "Доступ отозван или не выдан / Access revoked or not granted",
-        }, { status: 403, headers: { "Cache-Control": "no-store" } });
-      }
-    } catch (error) {
-      if (authFailed) return challenge();
-      const revoked = error instanceof ReadError && error.revoked;
-      status = revoked ? "denied" : "error";
-      const response = Response.json({
-        error: revoked
-          ? "Доступ отозван или не выдан / Access revoked or not granted"
-          : "Не удалось проверить доступ / Access check unavailable",
-      }, {
-        status: revoked ? 403 : 503,
         headers: { "Cache-Control": "no-store" },
       });
-      return revoked ? response : complete(response);
     }
     // No permission cache/session store: new client and server for every request.
     const handler = createMcpHandler(() =>
-      readServer(client, (value) => {
-        status = value;
+      readServer(client, (error) => {
+        failure = error;
+      }, (id) => {
+        requestId = id;
       }), {
       legacy: "stateless",
       maxRequestBodySize: 64 * 1024,
     });
     try {
       let response = await handler.fetch(request, { parsedBody: body });
-      if (tool !== undefined && response.body) {
-        // Stateless tool SSE is finite. Delay HTTP headers until the tool completes
-        // so a Data API JWT rejection can still produce an HTTP 401 challenge.
-        const bytes = await response.arrayBuffer();
-        if (authFailed) return challenge();
-        response = new Response(bytes, {
-          status: response.status,
-          headers: response.headers,
-        });
+      if (body && (body as Record<string, unknown>).method === "tools/call") {
+        // Finite stateless SSE: choose status before sending any headers/data.
+        response = await bufferResponse(response);
+      }
+      if (failure && !["too_large", "invalid"].includes(failure.code)) {
+        if (failure.code === "unauthorized") return challenge();
+        const status = failure.code === "rate_limited"
+          ? 429
+          : failure.code === "denied"
+          ? 403
+          : 503;
+        const headers = new Headers({ "Cache-Control": "no-store" });
+        if (failure.code === "rate_limited") {
+          headers.set("Retry-After", String(failure.retryAfter));
+        }
+        if (requestId) headers.set("X-Request-Id", requestId);
+        const id = (body as Record<string, unknown>)?.id;
+        const payload = {
+          jsonrpc: "2.0",
+          id: typeof id === "string" || typeof id === "number" ? id : null,
+          error: {
+            code: status === 429 ? -32029 : status === 403 ? -32003 : -32603,
+            message: status === 429
+              ? "Rate limited"
+              : status === 403
+              ? "Access denied"
+              : "Data unavailable",
+            ...(requestId ? { data: { request_id: requestId } } : {}),
+          },
+        };
+        if (
+          response.headers.get("Content-Type")?.includes("text/event-stream")
+        ) {
+          headers.set("Content-Type", "text/event-stream");
+          return new Response(
+            `event: message\ndata: ${JSON.stringify(payload)}\n\n`,
+            { status, headers },
+          );
+        }
+        return Response.json(payload, { status, headers });
       }
       response.headers.set("Cache-Control", "no-store");
-      return complete(response);
+      if (requestId) response.headers.set("X-Request-Id", requestId);
+      return response;
     } catch {
-      status = "error";
-      return complete(
-        Response.json({ error: "MCP request failed" }, { status: 500 }),
-      );
+      return Response.json({ error: "Data unavailable" }, {
+        status: 503,
+        headers: { "Cache-Control": "no-store" },
+      });
     }
+  };
+  return async (request: Request) => {
+    const response = await serve(request);
+    response.headers.set("Cache-Control", "no-store");
+    return response;
   };
 }

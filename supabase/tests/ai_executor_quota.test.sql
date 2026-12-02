@@ -6,10 +6,14 @@ select no_plan();
 select ok(not rolcanlogin and not rolinherit and not rolsuper and not rolbypassrls
   and not rolcreatedb and not rolcreaterole and not rolreplication,'executor role flags are minimal')
 from pg_roles where rolname='shtab_ai_ro_executor';
-select is((select count(*) from pg_auth_members where
-  roleid='shtab_ai_ro_executor'::regrole or member='shtab_ai_ro_executor'::regrole),0::bigint,'no executor memberships in either direction');
+select is((select count(*) from pg_auth_members where member='shtab_ai_ro_executor'::regrole),0::bigint,'executor is not a member of any role');
+select is((select count(*) from pg_auth_members where roleid='shtab_ai_ro_executor'::regrole
+  and (member<>'postgres'::regrole or inherit_option or not set_option)),0::bigint,'only migration administrator may SET executor, without inheritance');
+select ok(not pg_has_role(r,'shtab_ai_ro_executor','member')
+  and not pg_has_role('shtab_ai_ro_executor',r,'member'),'no API membership in either direction: '||r)
+from unnest(array['anon','authenticated','authenticator','service_role']) r;
 select ok(not has_schema_privilege('shtab_ai_ro_executor',oid,'create'),'executor cannot CREATE in '||nspname)
-from pg_namespace where nspname in ('public','private','auth');
+from pg_namespace where nspname !~ '^pg_(temp|toast)' and nspname <> 'information_schema';
 select ok(not has_schema_privilege(r,'private','usage') and not has_schema_privilege(r,'private','create'),r||' cannot access private')
 from unnest(array['anon','authenticated','service_role','authenticator']) r;
 select ok(not has_function_privilege(r,p.oid,'execute'),r||' cannot execute '||p.proname)
@@ -103,7 +107,24 @@ rollback to attempt;
 select is((select count(*) from public.ai_audit where client_id='fictional-rollback'),0::bigint,'rolled-back attempt leaves no audit/quota');
 set local role shtab_ai_ro_executor;
 select ok((private.ai_quota_admit()->>'allowed')::boolean,'rollback budget remains available');
+select throws_ok($$insert into public.ai_audit(user_id,client_id,tool,status,duration_ms)
+  values('a3500000-0000-4000-8000-000000000002','fictional-rollback','get_day','ok',1)$$,
+  '42501',null,'executor audit INSERT cannot spoof another owner');
+select throws_ok($$insert into public.ai_audit(user_id,client_id,tool,status,duration_ms)
+  values(auth.uid(),'fictional-other','get_day','ok',1)$$,
+  '42501',null,'executor audit INSERT cannot spoof another client');
+select throws_ok($$select private.ai_audit_finish(null,'get_day','ok',1,100,true)$$,
+  '22023',null,'new server audit requires a request UUID');
+select throws_ok($$select private.ai_audit_finish(gen_random_uuid(),'get_day','denied',1,100,true,'inactive')$$,
+  '23514',null,'denied cannot be marked quota counted');
 reset role;
+-- A broken quota permission must abort, never silently admit a request.
+savepoint broken_quota;
+revoke select(user_id,client_id,created_at,quota_counted) on public.ai_audit from shtab_ai_ro_executor;
+set local role shtab_ai_ro_executor;
+select throws_ok($$select private.ai_quota_admit()$$,'42501',null,'count failure fails closed');
+rollback to broken_quota;
+
 -- A site JWT still follows the original read/write path.
 select set_config('request.jwt.claims','{"sub":"a3500000-0000-4000-8000-000000000001","role":"authenticated"}',true);
 set local role authenticated;

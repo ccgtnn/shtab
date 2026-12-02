@@ -3,7 +3,11 @@ begin;
 create schema if not exists private;
 revoke all on schema private from public, anon, authenticated, service_role;
 create role shtab_ai_ro_executor nologin noinherit nosuperuser nocreatedb nocreaterole noreplication nobypassrls;
--- No membership (in either direction), schema CREATE, table ownership or public entrypoint.
+-- PG17 automatically gives the CREATEROLE administrator ADMIN membership.
+-- Permit only the trusted migration administrator to SET ROLE (needed for future
+-- function ownership transfers); never inherit executor rights or grant API roles.
+grant shtab_ai_ro_executor to postgres with inherit false, set true;
+-- Executor itself has no memberships, schema CREATE, table ownership or public entrypoint.
 grant usage on schema public, private, auth to shtab_ai_ro_executor;
 grant execute on function auth.uid(), auth.jwt() to shtab_ai_ro_executor;
 grant execute on function public.request_client_id(), public.ai_access_active(text),

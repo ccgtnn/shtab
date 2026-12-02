@@ -30,6 +30,7 @@ async function logout() {
         </div>
         <RouterLink to="/more/trackers">Настройки трекеров</RouterLink
         ><RouterLink to="/more/import-history">Импорт истории</RouterLink
+        ><RouterLink to="/more/ai-access">Доступы ИИ</RouterLink
         ><RouterLink to="/dev/kit">Посмотреть UI-кит</RouterLink
         ><Button tone="red" :disabled="busy" @click="logout">Выйти</Button>
         <p v-if="error" class="error" role="alert">{{ error }}</p>

@@ -14,7 +14,7 @@ const items: NavItem[] = [
   { to: '/trackers', label: 'Трекеры', icon: 'trackers' }, { to: '/money', label: 'Деньги', icon: 'money' },
   { to: '/training', label: 'Тренировки', icon: 'training' }, { to: '/more', label: 'Ещё', icon: 'more' },
 ]
-watch(() => session.session, (next) => { if (!next && !route.meta.public) void router.replace('/login') })
+watch(() => session.session, (next) => { if (!next && !route.meta.public) void router.replace({ name: 'login', query: { returnTo: route.fullPath } }) })
 watch(() => route.meta.title, (title) => { document.title = title ? `${String(title)} · Штаб` : 'Штаб' }, { immediate: true })
 </script>
 <template>

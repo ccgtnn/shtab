@@ -3,12 +3,13 @@ import { defineConfig } from 'vitest/config'
 import vue from '@vitejs/plugin-vue'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { consentPage } from './consent-page'
 
 export default defineConfig({
   root: fileURLToPath(new URL('.', import.meta.url)),
   base: '/shtab/',
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
-  plugins: [vue(), tailwindcss(), VitePWA({
+  plugins: [vue(), tailwindcss(), consentPage(), VitePWA({
     registerType: 'prompt',
     includeAssets: ['icon.svg', 'icon-192.png', 'icon-512.png'],
     manifest: {
@@ -23,6 +24,7 @@ export default defineConfig({
     workbox: {
       globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
       navigateFallback: 'index.html', cleanupOutdatedCaches: true,
+      navigateFallbackDenylist: [/\/oauth\/consent(?:\/index\.html)?\/?(?:\?|$)/],
       // No API caching: auth responses and personal records never enter Cache Storage.
       runtimeCaching: [],
     },

@@ -1,18 +1,19 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { z } from 'zod'
 import { Card, Button } from '@/shared'
+import { loginReturnTo } from '../auth-navigation'
 import { useSessionStore } from '../stores/session'
 const store = useSessionStore()
-const router = useRouter()
+const router = useRouter(), route = useRoute()
 const email = ref(''), password = ref(''), error = ref(''), busy = ref(false)
 const form = z.object({ email: z.email(), password: z.string().min(1) })
 async function submit() {
   const result = form.safeParse({ email: email.value.trim(), password: password.value })
   if (!result.success) { error.value = 'Введите почту и пароль.'; return }
   busy.value = true; error.value = ''
-  try { await store.signIn(result.data.email, result.data.password); password.value = ''; await router.replace('/today') }
+  try { await store.signIn(result.data.email, result.data.password); password.value = ''; await router.replace(loginReturnTo(route.query.returnTo)) }
   catch (cause) { error.value = cause instanceof Error ? cause.message : 'Не удалось войти.' }
   finally { busy.value = false }
 }

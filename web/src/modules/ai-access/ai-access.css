@@ -1,0 +1,22 @@
+.ai-details {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+.ai-details dt {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.ai-details dd {
+  margin: 0 0 var(--space-2);
+  overflow-wrap: anywhere;
+}
+.ai-note {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+@media (min-width: 600px) {
+  .ai-details {
+    grid-template-columns: minmax(6rem, 9rem) minmax(0, 1fr);
+  }
+}

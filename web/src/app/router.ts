@@ -5,6 +5,8 @@ import { sectionRoutes } from '@/modules/sections'
 import { historyRoutes } from '@/modules/history'
 import { overviewRoutes } from '@/modules/overview'
 import { useSessionStore } from './stores/session'
+import { sessionGuard } from './auth-navigation'
+import { aiAccessRoutes } from '@/modules/ai-access'
 
 export const router = createRouter({
   history: createWebHashHistory(import.meta.env.BASE_URL),
@@ -21,14 +23,10 @@ export const router = createRouter({
     ...trackerRoutes,
     ...historyRoutes,
     ...overviewRoutes,
+    ...aiAccessRoutes,
     { path: '/more', component: () => import('./views/SettingsView.vue'), meta: { title: 'Ещё' } },
     { path: '/dev/kit', component: () => import('./views/KitView.vue'), meta: { title: 'UI-кит' } },
     { path: '/:pathMatch(.*)*', redirect: '/today' },
   ],
 })
-router.beforeEach(async (to) => {
-  const store = useSessionStore()
-  await store.initialize()
-  if (!to.meta.public && !store.session) return { name: 'login' }
-  if (to.name === 'login' && store.session) return '/today'
-})
+router.beforeEach((...args) => sessionGuard(useSessionStore())(...args))

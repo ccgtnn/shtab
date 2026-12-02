@@ -117,8 +117,8 @@ Deno.test("configuration requires explicit safe URLs and exact origins", () => {
   const env: Record<string, string> = {
     MCP_RESOURCE_URL: config.resource,
     MCP_AUTH_ISSUER: config.issuer,
-    SUPABASE_URL: config.supabaseUrl,
-    SUPABASE_PUBLISHABLE_KEY: config.publishableKey,
+    MCP_SUPABASE_URL: config.supabaseUrl,
+    MCP_SUPABASE_PUBLISHABLE_KEY: config.publishableKey,
     MCP_ALLOWED_ORIGINS: config.allowedOrigins.join(","),
   };
   assert.deepEqual(readConfig((key) => env[key]), config);
@@ -186,8 +186,8 @@ Deno.test("configuration refuses admin/legacy secret keys", () => {
         ({
           MCP_RESOURCE_URL: config.resource,
           MCP_AUTH_ISSUER: config.issuer,
-          SUPABASE_URL: config.supabaseUrl,
-          SUPABASE_PUBLISHABLE_KEY: key,
+          MCP_SUPABASE_URL: config.supabaseUrl,
+          MCP_SUPABASE_PUBLISHABLE_KEY: key,
         } as Record<string, string>)[name]
       )
     );

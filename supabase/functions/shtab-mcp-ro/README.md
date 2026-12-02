@@ -1,16 +1,19 @@
-# MCP RO — V3-6
+# MCP RO — V3-7
 
-Локальная реализация, без деплоя и настройки проекта. V3-6 добавляет одну
-миграцию метаданных журнала; она применяется только после ревью Claude.
+Подготовка V3-7, без запуска деплоя и настройки проекта. Миграция журнала V3-6
+применена после ревью Claude и бэкапа. Инструкция владельцу: docs/mcp-launch.md.
 
 ## Конфигурация при будущем включении
 
 - `MCP_RESOURCE_URL`: полный URL функции.
 - `MCP_AUTH_ISSUER`: issuer Supabase Auth этого проекта.
-- `SUPABASE_URL`: URL Data API проекта.
-- `SUPABASE_PUBLISHABLE_KEY`: публичный ключ с префиксом `sb_publishable_`.
+- `MCP_SUPABASE_URL`: URL Data API проекта.
+- `MCP_SUPABASE_PUBLISHABLE_KEY`: публичный ключ с префиксом `sb_publishable_`.
 - `MCP_ALLOWED_ORIGINS`: разрешённые Origin через запятую; без wildcard.
 
+Все пять MCP_* задаются workflow Deploy MCP RO через GitHub Secrets и
+`supabase secrets set`; префикс SUPABASE_ зарезервирован платформой.
+SUPABASE_ACCESS_TOKEN остаётся только в runner, не в окружении функции.
 Действительные значения не хранить в репозитории. Admin/secret/legacy JWT keys
 не принимаются. Настройки и секреты этим PR не задаются.
 

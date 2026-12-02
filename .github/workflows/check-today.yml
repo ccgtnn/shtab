@@ -1,6 +1,8 @@
 name: Check Today saves
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '17 1 * * *'
   workflow_run:
     workflows: [CI]
     types: [completed]
@@ -12,7 +14,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   check:
-    if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository)
+    if: (github.event_name == 'schedule' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -26,6 +28,11 @@ jobs:
         run: node scripts/validate-pooler.mjs
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      - name: Service retention fallback (pg_cron takes precedence)
+        env:
+          PGDATABASE: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          docker run --rm -i --env PGDATABASE postgres:17 sh -c 'exec psql --dbname="$PGDATABASE" -XqAt --set=ON_ERROR_STOP=1' < scripts/ai-retention.sql
       - name: Verify authenticated saves and roll back all fixtures
         env:
           PGDATABASE: ${{ secrets.SUPABASE_DB_URL }}

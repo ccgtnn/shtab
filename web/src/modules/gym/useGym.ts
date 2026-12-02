@@ -72,11 +72,28 @@ export function useGym(requestedDate: () => string | undefined) {
   }
   async function save(clear = false) {
     if (locked.value || !userId.value || !original.value || failure.value === 'conflict') return
-    const active = rows.value.filter(r => r.reps.length)
-    if (!clear && (!active.length || active.length > 50 || active.some(r => r.reps.length > 50 || r.reps.some(n => !Number.isInteger(n) || n < 1 || n > 999) || (original.value?.catalog.find(e => e.id === r.exercise_id)?.kind === 'weighted' && (r.weight_kg == null || !Number.isFinite(r.weight_kg) || r.weight_kg < .01 || r.weight_kg > 1000 || Math.abs(r.weight_kg * 100 - Math.round(r.weight_kg * 100)) > 1e-7))))) {
-      error.value = 'Добавьте подходы: повторы 1–999, вес 0,01–1000 кг (до двух знаков).'; return
+    const active = rows.value.filter(row => row.reps.length)
+    const catalog = new Map(original.value.catalog.map(exercise => [exercise.id, exercise]))
+    if (!clear) {
+      if (!active.length || active.length > 50) {
+        error.value = active.length ? 'Можно сохранить до 50 упражнений.' : 'Добавьте хотя бы один подход к любому упражнению.'
+        return
+      }
+      for (const row of active) {
+        const exercise = catalog.get(row.exercise_id)
+        const name = exercise?.name ?? row.exercise_id
+        const weight = row.weight_kg
+        if (row.reps.length > 50 || row.reps.some(n => !Number.isInteger(n) || n < 1 || n > 999)) {
+          error.value = `${name}: до 50 подходов, повторы — целое число от 1 до 999.`
+          return
+        }
+        if (exercise?.kind === 'weighted' && (weight == null || !Number.isFinite(weight) || weight < .01 || weight > 1000 || Math.abs(weight * 100 - Math.round(weight * 100)) > 1e-7)) {
+          error.value = `${name}: укажите вес от 0,01 до 1000 кг с точностью до сотых.`
+          return
+        }
+      }
     }
-    const op: WriteOperation = { id: crypto.randomUUID(), userId: userId.value, date: date.value, eventAt: new Date().toISOString(), module: 'gym-v1', kind: clear ? 'clear_workout' : 'save_workout', body: { expected_version: version.value, ...(!clear ? { exercises: clone(active).map(r => ({ exercise_id: r.exercise_id, reps: r.reps, weight_kg: original.value?.catalog.find(e => e.id === r.exercise_id)?.kind === 'bodyweight' ? null : r.weight_kg })) } : {}) } }
+    const op: WriteOperation = { id: crypto.randomUUID(), userId: userId.value, date: date.value, eventAt: new Date().toISOString(), module: 'gym-v1', kind: clear ? 'clear_workout' : 'save_workout', body: { expected_version: version.value, ...(!clear ? { exercises: clone(active).map(r => ({ exercise_id: r.exercise_id, reps: r.reps, weight_kg: catalog.get(r.exercise_id)?.kind === 'bodyweight' ? null : r.weight_kg })) } : {}) } }
     pendingId.value = op.id; failure.value = null; dirty.value = true; persist(); saving.value = true; error.value = ''
     let saveError = ''
     try { await writeService.submit(op) }

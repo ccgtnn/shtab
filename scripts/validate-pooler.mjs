@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import { URL } from 'node:url'
+import { resolve } from 'node:path'
+import { fileURLToPath, URL } from 'node:url'
 import process from 'node:process'
 
 export function validatePooler(value) {
@@ -11,4 +12,4 @@ export function validatePooler(value) {
   assert.ok(url.username && url.password, 'Database credentials are required')
   return url
 }
-if (process.argv[1] === new URL(import.meta.url).pathname) validatePooler(process.env.SUPABASE_DB_URL)
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) validatePooler(process.env.SUPABASE_DB_URL)

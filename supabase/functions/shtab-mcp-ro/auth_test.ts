@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { generateKeyPair, SignJWT } from "jose";
-import { app, config, jwk, request, rpc, token } from "./fixtures.ts";
+import {
+  app,
+  config,
+  jwk,
+  mockDatabase,
+  request,
+  rpc,
+  token,
+} from "./fixtures.ts";
 import { createApp } from "./app.ts";
 import { projectKeys } from "./auth.ts";
 import { readConfig } from "./config.ts";
@@ -109,6 +117,8 @@ Deno.test("configuration requires explicit safe URLs and exact origins", () => {
   const env: Record<string, string> = {
     MCP_RESOURCE_URL: config.resource,
     MCP_AUTH_ISSUER: config.issuer,
+    SUPABASE_URL: config.supabaseUrl,
+    SUPABASE_PUBLISHABLE_KEY: config.publishableKey,
     MCP_ALLOWED_ORIGINS: config.allowedOrigins.join(","),
   };
   assert.deepEqual(readConfig((key) => env[key]), config);
@@ -135,9 +145,51 @@ Deno.test("remote JWKS verifies against only the configured issuer and caches ke
     urls.push(String(input));
     return Promise.resolve(Response.json({ keys: [jwk] }));
   });
-  const remoteApp = createApp(config, keys);
+  const remoteApp = createApp(config, keys, mockDatabase().factory);
   const bearer = await token();
   await rpc(await remoteApp(request(bearer)));
   await rpc(await remoteApp(request(bearer)));
   assert.deepEqual(urls, [`${config.issuer}/.well-known/jwks.json`]);
+});
+
+Deno.test("website/malformed client_id tokens receive 401 before any RPC", async () => {
+  const db = mockDatabase();
+  for (const client_id of [undefined, null, "", " ", 12, true]) {
+    const response = await db.app(request(await token({ client_id })));
+    assert.equal(response.status, 401);
+    assert.ok(
+      response.headers.get("WWW-Authenticate")?.includes("resource_metadata="),
+    );
+  }
+  assert.equal(db.calls.length, 0);
+});
+Deno.test("inactive RO registry is denied before any data RPC", async () => {
+  const db = mockDatabase({ ai_access_active: false });
+  const response = await db.app(request(await token()));
+  assert.equal(response.status, 403);
+  assert.match(await response.text(), /Доступ отозван или не выдан/);
+  assert.deepEqual(db.calls.map(({ name, args }) => ({ name, args })), [{
+    name: "ai_access_active",
+    args: { p_mode: "ro" },
+  }]);
+});
+Deno.test("configuration refuses admin/legacy secret keys", () => {
+  for (
+    const key of [
+      "sb_secret_fictional",
+      "fictional-service-role-jwt",
+      "sb_publishable_ unsafe",
+    ]
+  ) {
+    assert.throws(() =>
+      readConfig((name) =>
+        ({
+          MCP_RESOURCE_URL: config.resource,
+          MCP_AUTH_ISSUER: config.issuer,
+          SUPABASE_URL: config.supabaseUrl,
+          SUPABASE_PUBLISHABLE_KEY: key,
+        } as Record<string, string>)[name]
+      )
+    );
+  }
 });

@@ -235,3 +235,7 @@ V3-5 не добавляет write RPC, rw endpoint, бизнес-запись �
 - [P1: PostgREST — Transactions](https://docs.postgrest.org/en/stable/references/transactions.html): режимы POST/VOLATILE, commit/rollback, response.status/headers и transaction preferences.
 - [P2: PostgreSQL — Explicit Locking, advisory locks](https://www.postgresql.org/docs/17/explicit-locking.html#ADVISORY-LOCKS): locks на время транзакции и автоматическое освобождение.
 - [P3: PostgreSQL — CREATE FUNCTION](https://www.postgresql.org/docs/17/sql-createfunction.html): права владельца SECURITY DEFINER, безопасный search_path и отзыв PUBLIC EXECUTE.
+
+## Расширение site-only: тренировки
+
+С первой миграции раздела `gym_exercises`, `gym_workouts`, `gym_workout_exercises`, `gym_sets` входят в список бизнес-таблиц «только сайт» шага 4: owner RLS + restrictive `request_client_id() is null`, клиентская запись закрыта. `gym_write` явно отклоняет AI JWT до receipts; `gym_snapshot`, `gym_progress`, `gym_summary`, `gym_overview_days` используют строгий invoker guard V3-5. Все пять подписей и четыре таблицы классифицированы в `ai_security_catalog.test.sql`. Будущие `ai_get_*` для тренировок требуют отдельного проектирования проекции и лимитов.

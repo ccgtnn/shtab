@@ -208,6 +208,144 @@ export type Database = {
         }
         Relationships: []
       }
+      gym_exercises: {
+        Row: {
+          archived_at: string | null
+          id: string
+          kind: string
+          name: string
+          sort_order: number
+          user_id: string
+        }
+        Insert: {
+          archived_at?: string | null
+          id: string
+          kind: string
+          name: string
+          sort_order?: number
+          user_id: string
+        }
+        Update: {
+          archived_at?: string | null
+          id?: string
+          kind?: string
+          name?: string
+          sort_order?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
+      gym_sets: {
+        Row: {
+          date: string
+          deleted_at: string | null
+          exercise_id: string
+          position: number
+          reps: number
+          user_id: string
+        }
+        Insert: {
+          date: string
+          deleted_at?: string | null
+          exercise_id: string
+          position: number
+          reps: number
+          user_id: string
+        }
+        Update: {
+          date?: string
+          deleted_at?: string | null
+          exercise_id?: string
+          position?: number
+          reps?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gym_sets_user_id_date_exercise_id_fkey"
+            columns: ["user_id", "date", "exercise_id"]
+            isOneToOne: false
+            referencedRelation: "gym_workout_exercises"
+            referencedColumns: ["user_id", "date", "exercise_id"]
+          },
+        ]
+      }
+      gym_workout_exercises: {
+        Row: {
+          date: string
+          deleted_at: string | null
+          exercise_id: string
+          kind: string
+          user_id: string
+          weight_kg: number | null
+        }
+        Insert: {
+          date: string
+          deleted_at?: string | null
+          exercise_id: string
+          kind: string
+          user_id: string
+          weight_kg?: number | null
+        }
+        Update: {
+          date?: string
+          deleted_at?: string | null
+          exercise_id?: string
+          kind?: string
+          user_id?: string
+          weight_kg?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gym_workout_exercises_user_id_date_fkey"
+            columns: ["user_id", "date"]
+            isOneToOne: false
+            referencedRelation: "gym_workouts"
+            referencedColumns: ["user_id", "date"]
+          },
+          {
+            foreignKeyName: "gym_workout_exercises_user_id_exercise_id_fkey"
+            columns: ["user_id", "exercise_id"]
+            isOneToOne: false
+            referencedRelation: "gym_exercises"
+            referencedColumns: ["user_id", "id"]
+          },
+          {
+            foreignKeyName: "gym_workout_exercises_user_id_exercise_id_kind_fkey"
+            columns: ["user_id", "exercise_id", "kind"]
+            isOneToOne: false
+            referencedRelation: "gym_exercises"
+            referencedColumns: ["user_id", "id", "kind"]
+          },
+        ]
+      }
+      gym_workouts: {
+        Row: {
+          created_at: string
+          date: string
+          deleted_at: string | null
+          updated_at: string
+          user_id: string
+          version: number
+        }
+        Insert: {
+          created_at?: string
+          date: string
+          deleted_at?: string | null
+          updated_at?: string
+          user_id: string
+          version: number
+        }
+        Update: {
+          created_at?: string
+          date?: string
+          deleted_at?: string | null
+          updated_at?: string
+          user_id?: string
+          version?: number
+        }
+        Relationships: []
+      }
       operation_receipts: {
         Row: {
           created_at: string
@@ -542,6 +680,27 @@ export type Database = {
       ai_get_trackers: { Args: { p_from: string; p_to: string }; Returns: Json }
       ai_get_weight: { Args: { p_from: string; p_to: string }; Returns: Json }
       discipline_score: { Args: { p_days: number }; Returns: Json }
+      gym_overview_days: {
+        Args: { p_from: string; p_to: string }
+        Returns: {
+          date: string
+          exercises: number
+          sets: number
+        }[]
+      }
+      gym_progress: { Args: { p_exercise_id: string }; Returns: Json }
+      gym_snapshot: { Args: { p_date?: string }; Returns: Json }
+      gym_summary: { Args: { p_month?: string }; Returns: Json }
+      gym_write: {
+        Args: {
+          p_date: string
+          p_event_at: string
+          p_idempotency_key: string
+          p_kind: string
+          p_payload: Json
+        }
+        Returns: Json
+      }
       import_history: { Args: { p_payload: Json }; Returns: Json }
       logical_date: {
         Args: { boundary_hour?: number; ts: string; tz: string }

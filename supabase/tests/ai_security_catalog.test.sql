@@ -11,8 +11,8 @@ from pg_class c join pg_namespace n on n.oid=c.relnamespace
 where n.nspname='public' and c.relkind in ('r','p')
   and exists(select 1 from pg_attribute a where a.attrelid=c.oid and a.attname='user_id' and not a.attisdropped);
 select is((select count(*) from pg_tables where schemaname='public'
-  and tablename in ('settings','days','sleep','trackers','tracker_entries','actions','tasks','operation_receipts','ai_connections','ai_audit')),
-  10::bigint,'all ten current user tables audited');
+  and tablename in ('settings','days','sleep','trackers','tracker_entries','actions','tasks','operation_receipts','ai_connections','ai_audit','gym_exercises','gym_workouts','gym_workout_exercises','gym_sets')),
+  14::bigint,'all fourteen current user tables audited');
 
 select ok(p.prosecdef and p.proconfig @> array['search_path=""'],p.proname||' is a definer with empty search_path')
 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
@@ -32,16 +32,16 @@ select ok(not has_table_privilege('authenticated','public.ai_connections','delet
 select is((select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace
   where n.nspname='public' and has_function_privilege('authenticated',p.oid,'execute')
     and p.provolatile='v' and p.prorettype<>'trigger'::regtype
-    and p.proname not in ('today_write','tracker_write','import_history','ai_connection_create','ai_connection_revoke',
+    and p.proname not in ('today_write','tracker_write','import_history','gym_write','ai_connection_create','ai_connection_revoke',
       'ai_get_overview','ai_get_day','ai_get_trackers','ai_get_sleep','ai_get_weight')),
   0::bigint,'no other callable volatile/write RPC escaped the audit');
 select ok(position('public.request_client_id() is not null' in p.prosrc)>0
   and position('AI connections are read-only' in p.prosrc)>0,p.proname||' has an explicit OAuth write guard')
 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
-where n.nspname='public' and p.proname in ('today_write','tracker_write','import_history','ai_connection_create','ai_connection_revoke');
+where n.nspname='public' and p.proname in ('today_write','tracker_write','import_history','gym_write','ai_connection_create','ai_connection_revoke');
 select is((select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace
   where n.nspname='public' and p.prosecdef and has_function_privilege('authenticated',p.oid,'execute')
-    and p.proname not in ('today_write','tracker_write','import_history',
+    and p.proname not in ('today_write','tracker_write','import_history','gym_write',
       'request_client_id','ai_access_active','ai_connection_create','ai_connection_revoke',
       'ai_get_overview','ai_get_day','ai_get_trackers','ai_get_sleep','ai_get_weight')),
   0::bigint,'no unclassified data-returning definer bypasses the audited surface');
@@ -54,19 +54,24 @@ from unnest(array['anon','authenticated','service_role','authenticator']) r;
 -- V3-5 step 4: every data-reading invoker has its own first-statement guard.
 select is((select count(*) from pg_proc where pronamespace='public'::regnamespace
   and proname in ('shtab_clock','trackers_due','today_rings','ratings_compare','today_snapshot',
-    'overview_days','overview_stats','tracker_grid','tracker_stats','discipline_score','weight_overview')),
-  11::bigint,'exactly eleven classified read dependencies');
+    'overview_days','overview_stats','tracker_grid','tracker_stats','discipline_score','weight_overview','gym_snapshot','gym_progress','gym_summary','gym_overview_days')),
+  15::bigint,'exactly fifteen classified read dependencies');
 select ok(not p.prosecdef and p.proowner='postgres'::regrole and p.provolatile='s'
   and p.proconfig @> array['search_path=""']
   and p.prosrc ~ $re$\mbegin\M\s+if public\.request_client_id\(\) is not null and current_user <> 'postgres' then$re$,
   p.proname||' is an invoker with a strict entry guard for postgres only')
 from pg_proc p where p.pronamespace='public'::regnamespace and p.proname in
   ('shtab_clock','trackers_due','today_rings','ratings_compare','today_snapshot','overview_days',
-   'overview_stats','tracker_grid','tracker_stats','discipline_score','weight_overview');
+   'overview_stats','tracker_grid','tracker_stats','discipline_score','weight_overview','gym_snapshot','gym_progress','gym_summary','gym_overview_days');
 -- Closed-world classification uses full signatures, including non-callable
 -- helpers and overloads; user_id presence and volatility are not classifiers.
 create temp table classified_functions(signature text primary key,kind text not null);
 insert into classified_functions values
+ ('public.gym_write(date,text,jsonb,uuid,timestamp with time zone)','site-write'),
+ ('public.gym_snapshot(date)','guarded-read'),
+ ('public.gym_progress(uuid)','guarded-read'),
+ ('public.gym_summary(date)','guarded-read'),
+ ('public.gym_overview_days(date,date)','guarded-read'),
  ('public.logical_date(timestamp with time zone,text,integer)','pure'),
  ('public.sleep_score(timestamp with time zone,timestamp with time zone,text)','pure'),
  ('public.shtab_scheduled(text,smallint[],date,date)','pure'),
@@ -104,7 +109,7 @@ select is((select count(*) from classified_functions where to_regprocedure(signa
  0::bigint,'every classified signature exists');
 select is((select count(*) from pg_class c where c.relnamespace='public'::regnamespace
  and c.relkind in ('r','p','f') and c.relname not in
- ('settings','days','sleep','trackers','tracker_entries','actions','tasks','operation_receipts','ai_connections','ai_audit')),
+ ('settings','days','sleep','trackers','tracker_entries','actions','tasks','operation_receipts','ai_connections','ai_audit','gym_exercises','gym_workouts','gym_workout_exercises','gym_sets')),
  0::bigint,'no unclassified public table, including tables without user_id');
 select is((select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace
  where n.nspname in ('public','graphql_public') and c.relkind in ('v','m','f')),
@@ -122,6 +127,6 @@ select ok(c.relrowsecurity and exists(select 1 from pg_policy p
  and pg_get_expr(p.polqual,p.polrelid) like '%request_client_id()%IS NULL%'),
  c.relname||' has an additional restrictive site-only SELECT gate')
 from pg_class c where c.relnamespace='public'::regnamespace and c.relname in
- ('settings','days','sleep','trackers','tracker_entries','actions','tasks');
+ ('settings','days','sleep','trackers','tracker_entries','actions','tasks','gym_exercises','gym_workouts','gym_workout_exercises','gym_sets');
 select * from finish();
 rollback;

@@ -51,7 +51,9 @@ jobs:
         run: supabase start
       - name: Database tests
         if: steps.database.outputs.enabled == 'true'
-        run: supabase test db
+        run: |
+          supabase test db
+          node scripts/check-gym-concurrency.mjs
       - name: Check generated database types
         if: steps.database.outputs.enabled == 'true'
         run: |

@@ -1,5 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
+create extension if not exists dblink with schema extensions;
 select no_plan();
 insert into auth.users(id,email) values
  ('a3550000-0000-4000-8000-000000000001','gate-a@example.invalid'),
@@ -26,7 +27,10 @@ reset role;
 select is((select count(*) from public.ai_audit where client_id='fictional-gate'),65::bigint,'revoked JWT capped at 65 refusal rows');
 select is((select count(*) from private.ai_quota_overflow),0::bigint,'denied never creates quota overflow');
 -- All three statuses share the same ceiling; a counted invalid cannot lose quota.
-select private.ai_audit_finish(gen_random_uuid(),'get_day','invalid',1,100,true,'range');
+update public.ai_connections set revoked_at=null where client_id='fictional-gate';
+set local role authenticated;
+select is(public.ai_get_day(null)#>>'{error,code}','invalid','suppressed invalid wrapper keeps its response');
+reset role;
 select private.ai_audit_finish(gen_random_uuid(),'get_day','rate_limited',1,100,false,'minute');
 select is((select count(*) from public.ai_audit where client_id='fictional-gate'),65::bigint,'invalid and rate_limited share ceiling');
 select is((select count(*) from private.ai_quota_overflow),1::bigint,'suppressed admitted invalid retains its quota charge');
@@ -50,6 +54,20 @@ select is((select count(*) from public.ai_audit where client_id='fictional-other
 select set_config('request.jwt.claims','{"sub":"a3550000-0000-4000-8000-000000000002","client_id":"fictional-gate"}',true);
 select private.ai_audit_finish(gen_random_uuid(),'get_day','denied',1,100,false,'inactive');
 select is((select count(*) from public.ai_audit where user_id=auth.uid()),1::bigint,'other user independent');
+-- A real second backend owns the refusal lock: no blocking and no lost quota.
+select extensions.dblink_connect('refusal_holder',format('host=%s port=%s dbname=%I user=postgres password=postgres',inet_server_addr(),current_setting('port'),current_database()));
+select extensions.dblink_exec('refusal_holder','begin');
+select * from extensions.dblink('refusal_holder',format('select pg_advisory_xact_lock(%s)::text',
+ hashtextextended('shtab-ai-ro-refusal:'||auth.uid()::text||':fictional-busy',0))) as x(result text);
+select set_config('request.jwt.claims','{"sub":"a3550000-0000-4000-8000-000000000002","client_id":"fictional-busy"}',true);
+savepoint suppressed_attempt;
+select private.ai_audit_finish(gen_random_uuid(),'get_day','invalid',1,100,true,'range');
+select is((select count(*) from public.ai_audit where client_id='fictional-busy'),0::bigint,'busy refusal lock suppresses audit without waiting');
+select is((select count(*) from private.ai_quota_overflow where client_id='fictional-busy'),1::bigint,'busy lock preserves admitted invalid quota');
+rollback to suppressed_attempt;
+select is((select count(*) from private.ai_quota_overflow where client_id='fictional-busy'),0::bigint,'rollback removes suppressed quota charge');
+select extensions.dblink_exec('refusal_holder','rollback');
+select extensions.dblink_disconnect('refusal_holder');
 -- Only the scheduler can call retention; no API role can acquire its identity.
 select ok(not has_function_privilege(r,'private.ai_cleanup()','execute')
  and not pg_has_role(r,'shtab_ai_maintenance','set'),r||' cannot run maintenance')

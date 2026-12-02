@@ -1,5 +1,13 @@
 import assert from "node:assert/strict";
-import { app, config, mockDatabase, request, rpc, token } from "./fixtures.ts";
+import {
+  app,
+  config,
+  denied as denyEnvelope,
+  mockDatabase,
+  request,
+  rpc,
+  token,
+} from "./fixtures.ts";
 
 const paths = [
   "/functions/v1/shtab-mcp-ro",
@@ -93,7 +101,7 @@ Deno.test("runtime paths retain Origin and query credential checks", async () =>
   }
 });
 
-Deno.test("runtime paths still verify JWT and consult the RO registry", async () => {
+Deno.test("runtime paths verify JWT and let the DB RPC record denial", async () => {
   const bearer = await token();
   for (const slash of ["", "/"]) {
     const url = `${origin}/shtab-mcp-ro${slash}`;
@@ -103,13 +111,21 @@ Deno.test("runtime paths still verify JWT and consult the RO registry", async ()
       401,
     );
     assert.equal(invalid.calls.length, 0);
-    const denied = mockDatabase({ ai_access_active: false });
+    const denied = mockDatabase({ ai_get_day: denyEnvelope("denied") });
     assert.equal(
-      (await denied.app(new Request(url, request(bearer)))).status,
+      (await denied.app(
+        new Request(
+          url,
+          request(bearer, {
+            method: "tools/call",
+            params: { name: "get_day", arguments: { date: "2025-01-08" } },
+          }),
+        ),
+      )).status,
       403,
     );
     assert.deepEqual(denied.calls.map(({ name }) => name), [
-      "ai_access_active",
+      "ai_get_day",
     ]);
     await rpc(await app(new Request(url, request(bearer))));
   }

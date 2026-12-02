@@ -164,16 +164,6 @@ Deno.test("website/malformed client_id tokens receive 401 before any RPC", async
   }
   assert.equal(db.calls.length, 0);
 });
-Deno.test("inactive RO registry is denied before any data RPC", async () => {
-  const db = mockDatabase({ ai_access_active: false });
-  const response = await db.app(request(await token()));
-  assert.equal(response.status, 403);
-  assert.match(await response.text(), /Доступ отозван или не выдан/);
-  assert.deepEqual(db.calls.map(({ name, args }) => ({ name, args })), [{
-    name: "ai_access_active",
-    args: { p_mode: "ro" },
-  }]);
-});
 Deno.test("configuration refuses admin/legacy secret keys", () => {
   for (
     const key of [

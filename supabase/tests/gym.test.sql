@@ -1,0 +1,136 @@
+begin;
+create extension if not exists pgtap with schema extensions;
+select no_plan();
+insert into auth.users(id,email) values
+ ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','gym-a@example.invalid'),
+ ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','gym-b@example.invalid');
+insert into public.settings(user_id,timezone) values
+ ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','Asia/Yekaterinburg'),('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','UTC');
+-- Helpers are test-local and roll back. Fixed operation time makes retries reproducible.
+create function pg_temp.write_gym(d date,k text,p jsonb,key uuid default gen_random_uuid()) returns jsonb
+language sql as $$ select public.gym_write(d,k,p,key,'2025-01-01 00:00Z'); $$;
+create function pg_temp.save_gym(d date,v integer,weight numeric,repetitions jsonb default '[8,8,6]',id uuid default '00000000-0000-4000-8000-000000000001') returns jsonb
+language sql as $$ select pg_temp.write_gym(d,'save_workout',jsonb_build_object('expected_version',v,'exercises',jsonb_build_array(jsonb_build_object('exercise_id',id,'weight_kg',weight,'reps',repetitions)))); $$;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',true);
+select set_config('request.jwt.claims','{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated"}',true);
+select is(jsonb_array_length(public.gym_snapshot('2025-01-01')->'catalog'),5,'five virtual defaults');
+select is((select count(*) from public.gym_exercises),0::bigint,'read does not materialize');
+select is(public.gym_snapshot('2025-01-01')->'catalog'->4->>'kind','bodyweight','pushups are bodyweight');
+select is(public.gym_snapshot('2025-01-01')->>'version','0','never recorded version zero');
+select is(public.gym_progress('00000000-0000-4000-8000-000000000001')->'personal_best','null'::jsonb,'no history means no record');
+select is(jsonb_array_length(public.gym_progress('00000000-0000-4000-8000-000000000001')->'points'),0,'empty progress');
+select is(public.gym_summary('2025-01-01')->>'sets','0','empty summary zero');
+select is(pg_temp.save_gym('2025-01-01',0,40)->>'version','1','first save');
+select is((select count(*) from public.gym_exercises),5::bigint,'first write materializes defaults');
+select is((select count(*) from public.gym_workout_exercises where date='2025-01-01'),1::bigint,'one exercise card stores single weight');
+select is((select weight_kg from public.gym_workout_exercises where date='2025-01-01'),40::numeric,'weight on card');
+select is(public.gym_snapshot('2025-01-01')->'exercises'->0->'reps','[8,8,6]'::jsonb,'ordered reps preserved');
+select is(public.gym_summary('2025-01-01')->>'records','0','first result is a base');
+select is(pg_temp.save_gym('2025-01-03',0,45)->>'version','1','next workout saves');
+select is(pg_temp.save_gym('2025-01-04',0,45)->>'version','1','equal result saves');
+select is(pg_temp.save_gym('2025-01-05',0,50)->>'version','1','second improvement');
+select is(public.gym_summary('2025-01-10')->>'records','2','two strict improvements; tie ignored');
+select is(public.gym_summary('2025-01-10')->>'workouts','4','four dates');
+select is(public.gym_summary('2025-01-10')->>'sets','12','all sets');
+select is(public.gym_snapshot('2025-01-03')->'catalog'->0->'previous'->>'date','2025-01-01','previous strictly earlier');
+select is(public.gym_snapshot('2025-01-03')->'catalog'->0->'previous'->'reps','[8,8,6]'::jsonb,'previous ordered sets');
+select is(public.gym_progress('00000000-0000-4000-8000-000000000001')->'personal_best'->>'date','2025-01-05','absolute best first reached');
+select is(pg_temp.save_gym('2025-01-01',1,60,'[9]')->>'version','2','edit increments once');
+select is(public.gym_summary('2025-01-01')->>'records','0','retroactive edit recalculates all records');
+select is(public.gym_summary('2025-01-01')->>'sets','10','extra sets softly removed');
+select is((select sets from public.gym_overview_days('2025-01-01','2025-01-31') where date='2025-01-01'),1::bigint,'overview matches edited sets');
+select throws_ok($$select pg_temp.save_gym('2025-01-01',1,65)$$,'23514','Gym version conflict','stale version rejected');
+select is((select count(*) from public.operation_receipts),5::bigint,'conflict receipt rolled back');
+select is(pg_temp.write_gym('2025-01-01','clear_workout','{"expected_version":2}')->>'version','3','clear increments version');
+select is(public.gym_snapshot('2025-01-01')->'exercises','[]'::jsonb,'clear returns empty snapshot');
+select is(public.gym_summary('2025-01-01')->>'records','1','clear recalculates records');
+select is(pg_temp.save_gym('2025-01-01',3,40)->>'version','4','restore uses retained version');
+select is(pg_temp.write_gym('2025-02-01','save_workout','{"expected_version":0,"exercises":[{"exercise_id":"00000000-0000-4000-8000-000000000005","reps":[12,10,9]}]}','10000000-0000-4000-8000-000000000001')->>'version','1','bodyweight without weight');
+select is(pg_temp.write_gym('2025-02-01','save_workout','{"expected_version":0,"exercises":[{"exercise_id":"00000000-0000-4000-8000-000000000005","reps":[12,10,9]}]}','10000000-0000-4000-8000-000000000001')->>'version','1','identical retry ignores old expected version');
+select is(pg_temp.save_gym('2025-02-01',1,null,'[15,14]','00000000-0000-4000-8000-000000000005')->>'version','2','later edit');
+select is(pg_temp.write_gym('2025-02-01','save_workout','{"expected_version":0,"exercises":[{"exercise_id":"00000000-0000-4000-8000-000000000005","reps":[12,10,9]}]}','10000000-0000-4000-8000-000000000001')->>'version','2','retry after edit returns current state');
+select throws_ok($$select pg_temp.write_gym('2025-02-01','clear_workout','{"expected_version":2}','10000000-0000-4000-8000-000000000001')$$,'22023','Idempotency key reused for another operation','key cannot cross operation');
+select is(public.gym_progress('00000000-0000-4000-8000-000000000005')->'personal_best'->>'value','15','bodyweight metric is max reps');
+select is(public.gym_progress('00000000-0000-4000-8000-000000000005')->>'unit','reps','bodyweight unit');
+select throws_ok($$select pg_temp.save_gym('2025-02-02',0,1,'[12]','00000000-0000-4000-8000-000000000005')$$,'22023','Bodyweight exercise has no weight','bodyweight rejects weight');
+select throws_ok($$select pg_temp.save_gym('2025-02-02',0,40.001)$$,'22023','Invalid weight precision or range','precision checked before rounding');
+select throws_ok($$select pg_temp.save_gym('2025-02-02',0,0)$$,'22023','Invalid weight precision or range','zero weight rejected');
+select throws_ok($$select pg_temp.save_gym('2025-02-02',0,null)$$,'22023','Numeric weight required','weighted requires weight');
+select throws_ok($$select pg_temp.save_gym('2025-02-02',0,40,'[1.5]')$$,'22023','Invalid reps','fractional reps rejected');
+select throws_ok($$select pg_temp.save_gym('2025-02-02',0,40,'[]')$$,'22023','Expected 1 to 50 sets','empty sets rejected');
+select throws_ok($$select pg_temp.save_gym('infinity',0,40)$$,'22023','Invalid workout date','infinite write date rejected');
+select throws_ok($$select pg_temp.save_gym((select today+1 from public.shtab_clock()),0,40)$$,'22023','Invalid workout date','future workout rejected');
+select throws_ok($$select public.gym_snapshot('infinity')$$,'22023','Invalid date','infinite read date rejected');
+select throws_ok($$select * from public.gym_overview_days('2025-01-31','2025-02-01')$$,'22023','One calendar month required (up to 31 dates)','overview bounded to month');
+select throws_ok($$select pg_temp.write_gym('2025-01-01','save_workout','{"expected_version":4,"exercises":[]}')$$,'22023','Expected 1 to 50 exercises','empty workout rejected');
+select throws_ok($$select pg_temp.write_gym('2025-01-01','save_workout','{"expected_version":4,"exercises":[{"exercise_id":"00000000-0000-4000-8000-000000000001","weight_kg":40,"reps":[8]},{"exercise_id":"00000000-0000-4000-8000-000000000001","weight_kg":45,"reps":[9]}]}')$$,'22023','Duplicate exercise','two weights for same exercise rejected');
+select lives_ok($$select pg_temp.write_gym(null,'rename_exercise','{"id":"00000000-0000-4000-8000-000000000001","name":" Жим новый "}')$$,'rename trims name');
+select is(public.gym_snapshot('2025-01-03')->'catalog'->0->'previous'->>'weight_kg','40','previous follows ID after rename');
+select lives_ok($$select pg_temp.write_gym(null,'set_exercise_archived','{"id":"00000000-0000-4000-8000-000000000001","archived":true}')$$,'archive exercise');
+select lives_ok($$select pg_temp.save_gym('2025-01-03',1,46)$$,'archived card editable on saved date');
+select throws_ok($$select pg_temp.save_gym('2025-01-06',0,46)$$,'22023','Exercise is archived','archived card rejected on new date');
+select is(public.gym_snapshot('2025-01-03')->'catalog'->0->>'name','Жим новый','materialization retains edited names');
+select lives_ok($$select pg_temp.write_gym(null,'set_exercise_archived','{"id":"00000000-0000-4000-8000-000000000001","archived":false}')$$,'unarchive exercise');
+select throws_ok($$select pg_temp.write_gym(null,'add_exercise','{"id":"00000000-0000-4000-8000-000000000005","name":"Test","kind":"weighted"}')$$,'22023','Reserved exercise ID','reserved IDs protected');
+select throws_ok($$select pg_temp.write_gym(null,'add_exercise','{"id":"20000000-0000-4000-8000-000000000001","name":"жим новый","kind":"weighted"}')$$,'23505',null,'case insensitive active uniqueness');
+select lives_ok($$select pg_temp.write_gym(null,'add_exercise','{"id":"20000000-0000-4000-8000-000000000001","name":"Тест","kind":"bodyweight"}')$$,'custom exercise');
+select is((select count(*) from public.gym_exercises),6::bigint,'no duplicate defaults');
+-- Logical month/window and first maximum outside graph window.
+select is(public.gym_summary(null)->>'from',date_trunc('month',(select today from public.shtab_clock()))::date::text,'summary defaults to logical month');
+select is(public.gym_progress('00000000-0000-4000-8000-000000000001')->>'from',((select today from public.shtab_clock())-interval '3 months')::date::text,'three calendar months');
+select lives_ok($$select pg_temp.save_gym((select today from public.shtab_clock()),0,70)$$,'save logical today');
+select is(jsonb_array_length(public.gym_progress('00000000-0000-4000-8000-000000000001')->'points'),1,'old history outside graph window');
+select is(public.gym_summary(null)->>'records','1','current month record compares against old history');
+select is(public.gym_progress('00000000-0000-4000-8000-000000000005')->'points','[]'::jsonb,'old bodyweight best outside graph window');
+select is(public.gym_progress('00000000-0000-4000-8000-000000000005')->'personal_best'->>'value','15','absolute best survives outside window');
+select lives_ok($$select pg_temp.save_gym(((select today from public.shtab_clock())-interval '3 months')::date-1,0,10,'[8]','00000000-0000-4000-8000-000000000003')$$,'point before window');
+select lives_ok($$select pg_temp.save_gym(((select today from public.shtab_clock())-interval '3 months')::date,0,20,'[8]','00000000-0000-4000-8000-000000000003')$$,'point on window boundary');
+select is(jsonb_array_length(public.gym_progress('00000000-0000-4000-8000-000000000003')->'points'),1,'window includes boundary and excludes preceding day');
+select is(public.gym_progress('00000000-0000-4000-8000-000000000003')->'points'->0->>'is_record','true','window point compares to older history');
+select throws_ok($$select pg_temp.save_gym('2025-02-02',0,40,(select jsonb_agg(8) from generate_series(1,51)))$$,'22023','Expected 1 to 50 sets','51 sets rejected');
+select throws_ok($$select pg_temp.save_gym('2025-02-02',0,40,'[0]')$$,'22023','Invalid reps','zero reps rejected');
+select throws_ok($$select pg_temp.save_gym('2025-02-02',0,40,'[1000]')$$,'22023','Invalid reps','rep upper limit');
+select throws_ok($$select pg_temp.write_gym('2025-02-02','save_workout',jsonb_build_object('expected_version',0,'exercises',(select jsonb_agg(jsonb_build_object('exercise_id',gen_random_uuid(),'weight_kg',10,'reps','[8]'::jsonb)) from generate_series(1,51))))$$,'22023','Expected 1 to 50 exercises','51 exercises rejected');
+select throws_ok($$select pg_temp.write_gym('2025-02-02','save_workout','{"expected_version":0,"exercises":[{"exercise_id":"00000000-0000-4000-8000-000000000001","weight_kg":"NaN","reps":[8]}]}')$$,'22023','Numeric weight required','NaN JSON string rejected');
+-- Tenant isolation and owner checks are independent of seeded UUID equality.
+select set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',true);
+select set_config('request.jwt.claims','{"sub":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","role":"authenticated"}',true);
+select is((select count(*) from public.gym_workouts),0::bigint,'other owner cannot read workouts');
+select is((select count(*) from public.gym_exercises),0::bigint,'other owner cannot read catalog');
+select is(public.gym_snapshot('2025-01-01')->>'version','0','snapshot isolated');
+select is(public.gym_summary('2025-01-01')->>'workouts','0','summary isolated');
+select is(public.gym_progress('00000000-0000-4000-8000-000000000001')->'personal_best','null'::jsonb,'progress isolated');
+select is((select count(*) from public.gym_overview_days('2025-01-01','2025-01-31')),0::bigint,'overview isolated');
+select lives_ok($$select pg_temp.save_gym('2025-01-01',0,10)$$,'other owner saves same date and exercise ID');
+reset role;
+-- Database constraints protect owner relationships even from privileged faulty writers.
+select throws_ok($$insert into public.gym_workout_exercises(user_id,date,exercise_id,kind,weight_kg) values('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','2025-01-01','20000000-0000-4000-8000-000000000001','bodyweight',null)$$,'23503',null,'composite exercise FK prevents cross owner');
+select throws_ok($$update public.gym_exercises set kind='bodyweight' where user_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' and id='00000000-0000-4000-8000-000000000001'$$,'22023','Exercise kind is immutable','kind immutable');
+select throws_ok($$update public.gym_workout_exercises set weight_kg='NaN' where user_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' and date='2025-01-01'$$,'23514',null,'DB rejects NaN');
+-- Active AI connection still gets neither direct table access nor unwrapped reads.
+insert into public.ai_connections(user_id,client_id,agent,mode) values('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','gym-test-client','other','ro');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',true);
+select set_config('request.jwt.claims',jsonb_build_object('sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','client_id','gym-test-client','role','authenticated','iat',extract(epoch from now())::bigint)::text,true);
+select ok(public.ai_access_active('ro'),'AI fixture is active');
+select is((select count(*) from public.gym_exercises),0::bigint,'AI cannot select exercises');
+select is((select count(*) from public.gym_workouts),0::bigint,'AI cannot select workouts');
+select is((select count(*) from public.gym_workout_exercises),0::bigint,'AI cannot select cards');
+select is((select count(*) from public.gym_sets),0::bigint,'AI cannot select sets');
+select throws_ok(format('insert into public.%I default values',t),'42501',null,'AI insert denied: '||t) from unnest(array['gym_exercises','gym_workouts','gym_workout_exercises','gym_sets']) t;
+select throws_ok(format('update public.%I set user_id=auth.uid()',t),'42501',null,'AI update denied: '||t) from unnest(array['gym_exercises','gym_workouts','gym_workout_exercises','gym_sets']) t;
+select throws_ok(format('delete from public.%I',t),'42501',null,'AI delete denied: '||t) from unnest(array['gym_exercises','gym_workouts','gym_workout_exercises','gym_sets']) t;
+select throws_ok($$select public.gym_snapshot(null)$$,'42501','AI reads require audited wrappers','AI snapshot guard');
+select throws_ok($$select public.gym_progress('00000000-0000-4000-8000-000000000001')$$,'42501','AI reads require audited wrappers','AI progress guard');
+select throws_ok($$select public.gym_summary(null)$$,'42501','AI reads require audited wrappers','AI summary guard');
+select throws_ok($$select * from public.gym_overview_days(null,null)$$,'42501','AI reads require audited wrappers','AI overview guard before invalid args');
+select throws_ok($$select pg_temp.save_gym('2025-03-01',0,40)$$,'42501','AI connections are read-only','AI cannot write');
+reset role;
+select is((select count(*) from public.operation_receipts where user_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' and request_hash=md5(jsonb_build_array('gym','2025-03-01'::date,'save_workout',jsonb_build_object('expected_version',0,'exercises',jsonb_build_array(jsonb_build_object('exercise_id','00000000-0000-4000-8000-000000000001'::uuid,'weight_kg',40,'reps','[8,8,6]'::jsonb))),'2025-01-01 00:00Z'::timestamptz)::text)),0::bigint,'AI rejection has no receipt');
+select ok(not has_table_privilege(role_name,'public.'||t,priv),role_name||' has no direct '||priv||' on '||t)
+from unnest(array['authenticated','anon']) role_name cross join unnest(array['gym_exercises','gym_workouts','gym_workout_exercises','gym_sets']) t cross join unnest(array['INSERT','UPDATE','DELETE']) priv;
+select ok(not has_function_privilege('anon',signature,'execute'),'anon cannot execute '||signature)
+from unnest(array['public.gym_write(date,text,jsonb,uuid,timestamptz)','public.gym_snapshot(date)','public.gym_progress(uuid)','public.gym_summary(date)','public.gym_overview_days(date,date)']) signature;
+select * from finish();
+rollback;

@@ -1,11 +1,19 @@
-import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
-import { z } from "zod";
-import { projectKeys, verifySubject } from "./auth.ts";
+import { createMcpHandler } from "@modelcontextprotocol/server";
+import { projectKeys, verifyPrincipal } from "./auth.ts";
 import type { McpConfig } from "./config.ts";
+import {
+  type ClientFactory,
+  createUserClient,
+  type ReadClient,
+  ReadError,
+  readRpc,
+} from "./database.ts";
+import { readServer } from "./tools.ts";
 
 export function createApp(
   config: McpConfig,
   keys = projectKeys(config.issuer),
+  clientFactory: ClientFactory = createUserClient,
 ) {
   const resource = new URL(config.resource);
   const metadataUrl = `${config.resource}/.well-known/oauth-protected-resource`;
@@ -26,7 +34,10 @@ export function createApp(
   return async (request: Request): Promise<Response> => {
     const origin = request.headers.get("Origin");
     if (origin !== null && !config.allowedOrigins.includes(origin)) {
-      return new Response("Forbidden origin", { status: 403 });
+      return new Response("Forbidden origin", {
+        status: 403,
+        headers: { "Cache-Control": "no-store" },
+      });
     }
     const url = new URL(request.url);
     // Bearer credentials belong exclusively in the Authorization header.
@@ -49,33 +60,38 @@ export function createApp(
       request.headers.get("Authorization") ?? "",
     );
     if (!match?.[1]) return challenge();
-    let sub: string;
     try {
-      sub = await verifySubject(match[1], config.issuer, keys);
+      await verifyPrincipal(match[1], config.issuer, keys);
     } catch {
       // Never log credentials, request URLs, claims, or verification errors.
       return challenge();
     }
-    // No session store; both the handler and the SDK server live for this request.
-    const handler = createMcpHandler(() => {
-      const server = new McpServer({ name: "shtab-mcp-ro", version: "0.1.0" });
-      server.registerTool("ping", {
-        description: "Local compatibility probe; no database access.",
-        inputSchema: z.object({}).strict(),
-        annotations: {
-          readOnlyHint: true,
-          destructiveHint: false,
-          openWorldHint: false,
-        },
-      }, () => {
-        const result = { ok: true, sub };
-        return {
-          content: [{ type: "text", text: JSON.stringify(result) }],
-          structuredContent: result,
-        };
+    let client: ReadClient;
+    try {
+      client = clientFactory(config, match[1]);
+      if (
+        await readRpc(client, "ai_access_active", { p_mode: "ro" }) !== true
+      ) {
+        return Response.json({
+          error: "Доступ отозван или не выдан / Access revoked or not granted",
+        }, { status: 403, headers: { "Cache-Control": "no-store" } });
+      }
+    } catch (error) {
+      const revoked = error instanceof ReadError && error.revoked;
+      return Response.json({
+        error: revoked
+          ? "Доступ отозван или не выдан / Access revoked or not granted"
+          : "Не удалось проверить доступ / Access check unavailable",
+      }, {
+        status: revoked ? 403 : 503,
+        headers: { "Cache-Control": "no-store" },
       });
-      return server;
-    }, { legacy: "stateless", maxRequestBodySize: 64 * 1024 });
+    }
+    // No permission cache/session store: new client and server for every request.
+    const handler = createMcpHandler(() => readServer(client), {
+      legacy: "stateless",
+      maxRequestBodySize: 64 * 1024,
+    });
     try {
       const response = await handler.fetch(request);
       response.headers.set("Cache-Control", "no-store");

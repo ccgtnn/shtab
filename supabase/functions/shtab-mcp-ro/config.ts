@@ -1,6 +1,8 @@
 export interface McpConfig {
   resource: string;
   issuer: string;
+  supabaseUrl: string;
+  publishableKey: string;
   allowedOrigins: readonly string[];
 }
 
@@ -18,7 +20,15 @@ function endpoint(value: string | undefined, name: string): string {
 export function readConfig(
   env: (name: string) => string | undefined,
 ): McpConfig {
+  const publishableKey = env("SUPABASE_PUBLISHABLE_KEY");
+  if (
+    !publishableKey?.startsWith("sb_publishable_") || /\s/.test(publishableKey)
+  ) {
+    throw new Error("A Supabase publishable key is required");
+  }
   return {
+    supabaseUrl: endpoint(env("SUPABASE_URL"), "SUPABASE_URL"),
+    publishableKey,
     resource: endpoint(env("MCP_RESOURCE_URL"), "MCP_RESOURCE_URL"),
     issuer: endpoint(env("MCP_AUTH_ISSUER"), "MCP_AUTH_ISSUER"),
     allowedOrigins: (env("MCP_ALLOWED_ORIGINS") ?? "").split(",")

@@ -79,7 +79,8 @@ select throws_ok($$select public.tracker_write(null)$$,'42501','AI connections a
 select throws_ok($$select public.import_history(null)$$,'42501','AI connections are read-only','import guard precedes all work');
 select throws_ok($$select public.ai_connection_create('fictional-self','other')$$,'42501','AI connections are read-only','AI cannot authorize itself');
 select throws_ok(format('select public.ai_connection_revoke(%L)',current_setting('test.connection_id')),'42501','AI connections are read-only','AI cannot revoke connections');
-select is((with changed as (update public.settings set timezone='Europe/London' where user_id=auth.uid() returning user_id) select count(*) from changed),0::bigint,'AI settings update changes no rows');
+with changed as (update public.settings set timezone='Europe/London' where user_id=auth.uid() returning user_id)
+select is(count(*),0::bigint,'AI settings update changes no rows') from changed;
 select throws_ok($$insert into public.settings(user_id) values(auth.uid()) on conflict(user_id) do update set timezone=excluded.timezone$$,'42501',null,'AI cannot upsert settings');
 select throws_ok($$insert into public.ai_connections(client_id,agent) values('fictional-direct','other')$$,'42501',null,'registry direct insert denied');
 select throws_ok($$update public.ai_connections set revoked_at=now()$$,'42501',null,'registry direct update denied');
@@ -145,7 +146,8 @@ select set_config('request.jwt.claims',jsonb_set('{"sub":"a2000000-0000-4000-800
 select ok(public.ai_access_active('ro') and public.ai_access_active('rw'),'registered RW is readable too');
 select throws_ok($$select public.today_write(null,null,null,null,null)$$,'42501','AI connections are read-only','even RW-labelled grants cannot write in this stage');
 select throws_ok($$update public.settings set timezone='Europe/London'$$,'42501',null,'RW cannot change settings without SELECT visibility');
-select is((with changed as (update public.settings set timezone='Europe/London' returning user_id) select count(*) from changed),0::bigint,'RW settings update with returning changes no rows');
+with changed as (update public.settings set timezone='Europe/London' returning user_id)
+select is(count(*),0::bigint,'RW settings update with returning changes no rows') from changed;
 select set_config('request.jwt.claims','{}',true);
 select throws_ok($$select public.ai_connection_create('fictional-no-user','other')$$,'42501','Authentication required','missing subject cannot create connection');
 select throws_ok($$select public.ai_connection_revoke('c2000000-0000-4000-8000-000000000002')$$,'42501','Authentication required','missing subject cannot revoke connection');

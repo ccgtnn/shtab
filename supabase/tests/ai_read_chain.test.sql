@@ -112,7 +112,6 @@ from unnest(array['settings','days','sleep','trackers','tracker_entries','action
 select throws_ok($$select public.ai_audit_log('get_day','ok',1)$$,'42501',null,'AI cannot manufacture legacy audit');
 -- GraphQL uses the same authenticated/RLS context. These are real collection
 -- queries, so a security-definer alternative would reveal the populated rows.
-select diag('GraphQL query errors: '||coalesce(graphql_public.graphql(query => '{ daysCollection { edges { node { __typename } } } }')->'errors','[]'::jsonb)::text);
 select is(graphql_public.graphql(query => format('{ %sCollection { edges { node { __typename } } } }',t))
  #>array['data',t||'Collection','edges'],'[]'::jsonb,'GraphQL has no AI rows: '||t)
 from unnest(array['settings','days','sleep','trackers','tracker_entries','actions','tasks']) t;

@@ -32,9 +32,9 @@ select set_config('request.jwt.claims',jsonb_build_object('sub','a3500000-0000-4
   'client_id','fictional-quota','role','authenticated','iat',extract(epoch from now())::bigint)::text,true);
 
 set local role authenticated;
-select is((select count(*) from public.days),1::bigint,'existing active MCP still reads only its owner');
-select is((public.today_snapshot('2025-01-08')->'day'->>'mood')::integer,7,'old direct MCP RPC still returns owned data');
-select lives_ok($$select public.ai_audit_log('get_day','ok',1)$$,'old audit RPC still works');
+select is((select count(*) from public.days),0::bigint,'active AI cannot read business tables directly');
+select throws_ok($$select public.today_snapshot('2025-01-08')$$,'42501',null,'old direct read RPC denied');
+select throws_ok($$select public.ai_audit_log('get_day','ok',1)$$,'42501',null,'old audit RPC denied');
 select throws_ok($$select private.ai_quota_admit()$$,'42501',null,'API role cannot invoke quota helper');
 reset role;
 select is((select count(*) from public.ai_audit where quota_counted),0::bigint,'legacy audit never consumes new quota');

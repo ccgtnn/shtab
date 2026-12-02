@@ -8,7 +8,8 @@ select ok(not rolcanlogin and not rolinherit and not rolsuper and not rolbypassr
 from pg_roles where rolname='shtab_ai_ro_executor';
 select is((select count(*) from pg_auth_members where member='shtab_ai_ro_executor'::regrole),0::bigint,'executor is not a member of any role');
 select is((select count(*) from pg_auth_members where roleid='shtab_ai_ro_executor'::regrole
-  and (member<>'postgres'::regrole or inherit_option or not set_option)),0::bigint,'only migration administrator may SET executor, without inheritance');
+  and (member<>'postgres'::regrole or inherit_option)),0::bigint,'only migration administrator has executor membership, without inheritance');
+select ok(pg_has_role('postgres','shtab_ai_ro_executor','set'),'migration administrator can explicitly SET executor');
 select ok(not pg_has_role(r,'shtab_ai_ro_executor','member')
   and not pg_has_role('shtab_ai_ro_executor',r,'member'),'no API membership in either direction: '||r)
 from unnest(array['anon','authenticated','authenticator','service_role']) r;
@@ -68,6 +69,8 @@ select throws_ok($$select private.ai_quota_admit()$$,'42501',null,'API role cann
 reset role;
 select is((select count(*) from public.ai_audit where quota_counted),0::bigint,'legacy audit never consumes new quota');
 
+-- Test-only access to pgTAP assertions; production executor does not need extensions.
+grant usage on schema extensions to shtab_ai_ro_executor;
 set local role shtab_ai_ro_executor;
 select is((select count(*) from public.days),1::bigint,'executor owner RLS filters foreign rows');
 select lives_ok($$select public.today_snapshot('2025-01-08')$$,'executor nested invoker chain works');

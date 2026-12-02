@@ -1,6 +1,6 @@
 import { writeQueue } from '@/shared'
 import type { WriteOperation } from './today.models'
-import { BackendPendingError, ConnectionError, todayRepository } from './today'
+import { PermanentWriteError, todayRepository } from './today'
 type FlushResult = { pending: boolean; errors: Map<string, Error> }
 type FlushState = { promise: Promise<FlushResult>; requested: boolean }
 const running = new Map<string, FlushState>()
@@ -28,7 +28,7 @@ export const writeService = {
     })
     const result = await this.flush(op.userId)
     const error = result.errors.get(op.id)
-    if (error) throw error
+    if (error instanceof PermanentWriteError) throw error
     // A write may have arrived while another flush was ending. Recheck persistence.
     const pending = (await writeQueue.list(op.userId)).some((w) => w.idempotency_key === op.id)
     return { pending }
@@ -50,7 +50,7 @@ export const writeService = {
           .sort((a, b) => a.queued_at.localeCompare(b.queued_at))
         for (const record of records) {
           if (!isOperation(record.payload) || record.payload.userId !== userId) {
-            errors.set(record.idempotency_key, new Error('Черновик повреждён.'))
+            errors.set(record.idempotency_key, new PermanentWriteError('Черновик повреждён.'))
             await writeQueue.remove(userId, record.idempotency_key)
             continue
           }
@@ -58,12 +58,11 @@ export const writeService = {
             await todayRepository.execute(record.payload)
             await writeQueue.remove(userId, record.idempotency_key)
           } catch (cause) {
-            if (cause instanceof ConnectionError || cause instanceof BackendPendingError)
-              return { pending: true, errors }
             errors.set(
               record.idempotency_key,
               cause instanceof Error ? cause : new Error('Не удалось сохранить запись.'),
             )
+            if (!(cause instanceof PermanentWriteError)) return { pending: true, errors }
             await writeQueue.remove(userId, record.idempotency_key)
           }
         }

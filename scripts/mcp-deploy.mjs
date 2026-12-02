@@ -7,11 +7,12 @@ import process from 'node:process'
 import console from 'node:console'
 
 const variables = ['MCP_RESOURCE_URL', 'MCP_AUTH_ISSUER', 'MCP_ALLOWED_ORIGINS',
-  'MCP_SUPABASE_URL', 'MCP_SUPABASE_PUBLISHABLE_KEY']
+  'MCP_SUPABASE_URL', 'MCP_SUPABASE_PUBLISHABLE_KEY', 'MCP_OWNER_USER_ID']
 function validate(env) {
   for (const name of ['SUPABASE_ACCESS_TOKEN', 'SUPABASE_PROJECT_REF', ...variables]) {
     if (!env[name] || /[\r\n\0]/.test(env[name])) throw new Error(`Missing or invalid GitHub Secret: ${name}`)
   }
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(env.MCP_OWNER_USER_ID)) throw new Error('Invalid MCP_OWNER_USER_ID')
   const ref = env.SUPABASE_PROJECT_REF
   if (!/^[a-z]{20}$/.test(ref)) throw new Error('Invalid SUPABASE_PROJECT_REF')
   const base = `https://${ref}.supabase.co`

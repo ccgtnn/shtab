@@ -29,6 +29,11 @@ async function details(authorizationId: string): Promise<ConsentDetails> {
     clientName: data.client.name || 'Клиент без названия', redirectUri: data.redirect_uri,
     scopes: data.scope.split(/\s+/).filter(Boolean) }
 }
+function checkedRedirect(value: string, redirectUri: string): string {
+  const actual = new URL(value), expected = new URL(redirectUri)
+  if (actual.origin !== expected.origin || actual.pathname !== expected.pathname) throw new Error('Неверный адрес возврата OAuth.')
+  return value
+}
 export const aiAccessRepository = {
   list: listConnections,
   recentCalls: loadAiAudit,
@@ -41,22 +46,24 @@ export const aiAccessRepository = {
       ? 'Активное подключение с таким client_id уже есть.' : 'Не удалось добавить подключение. Попробуйте ещё раз.')
   },
   async approve(authorizationId: string): Promise<string> {
+    if (window.self !== window.top) throw new Error('Откройте разрешение доступа в отдельном окне.')
     // Re-read both request identity and grants immediately before approval.
     const request = await details(authorizationId)
     const connections = await listConnections()
-    if (!connections.some((row) => row.clientId === request.clientId && row.revokedAt === null)) {
+    if (!connections.some((row) => row.clientId === request.clientId && row.revokedAt === null && row.mode === 'ro')) {
       throw new Error('Сначала добавьте это подключение в Настройки → Доступы ИИ.')
     }
     const { data, error } = await getClient().auth.oauth.approveAuthorization(authorizationId, { skipBrowserRedirect: true })
     if (error || !data?.redirect_url) throw new Error('Не удалось разрешить доступ. Запрос мог просрочиться. Попробуйте заново.')
-    return data.redirect_url
+    return checkedRedirect(data.redirect_url, request.redirectUri)
   },
   async deny(authorizationId: string): Promise<string> {
+    const request = await details(authorizationId)
     const oauth = getClient().auth.oauth
     if (typeof oauth?.denyAuthorization !== 'function') throw new Error(consentError)
     const { data, error } = await oauth.denyAuthorization(authorizationId, { skipBrowserRedirect: true })
     if (error || !data?.redirect_url) throw new Error('Не удалось отклонить запрос. Попробуйте ещё раз или начните подключение заново.')
-    return data.redirect_url
+    return checkedRedirect(data.redirect_url, request.redirectUri)
   },
   async revoke(connection: AiConnection): Promise<RevokeResult> {
     const client = getClient()

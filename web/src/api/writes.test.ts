@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import { writeQueue } from '@/shared'
 import { writeService } from './writes'
-import { BackendPendingError, ConnectionError, todayRepository } from './today'
+import { BackendPendingError, ConnectionError, PermanentWriteError, todayRepository } from './today'
 import type { WriteOperation } from './today.models'
 vi.mock('./today', async (original) => {
   const actual = await original<typeof import('./today')>()
@@ -65,7 +65,7 @@ it('does not replay another user queue', async () => {
 })
 it('surfaces validation errors without trapping all later operations', async () => {
   vi.mocked(todayRepository.execute)
-    .mockRejectedValueOnce(new Error('Проверьте значения'))
+    .mockRejectedValueOnce(new PermanentWriteError('Проверьте значения'))
     .mockResolvedValue(null)
   await expect(writeService.submit(op())).rejects.toThrow('Проверьте')
   await expect(writeService.submit(op())).resolves.toEqual({ pending: false })

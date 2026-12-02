@@ -1,6 +1,18 @@
-import { writeQueue } from '@/shared'
+import { draftsFor, writeQueue } from '@/shared'
 import type { WriteOperation } from './today.models'
 import { PermanentWriteError, todayRepository } from './today'
+import { gymRepository, GymConflictError } from './gym'
+const listeners = new Set<(op: WriteOperation) => void>()
+function settleGym(op: WriteOperation, error?: PermanentWriteError) {
+  if (op.module !== 'gym-v1') return
+  const store = draftsFor(op.userId), key = `gym:${op.date}`
+  const draft = store.read<Record<string, unknown>>(key, (v): v is Record<string, unknown> => !!v && typeof v === 'object')
+  if (draft?.pendingId === op.id) {
+    if (error) store.save(key, { ...draft, pendingId: null, failure: error instanceof GymConflictError ? 'conflict' : 'invalid' })
+    else store.remove(key)
+  }
+  for (const listener of listeners) listener(op)
+}
 type FlushResult = { pending: boolean; errors: Map<string, Error> }
 type FlushState = { promise: Promise<FlushResult>; requested: boolean }
 const running = new Map<string, FlushState>()
@@ -14,10 +26,11 @@ function isOperation(value: unknown): value is WriteOperation {
     typeof v.eventAt === 'string' &&
     typeof v.kind === 'string' &&
     !!v.body &&
-    (v.module === 'today-v1a' || v.module === 'tracker-v1a')
+    (v.module === 'today-v1a' || v.module === 'tracker-v1a' || v.module === 'gym-v1')
   )
 }
 export const writeService = {
+  subscribe(listener: (op: WriteOperation) => void) { listeners.add(listener); return () => { listeners.delete(listener) } },
   async submit(op: WriteOperation) {
     await writeQueue.enqueue({
       idempotency_key: op.id,
@@ -46,7 +59,7 @@ export const writeService = {
       do {
         state.requested = false
         const records = (await writeQueue.list(userId))
-          .filter((w) => w.module === 'today-v1a' || w.module === 'tracker-v1a')
+          .filter((w) => w.module === 'today-v1a' || w.module === 'tracker-v1a' || w.module === 'gym-v1')
           .sort((a, b) => a.queued_at.localeCompare(b.queued_at))
         for (const record of records) {
           if (!isOperation(record.payload) || record.payload.userId !== userId) {
@@ -55,8 +68,10 @@ export const writeService = {
             continue
           }
           try {
-            await todayRepository.execute(record.payload)
+            if (record.payload.module === 'gym-v1') await gymRepository.execute(record.payload)
+            else await todayRepository.execute(record.payload)
             await writeQueue.remove(userId, record.idempotency_key)
+            settleGym(record.payload)
           } catch (cause) {
             errors.set(
               record.idempotency_key,
@@ -64,6 +79,7 @@ export const writeService = {
             )
             if (!(cause instanceof PermanentWriteError)) return { pending: true, errors }
             await writeQueue.remove(userId, record.idempotency_key)
+            settleGym(record.payload, cause)
           }
         }
       } while (state.requested)

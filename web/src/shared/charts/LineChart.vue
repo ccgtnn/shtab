@@ -11,7 +11,7 @@ function color(name: string) { return globalThis.getComputedStyle(document.docum
 function datasets(): ChartDataset<'line', PlotPoint[]>[] {
   return props.series.map(series => ({ label: series.label, data: series.points.map(p => ({ ...p })),
     borderColor: color(series.tone), backgroundColor: color(series.tone), borderWidth: 2,
-    pointRadius: series.pointRadius ?? 2, pointHitRadius: 10, borderDash: series.dashed ? [5, 5] : [],
+    pointStyle: series.pointStyle ?? 'circle', pointRadius: series.pointRadius ?? 2, pointHitRadius: 10, borderDash: series.dashed ? [5, 5] : [],
     showLine: series.showLine !== false, spanGaps: false, tension: 0 }))
 }
 const pointLabels: Plugin<'line'> = {

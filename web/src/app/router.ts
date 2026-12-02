@@ -1,4 +1,5 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
+import { gymRoutes } from '@/modules/gym'
 import { trackerRoutes } from '@/modules/trackers'
 import { todayRoutes } from '@/modules/today'
 import { sectionRoutes } from '@/modules/sections'
@@ -19,6 +20,7 @@ export const router = createRouter({
     },
     { path: '/', redirect: '/today' },
     ...sectionRoutes,
+    ...gymRoutes,
     ...todayRoutes,
     ...trackerRoutes,
     ...historyRoutes,

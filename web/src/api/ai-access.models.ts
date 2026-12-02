@@ -17,3 +17,12 @@ export interface ConsentDetails {
   scopes: string[]
 }
 export interface RevokeResult { grantRevoked: boolean; message: string }
+
+export type AiAuditStatus = 'ok' | 'denied' | 'error' | 'too_large' | 'invalid'
+export interface AiAuditCall {
+  id: string
+  tool: string
+  status: AiAuditStatus
+  durationMs: number
+  createdAt: string
+}

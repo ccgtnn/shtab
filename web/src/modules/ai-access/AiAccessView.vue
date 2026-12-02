@@ -4,6 +4,7 @@ import { RouterLink } from 'vue-router'
 import { aiAccessRepository, type AiConnection, type NewAiConnection } from '@/api'
 import { Button, Card, Sheet, formatCalendarDate } from '@/shared'
 import NewConnectionForm from './NewConnectionForm.vue'
+import AuditCalls from './AuditCalls.vue'
 const connections = ref<AiConnection[]>([])
 const loading = ref(true), busy = ref(false), formOpen = ref(false), error = ref(''), notice = ref('')
 const selected = ref<AiConnection | null>(null), retry = ref<AiConnection | null>(null)
@@ -56,6 +57,7 @@ onMounted(load)
           <dt>Создано</dt><dd>{{ formatCalendarDate(new Date(connection.createdAt)) }}</dd>
           <dt>Статус</dt><dd>{{ connection.revokedAt ? 'Отозвано' : 'Активно' }}</dd>
         </dl>
+        <AuditCalls :client-id="connection.clientId" />
         <p v-if="connection.note" class="ai-note">{{ connection.note }}</p>
         <Button v-if="!connection.revokedAt" tone="red" :disabled="busy" @click="selected = connection">Отозвать</Button>
       </div>

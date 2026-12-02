@@ -1,4 +1,5 @@
 import { getClient } from './client'
+import { loadAiAudit } from './ai-audit'
 import type { AiConnection, AiAgent, NewAiConnection, ConsentDetails, RevokeResult } from './ai-access.models'
 
 const consentError = 'Не удалось получить запрос. Возможно, он просрочен или OAuth Server недоступен. Начните подключение заново.'
@@ -30,6 +31,7 @@ async function details(authorizationId: string): Promise<ConsentDetails> {
 }
 export const aiAccessRepository = {
   list: listConnections,
+  recentCalls: loadAiAudit,
   details,
   async create(input: NewAiConnection): Promise<void> {
     const { error } = await getClient().rpc('ai_connection_create', {

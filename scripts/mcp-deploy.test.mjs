@@ -18,7 +18,11 @@ test('validates all secrets and project URLs before either remote command', () =
     { ...env, MCP_SUPABASE_PUBLISHABLE_KEY: 'sb_secret_fictional' },
     { ...env, MCP_ALLOWED_ORIGINS: '*' }, { ...env, MCP_ALLOWED_ORIGINS: 'https://claude.ai/path' },
     { ...env, MCP_ALLOWED_ORIGINS: 'http://claude.ai' }, { ...env, MCP_ALLOWED_ORIGINS: 'https://claude.ai\nTOKEN=x' })
-  for (const value of invalid) assert.throws(() => deployMcp(value, () => assert.fail('Must not contact Supabase')))
+  for (const value of invalid) {
+    let calls = 0
+    assert.throws(() => deployMcp(value, () => { calls++; return { status: 0 } }))
+    assert.equal(calls, 0, 'Invalid configuration must not contact Supabase')
+  }
 })
 test('sets only MCP-prefixed function secrets privately, then deploys only RO with internal JWT verification', () => {
   const calls = []

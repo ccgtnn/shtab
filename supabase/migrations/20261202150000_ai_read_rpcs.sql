@@ -72,7 +72,7 @@ begin
          else
            select coalesce(jsonb_agg(private.ai_pick(to_jsonb(d),array['date','bed_local','wake_local','sleep_minutes','sleep_score','mood','energy','wellbeing','efficiency','has_notes','ring_tasks','ring_sleep','ring_pills','ring_trackers','actions_good','actions_bad']) order by d.date),'[]'::jsonb) into v_rows from (select * from public.overview_days(p_from,p_to) limit 1001) d;
       v_raw:=public.overview_stats(p_from,p_to);
-      v_data:=jsonb_build_object('days',v_rows,'stats',private.ai_pick(v_raw,array['mood','energy','wellbeing','efficiency','sleep_score','sleep_minutes','bedtime_minutes'])||jsonb_build_object('counts',private.ai_pick(v_raw->'counts',array['mood','energy','wellbeing','efficiency','sleep_score','sleep_minutes','bedtime_minutes'])));
+      v_data:=jsonb_build_object('days',v_rows,'stats',case when v_raw is null or v_raw='null'::jsonb then 'null'::jsonb else private.ai_pick(v_raw,array['mood','energy','wellbeing','efficiency','sleep_score','sleep_minutes','bedtime_minutes'])||jsonb_build_object('counts',private.ai_pick(v_raw->'counts',array['mood','energy','wellbeing','efficiency','sleep_score','sleep_minutes','bedtime_minutes'])) end);
            perform private.ai_check_payload(v_data);
          end if;
        end if;
@@ -140,14 +140,22 @@ begin
          if p_date>v_today then v_code:='invalid'; v_reason:='range';
          else
            v_raw:=public.today_snapshot(p_date);
-      v_data:=jsonb_build_object('snapshot',private.ai_pick(v_raw,array['date','today','server_now','local_time','ratings_available','action_axis_end'])||jsonb_build_object('settings',private.ai_pick(v_raw->'settings',array['timezone','day_boundary_hour','target_bedtime']),
+           -- Bound the combined emitted arrays before projection aggregation.
+           if coalesce(jsonb_array_length(v_raw->'tasks'),0)
+             +coalesce(jsonb_array_length(v_raw->'inbox'),0)
+             +coalesce(jsonb_array_length(v_raw->'trackers'),0)
+             +coalesce(jsonb_array_length(v_raw->'actions'),0)
+             +coalesce(jsonb_array_length(v_raw#>'{sleep,segments}'),0)>1000 then
+             raise exception 'AI result limit' using errcode='54000';
+           end if;
+      v_data:=jsonb_build_object('snapshot',case when v_raw is null or v_raw='null'::jsonb then 'null'::jsonb else private.ai_pick(v_raw,array['date','today','server_now','local_time','ratings_available','action_axis_end'])||jsonb_build_object('settings',private.ai_pick(v_raw->'settings',array['timezone','day_boundary_hour','target_bedtime']),
       'day',private.ai_notes(v_raw->'day',array['date','mood','energy','wellbeing','efficiency'],array['notes','wellbeing_note'],p_include_notes),
       'sleep',case when v_raw->'sleep'='null'::jsonb then 'null'::jsonb else private.ai_pick(v_raw->'sleep',array['date','bed_at','wake_at','tz','is_main','duration_minutes'])||jsonb_build_object('segments',private.ai_rows(v_raw#>'{sleep,segments}',array['from','to','tone'])) end,
       'rings',private.ai_pick(v_raw->'rings',array['tasks','sleep','pills','trackers']),
       'trackers',private.ai_rows(v_raw->'trackers',array['id','name','kind','grp','impact','unit','time_of_day','marked','value_bool','value_num','is_available','unlock_at'],array['note'],p_include_notes),
       'tasks',private.ai_rows(v_raw->'tasks',array['id','title','list','date','is_main','sort_order','plan_min','fact_min','timer_started_at','done_at'],array['note','notes','comment','comments','description'],p_include_notes),
       'inbox',private.ai_rows(v_raw->'inbox',array['id','title','list','date','is_main','sort_order','plan_min','fact_min','timer_started_at','done_at'],array['note','notes','comment','comments','description'],p_include_notes),
-      'actions',private.ai_rows(v_raw->'actions',array['id','date','at','kind','local_time','minute'],array['text','note','comment'],p_include_notes)));
+      'actions',private.ai_rows(v_raw->'actions',array['id','date','at','kind','local_time','minute'],array['text','note','comment'],p_include_notes)) end);
            perform private.ai_check_payload(v_data);
          end if;
        end if;
@@ -351,7 +359,7 @@ begin
          if p_to>v_today then v_code:='invalid'; v_reason:='range';
          else
            v_raw:=public.weight_overview(p_from,p_to);
-      v_data:=jsonb_build_object('weight',private.ai_pick(v_raw,array['target_weight','trend_kg_per_week','forecast_date'])||jsonb_build_object('points',private.ai_rows(v_raw->'points',array['date','value']),'trend_line',case when v_raw->'trend_line'='null'::jsonb then 'null'::jsonb else jsonb_build_object('from',private.ai_pick(v_raw#>'{trend_line,from}',array['date','value']),'to',private.ai_pick(v_raw#>'{trend_line,to}',array['date','value'])) end));
+      v_data:=jsonb_build_object('weight',case when v_raw is null or v_raw='null'::jsonb then 'null'::jsonb else private.ai_pick(v_raw,array['target_weight','trend_kg_per_week','forecast_date'])||jsonb_build_object('points',private.ai_rows(v_raw->'points',array['date','value']),'trend_line',case when v_raw->'trend_line'='null'::jsonb then 'null'::jsonb else jsonb_build_object('from',private.ai_pick(v_raw#>'{trend_line,from}',array['date','value']),'to',private.ai_pick(v_raw#>'{trend_line,to}',array['date','value'])) end) end);
            perform private.ai_check_payload(v_data);
          end if;
        end if;
@@ -392,6 +400,10 @@ alter function public.ai_get_weight(date,date) owner to postgres;
 revoke all on function public.ai_get_weight(date,date) from public,anon,authenticated,service_role;
 grant execute on function public.ai_get_weight(date,date) to authenticated;
 
+alter function private.ai_pick(jsonb,text[]) owner to postgres;
+alter function private.ai_notes(jsonb,text[],text[],boolean) owner to postgres;
+alter function private.ai_rows(jsonb,text[],text[],boolean) owner to postgres;
+alter function private.ai_check_payload(jsonb) owner to postgres;
 revoke all on function private.ai_pick(jsonb,text[]),private.ai_notes(jsonb,text[],text[],boolean),
  private.ai_rows(jsonb,text[],text[],boolean),private.ai_check_payload(jsonb)
  from public,anon,authenticated,service_role;

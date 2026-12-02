@@ -118,6 +118,21 @@ set local role authenticated;
 insert into results values ('null_notes','get_day',public.ai_get_day('2025-01-08',null));
 reset role;
 select is(payload#>>'{error,code}','invalid','NULL include_notes invalid') from results where scenario='null_notes';
+-- Range endpoints: 400 is valid input even if the output needs narrowing.
+set local role authenticated;
+select is(public.ai_get_overview('2025-01-09','2025-01-08')#>>'{error,code}','invalid','reverse range: overview');
+select is(public.ai_get_overview('2024-01-01','2025-02-04')#>>'{error,code}','invalid','401 dates: overview');
+select ok(coalesce(public.ai_get_overview('2024-01-01','2025-02-03')#>>'{error,code}','ok') in ('ok','too_large'),'400 dates passes input validation: overview');
+select is(public.ai_get_trackers('2025-01-09','2025-01-08')#>>'{error,code}','invalid','reverse range: trackers');
+select is(public.ai_get_trackers('2024-01-01','2025-02-04')#>>'{error,code}','invalid','401 dates: trackers');
+select ok(coalesce(public.ai_get_trackers('2024-01-01','2025-02-03')#>>'{error,code}','ok') in ('ok','too_large'),'400 dates passes input validation: trackers');
+select is(public.ai_get_sleep('2025-01-09','2025-01-08')#>>'{error,code}','invalid','reverse range: sleep');
+select is(public.ai_get_sleep('2024-01-01','2025-02-04')#>>'{error,code}','invalid','401 dates: sleep');
+select ok(coalesce(public.ai_get_sleep('2024-01-01','2025-02-03')#>>'{error,code}','ok') in ('ok','too_large'),'400 dates passes input validation: sleep');
+select is(public.ai_get_weight('2025-01-09','2025-01-08')#>>'{error,code}','invalid','reverse range: weight');
+select is(public.ai_get_weight('2024-01-01','2025-02-04')#>>'{error,code}','invalid','401 dates: weight');
+select ok(coalesce(public.ai_get_weight('2024-01-01','2025-02-03')#>>'{error,code}','ok') in ('ok','too_large'),'400 dates passes input validation: weight');
+reset role;
 savepoint quota_case;
 insert into public.ai_audit(user_id,client_id,tool,status,duration_ms,created_at,quota_counted)
 select auth.uid(),public.request_client_id(),'get_day','ok',0,clock_timestamp(),true
@@ -132,6 +147,7 @@ select ok((payload#>>'{error,retry_after_seconds}')::int between 1 and 60,'Retry
 select is(current_setting('response.status'),'429','HTTP 429: get_overview');
 select ok(current_setting('response.headers')::jsonb @> '[{"Cache-Control":"no-store"}]'::jsonb,'no-store header: get_overview');
 select is((select count(*) from public.ai_audit a join results r on a.request_id=(r.payload->>'request_id')::uuid where r.scenario='limited' and not a.quota_counted),1::bigint,'one uncounted refusal audit: get_overview');
+select ok(current_setting('response.headers')::jsonb @> jsonb_build_array(jsonb_build_object('Retry-After',(select payload#>>'{error,retry_after_seconds}' from results where scenario='limited'))),'HTTP Retry-After matches envelope: get_overview');
 rollback to quota_case;
 savepoint quota_case;
 insert into public.ai_audit(user_id,client_id,tool,status,duration_ms,created_at,quota_counted)
@@ -147,6 +163,7 @@ select ok((payload#>>'{error,retry_after_seconds}')::int between 1 and 60,'Retry
 select is(current_setting('response.status'),'429','HTTP 429: get_day');
 select ok(current_setting('response.headers')::jsonb @> '[{"Cache-Control":"no-store"}]'::jsonb,'no-store header: get_day');
 select is((select count(*) from public.ai_audit a join results r on a.request_id=(r.payload->>'request_id')::uuid where r.scenario='limited' and not a.quota_counted),1::bigint,'one uncounted refusal audit: get_day');
+select ok(current_setting('response.headers')::jsonb @> jsonb_build_array(jsonb_build_object('Retry-After',(select payload#>>'{error,retry_after_seconds}' from results where scenario='limited'))),'HTTP Retry-After matches envelope: get_day');
 rollback to quota_case;
 savepoint quota_case;
 insert into public.ai_audit(user_id,client_id,tool,status,duration_ms,created_at,quota_counted)
@@ -162,6 +179,7 @@ select ok((payload#>>'{error,retry_after_seconds}')::int between 1 and 60,'Retry
 select is(current_setting('response.status'),'429','HTTP 429: get_trackers');
 select ok(current_setting('response.headers')::jsonb @> '[{"Cache-Control":"no-store"}]'::jsonb,'no-store header: get_trackers');
 select is((select count(*) from public.ai_audit a join results r on a.request_id=(r.payload->>'request_id')::uuid where r.scenario='limited' and not a.quota_counted),1::bigint,'one uncounted refusal audit: get_trackers');
+select ok(current_setting('response.headers')::jsonb @> jsonb_build_array(jsonb_build_object('Retry-After',(select payload#>>'{error,retry_after_seconds}' from results where scenario='limited'))),'HTTP Retry-After matches envelope: get_trackers');
 rollback to quota_case;
 savepoint quota_case;
 insert into public.ai_audit(user_id,client_id,tool,status,duration_ms,created_at,quota_counted)
@@ -177,6 +195,7 @@ select ok((payload#>>'{error,retry_after_seconds}')::int between 1 and 60,'Retry
 select is(current_setting('response.status'),'429','HTTP 429: get_sleep');
 select ok(current_setting('response.headers')::jsonb @> '[{"Cache-Control":"no-store"}]'::jsonb,'no-store header: get_sleep');
 select is((select count(*) from public.ai_audit a join results r on a.request_id=(r.payload->>'request_id')::uuid where r.scenario='limited' and not a.quota_counted),1::bigint,'one uncounted refusal audit: get_sleep');
+select ok(current_setting('response.headers')::jsonb @> jsonb_build_array(jsonb_build_object('Retry-After',(select payload#>>'{error,retry_after_seconds}' from results where scenario='limited'))),'HTTP Retry-After matches envelope: get_sleep');
 rollback to quota_case;
 savepoint quota_case;
 insert into public.ai_audit(user_id,client_id,tool,status,duration_ms,created_at,quota_counted)
@@ -192,6 +211,7 @@ select ok((payload#>>'{error,retry_after_seconds}')::int between 1 and 60,'Retry
 select is(current_setting('response.status'),'429','HTTP 429: get_weight');
 select ok(current_setting('response.headers')::jsonb @> '[{"Cache-Control":"no-store"}]'::jsonb,'no-store header: get_weight');
 select is((select count(*) from public.ai_audit a join results r on a.request_id=(r.payload->>'request_id')::uuid where r.scenario='limited' and not a.quota_counted),1::bigint,'one uncounted refusal audit: get_weight');
+select ok(current_setting('response.headers')::jsonb @> jsonb_build_array(jsonb_build_object('Retry-After',(select payload#>>'{error,retry_after_seconds}' from results where scenario='limited'))),'HTTP Retry-After matches envelope: get_weight');
 rollback to quota_case;
 savepoint large_case;
 update public.days set notes=repeat('я',4097) where user_id=auth.uid();
@@ -208,12 +228,24 @@ set local role authenticated;
 select is(public.ai_get_day('2025-01-08',true)->>'ok','true','8192 UTF-8 bytes allowed');
 reset role;
 rollback to text_boundary;
+savepoint escaped_bytes;
+update public.days set notes=repeat(chr(92),8000),wellbeing_note=repeat(chr(92),8000) where user_id=auth.uid();
+set local role authenticated;
+insert into results values ('escaped','get_day',public.ai_get_day('2025-01-08',true));
+reset role;
+select is(payload#>>'{error,code}','too_large','JSON escaping exceeds 24 KiB although each text is below 8 KiB') from results where scenario='escaped';
+select is(current_setting('response.status'),'413','too_large uses HTTP 413');
+rollback to escaped_bytes;
 savepoint elements;
 insert into public.tasks(user_id,date,title,list) select auth.uid(),'2025-01-08','Task '||g,'today' from generate_series(1,1001) g;
 set local role authenticated;
 insert into results values ('large','get_day',public.ai_get_day('2025-01-08'));
 reset role;
 select is(payload#>>'{error,code}','too_large','day array exceeds 1000') from results where scenario='large';
+select ok(not r.payload ? 'data' and a.status='too_large' and a.quota_counted
+ and a.response_bytes=octet_length(r.payload::text),'oversize hides data and audits one counted attempt: '||r.tool)
+from results r join public.ai_audit a on a.request_id=(r.payload->>'request_id')::uuid where scenario='large';
+select is((select count(*) from public.ai_audit a join results r on a.request_id=(r.payload->>'request_id')::uuid where scenario='large'),1::bigint,'oversize audit exactly once');
 rollback to elements;
 savepoint tracker_elements;
 insert into public.trackers(user_id,name,kind,grp,starts_on) select auth.uid(),'Tracker '||g,'check','other','2025-01-08' from generate_series(1,1001) g;
@@ -221,6 +253,10 @@ set local role authenticated;
 insert into results values ('large','get_trackers',public.ai_get_trackers('2025-01-08','2025-01-08'));
 reset role;
 select is(payload#>>'{error,code}','too_large','trackers array exceeds 1000') from results where scenario='large';
+select ok(not r.payload ? 'data' and a.status='too_large' and a.quota_counted
+ and a.response_bytes=octet_length(r.payload::text),'oversize hides data and audits one counted attempt: '||r.tool)
+from results r join public.ai_audit a on a.request_id=(r.payload->>'request_id')::uuid where scenario='large';
+select is((select count(*) from public.ai_audit a join results r on a.request_id=(r.payload->>'request_id')::uuid where scenario='large'),1::bigint,'oversize audit exactly once');
 rollback to tracker_elements;
 savepoint weight_bytes;
 -- Real weight columns cannot currently produce 24 KiB in 400 dates. A
@@ -235,6 +271,10 @@ set local role authenticated;
 insert into results values ('large','get_weight',public.ai_get_weight('2025-01-08','2025-01-08'));
 reset role;
 select is(payload#>>'{error,code}','too_large','weight oversized source refused without truncation') from results where scenario='large';
+select ok(not r.payload ? 'data' and a.status='too_large' and a.quota_counted
+ and a.response_bytes=octet_length(r.payload::text),'oversize hides data and audits one counted attempt: '||r.tool)
+from results r join public.ai_audit a on a.request_id=(r.payload->>'request_id')::uuid where scenario='large';
+select is((select count(*) from public.ai_audit a join results r on a.request_id=(r.payload->>'request_id')::uuid where scenario='large'),1::bigint,'oversize audit exactly once');
 rollback to weight_bytes;
 savepoint envelope_bytes;
 set local role authenticated;
@@ -242,6 +282,10 @@ insert into results values ('large','get_overview',pg_temp.call_tool('get_overvi
 reset role;
 select is(payload#>>'{error,code}','too_large','400 dates exceed envelope without truncation: get_overview') from results where scenario='large';
 select is((select status from public.ai_audit where request_id=(select (payload->>'request_id')::uuid from results where scenario='large')),'too_large','too_large audited: get_overview');
+select ok(not r.payload ? 'data' and a.status='too_large' and a.quota_counted
+ and a.response_bytes=octet_length(r.payload::text),'oversize hides data and audits one counted attempt: '||r.tool)
+from results r join public.ai_audit a on a.request_id=(r.payload->>'request_id')::uuid where scenario='large';
+select is((select count(*) from public.ai_audit a join results r on a.request_id=(r.payload->>'request_id')::uuid where scenario='large'),1::bigint,'oversize audit exactly once');
 rollback to envelope_bytes;
 savepoint envelope_bytes;
 set local role authenticated;
@@ -249,6 +293,10 @@ insert into results values ('large','get_sleep',pg_temp.call_tool('get_sleep','2
 reset role;
 select is(payload#>>'{error,code}','too_large','400 dates exceed envelope without truncation: get_sleep') from results where scenario='large';
 select is((select status from public.ai_audit where request_id=(select (payload->>'request_id')::uuid from results where scenario='large')),'too_large','too_large audited: get_sleep');
+select ok(not r.payload ? 'data' and a.status='too_large' and a.quota_counted
+ and a.response_bytes=octet_length(r.payload::text),'oversize hides data and audits one counted attempt: '||r.tool)
+from results r join public.ai_audit a on a.request_id=(r.payload->>'request_id')::uuid where scenario='large';
+select is((select count(*) from public.ai_audit a join results r on a.request_id=(r.payload->>'request_id')::uuid where scenario='large'),1::bigint,'oversize audit exactly once');
 rollback to envelope_bytes;
 select extensions.dblink_connect('rpc_slots',format('host=%s port=%s dbname=%I user=postgres password=postgres',inet_server_addr(),current_setting('port'),current_database()));
 select extensions.dblink_exec('rpc_slots','begin');
@@ -299,9 +347,43 @@ select is(public.ai_get_day('2025-01-08')#>>'{error,code}','error','audit insert
 select is(current_setting('response.status'),'503','audit insert failure HTTP 503');
 reset role;
 rollback to audit_failure;
+savepoint source_failure;
+create or replace function public.weight_overview(p_from date,p_to date)
+returns jsonb language plpgsql stable security invoker set search_path='' as $$
+begin raise exception 'Fictional sensitive source error' using errcode='22023'; end;
+$$;
+set local role authenticated;
+insert into results values ('source_error','get_weight',public.ai_get_weight('2025-01-08','2025-01-08'));
+reset role;
+select is(payload#>>'{error,code}','error','source errors become generic envelope') from results where scenario='source_error';
+select ok(not payload ? 'data' and payload::text not like '%sensitive%','source errors never expose SQLERRM or data') from results where scenario='source_error';
+select is((select count(*) from public.ai_audit a join results r on a.request_id=(r.payload->>'request_id')::uuid
+ where scenario='source_error' and a.status='error' and a.quota_counted),1::bigint,'handled source error counts quota and audits once');
+rollback to source_failure;
 select throws_ok($$select private.ai_check_payload(jsonb_build_array(repeat('я',4097)))$$,'54000',null,'byte limit independently enforced');
 select lives_ok($$select private.ai_check_payload((select jsonb_agg(null::text) from generate_series(1,1000)))$$,'1000 emitted elements allowed');
 select throws_ok($$select private.ai_check_payload((select jsonb_agg(null::text) from generate_series(1,1001)))$$,'54000',null,'1001 elements rejected');
 select throws_ok($$select private.ai_check_payload(jsonb_build_object('a',(select jsonb_agg(null::text) from generate_series(1,600)), 'b',(select jsonb_agg(null::text) from generate_series(1,401))))$$,'54000',null,'element count sums all arrays');
+savepoint null_projection;
+create or replace function public.today_snapshot(p_date date default null)
+returns jsonb language sql stable security invoker set search_path='' as $$ select 'null'::jsonb; $$;
+set local role authenticated;
+select is(pg_temp.call_tool('get_day')#>'{data,snapshot}','null'::jsonb,'null source object stays null: snapshot');
+reset role;
+rollback to null_projection;
+savepoint null_projection;
+create or replace function public.overview_stats(p_from date,p_to date)
+returns jsonb language sql stable security invoker set search_path='' as $$ select 'null'::jsonb; $$;
+set local role authenticated;
+select is(pg_temp.call_tool('get_overview')#>'{data,stats}','null'::jsonb,'null source object stays null: stats');
+reset role;
+rollback to null_projection;
+savepoint null_projection;
+create or replace function public.weight_overview(p_from date,p_to date)
+returns jsonb language sql stable security invoker set search_path='' as $$ select 'null'::jsonb; $$;
+set local role authenticated;
+select is(pg_temp.call_tool('get_weight')#>'{data,weight}','null'::jsonb,'null source object stays null: weight');
+reset role;
+rollback to null_projection;
 select * from finish();
 rollback;

@@ -1,6 +1,6 @@
 # V3-5 — боевой RO-доступ ИИ: граница безопасности в БД
 
-Статус: **дизайн на ревью Claude; реализации и разрешения применять SQL нет**.
+Статус: **дизайн скорректирован по ревью Claude блокера PR #39: postgres-owned definer вместо executor. Шаг 1 на ревью; разрешения применять SQL нет**.
 Срез: `main` на `976b82ab1dea06756b8b4d8d95956c499ed41c5d`, 02.12.2026 (Екатеринбург).
 Основа: [mcp-design.md](mcp-design.md), [STATE.md](STATE.md), миграции `20261202*` и перечисленные ниже файлы. Наличие миграции в репозитории не доказывает её применение на production; перед реализацией проверить migration history без вывода секретов.
 
@@ -27,21 +27,41 @@
 
 Сайт с `request_client_id() is null` сохраняет существующие SELECT, RPC, запись, формы, офлайн-очередь и управление доступами. ИИ-RPC, напротив, отклоняют site-токен: `ai_access_active('ro')` для сайта сейчас возвращает true, поэтому одной этой проверки недостаточно.
 
-### 2.1. SECURITY DEFINER без широкого владельца
+### 2.1. SECURITY DEFINER с владельцем postgres
 
-Все пять функций — `VOLATILE SECURITY DEFINER SET search_path = ''`, POST-only по контракту. `VOLATILE` требуется для квоты/аудита даже у инструмента, который не пишет бизнес-данные [P1]. Все relation/function references квалифицированы схемой, нет dynamic SQL, SQL-текста, произвольной таблицы/URL или параметра владельца.
+Все пять функций — `VOLATILE SECURITY DEFINER SET search_path = ''`, владелец **postgres**, как у `today_write`; POST-only по контракту. `VOLATILE` требуется для квоты/аудита [P1]. Все relation/function references квалифицированы схемой; нет dynamic SQL, произвольного SQL-текста, таблицы/URL или параметра владельца.
 
-Рекомендуется отдельная роль `shtab_ai_ro_executor`: NOLOGIN, NOINHERIT, NOSUPERUSER, NOBYPASSRLS, без CREATE в схемах, без членства в `authenticated`, без выдачи этой роли `authenticator`/`anon`/`authenticated`/`service_role`. Она владеет только пятью входными функциями; не владеет бизнес-таблицами и не имеет на них INSERT/UPDATE/DELETE. Ей выдаются SELECT только семи нужных бизнес-таблиц, EXECUTE нужных read/helper-функций и узкие права на служебный аудит/подсчёт квоты. RLS для этой роли отдельно ограничивает каждый запрос `user_id = auth.uid()`; явный фильтр владельца в SQL сохраняется как второй барьер. SECURITY DEFINER сам по себе не обязан обходить RLS: опасен владелец таблиц/BYPASSRLS [P3].
+**Поправка Claude по блокеру PR #39:** отдельная роль `shtab_ai_ro_executor` отменена. В Supabase `postgres` имеет USAGE схемы `auth` без grant option и не может делегировать его новой роли; одного EXECUTE на `auth.uid()` недостаточно. Новая роль, её членства, grants и executor-RLS не создаются; права управляемой схемы `auth` не меняются.
 
-`ai_access_active` остаётся узким существующим definer-хелпером реестра; executor не получает SELECT по `ai_connections`, `operation_receipts` или чтение истории аудита целиком (только column-level SELECT для квоты, §4.1). Новые приватные helpers — в неэкспонированной схеме `private`, с отзывом PUBLIC/anon/authenticated/service_role EXECUTE в той же транзакции создания. PostgREST exposed schemas не расширять; `private` туда не добавлять.
+`postgres` обходит RLS, поэтому **каждое чтение бизнес-данных в пяти RPC и всей invoker-цепочке обязано иметь явный фильтр владельца от `auth.uid()`**. Параметры user/client не принимаются. RLS продолжает защищать сайт и прямой Data API, но не служит барьером внутри этих definer. Обязательны двухпользовательские pgTAP для каждого из пяти инструментов, включая вложенные зависимости; проверка только текста SQL недостаточна.
+
+`ai_access_active` остаётся существующим узким definer-хелпером реестра. Вход каждой `ai_get_*`: обязательные auth.uid/client_id (site-токен отклоняется), `ai_access_active('ro')`, затем квота/чтение/аудит. Приватные helpers находятся в неэкспонированной схеме `private`, принадлежат postgres и остаются invoker; PUBLIC/anon/authenticated/service_role EXECUTE отзываются в транзакции создания. PostgREST exposed schemas не расширять.
 
 ### 2.2. Повторное использование формул без потайного флага
 
-Существующие read-RPC остаются SECURITY INVOKER. В их начале для OAuth-вызова разрешается выполнение **только если `current_user = 'shtab_ai_ro_executor'`**, иначе 42501. Сайт идёт прежним путём; новый definer вызывает старые функции под выделенной ролью. Проверка должна быть непосредственно в invoker-функции: definer-хелпер увидел бы собственного владельца вместо вызывающей роли.
+Существующие read-RPC остаются SECURITY INVOKER. На **шаге 1** первое действие в теле совместимо с текущим MCP: `if public.request_client_id() is not null and current_user <> 'postgres' and not public.ai_access_active('ro') then raise ... 42501`. Активный ИИ сохраняет прямые вызовы; неактивный/отозванный получает прежний отказ. Вложенные вызовы под postgres разрешены для будущих обёрток, но их внешняя `ai_get_*` обязана самостоятельно выполнить ACL.
 
-Это касается всего графа чтения, включая `shtab_clock`, `trackers_due`, `today_rings` и перечисленные в §1 read-RPC. Вложенные вызовы наследуют executor, явные user-фильтры и отдельные RLS продолжают действовать. Чистые функции `logical_date`, `shtab_scheduled`, `sleep_score` могут оставаться доступны: они не читают пользовательские таблицы. Каталожный тест закрепляет точный список.
+На **шаге 4**, после переключения Edge, guard ужесточается до `if public.request_client_id() is not null and current_user <> 'postgres' then raise ... 42501` одновременно с закрытием прямого SELECT. Проверка непосредственно в invoker-функции: definer-хелпер увидел бы собственного владельца. Сайт без client_id сохраняет прежний путь на обоих шагах.
 
-Не использовать `set_config('mcp.authorized', ...)`, HTTP-заголовок, `agent`, `session_user` или параметр `internal=true` как разрешение. Не превращать старые публичные RPC в бесконтрольные definer. Не копировать формулы в TS или в параллельную версию SQL. Новые RPC вызывают старые формулы под узкой ролью и формируют разрешённую проекцию в БД; после этого TS только упаковывает ответ.
+Охват: `shtab_clock`, `trackers_due`, `today_rings`, `ratings_compare`, `today_snapshot`, `overview_days`, `overview_stats`, `tracker_grid`, `tracker_stats`, `discipline_score`, `weight_overview`. Для бывших SQL-language `trackers_due`/`today_rings` сохраняется SELECT, но добавляется PL/pgSQL entry guard: отказ обязателен даже при пустой таблице, будущем дне или плане, не вызывающем clock. Чистые `logical_date`, `shtab_scheduled`, `sleep_score` пользовательских таблиц не читают и остаются доступны.
+
+Проверенная цепочка владельца (шаг 1, PR #39):
+
+| Функция | Явная изоляция при обходе RLS |
+| --- | --- |
+| shtab_clock | settings.user_id = auth.uid(); возвращает auth.uid() как c.user_id |
+| trackers_due | trackers/entries.user_id = c.user_id из clock |
+| today_rings | tasks/sleep.user_id = c.user_id; trackers только из guarded due |
+| ratings_compare | days/sleep.user_id = auth.uid() |
+| today_snapshot | sleep/days/tasks/inbox/actions.user_id = c.user_id; rings/due наследуют эту цепочку |
+| overview_days | days/sleep/actions.user_id = v_uid := auth.uid(); rings наследуют цепочку |
+| overview_stats | days/sleep.user_id = v_uid := auth.uid() |
+| tracker_grid | trackers и entries.user_id = v_uid := auth.uid(), включая поиск p_tracker |
+| tracker_stats | active trackers.user_id = v_uid := auth.uid(); каждый grid повторно проверяет владельца |
+| discipline_score | active trackers.user_id = v_uid := auth.uid(); каждый grid повторно проверяет владельца |
+| weight_overview | settings/trackers/entries.user_id = v_uid := auth.uid(), включая fallback, проверку выбранного tracker, NaN и регрессию |
+
+Не использовать `mcp.authorized`, заголовок, agent/session_user или `internal=true` как разрешение. Не превращать старые публичные RPC в definer. Формулы в TS или параллельный SQL не копировать: новые RPC вызывают существующую цепочку и проецируют ответ в БД.
 
 ## 3. RPC, контракты и пределы
 
@@ -89,7 +109,7 @@
 
 Индекс для окна: частичный B-tree `(user_id, client_id, created_at) WHERE quota_counted`. Проверка считает строки своей пары с `quota_counted = true AND created_at > v_now - interval '60 seconds'`; будущие/внешние timestamps не принимаются. Время `created_at` новой записи назначает БД через `clock_timestamp()` при финальном INSERT, чтобы считать завершённые выдачи, а не время начала длинной транзакции. Это timestamp записи, не точный timestamp commit; строгая гарантия сформулирована по committed-записям журнала с этим временем, а не по моменту доставки HTTP. Для Retry-After используется самая ранняя учитываемая запись. Существующий `ai_audit_recent(user_id, client_id, created_at desc, id desc)` сохраняет назначение истории; частичный индекс уменьшает чтение отказов при подсчёте квоты.
 
-Executor получает только необходимые column-level SELECT для подсчёта (`user_id`, `client_id`, `created_at`, `quota_counted`) с RLS по текущим user+client, без SELECT текстов/остальных метаданных истории. INSERT итогового аудита остаётся узким. У API-ролей доступа к внутренним helpers нет.
+Приватный подсчёт работает внутри postgres-контекста и явно фильтрует `user_id = auth.uid()` и `client_id = request_client_id()`; column-level grants и executor-RLS не нужны. INSERT итогового аудита берёт user/client только из claims. API-роли не имеют доступа к внутренним helpers.
 
 Допуск внутри каждой RPC:
 
@@ -113,17 +133,17 @@ Executor получает только необходимые column-level SELEC
 
 ## 5. RLS и права: что закрываем
 
-| Объект | `authenticated`, client_id NULL (сайт) | `authenticated`, client_id NOT NULL (ИИ) | Executor внутри пяти definer |
+| Объект | `authenticated`, client_id NULL (сайт) | `authenticated`, client_id NOT NULL (ИИ) | postgres внутри пяти definer |
 | --- | --- | --- | --- |
-| `settings`, `days`, `sleep`, `trackers`, `tracker_entries`, `actions`, `tasks` | Старые owner SELECT, старые разрешённые записи | Новая **дополнительная RESTRICTIVE SELECT**: `request_client_id() is null`; бизнес-записи всё ещё запрещены | Явные отдельные SELECT policies для роли: `user_id=auth.uid()`; только SELECT grants |
-| `operation_receipts`, `ai_connections`, `ai_audit` | Старые owner SELECT, управление через старые site RPC | Site-only правила `20261202120000` остаются | Нет чтения реестра/receipts/истории целиком; только column-level SELECT аудита для квоты и служебный INSERT через узкие права/RLS |
-| Старые read-RPC, включая clock/rings/due | Сигнатуры/ответы прежние | Явный 42501 на входе; никакого синтетического успешного ответа | Только необходимая цепочка EXECUTE; исключение по current_user, §2.2 |
-| Пять `ai_get_*` | Denied, без выдачи данных | EXECUTE после внутренних ACL/квоты/аудита | Выполняются в узком контексте роли |
+| `settings`, `days`, `sleep`, `trackers`, `tracker_entries`, `actions`, `tasks` | Старые owner SELECT, старые разрешённые записи | Новая **дополнительная RESTRICTIVE SELECT**: `request_client_id() is null`; бизнес-записи всё ещё запрещены | RLS обходится; каждый SELECT явно ограничен владельцем от auth.uid(); бизнес-записей в AI-RPC нет |
+| `operation_receipts`, `ai_connections`, `ai_audit` | Старые owner SELECT, управление через старые site RPC | Site-only правила `20261202120000` остаются | Реестр через ai_access_active; квота/аудит только своей пары user+client; receipts и история в ответ не входят |
+| Старые read-RPC, включая clock/rings/due | Сигнатуры/ответы прежние | Явный 42501 на входе; никакого синтетического успешного ответа | Invoker-наследование current_user postgres, явные user-фильтры, §2.2 |
+| Пять `ai_get_*` | Denied, без выдачи данных | EXECUTE после внутренних ACL/квоты/аудита | SECURITY DEFINER под postgres; ACL, owner-фильтры, квота/аудит обязательны |
 | `ai_audit_log` | Как и раньше не site API | EXECUTE отзывается: отдельной произвольной записи аудита больше нет | Не используется; журнал пишет сама RPC |
-| `request_client_id`, `ai_access_active`, чистые функции | Прежние права | Можно получать claim/флаг/вычисление без бизнес-данных | Выдать минимальные нужные EXECUTE |
+| `request_client_id`, `ai_access_active`, чистые функции | Прежние права | Можно получать claim/флаг/вычисление без бизнес-данных | Доступны владельцу postgres без дополнительных auth-grants |
 | `private` cleanup/quota helpers | Нет Data API-доступа | Нет Data API-доступа, даже с Accept/Content-Profile | Только нужные конкретные права, без CREATE/DELETE |
 
-Старую `ai_read_active` не заменять разрешающей политикой: дополнительный restrictive site-only предикат пересекается с owner-политиками, OR permissive policies его не обходят. Executor не входит в authenticated и потому получает собственные политики. Новые таблицы/views/функции по умолчанию без API-grants, catalog tests требуют классификации.
+Старую `ai_read_active` не заменять разрешающей политикой: дополнительный restrictive site-only предикат пересекается с owner-политиками, OR permissive policies его не обходят. Внутри postgres-owned definer эти политики не действуют: изоляцию обеспечивает SQL-фильтр владельца, §2.1–2.2. Новые таблицы/views/функции по умолчанию без API-grants, catalog tests требуют классификации.
 
 **Отказ SELECT на RLS обычно выглядит как HTTP 200 с `[]`, не 403.** Это закрытый доступ к строкам, не успешное чтение. Требование для `/rest/v1/days` — никакой строки/заметки/агрегата реальных данных, включая `count=exact` (0), фильтры, embeds, Range/HEAD. Не строить ложный тест «обязательно 403» поверх `USING(false)`. Если владельцу нужен именно HTTP 403 для любого table URL, отдельный PostgREST pre-request gate можно рассмотреть позднее; он не заменяет RLS и сейчас не требуется.
 
@@ -141,14 +161,14 @@ Executor получает только необходимые column-level SELEC
 
 ## 7. План миграции: 5 небольших PR
 
-Текущий PR содержит только этот документ. Ниже — **пять будущих PR**. Каждый SQL-PR целиком на ревью Claude; перед применением — успешный внеплановый шифрованный бэкап и штатный workflow. Не править старые миграции. Ни один промежуточный этап до шага 5 не называть боевым доступом.
+Работа разделена на **пять отдельных PR**; шаг 1 реализуется в PR #39 вместе с этой поправкой дизайна. Каждый SQL-PR целиком на ревью Claude; перед применением — успешный внеплановый шифрованный бэкап и штатный workflow. Не править старые миграции. Ни один промежуточный этап до шага 5 не называть боевым доступом.
 
 | Шаг / отдельный PR | Содержание и условие перехода | Откат |
 | --- | --- | --- |
-| 1. Роль-исполнитель + квота/аудит | Добавляющая SQL-миграция: private schema, executor, точные grants/RLS, исключения для доверенного current_user в invoker-цепочке; расширение ai_audit, quota_counted/индекс, приватные helpers общей advisory-квоты и двух слотов. Catalog/owner/isolation, locks/rollback pgTAP. Старый MCP и внешние права пока прежние; у роли нет публичных входов и бизнес-записи | Компенсирующей миграцией отозвать grants роли/helpers, вернуть guards прежней формы. Новые audit-поля/индекс и данные оставить; старый журнал продолжает работать |
-| 2. Все пять ai_get_* RPC | Все пять узких функций, SQL whitelist/лимиты, ACL, скользящее окно, аудит; EXECUTE authenticated. Граничные pgTAP, notes false, размер/чужие данные, многосоединительный и HTTP gate, commit/Prefer/GET проверки | Отозвать EXECUTE пяти новых RPC; старый Edge не затронут. Данные аудита не удалять |
+| 1. Приватные helpers + квота/аудит + guards | Добавляющая миграция без executor/auth-grants: private schema, postgres-owned invoker helpers, ai_audit/quota_counted/индексы и совместимые guards (postgres ИЛИ ai_access_active) во всех 11 чтениях. Проверить каждый owner-фильтр; catalog/isolation/locks/rollback pgTAP. Пять ai_get_* пока не создаются; их двухпользовательские тесты обязательны в шаге 2. Действующий MCP, сайт, Edge и прямые table grants сохраняют прежнее поведение. pgTAP закрепляет прямые вызовы активного ИИ с реальными данными и 42501 после отзыва тех же claims | Компенсирующей миграцией закрыть helpers и вернуть прежние guards до закрытия table-обхода; audit-поля/индексы и данные оставить |
+| 2. Все пять ai_get_* RPC | Все пять узких postgres-owned definer, SQL whitelist/лимиты, ACL, скользящее окно, аудит; EXECUTE authenticated. Для каждого инструмента обязательна проверка изоляции двух пользователей при обходе RLS; UI журнала должен понимать rate_limited до первых новых записей. Граничные pgTAP, notes false, размер/чужие данные, многосоединительный и HTTP gate, commit/Prefer/GET проверки | Отозвать EXECUTE пяти новых RPC; старый Edge продолжает работать через совместимые guards до шага 4. Данные аудита не удалять |
 | 3. Тонкий Edge | Переключить все пять tools, типизированные ответы 429/Retry-After, удалить фоновый аудит; Deno/transport тесты и штатный deploy. Если БД не готова — отказ, без fallback | До закрытия обхода допустим краткий возврат предыдущего Edge только при отключённых AI-grants; предпочтительно чинить вперёд. После шага 4 старый Edge несовместим и возвращать его нельзя |
-| 4. Атомарно закрыть обход | Одна SQL-миграция: site-only restrictive SELECT бизнес-таблиц, закрытие **всех** старых публичных read-RPC для AI вне executor, отзыв EXECUTE ai_audit_log; обновить security catalog allowlist. Production-readiness требует прямых REST/GraphQL отказов и регрессии сайта | Сначала site-revoke AI-подключений, затем компенсирующая SQL-миграция после Claude/бэкапа. Не возвращать permissive SELECT активным AI-токенам. Сайт остаётся доступен |
+| 4. Атомарно закрыть обход | Одна SQL-миграция: site-only restrictive SELECT бизнес-таблиц, замена совместимых guards шага 1 на строгие guards **всех** старых публичных read-RPC (ИИ только под current_user postgres), отзыв EXECUTE ai_audit_log; обновить security catalog allowlist. Production-readiness требует прямых REST/GraphQL отказов и регрессии сайта | Сначала site-revoke AI-подключений, затем компенсирующая SQL-миграция после Claude/бэкапа. Не возвращать permissive SELECT активным AI-токенам. Сайт остаётся доступен |
 | 5. Эксплуатационный gate | Cleanup job/индексы и его SQL (если нужны), расписание, интеграционные проверки, README/STATE/mcp-design и критерии инцидента; ревью Claude + бэкап перед SQL. Два клиента, общий rate test, отзыв старого JWT, site Today/Обзор/Доступы/журнал; успешный job и committed audit обязательны | Остановить только scheduler при его ошибке, права чтения не открывать; отключить AI при нарушении аудита/лимита. Удаление объектов и восстановление business backup не нужны |
 
 Перед шагом 1 сверить production migrations, PostgREST/PG версии (локально PG17), права ролей, exposed schemas, параметры commit/timeout и поддержку scheduler. Никакого production write-probe с личными данными: вымышленные фикстуры локально/в CI; реальный smoke — только разрешённый владельцем период, без вывода содержимого/токенов в Actions.
@@ -162,9 +182,9 @@ Executor получает только необходимые column-level SELEC
 Расширить `supabase/tests/ai_access.test.sql`, `ai_audit.test.sql`, `ai_security_catalog.test.sql`; новые targeted suites для пяти RPC/квоты. Существующий тест «нет data-returning definer» заменить **строгим allowlist пяти функций**, а не удалить. Изменить ожидания «все user-таблицы только ai_read_active» и старого единственного volatile audit exception: новые ограничения проверяются отдельно, private-таблицы тоже классифицируются.
 
 - Матрица claims: сайт, активные ro/rw, revoked, неизвестный client, старый iat после нового consent, нет/неверный iat, другой user с тем же client, anon. Все пять функций: активный доступ только к своим данным, denied сохраняется после commit; rw всё ещё RO.
-- Семь бизнес-таблиц: AI SELECT ничего не видит, site видит свою фикстуру, чужую не видит; settings INSERT/UPDATE и все write RPC для AI запрещены. Три metadata-таблицы site-only. Executor SELECT строго owner-scoped; невозможны бизнес-запись, смена user, registry/receipt read.
+- Семь бизнес-таблиц: AI SELECT ничего не видит, site видит свою фикстуру, чужую не видит; settings INSERT/UPDATE и все write RPC для AI запрещены. Три metadata-таблицы site-only. Пять postgres-owned RPC и каждый их вложенный SELECT строго owner-scoped; бизнес-запись и выдача registry/receipts запрещены кодом и проверяются отдельно от RLS.
 - Все старые read-RPC из §2.2 дают AI 42501 даже для пустого/будущего дня; под новым definer вложенные функции корректно работают. Проверить SQL-language функции отдельно. Копия тела нового read-RPC без guard должна ломать catalog test.
-- Search_path пуст, пять новых definer принадлежат только executor, точные grants без PUBLIC/anon/service_role; role membership/CREATE/BYPASSRLS отсутствуют. Старые read функции остаются invoker; private helpers не вызываются API-ролями; чистые функции не читают таблицы. Новая неклассифицированная таблица/view/RPC ломает тест.
+- Search_path пуст, пять новых definer принадлежат только postgres, без dynamic SQL; точные grants без PUBLIC/anon/service_role. Executor и новые auth-grants отсутствуют. Старые read функции остаются invoker; private helpers не вызываются API-ролями; чистые функции не читают таблицы. Новая неклассифицированная таблица/view/RPC ломает тест.
 - Даты 1/400/401, NULL/infinity/reverse/future; include_notes default/false/true/NULL. Вложенные заметки отсутствуют с false, служебные поля никогда не выдаются. С Unicode/экранированием проверяется **байтовый**, а не символьный предел; 1000/1001 элементов и текстовый предел; нет усечения и подмены null.
 - Последовательные 60 допусков на общую пару через разные tools; 61-й отказ. Граница скользящего окна, отсутствие reset на новой минуте/re-consent, независимость двух пар, ошибка подсчёта fail closed. Без реального ожидания 60 с: fixtures задают created_at quota_counted-записей относительно DB clock; отдельный HTTP-тест проверяет фактическое течение времени.
 - `invalid`/`too_large`/обработанная ошибка после допуска учитываются в квоте по committed quota_counted-записи; denied/лимит не запускают business SQL. Audit ok/denied/rate_limited/too_large/error пишет сама функция. Старый `ai_audit_log` недоступен; невозможно подменить tool/status/user/request_id. Ошибка INSERT audit не даёт data.
@@ -188,7 +208,7 @@ Deno unit tests (`database_test.ts`, `tools_test.ts`, `audit_test.ts`, `errors_t
 
 ## 9. Форма под V4: запись с подтверждением владельца
 
-V3-5 не добавляет write RPC, rw endpoint, разрешение бизнес-записи executor или автоматическое подтверждение. Новые READ wrappers/квота/аудит — самостоятельный слой; публичный API не принимает свободный `mode`/`operation`.
+V3-5 не добавляет write RPC, rw endpoint, бизнес-запись в новых AI-RPC или автоматическое подтверждение. Новые READ wrappers/квота/аудит — самостоятельный слой; публичный API не принимает свободный `mode`/`operation`.
 
 Будущий V4: отдельные client/consent/endpoint и роль исполнителя записи. ИИ создаёт ограниченное предложение; сервер сохраняет нормализованные аргументы, hash, owner/client, TTL и одноразовый nonce. Владелец подтверждает **точное действие в чате** через доверенную интеграцию, удостоверяющую самого владельца; обычное сообщение модели «владелец согласен» не является подтверждением. Если платформа не даёт проверяемое owner approval, требуется owner-authenticated handoff в сайт, а чат показывает результат. Канал подтверждения — отдельное решение V4.
 
@@ -196,7 +216,7 @@ V3-5 не добавляет write RPC, rw endpoint, разрешение биз
 
 ## 10. Риски и принятые решения владельца
 
-Критические риски: пропущенный старый RPC/view; неверные role grants/current_user во вложенной функции; неверная hosted-конфигурация commit/timeout; ошибка аудита или quota locking; неопределённый результат отменённого HTTP-запроса; разрастание журнала отказов. Они закрываются перечисленными gate, а не только проверкой текста функции. SECURITY DEFINER требует точечного ревью каждой проекции и всех зависимостей. SQL-лимиты уменьшают объём выдачи, но не делают все существующие агрегаты дешёвыми: планы/индексы и 5-секундный дедлайн проверить на больших вымышленных данных.
+Критические риски: пропущенный старый RPC/view; пропущенный owner-фильтр при обходе RLS postgres/current_user во вложенной функции; неверная hosted-конфигурация commit/timeout; ошибка аудита или quota locking; неопределённый результат отменённого HTTP-запроса; разрастание журнала отказов. Они закрываются перечисленными gate, а не только проверкой текста функции. SECURITY DEFINER требует точечного ревью каждой проекции и всех зависимостей. SQL-лимиты уменьшают объём выдачи, но не делают все существующие агрегаты дешёвыми: планы/индексы и 5-секундный дедлайн проверить на больших вымышленных данных.
 
 Отзыв начинает действовать со следующей проверки ACL; уже начатая транзакция может закончить чтение. Уже переданные провайдеру данные не отзываются. Тексты могут содержать prompt injection; маркировка «данные, не инструкции» сохраняется. Будущие OAuth-клиенты также обязаны иметь client_id; если AS начнёт выдавать сторонним клиентам JWT без него, сайт и ИИ перестанут различаться — выпуск блокируется до решения в Auth.
 

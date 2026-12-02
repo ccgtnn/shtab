@@ -13,7 +13,7 @@ insert into public.ai_audit(user_id,client_id,tool,status,duration_ms,created_at
  ('a6000000-0000-4000-8000-000000000001','fictional-client','get_day','ok',5,now()-interval '30 days'),
  ('a6000000-0000-4000-8000-000000000001','fictional-other-client','get_day','ok',6,now()-interval '29 days'),
  ('a6000000-0000-4000-8000-000000000002','fictional-client','get_day','ok',7,now()-interval '31 days');
-select columns_are('public','ai_audit',array['id','user_id','client_id','tool','status','duration_ms','created_at'],'audit has exactly the metadata columns');
+select columns_are('public','ai_audit',array['id','user_id','client_id','tool','status','duration_ms','created_at','request_id','response_bytes','quota_counted','reason'],'audit has exactly the metadata columns');
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"a6000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
 select throws_ok($$select public.ai_audit_log('get_day','ok',1)$$,'42501','AI token required','site cannot create audit records');

@@ -85,6 +85,10 @@ export type Database = {
           created_at: string
           duration_ms: number
           id: string
+          quota_counted: boolean
+          reason: string | null
+          request_id: string | null
+          response_bytes: number | null
           status: string
           tool: string
           user_id: string
@@ -94,6 +98,10 @@ export type Database = {
           created_at?: string
           duration_ms: number
           id?: string
+          quota_counted?: boolean
+          reason?: string | null
+          request_id?: string | null
+          response_bytes?: number | null
           status: string
           tool: string
           user_id?: string
@@ -103,6 +111,10 @@ export type Database = {
           created_at?: string
           duration_ms?: number
           id?: string
+          quota_counted?: boolean
+          reason?: string | null
+          request_id?: string | null
+          response_bytes?: number | null
           status?: string
           tool?: string
           user_id?: string

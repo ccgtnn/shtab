@@ -1,5 +1,17 @@
 -- V3-5 / 1: infrastructure only. Existing API grants and MCP remain unchanged.
 begin;
+-- Fail before any DDL: hosted Supabase postgres has USAGE without grant option.
+-- Do not silently commit an executor that cannot run the approved invoker graph.
+-- Resolving this prerequisite requires a reviewed design change, not API grants
+-- or membership in authenticated. See the blocking note in PR #39.
+do $$
+begin
+  if not has_schema_privilege(current_user,'auth','USAGE WITH GRANT OPTION') then
+    raise exception 'V3-5 blocked: migration role cannot delegate auth schema USAGE; design review required'
+      using errcode='42501';
+  end if;
+end;
+$$;
 create schema if not exists private;
 revoke all on schema private from public, anon, authenticated, service_role;
 create role shtab_ai_ro_executor nologin noinherit nosuperuser nocreatedb nocreaterole noreplication nobypassrls;

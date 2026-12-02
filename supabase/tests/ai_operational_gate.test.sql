@@ -88,10 +88,14 @@ create temp table before_cleanup as select
  (select count(*) from private.ai_quota_overflow where created_at>=clock_timestamp()-interval '30 days') quota_rows,
  (select jsonb_agg(to_jsonb(d)) from public.days d) business,
  (select jsonb_agg(to_jsonb(c)) from public.ai_connections c) registry;
+create temp table cleanup_results(attempt integer,n bigint);
+grant insert on cleanup_results to shtab_ai_maintenance;
 set local role shtab_ai_maintenance;
-select is(private.ai_cleanup(),2002::bigint,'cleanup deletes exactly expired service rows across batches');
-select is(private.ai_cleanup(),0::bigint,'cleanup repeat is harmless');
+insert into cleanup_results values (1,private.ai_cleanup());
+insert into cleanup_results values (2,private.ai_cleanup());
 reset role;
+select is((select n from cleanup_results where attempt=1),2002::bigint,'cleanup deletes exactly expired service rows across batches');
+select is((select n from cleanup_results where attempt=2),0::bigint,'cleanup repeat is harmless');
 select is((select count(*) from public.ai_audit),(select audit_rows from before_cleanup),'recent audit remains');
 select is((select count(*) from private.ai_quota_overflow),(select quota_rows from before_cleanup),'recent quota remains');
 select is((select jsonb_agg(to_jsonb(d)) from public.days d),(select business from before_cleanup),'business data untouched');

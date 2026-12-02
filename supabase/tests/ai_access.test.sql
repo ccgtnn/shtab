@@ -57,13 +57,13 @@ select lives_ok($$select public.import_history('{"source":"notion","trackers":[]
 select is((select count(*) from public.days),1::bigint,'site sees only own day');
 
 -- The same client_id belongs to another owner too: every lookup must scope user_id.
-select set_config('request.jwt.claims','{"sub":"a2000000-0000-4000-8000-000000000001","role":"authenticated","client_id":"fictional-claude-ro","session_id":"d2000000-0000-4000-8000-000000000001","exp":4102444800}',true);
+select set_config('request.jwt.claims',jsonb_set('{"sub":"a2000000-0000-4000-8000-000000000001","role":"authenticated","client_id":"fictional-claude-ro","session_id":"d2000000-0000-4000-8000-000000000001","exp":4102444800}'::jsonb,'{iat}',to_jsonb(floor(extract(epoch from now()))))::text,true);
 select is(public.request_client_id(),'fictional-claude-ro','extracts actual OAuth client_id claim');
 select ok(public.ai_access_active('ro'),'registered RO connection active');
 select ok(not public.ai_access_active('rw'),'RO is not RW');
 select ok(not public.ai_access_active('invalid'),'unknown requested mode denied');
-select is((select count(*) from public.ai_connections),1::bigint,'AI cannot see foreign connection');
-select is((select revoked_at from public.ai_connections where id=current_setting('test.connection_id')::uuid),null::timestamptz,'own connection active');
+select is((select count(*) from public.ai_connections),0::bigint,'AI cannot read the registry');
+select ok(public.ai_access_active(),'definer registry lookup still sees active grant');
 select is((public.today_snapshot('2025-01-08')->'day'->>'mood')::int,8,'AI snapshot reads own day');
 select is((public.overview_stats('2025-01-08','2025-01-08')->>'mood')::numeric,8::numeric,'AI overview reads own ratings');
 select is((select count(*) from public.tracker_stats('2025-01-08','2025-01-08')),1::bigint,'AI reads own tracker only');
@@ -73,7 +73,7 @@ select is((select count(*) from public.sleep),1::bigint,'own sleep visible to ac
 select is((select count(*) from public.tracker_entries),1::bigint,'own entry visible to active AI');
 select is((select count(*) from public.actions),1::bigint,'own action visible to active AI');
 select is((select count(*) from public.tasks),1::bigint,'own task visible to active AI');
-select is((select count(*) from public.operation_receipts),2::bigint,'own receipts visible (fixture and site write)');
+select is((select count(*) from public.operation_receipts),0::bigint,'AI cannot read operation receipts');
 select throws_ok($$select public.today_write(null,null,null,null,null)$$,'42501','AI connections are read-only','today guard runs before validation/receipts');
 select throws_ok($$select public.tracker_write(null)$$,'42501','AI connections are read-only','tracker guard precedes all work');
 select throws_ok($$select public.import_history(null)$$,'42501','AI connections are read-only','import guard precedes all work');
@@ -94,7 +94,7 @@ select set_config('request.jwt.claims','{"sub":"a2000000-0000-4000-8000-00000000
 select lives_ok(format('select public.ai_connection_revoke(%L)',current_setting('test.connection_id')),'site revokes own grant');
 select lives_ok(format('select public.ai_connection_revoke(%L)',current_setting('test.connection_id')),'revoke is idempotent');
 select is((select count(*) from public.ai_connections where revoked_at is not null),1::bigint,'revoked row is retained');
-select set_config('request.jwt.claims','{"sub":"a2000000-0000-4000-8000-000000000001","role":"authenticated","client_id":"fictional-claude-ro","session_id":"d2000000-0000-4000-8000-000000000001","exp":4102444800}',true);
+select set_config('request.jwt.claims',jsonb_set('{"sub":"a2000000-0000-4000-8000-000000000001","role":"authenticated","client_id":"fictional-claude-ro","session_id":"d2000000-0000-4000-8000-000000000001","exp":4102444800}'::jsonb,'{iat}',to_jsonb(floor(extract(epoch from now()))))::text,true);
 select ok(not public.ai_access_active(),'revoked access fails before JWT expiry');
 select is((select count(*) from public.settings),0::bigint,'revoked settings empty');
 select is((select count(*) from public.days),0::bigint,'revoked days empty');
@@ -117,31 +117,31 @@ select ok(pg_temp.read_is_blocked($$select * from public.trackers_due('2025-01-0
 select throws_ok($$select public.today_write('2025-01-08','day','{}',gen_random_uuid(),now())$$,'42501','AI connections are read-only','revoked AI still cannot write');
 select throws_ok($$select public.ai_connection_create('fictional-self','other')$$,'42501','AI connections are read-only','revoked AI cannot recreate grant');
 
-select set_config('request.jwt.claims','{"sub":"a2000000-0000-4000-8000-000000000001","role":"authenticated","client_id":"fictional-unknown"}',true);
+select set_config('request.jwt.claims',jsonb_set('{"sub":"a2000000-0000-4000-8000-000000000001","role":"authenticated","client_id":"fictional-unknown"}'::jsonb,'{iat}',to_jsonb(floor(extract(epoch from now()))))::text,true);
 select ok(not public.ai_access_active(),'unknown client denied');
 select is((select count(*) from public.days),0::bigint,'unknown client sees no user data');
 select is((select count(*) from public.ai_connections),0::bigint,'unknown client sees no registry');
 select throws_ok($$select public.today_snapshot('2025-01-08')$$,'42501','AI connection is not active','unknown read RPC denied');
 select throws_ok($$select public.tracker_write('{}')$$,'42501','AI connections are read-only','unknown client write denied');
 select throws_ok($$select public.ai_connection_revoke('c2000000-0000-4000-8000-000000000002')$$,'42501','AI connections are read-only','unknown client cannot revoke');
-select set_config('request.jwt.claims','{"sub":"a2000000-0000-4000-8000-000000000001","role":"authenticated","client_id":""}',true);
+select set_config('request.jwt.claims',jsonb_set('{"sub":"a2000000-0000-4000-8000-000000000001","role":"authenticated","client_id":""}'::jsonb,'{iat}',to_jsonb(floor(extract(epoch from now()))))::text,true);
 select is(public.request_client_id(),'','empty client_id is not mistaken for site');
 select ok(not public.ai_access_active(),'empty client_id fails closed');
 
-select set_config('request.jwt.claims','{"sub":"a2000000-0000-4000-8000-000000000002","role":"authenticated","client_id":"fictional-claude-ro"}',true);
+select set_config('request.jwt.claims',jsonb_set('{"sub":"a2000000-0000-4000-8000-000000000002","role":"authenticated","client_id":"fictional-claude-ro"}'::jsonb,'{iat}',to_jsonb(floor(extract(epoch from now()))))::text,true);
 select ok(public.ai_access_active(),'other owner grant survived foreign revoke');
-select is((select count(*) from public.ai_connections),1::bigint,'other owner sees only own connection');
+select is((select count(*) from public.ai_connections),0::bigint,'other owner AI cannot read registry either');
 select is((public.today_snapshot('2025-01-08')->'day'->>'mood')::int,3,'other owner gets only own data');
 
 select set_config('request.jwt.claims','{"sub":"a2000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
 select set_config('test.new_connection_id',public.ai_connection_create('fictional-claude-ro','claude','ro','Fictional re-consent')::text,true);
 select isnt(current_setting('test.connection_id'),current_setting('test.new_connection_id'),'re-consent creates a new row');
 select is((select count(*) from public.ai_connections),2::bigint,'history retained after re-consent');
-select set_config('request.jwt.claims','{"sub":"a2000000-0000-4000-8000-000000000001","role":"authenticated","client_id":"fictional-claude-ro","session_id":"d2000000-0000-4000-8000-000000000001","exp":4102444800}',true);
-select ok(public.ai_access_active(),'explicit re-consent authorizes this client_id again, including unexpired JWTs');
+select set_config('request.jwt.claims',jsonb_set('{"sub":"a2000000-0000-4000-8000-000000000001","role":"authenticated","client_id":"fictional-claude-ro","session_id":"d2000000-0000-4000-8000-000000000001","exp":4102444800}'::jsonb,'{iat}',to_jsonb(floor(extract(epoch from now()))))::text,true);
+select ok(public.ai_access_active(),'freshly issued token can read after explicit re-consent');
 select set_config('request.jwt.claims','{"sub":"a2000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
 select set_config('test.rw_id',public.ai_connection_create('fictional-rw','chatgpt','rw')::text,true);
-select set_config('request.jwt.claims','{"sub":"a2000000-0000-4000-8000-000000000001","role":"authenticated","client_id":"fictional-rw"}',true);
+select set_config('request.jwt.claims',jsonb_set('{"sub":"a2000000-0000-4000-8000-000000000001","role":"authenticated","client_id":"fictional-rw"}'::jsonb,'{iat}',to_jsonb(floor(extract(epoch from now()))))::text,true);
 select ok(public.ai_access_active('ro') and public.ai_access_active('rw'),'registered RW is readable too');
 select throws_ok($$select public.today_write(null,null,null,null,null)$$,'42501','AI connections are read-only','even RW-labelled grants cannot write in this stage');
 select throws_ok($$update public.settings set timezone='UTC'$$,'42501',null,'RW cannot change settings either');

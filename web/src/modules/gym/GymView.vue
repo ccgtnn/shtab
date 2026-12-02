@@ -9,6 +9,8 @@ import GymSummary from './GymSummary.vue'
 import './gym.css'
 const props = defineProps<{ date?: string }>()
 const vm = reactive(useGym(() => props.date)), router = useRouter(), confirmClear = ref(false)
+const dateInput = ref<HTMLInputElement>()
+const dateDisabled = computed(() => vm.loading || vm.saving || !vm.date)
 const today = computed(() => vm.snapshot?.today ?? vm.original?.today ?? '')
 const weekdays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
 const days = computed(() => {
@@ -20,13 +22,25 @@ const days = computed(() => {
 const visibleRows = computed(() => vm.rows.filter(r => vm.editing || r.reps.length))
 const catalog = computed(() => new Map((vm.original?.catalog ?? []).map(e => [e.id, e])))
 const chartCatalog = computed(() => vm.snapshot?.catalog ?? vm.original?.catalog ?? [])
-function selectDate(date: string) { confirmClear.value = false; void router.push({ path: '/gym', query: { date } }) }
+function openDatePicker() {
+  if (dateInput.value?.showPicker) dateInput.value.showPicker()
+  else dateInput.value?.focus()
+}
+function selectDate(date: string) { if (!date || date > today.value) return; confirmClear.value = false; void router.push({ path: '/gym', query: { date } }) }
 async function clear() { confirmClear.value = false; await vm.save(true) }
 </script>
 <template>
   <div class="gym-page stack">
     <header class="gym-heading"><h1>Тренировки</h1><span role="status" class="gym-status" :class="{ saved: !vm.dirty && !vm.error }">● {{ vm.loading ? 'загрузка…' : vm.status }}</span></header>
-    <div class="gym-week-nav"><Button :disabled="vm.loading || vm.saving || !vm.date" aria-label="Предыдущая неделя" @click="selectDate(shiftIsoDate(vm.date, -7))">‹</Button><label class="sr-only" for="gym-date">Дата тренировки</label><input id="gym-date" type="date" :value="vm.date" :max="today" :disabled="vm.loading || vm.saving" @change="selectDate(($event.target as HTMLInputElement).value)" /><Button :disabled="vm.loading || vm.saving || !vm.date || shiftIsoDate(vm.date, 7) > today" aria-label="Следующая неделя" @click="selectDate(shiftIsoDate(vm.date, 7))">›</Button><Button v-if="vm.date !== today && today" :disabled="vm.loading || vm.saving" @click="selectDate(today)">Сегодня</Button></div>
+    <div class="gym-week-nav">
+      <button type="button" class="gym-date-control" :disabled="dateDisabled" aria-label="Предыдущая неделя" @click="selectDate(shiftIsoDate(vm.date, -7))">‹</button>
+      <div class="gym-date-picker">
+        <button type="button" class="gym-date-control" :disabled="dateDisabled" aria-label="Выбрать дату тренировки" @click="openDatePicker">{{ vm.date ? vm.date.split('-').reverse().join('.') : 'Дата' }}</button>
+        <input ref="dateInput" type="date" tabindex="-1" aria-label="Дата тренировки" :value="vm.date" :max="today" :disabled="dateDisabled" @change="selectDate(($event.target as HTMLInputElement).value)" />
+      </div>
+      <button type="button" class="gym-date-control" :disabled="dateDisabled || shiftIsoDate(vm.date, 7) > today" aria-label="Следующая неделя" @click="selectDate(shiftIsoDate(vm.date, 7))">›</button>
+      <button v-if="vm.date !== today && today" type="button" class="gym-date-control gym-today" :disabled="dateDisabled" @click="selectDate(today)">Сегодня</button>
+    </div>
     <nav class="gym-week" aria-label="Дни недели"><button v-for="day in days" :key="day.date" type="button" :aria-label="`${day.label}, ${day.date}`" :aria-pressed="day.date === vm.date" :disabled="vm.loading || vm.saving || day.date > today" @click="selectDate(day.date)"><span>{{ day.label }}</span><strong>{{ Number(day.date.slice(8)) }}</strong></button></nav>
     <p v-if="vm.error" class="error" role="alert">{{ vm.error }} <Button :disabled="vm.saving" @click="vm.load(vm.date || undefined)">Повторить</Button></p>
     <p v-if="vm.pendingId" role="status">Запись на устройстве. Отправлю при восстановлении связи. <Button :disabled="vm.saving" @click="vm.flush">Отправить</Button></p>
@@ -34,7 +48,7 @@ async function clear() { confirmClear.value = false; await vm.save(true) }
       <template v-if="vm.original">
         <Card v-if="vm.failure === 'conflict'" class="gym-conflict"><h2>Конфликт версии</h2><p>Локальные значения сохранены в карточках.</p><p v-if="!vm.snapshot">Для сравнения с серверной записью нужна связь.</p><p v-else>Серверная запись:</p><ul><li v-for="row in vm.snapshot?.exercises" :key="row.exercise_id">{{ vm.snapshot?.catalog.find(e => e.id === row.exercise_id)?.name }} · <template v-if="row.weight_kg != null">{{ row.weight_kg }} кг · </template>{{ row.reps.join(' · ') }}</li></ul><p v-if="vm.snapshot && !vm.snapshot.exercises.length">На сервере тренировка снята.</p><Button :disabled="vm.locked" @click="vm.rebase">Исправить на основе актуальной версии</Button></Card>
         <p v-else-if="vm.failure" class="error" role="alert">Сервер отклонил запись. Проверьте значения и список упражнений; черновик сохранён.</p>
-        <div class="stack"><template v-for="row in visibleRows" :key="row.exercise_id"><BlockBoundary v-if="catalog.get(row.exercise_id)" :label="catalog.get(row.exercise_id)!.name"><GymExerciseCard :exercise="catalog.get(row.exercise_id)!" :row="row" :original-weight="vm.original.exercises.find(r => r.exercise_id === row.exercise_id)?.weight_kg ?? null" :editing="vm.editing" :locked="vm.locked || vm.failure === 'conflict'" :selected="vm.selected === row.exercise_id" @select="vm.selected = row.exercise_id" @change="vm.rows = vm.rows.map(r => r.exercise_id === row.exercise_id ? $event : r); vm.remember()" /></BlockBoundary></template></div>
+        <div class="stack"><template v-for="row in visibleRows" :key="vm.date + row.exercise_id"><BlockBoundary v-if="catalog.get(row.exercise_id)" :label="catalog.get(row.exercise_id)!.name"><GymExerciseCard :exercise="catalog.get(row.exercise_id)!" :row="row" :original-weight="vm.original.exercises.find(r => r.exercise_id === row.exercise_id)?.weight_kg ?? null" :editing="vm.editing" :locked="vm.locked || vm.failure === 'conflict'" :selected="vm.selected === row.exercise_id" @select="vm.selected = row.exercise_id" @change="vm.rows = vm.rows.map(r => r.exercise_id === row.exercise_id ? $event : r); vm.remember()" /></BlockBoundary></template></div>
         <div class="gym-actions row"><template v-if="vm.editing"><Button :disabled="vm.locked || vm.failure === 'conflict'" @click="vm.save()">Сохранить</Button><Button :disabled="vm.locked" @click="vm.cancel">Отмена</Button></template><Button v-else :disabled="vm.locked" @click="vm.editing = true">Изменить</Button><Button v-if="vm.snapshot?.exercises.length" tone="red" :disabled="vm.locked || vm.failure === 'conflict'" @click="confirmClear = true">Снять тренировку</Button></div>
         <Card v-if="confirmClear" role="alertdialog" aria-label="Снять тренировку целиком?"><p>Снять тренировку за {{ vm.date }} целиком? Подходы перестанут учитываться в статистике.</p><div class="row"><Button tone="red" :disabled="vm.locked" @click="clear">Да, снять тренировку</Button><Button @click="confirmClear = false">Оставить</Button></div></Card>
       </template>

@@ -1,15 +1,16 @@
 import { createClient } from "@supabase/supabase-js";
 import type { McpConfig } from "./config.ts";
 
-export type ReadRpc =
+export type McpRpc =
   | "ai_access_active"
   | "overview_days"
   | "overview_stats"
   | "today_snapshot"
   | "tracker_stats"
-  | "weight_overview";
+  | "weight_overview"
+  | "ai_audit_log"; // Sole metadata-write exception; no business writes.
 export interface ReadClient {
-  rpc(name: ReadRpc, args: Record<string, string>): Promise<{
+  rpc(name: McpRpc, args: Record<string, string | number>): Promise<{
     data: unknown;
     error: { code?: string } | null;
   }>;
@@ -53,7 +54,7 @@ export class ReadError extends Error {
 }
 export async function readRpc(
   client: ReadClient,
-  name: ReadRpc,
+  name: Exclude<McpRpc, "ai_audit_log">,
   args: Record<string, string>,
 ): Promise<unknown> {
   try {

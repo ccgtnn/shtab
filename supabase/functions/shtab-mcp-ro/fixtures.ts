@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from "jose";
 import { createApp } from "./app.ts";
-import type { ClientFactory, ReadClient, ReadRpc } from "./database.ts";
+import type { ClientFactory, McpRpc, ReadClient } from "./database.ts";
 import { overview, snapshot, stats, trackers, weight } from "./samples.ts";
 
 export const config = {
@@ -20,16 +20,19 @@ export const jwk = {
 };
 export const keys = createLocalJWKSet({ keys: [jwk] });
 export function mockDatabase(
-  responses: Partial<Record<ReadRpc, unknown>> = {},
+  responses: Partial<Record<McpRpc, unknown>> = {},
 ) {
   const calls: {
-    name: ReadRpc;
-    args: Record<string, string>;
+    name: McpRpc;
+    args: Record<string, string | number>;
     token: string;
   }[] = [];
+  const auditCalls: typeof calls = [];
+  const events: string[] = [];
   const clients: ReadClient[] = [];
-  const defaults: Record<ReadRpc, unknown> = {
+  const defaults: Record<McpRpc, unknown> = {
     ai_access_active: true,
+    ai_audit_log: null,
     overview_days: overview,
     overview_stats: stats,
     today_snapshot: snapshot,
@@ -39,7 +42,12 @@ export function mockDatabase(
   const factory: ClientFactory = (_config, bearer) => {
     const client: ReadClient = {
       rpc(name, args) {
-        calls.push({ name, args, token: bearer });
+        events.push(name);
+        (name === "ai_audit_log" ? auditCalls : calls).push({
+          name,
+          args,
+          token: bearer,
+        });
         return Promise.resolve({
           data: Object.hasOwn(responses, name)
             ? responses[name]
@@ -51,7 +59,14 @@ export function mockDatabase(
     clients.push(client);
     return client;
   };
-  return { calls, clients, factory, app: createApp(config, keys, factory) };
+  return {
+    calls,
+    auditCalls,
+    events,
+    clients,
+    factory,
+    app: createApp(config, keys, factory),
+  };
 }
 export const app = mockDatabase().app;
 

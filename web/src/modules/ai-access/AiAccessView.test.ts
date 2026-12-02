@@ -3,7 +3,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { aiAccessRepository } from '@/api'
 import AiAccessView from './AiAccessView.vue'
-vi.mock('@/api', () => ({ aiAccessRepository: { list: vi.fn(), create: vi.fn(), revoke: vi.fn() } }))
+vi.mock('@/api', () => ({ aiAccessRepository: { list: vi.fn(), create: vi.fn(), revoke: vi.fn(), recentCalls: vi.fn() } }))
 const connection = { id: 'fictional-row', clientId: 'fictional-client', agent: 'claude' as const, mode: 'ro' as const, note: 'Fictional note', createdAt: '2025-01-08T12:00:00Z', revokedAt: null }
 const wrappers: VueWrapper[] = []
 const failures: unknown[] = []
@@ -13,6 +13,7 @@ beforeEach(() => {
   HTMLDialogElement.prototype.showModal = vi.fn(function (this: HTMLDialogElement) { this.open = true })
   HTMLDialogElement.prototype.close = vi.fn(function (this: HTMLDialogElement) { this.open = false })
   vi.mocked(aiAccessRepository.list).mockResolvedValue([connection])
+  vi.mocked(aiAccessRepository.recentCalls).mockResolvedValue([])
   vi.mocked(aiAccessRepository.create).mockResolvedValue(undefined)
   vi.mocked(aiAccessRepository.revoke).mockResolvedValue({ grantRevoked: true, message: 'Доступ и OAuth-грант отозваны.' })
 })
@@ -81,4 +82,37 @@ it('renders empty data and loading failure without render/watch exceptions', asy
   vi.mocked(aiAccessRepository.list).mockRejectedValue(new Error('API недоступен'))
   const failed = await view()
   expect(failed.text()).toContain('API недоступен')
+})
+
+it('fully mounts each connection audit list with time, tool, status and milliseconds', async () => {
+  vi.mocked(aiAccessRepository.list).mockResolvedValue([connection, { ...connection, id: 'fictional-other-row', clientId: 'fictional-second-client', agent: 'chatgpt' }])
+  vi.mocked(aiAccessRepository.recentCalls).mockResolvedValue([
+    { id: 'fictional-call', tool: 'get_day', status: 'ok', durationMs: 42, createdAt: '2025-01-08T13:14:15Z' },
+    { id: 'fictional-denied', tool: 'get_sleep', status: 'denied', durationMs: 17, createdAt: '2025-01-08T12:10:00Z' },
+  ])
+  const wrapper = await view()
+  expect(aiAccessRepository.recentCalls).not.toHaveBeenCalled()
+  const cards = wrapper.findAll('section.card')
+  const first = cards[0], second = cards[1]
+  if (!first || !second) throw new Error('Missing connection cards')
+  const toggle = first.findAll('button').find((item) => item.text() === 'Последние вызовы')
+  if (!toggle) throw new Error('Missing audit toggle')
+  await toggle.trigger('click'); await flushPromises()
+  expect(aiAccessRepository.recentCalls).toHaveBeenCalledExactlyOnceWith(connection.clientId)
+  expect(first.get('time').attributes('datetime')).toBe('2025-01-08T13:14:15Z')
+  expect(first.get('time').text()).toBe(new Date('2025-01-08T13:14:15Z').toLocaleString('ru-RU'))
+  for (const value of ['get_day', 'Успешно', '42 мс', 'get_sleep', 'Отказано', '17 мс']) expect(first.text()).toContain(value)
+  expect(second.find('ul').exists()).toBe(false)
+  await toggle.trigger('click')
+  expect(first.find('ul').exists()).toBe(false)
+})
+it('shows an audit failure without breaking the screen, then retries an empty list', async () => {
+  vi.mocked(aiAccessRepository.recentCalls).mockRejectedValueOnce(new Error('Fictional private database detail')).mockResolvedValueOnce([])
+  const wrapper = await view()
+  await button(wrapper, 'Последние вызовы').trigger('click'); await flushPromises()
+  expect(wrapper.text()).toContain('Не удалось загрузить последние вызовы')
+  expect(wrapper.text()).not.toContain('Fictional private database detail')
+  expect(wrapper.text()).toContain('Claude')
+  await button(wrapper, 'Повторить').trigger('click'); await flushPromises()
+  expect(wrapper.text()).toContain('Вызовов пока нет')
 })

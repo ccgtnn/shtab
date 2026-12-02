@@ -79,6 +79,36 @@ export type Database = {
         }
         Relationships: []
       }
+      ai_audit: {
+        Row: {
+          client_id: string
+          created_at: string
+          duration_ms: number
+          id: string
+          status: string
+          tool: string
+          user_id: string
+        }
+        Insert: {
+          client_id: string
+          created_at?: string
+          duration_ms: number
+          id?: string
+          status: string
+          tool: string
+          user_id?: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          duration_ms?: number
+          id?: string
+          status?: string
+          tool?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       ai_connections: {
         Row: {
           agent: string
@@ -477,6 +507,10 @@ export type Database = {
     }
     Functions: {
       ai_access_active: { Args: { p_mode?: string }; Returns: boolean }
+      ai_audit_log: {
+        Args: { p_duration_ms: number; p_status: string; p_tool: string }
+        Returns: undefined
+      }
       ai_connection_create: {
         Args: {
           p_agent: string

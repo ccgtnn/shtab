@@ -11,27 +11,28 @@ from pg_class c join pg_namespace n on n.oid=c.relnamespace
 where n.nspname='public' and c.relkind in ('r','p')
   and exists(select 1 from pg_attribute a where a.attrelid=c.oid and a.attname='user_id' and not a.attisdropped);
 select is((select count(*) from pg_tables where schemaname='public'
-  and tablename in ('settings','days','sleep','trackers','tracker_entries','actions','tasks','operation_receipts','ai_connections')),
-  9::bigint,'all nine current user tables audited');
+  and tablename in ('settings','days','sleep','trackers','tracker_entries','actions','tasks','operation_receipts','ai_connections','ai_audit')),
+  10::bigint,'all ten current user tables audited');
 
 select ok(p.prosecdef and p.proconfig @> array['search_path=""'],p.proname||' is a definer with empty search_path')
 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
-where n.nspname='public' and p.proname in ('request_client_id','ai_access_active','ai_connection_create','ai_connection_revoke');
+where n.nspname='public' and p.proname in ('request_client_id','ai_access_active','ai_connection_create','ai_connection_revoke','ai_audit_log');
 select ok(has_function_privilege('authenticated',p.oid,'execute')
   and not has_function_privilege('anon',p.oid,'execute')
   and not has_function_privilege('service_role',p.oid,'execute'),p.proname||' grants only authenticated')
 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
-where n.nspname='public' and p.proname in ('request_client_id','ai_access_active','ai_connection_create','ai_connection_revoke');
+where n.nspname='public' and p.proname in ('request_client_id','ai_access_active','ai_connection_create','ai_connection_revoke','ai_audit_log');
 select ok(has_table_privilege('authenticated','public.ai_connections','select')
   and not has_table_privilege('anon','public.ai_connections','select'),'registry select grants');
 select ok(not has_any_column_privilege('authenticated','public.ai_connections',v), 'registry has no direct '||v||' grants')
 from unnest(array['INSERT','UPDATE','REFERENCES']) v;
 select ok(not has_table_privilege('authenticated','public.ai_connections','delete'),'registry has no delete grant');
 
+-- ai_audit_log is the ONLY AI-write exception: bounded call metadata, never business records.
 select is((select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace
   where n.nspname='public' and has_function_privilege('authenticated',p.oid,'execute')
     and p.provolatile='v' and p.prorettype<>'trigger'::regtype
-    and p.proname not in ('today_write','tracker_write','import_history','ai_connection_create','ai_connection_revoke')),
+    and p.proname not in ('today_write','tracker_write','import_history','ai_connection_create','ai_connection_revoke','ai_audit_log')),
   0::bigint,'no other callable volatile/write RPC escaped the audit');
 select ok(position('public.request_client_id() is not null' in p.prosrc)>0
   and position('AI connections are read-only' in p.prosrc)>0,p.proname||' has an explicit OAuth write guard')
@@ -40,8 +41,11 @@ where n.nspname='public' and p.proname in ('today_write','tracker_write','import
 select is((select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace
   where n.nspname='public' and p.prosecdef and has_function_privilege('authenticated',p.oid,'execute')
     and p.proname not in ('today_write','tracker_write','import_history',
-      'request_client_id','ai_access_active','ai_connection_create','ai_connection_revoke')),
+      'request_client_id','ai_access_active','ai_connection_create','ai_connection_revoke','ai_audit_log')),
   0::bigint,'no data-returning definer read RPC bypasses RLS');
+select ok(position('public.request_client_id() is null' in prosrc)>0
+  and position('public.ai_access_active(''ro'')' in prosrc)>0, 'audit exception requires AI token and an active registry grant')
+from pg_proc where oid='public.ai_audit_log(text,text,integer)'::regprocedure;
 select ok(not has_function_privilege('authenticated',v,'execute'),'trigger helper is not a callable RPC: '||v)
 from unnest(array['public.touch_updated_at()','public.history_site_edit()','public.validate_settings_timezone()']) v;
 select * from finish();

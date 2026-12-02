@@ -58,6 +58,9 @@
 - V3-3: consent и Доступы ИИ через auth.oauth getAuthorizationDetails/approveAuthorization/denyAuthorization/revokeGrant. Перед approve повторная проверка реестра; revoke сначала закрывает БД, затем OAuth-грант.
 - Pages landing /oauth/consent/ переносит authorization_id в hash-маршрут с base; login сохраняет возврат. Сборка проверяет inline-скрипт и PWA precache/fallback. OAuth Server и реальные клиенты в рамках V3-3 не настраивались.
 
+- V3-4 (#28) одобрен Claude и смёржен: пять RO-инструментов поверх SQL, client_id + активный реестр, без деплоя функции.
+- V3-6: подготовлен ai_audit (только метаданные), AI-only RPC с очисткой записей владельца старше 30 дней; фоновые вызовы после tools/call и последние 20 вызовов в Доступах ИИ. Одна новая миграция ожидает ревью Claude; не применена.
+
 ## Дальше
 - V2: issue #7 — учитывать ранние отметки через is_available OR marked в кольце. Сейчас не реализовывать; изменения SQL снова на ревью Claude.
 - Владелец проверяет визуал на телефоне; агент браузер не открывает.

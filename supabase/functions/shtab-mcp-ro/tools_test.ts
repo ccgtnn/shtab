@@ -9,7 +9,7 @@ import {
   token,
 } from "./fixtures.ts";
 import { snapshot, stats, weight } from "./samples.ts";
-import type { ReadClient, ReadRpc } from "./database.ts";
+import type { McpRpc, ReadClient } from "./database.ts";
 
 const range = { from: "2025-01-01", to: "2025-01-08" };
 for (
@@ -219,7 +219,7 @@ for (
 ) {
   Deno.test(`SQL ${code} is sanitized without leaking data or logs`, async () => {
     const factory = (): ReadClient => ({
-      rpc(name: ReadRpc) {
+      rpc(name: McpRpc) {
         return Promise.resolve(
           name === "ai_access_active"
             ? { data: true, error: null }

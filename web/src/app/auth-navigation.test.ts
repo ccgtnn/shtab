@@ -43,3 +43,10 @@ it('requires login and returns to the exact consent request after signing in', a
 it.each(['https://example.invalid', '//example.invalid', '/\\example.invalid', '/login?returnTo=/login', '/login/', ['wrong'], null])('refuses unsafe login return %s', (value) => {
   expect(loginReturnTo(value)).toBe('/today')
 })
+it('keeps the protected route when a saved session is available offline', async () => {
+  vi.mocked(authRepository.session).mockResolvedValue({ userId: 'fictional-user' })
+  const store = useSessionStore(createPinia())
+  const guard = sessionGuard(store)
+  await expect(guard({ meta: {}, fullPath: '/today' } as never, {} as never, vi.fn())).resolves.toBeUndefined()
+  expect(store.session).toEqual({ userId: 'fictional-user' })
+})

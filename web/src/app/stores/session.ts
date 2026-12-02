@@ -11,13 +11,16 @@ export const useSessionStore = defineStore('session', () => {
   let version = 0
   function initialize() {
     return initialization ??= (async () => {
-      try {
-        unsubscribe = authRepository.onChange((next) => { version++; session.value = next })
-        const currentVersion = version
-        const initial = await authRepository.session()
-        if (currentVersion === version) session.value = initial
-      } catch (cause) { error.value = cause instanceof Error ? cause.message : 'Не удалось проверить вход.' }
-    })()
+      error.value = ''
+      unsubscribe?.()
+      unsubscribe = authRepository.onChange((next) => { version++; session.value = next })
+      const currentVersion = version
+      const initial = await authRepository.session()
+      if (currentVersion === version) session.value = initial
+    })().catch((cause) => {
+      initialization = undefined
+      error.value = cause instanceof Error ? cause.message : 'Не удалось проверить вход.'
+    })
   }
   async function signIn(email: string, password: string) {
     error.value = ''

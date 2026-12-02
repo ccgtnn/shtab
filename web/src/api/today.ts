@@ -22,6 +22,7 @@ export class ConnectionError extends Error {
     super('Нет подключения. Изменения остаются на этом устройстве.')
   }
 }
+export class PermanentWriteError extends Error {}
 type RpcName = 'today_snapshot' | 'today_write' | 'ratings_compare' | 'tracker_write'
 interface RpcTransport {
   rpc(
@@ -39,9 +40,11 @@ async function rpc(name: RpcName, args: Record<string, JsonValue | undefined>): 
 function checkError(error: { code?: string; message?: string } | null) {
   if (!error) return
   if (error.code === 'PGRST202' || error.code === '42883') throw new BackendPendingError()
+  if (/^(22|23)[0-9A-Z]{3}$/.test(error.code ?? ''))
+    throw new PermanentWriteError('Не удалось сохранить данные. Проверьте значения и повторите.')
   if (!error.code || /fetch|network|connection/i.test(error.message ?? ''))
     throw new ConnectionError()
-  throw new Error('Не удалось сохранить данные. Проверьте значения и повторите.')
+  throw new Error('Сохранение временно недоступно. Изменения остаются на этом устройстве.')
 }
 export const object = (v: unknown): Record<string, unknown> => {
   if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('Неверный ответ сервера.')

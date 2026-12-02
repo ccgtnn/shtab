@@ -7,6 +7,7 @@ const route = useRoute()
 const details = ref<ConsentDetails | null>(null)
 const registered = ref(false), busy = ref(false), error = ref(''), registryError = ref('')
 const authorizationId = computed(() => typeof route.query.authorization_id === 'string' ? route.query.authorization_id : '')
+const embedded = globalThis.window.self !== globalThis.window.top
 let version = 0
 onBeforeUnmount(() => { version++ })
 async function load() {
@@ -21,13 +22,13 @@ async function load() {
     details.value = result
     try {
       const connections = await aiAccessRepository.list()
-      if (current === version) registered.value = connections.some((row) => row.clientId === result.clientId && row.revokedAt === null)
+      if (current === version) registered.value = connections.some((row) => row.clientId === result.clientId && row.revokedAt === null && row.mode === 'ro')
     } catch { if (current === version) registryError.value = 'Не удалось проверить реестр доступов. Разрешение заблокировано; попробуйте ещё раз.' }
   } catch (cause) { if (current === version) error.value = cause instanceof Error ? cause.message : 'Запрос недоступен. Начните подключение заново.' }
   finally { if (current === version) busy.value = false }
 }
 async function decide(approve: boolean) {
-  if (busy.value || !authorizationId.value || (approve && !registered.value)) return
+  if (busy.value || !authorizationId.value || (approve && (embedded || !registered.value))) return
   const current = version
   busy.value = true; error.value = ''
   try {
@@ -53,6 +54,7 @@ watch(authorizationId, () => { void load() }, { immediate: true })
           <dt>Адрес возврата</dt><dd>{{ details.redirectUri }}</dd>
           <dt>Запрошенные scopes</dt><dd>{{ details.scopes.join(', ') || 'Не указаны' }}</dd>
         </dl>
+        <p v-if="embedded" class="error" role="alert">Откройте разрешение доступа в отдельном окне.</p>
         <p><strong>Только чтение</strong></p>
         <p>Будут доступны сон, оценки, трекеры, вес и дела. ИИ сможет читать данные, но не сможет их создавать, изменять или удалять.</p>
         <p class="muted">Прочитанные данные будут переданы вашему ИИ-клиенту. Не подтверждайте незнакомый запрос.</p>
@@ -60,7 +62,7 @@ watch(authorizationId, () => { void load() }, { immediate: true })
         <RouterLink v-if="!registered" to="/more/ai-access">Открыть доступы ИИ</RouterLink>
         <p v-if="registryError" class="error" role="alert">{{ registryError }}</p>
         <div class="row">
-          <Button :disabled="busy || !registered" @click="decide(true)">Разрешить</Button>
+          <Button :disabled="busy || embedded || !registered" @click="decide(true)">Разрешить</Button>
           <Button tone="red" :disabled="busy" @click="decide(false)">Отклонить</Button>
         </div>
       </template>

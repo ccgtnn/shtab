@@ -385,5 +385,9 @@ set local role authenticated;
 select is(pg_temp.call_tool('get_weight')#>'{data,weight}','null'::jsonb,'null source object stays null: weight');
 reset role;
 rollback to null_projection;
+set local role authenticated;
+select is((public.ai_get_day('2025-01-08')#>>'{data,snapshot,day,mood}')::integer,7,
+ 'real source restored after transaction-local projection fixtures');
+reset role;
 select * from finish();
 rollback;

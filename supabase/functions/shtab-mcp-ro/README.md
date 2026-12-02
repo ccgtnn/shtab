@@ -1,17 +1,19 @@
-# MCP RO — V3-7
+# MCP RO — V3-5
 
-Подготовка V3-7, без запуска деплоя и настройки проекта. Миграция журнала V3-6
-применена после ревью Claude и бэкапа. Инструкция владельцу: docs/mcp-launch.md.
+Шаги V3-5 1–4 в production по подтверждению владельца. Шаг 5 подготовлен на
+ревью Claude; V3-5 закрывается после мёржа этого PR. Миграция не применялась.
+Инструкция владельцу: docs/mcp-launch.md.
 
-## Конфигурация при будущем включении
+## Конфигурация
 
 - `MCP_RESOURCE_URL`: полный URL функции.
 - `MCP_AUTH_ISSUER`: issuer Supabase Auth этого проекта.
 - `MCP_SUPABASE_URL`: URL Data API проекта.
 - `MCP_SUPABASE_PUBLISHABLE_KEY`: публичный ключ с префиксом `sb_publishable_`.
+- `MCP_OWNER_USER_ID`: UUID владельца.
 - `MCP_ALLOWED_ORIGINS`: разрешённые Origin через запятую; без wildcard.
 
-Все пять MCP_* задаются workflow Deploy MCP RO через GitHub Secrets и
+Все шесть MCP_* задаются workflow Deploy MCP RO через GitHub Secrets и
 `supabase secrets set`; префикс SUPABASE_ зарезервирован платформой.
 SUPABASE_ACCESS_TOKEN остаётся только в runner, не в окружении функции.
 Действительные значения не хранить в репозитории. Admin/secret/legacy JWT keys
@@ -75,4 +77,22 @@ commit. DB ok означает выдачу результата БД, а не �
 зависимостей), затем `deno task check` и `deno task test`
 (`--cached-only --frozen --deny-net`). SQL-ответы и ключи в тестах вымышленные;
 реальная БД не вызывается. Совместимость с живыми клиентами/refresh/PostgREST
-проверяется только в V3-7.
+проверяется отдельно на hosted окружении; CI этого не подтверждает.
+
+## Эксплуатационный gate V3-5
+
+Шаги 1–4 в production по подтверждению владельца; шаг 5 на ревью Claude. V3-5
+закрыт после мёржа PR шага 5; миграция пока не применена. Квота: 60/60 с, 2
+слота на user+client. Общий журнал denied/invalid/rate_limited: максимум 65/60
+с; busy try-lock подавляет запись раньше, ответ остаётся прежним. Подавленный
+допущенный invalid сохраняет квоту в закрытом ai_quota_overflow.
+Успех/too_large/error не подавляются. Прямой SELECT бизнес-таблиц закрыт; старые
+read-RPC дают 42501, сайт продолжает работать.
+
+Ежедневная очистка обеих служебных таблиц >30 дней: pg_cron, иначе Check Today
+saves с NOLOGIN maintenance-ролью и одним EXECUTE. Только служебные DELETE. При
+обходе, чужих данных, выдаче без committed аудита или нарушении квоты отозвать
+ИИ в реестре сайта; не ослаблять RLS/guards/JWT. Cleanup failure >24 ч требует
+проверки scheduler. Расписание, критерии инцидента, диагностика и
+восстановление:
+[mcp-launch.md](../../../docs/mcp-launch.md#v3-5-эксплуатация-и-аварийный-режим).

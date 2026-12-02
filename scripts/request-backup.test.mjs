@@ -8,8 +8,8 @@ const dispatch = `${workflow}/dispatches`
 const list = page => `${workflow}/runs?per_page=100&page=${page}`
 const run = (id, status = 'completed', conclusion = 'success') => ({ id, status, conclusion })
 const matched = { ...run(42), event: 'workflow_dispatch', head_branch: 'main', display_title: `backup / ${requestId}` }
-const json = (data, headers) => Response.json(data, { headers })
-const empty = status => new Response(null, { status })
+const json = (data, headers) => globalThis.Response.json(data, { headers })
+const empty = status => new globalThis.Response(null, { status })
 function mock(handler) {
   let elapsed = 0
   const calls = [], logs = []

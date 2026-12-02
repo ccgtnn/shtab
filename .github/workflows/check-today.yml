@@ -12,7 +12,34 @@ concurrency:
   cancel-in-progress: false
 jobs:
   check:
-    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository)
+    if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Require Session pooler and TLS
+        run: node scripts/validate-pooler.mjs
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      - name: Verify authenticated saves and roll back all fixtures
+        env:
+          PGDATABASE: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          docker run --rm -i --env PGDATABASE postgres:17 sh -c 'exec psql --dbname="$PGDATABASE" -XqAt --set=ON_ERROR_STOP=1' < scripts/check-today.sql > "$RUNNER_TEMP/today-smoke.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: today-smoke
+          path: ${{ runner.temp }}/today-smoke.json
+          retention-days: 1
+          if-no-files-found: error
+          overwrite: true
+  response:
+    needs: check
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -24,13 +51,9 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
-      - name: Require Session pooler and TLS
-        run: node scripts/validate-pooler.mjs
-        env:
-          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-      - name: Verify authenticated saves and roll back all fixtures
-        env:
-          PGDATABASE: ${{ secrets.SUPABASE_DB_URL }}
-        run: |
-          docker run --rm -i --env PGDATABASE postgres:17 sh -c 'exec psql --dbname="$PGDATABASE" -XqAt --set=ON_ERROR_STOP=1' < scripts/check-today.sql > "$RUNNER_TEMP/today-smoke.json"
-          node scripts/check-today-response.mjs "$RUNNER_TEMP/today-smoke.json"
+      - uses: actions/download-artifact@v4
+        with:
+          name: today-smoke
+          path: ${{ runner.temp }}/today-smoke
+      - name: Validate response without database credentials
+        run: node scripts/check-today-response.mjs "$RUNNER_TEMP/today-smoke/today-smoke.json"

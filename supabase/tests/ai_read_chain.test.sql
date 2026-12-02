@@ -1,5 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
+-- Exercise the optional GraphQL route even when a local stack leaves it disabled.
+create extension if not exists pg_graphql with schema graphql;
 select no_plan();
 -- Two fictional owners populate every business source. No production test hook.
 insert into auth.users(id,email) values
@@ -95,21 +97,22 @@ from unnest(array['overview_stats(null,null)','tracker_grid(null,null,null)']) q
 -- Each populated business table is invisible, including aggregate and row paths.
 select is((select count(*) from pg_temp.source_baseline where owner_id=auth.uid()),5::bigint,
  'site baseline contains every source tool');
-create function pg_temp.visible_count(p_table text,p_rows boolean) returns bigint
+create function pg_temp.visible_count(p_table text) returns bigint
 language plpgsql security invoker set search_path='' as $$
 declare n bigint;
 begin
- if p_rows then execute format('select count(*) from (select * from public.%I) rows',p_table) into n;
- else execute format('select count(*) from public.%I',p_table) into n; end if;
+ execute format('select count(*) from public.%I',p_table) into n;
  return n;
 end;
 $$;
-select is(pg_temp.visible_count(t,false),0::bigint,'AI direct count empty: '||t),
- is(pg_temp.visible_count(t,true),0::bigint,'AI direct rows empty: '||t)
+select is(pg_temp.visible_count(t),0::bigint,'AI direct count empty: '||t)
+from unnest(array['settings','days','sleep','trackers','tracker_entries','actions','tasks']) t;
+select is_empty(format('select * from public.%I',t),'AI direct rows empty: '||t)
 from unnest(array['settings','days','sleep','trackers','tracker_entries','actions','tasks']) t;
 select throws_ok($$select public.ai_audit_log('get_day','ok',1)$$,'42501',null,'AI cannot manufacture legacy audit');
 -- GraphQL uses the same authenticated/RLS context. These are real collection
 -- queries, so a security-definer alternative would reveal the populated rows.
+select diag('GraphQL query errors: '||coalesce(graphql_public.graphql(query => '{ daysCollection { edges { node { __typename } } } }')->'errors','[]'::jsonb)::text);
 select is(graphql_public.graphql(query => format('{ %sCollection { edges { node { __typename } } } }',t))
  #>array['data',t||'Collection','edges'],'[]'::jsonb,'GraphQL has no AI rows: '||t)
 from unnest(array['settings','days','sleep','trackers','tracker_entries','actions','tasks']) t;
@@ -141,5 +144,14 @@ select is((select count(*) from public.trackers_due('2025-01-08')),1::bigint,'po
 select is((select user_id from public.shtab_clock()),auth.uid(),'postgres clock remains scoped to JWT owner');
 select is((select mood from public.ratings_compare('2025-01-09','day')),2::numeric,'postgres comparison excludes foreign day');
 select is((public.discipline_score(7)->>'days')::integer,7,'postgres discipline chain executes');
+-- Emergency revocation closes AI while the same owner's site reads persist.
+set local role authenticated;
+select set_config('request.jwt.claims',(current_setting('request.jwt.claims')::jsonb-'client_id')::text,true);
+select is(pg_temp.read_source(tool),payload,'site graph unchanged after AI revoke: '||tool)
+from pg_temp.source_baseline where owner_id=auth.uid() order by tool;
+select is((select count(*) from public.ai_connections where revoked_at is not null),1::bigint,
+ 'site still sees revoked registry row');
+select is((select count(*) from public.ai_audit),0::bigint,'site still reads its audit history');
+reset role;
 select * from finish();
 rollback;

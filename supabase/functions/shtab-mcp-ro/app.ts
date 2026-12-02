@@ -21,6 +21,12 @@ import {
   logAudit,
 } from "./audit.ts";
 
+// Supabase's gateway removes /functions/v1 before invoking the function.
+// Normalize only routing comparisons; advertised URLs remain public URLs.
+function routingPath(pathname: string): string {
+  return pathname.replace(/^\/functions\/v1(?=\/)/, "").replace(/\/$/, "");
+}
+
 export function createApp(
   config: McpConfig,
   keys = projectKeys(config.issuer),
@@ -29,11 +35,12 @@ export function createApp(
 ) {
   const resource = new URL(config.resource);
   const metadataUrl = `${config.resource}/.well-known/oauth-protected-resource`;
+  const resourcePath = routingPath(resource.pathname);
   const metadataPaths = new Set([
     new URL(metadataUrl).pathname,
     "/.well-known/oauth-protected-resource",
     `/.well-known/oauth-protected-resource${resource.pathname}`,
-  ]);
+  ].map(routingPath));
   const challenge = () =>
     Response.json({ error: "unauthorized" }, {
       status: 401,
@@ -58,14 +65,15 @@ export function createApp(
         ["access_token", "token", "authorization"].includes(key.toLowerCase())
       )
     ) return challenge();
-    if (request.method === "GET" && metadataPaths.has(url.pathname)) {
+    const pathname = routingPath(url.pathname);
+    if (request.method === "GET" && metadataPaths.has(pathname)) {
       return Response.json({
         resource: config.resource,
         authorization_servers: [config.issuer],
         bearer_methods_supported: ["header"],
       });
     }
-    if (url.pathname.replace(/\/$/, "") !== resource.pathname) {
+    if (pathname !== resourcePath) {
       return new Response("Not found", { status: 404 });
     }
     const match = /^Bearer ([^\s,]+)$/i.exec(

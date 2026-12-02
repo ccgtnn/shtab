@@ -32,7 +32,8 @@ select ok(not has_table_privilege('authenticated','public.ai_connections','delet
 select is((select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace
   where n.nspname='public' and has_function_privilege('authenticated',p.oid,'execute')
     and p.provolatile='v' and p.prorettype<>'trigger'::regtype
-    and p.proname not in ('today_write','tracker_write','import_history','ai_connection_create','ai_connection_revoke','ai_audit_log')),
+    and p.proname not in ('today_write','tracker_write','import_history','ai_connection_create','ai_connection_revoke','ai_audit_log',
+      'ai_get_overview','ai_get_day','ai_get_trackers','ai_get_sleep','ai_get_weight')),
   0::bigint,'no other callable volatile/write RPC escaped the audit');
 select ok(position('public.request_client_id() is not null' in p.prosrc)>0
   and position('AI connections are read-only' in p.prosrc)>0,p.proname||' has an explicit OAuth write guard')
@@ -41,8 +42,9 @@ where n.nspname='public' and p.proname in ('today_write','tracker_write','import
 select is((select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace
   where n.nspname='public' and p.prosecdef and has_function_privilege('authenticated',p.oid,'execute')
     and p.proname not in ('today_write','tracker_write','import_history',
-      'request_client_id','ai_access_active','ai_connection_create','ai_connection_revoke','ai_audit_log')),
-  0::bigint,'no data-returning definer read RPC bypasses RLS');
+      'request_client_id','ai_access_active','ai_connection_create','ai_connection_revoke','ai_audit_log',
+      'ai_get_overview','ai_get_day','ai_get_trackers','ai_get_sleep','ai_get_weight')),
+  0::bigint,'no unclassified data-returning definer bypasses the audited surface');
 select ok(position('public.request_client_id() is null' in prosrc)>0
   and position('public.ai_access_active(''ro'')' in prosrc)>0, 'audit exception requires AI token and an active registry grant')
 from pg_proc where oid='public.ai_audit_log(text,text,integer)'::regprocedure;

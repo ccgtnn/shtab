@@ -13,7 +13,7 @@ select is((select count(*) from pg_proc where pronamespace='private'::regnamespa
   and proowner='postgres'::regrole and proconfig @> array['search_path=""']),3::bigint,
   'all private helpers are postgres-owned invokers with empty search_path');
 select is((select count(*) from pg_proc where pronamespace='public'::regnamespace
-  and proname like 'ai_get_%'),0::bigint,'five public wrappers are reserved for step 2');
+  and proname like 'ai_get_%'),5::bigint,'exactly five public wrappers implemented in step 2');
 select ok(exists(select 1 from pg_index i where i.indexrelid='public.ai_audit_quota_window'::regclass
   and pg_get_expr(i.indpred,i.indrelid)='quota_counted'),'rolling count has partial quota index');
 select ok(exists(select 1 from pg_index i where i.indexrelid='public.ai_audit_request_id'::regclass

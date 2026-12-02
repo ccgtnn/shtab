@@ -533,6 +533,14 @@ export type Database = {
         Returns: string
       }
       ai_connection_revoke: { Args: { p_id: string }; Returns: undefined }
+      ai_get_day: {
+        Args: { p_date: string; p_include_notes?: boolean }
+        Returns: Json
+      }
+      ai_get_overview: { Args: { p_from: string; p_to: string }; Returns: Json }
+      ai_get_sleep: { Args: { p_from: string; p_to: string }; Returns: Json }
+      ai_get_trackers: { Args: { p_from: string; p_to: string }; Returns: Json }
+      ai_get_weight: { Args: { p_from: string; p_to: string }; Returns: Json }
       discipline_score: { Args: { p_days: number }; Returns: Json }
       import_history: { Args: { p_payload: Json }; Returns: Json }
       logical_date: {

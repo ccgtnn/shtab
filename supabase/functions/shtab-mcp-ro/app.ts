@@ -1,4 +1,7 @@
-import { createMcpHandler } from "@modelcontextprotocol/server";
+import {
+  createMcpHandler,
+  readRequestBody,
+} from "@modelcontextprotocol/server";
 import { projectKeys, verifyPrincipal } from "./auth.ts";
 import type { McpConfig } from "./config.ts";
 import {
@@ -9,11 +12,20 @@ import {
   readRpc,
 } from "./database.ts";
 import { readServer } from "./tools.ts";
+import {
+  auditResponse,
+  type AuditStatus,
+  auditTool,
+  type BackgroundTask,
+  keepAlive,
+  logAudit,
+} from "./audit.ts";
 
 export function createApp(
   config: McpConfig,
   keys = projectKeys(config.issuer),
   clientFactory: ClientFactory = createUserClient,
+  background: BackgroundTask = keepAlive,
 ) {
   const resource = new URL(config.resource);
   const metadataUrl = `${config.resource}/.well-known/oauth-protected-resource`;
@@ -66,38 +78,79 @@ export function createApp(
       // Never log credentials, request URLs, claims, or verification errors.
       return challenge();
     }
+    const started = performance.now();
+    let body: unknown;
+    if (request.method === "POST") {
+      try {
+        const input = await readRequestBody(request, 64 * 1024);
+        if (input.tooLarge) {
+          return Response.json({ error: "Request too large" }, { status: 413 });
+        }
+        body = JSON.parse(input.text);
+      } catch {
+        return Response.json({ error: "Invalid JSON request" }, {
+          status: 400,
+        });
+      }
+    }
+    const tool = auditTool(body);
+    let status: AuditStatus = "invalid";
     let client: ReadClient;
     try {
       client = clientFactory(config, match[1]);
+    } catch {
+      return Response.json({ error: "Access check unavailable" }, {
+        status: 503,
+      });
+    }
+    const complete = (response: Response) =>
+      tool === undefined ? response : auditResponse(response, (failed) => {
+        logAudit(
+          client,
+          tool,
+          failed ? "error" : status,
+          performance.now() - started,
+          background,
+        );
+      });
+    try {
       if (
         await readRpc(client, "ai_access_active", { p_mode: "ro" }) !== true
       ) {
-        return Response.json({
+        status = "denied";
+        return complete(Response.json({
           error: "Доступ отозван или не выдан / Access revoked or not granted",
-        }, { status: 403, headers: { "Cache-Control": "no-store" } });
+        }, { status: 403, headers: { "Cache-Control": "no-store" } }));
       }
     } catch (error) {
       const revoked = error instanceof ReadError && error.revoked;
-      return Response.json({
+      status = revoked ? "denied" : "error";
+      return complete(Response.json({
         error: revoked
           ? "Доступ отозван или не выдан / Access revoked or not granted"
           : "Не удалось проверить доступ / Access check unavailable",
       }, {
         status: revoked ? 403 : 503,
         headers: { "Cache-Control": "no-store" },
-      });
+      }));
     }
     // No permission cache/session store: new client and server for every request.
-    const handler = createMcpHandler(() => readServer(client), {
+    const handler = createMcpHandler(() =>
+      readServer(client, (value) => {
+        status = value;
+      }), {
       legacy: "stateless",
       maxRequestBodySize: 64 * 1024,
     });
     try {
-      const response = await handler.fetch(request);
+      const response = await handler.fetch(request, { parsedBody: body });
       response.headers.set("Cache-Control", "no-store");
-      return response;
+      return complete(response);
     } catch {
-      return Response.json({ error: "MCP request failed" }, { status: 500 });
+      status = "error";
+      return complete(
+        Response.json({ error: "MCP request failed" }, { status: 500 }),
+      );
     }
   };
 }

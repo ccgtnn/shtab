@@ -1,5 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import type { AuditStatus } from "./audit.ts";
 import { type ReadClient, ReadError, readRpc } from "./database.ts";
 import {
   daySnapshot,
@@ -39,23 +40,32 @@ function errorReply(message: string) {
     content: [{ type: "text" as const, text: JSON.stringify(body) }],
   };
 }
-function reply(data: Record<string, unknown>) {
+function reply(
+  data: Record<string, unknown>,
+  status: (value: AuditStatus) => void,
+) {
   const result = {
     structuredContent: data,
     content: [{ type: "text" as const, text: JSON.stringify(data) }],
   };
   // Count the complete UTF-8 tool result (both representations), never truncate.
   if (new TextEncoder().encode(JSON.stringify(result)).byteLength > 64 * 1024) {
+    status("too_large");
     return errorReply(
       "Ответ больше 64 КиБ: сузьте период / Response exceeds 64 KiB: narrow the range",
     );
   }
+  status("ok");
   return result;
 }
-async function safely(work: () => Promise<Record<string, unknown>>) {
+async function safely(
+  work: () => Promise<Record<string, unknown>>,
+  status: (value: AuditStatus) => void,
+) {
   try {
-    return reply(await work());
+    return reply(await work(), status);
   } catch (error) {
+    status(error instanceof ReadError && error.revoked ? "denied" : "error");
     return errorReply(
       error instanceof ReadError
         ? error.message
@@ -63,7 +73,12 @@ async function safely(work: () => Promise<Record<string, unknown>>) {
     );
   }
 }
-export function readServer(client: ReadClient): McpServer {
+export function readServer(
+  client: ReadClient,
+  status: (value: AuditStatus) => void = () => {},
+): McpServer {
+  const run = (work: () => Promise<Record<string, unknown>>) =>
+    safely(work, status);
   const server = new McpServer({ name: "shtab-mcp-ro", version: "0.2.0" });
   server.registerTool("get_overview", {
     description:
@@ -72,7 +87,7 @@ export function readServer(client: ReadClient): McpServer {
     inputSchema: period,
     annotations,
   }, ({ from, to }) =>
-    safely(async () => {
+    run(async () => {
       const args = { p_from: from, p_to: to };
       const [days, stats] = await Promise.all([
         readRpc(client, "overview_days", args),
@@ -90,7 +105,7 @@ export function readServer(client: ReadClient): McpServer {
     }),
     annotations,
   }, ({ date, include_notes }) =>
-    safely(async () => ({
+    run(async () => ({
       snapshot: daySnapshot(
         await readRpc(client, "today_snapshot", { p_date: date }),
         include_notes,
@@ -103,7 +118,7 @@ export function readServer(client: ReadClient): McpServer {
     inputSchema: period,
     annotations,
   }, ({ from, to }) =>
-    safely(async () => ({
+    run(async () => ({
       trackers: trackerStats(
         await readRpc(client, "tracker_stats", { p_from: from, p_to: to }),
       ),
@@ -115,7 +130,7 @@ export function readServer(client: ReadClient): McpServer {
     inputSchema: period,
     annotations,
   }, ({ from, to }) =>
-    safely(async () => ({
+    run(async () => ({
       sleep: rows(
         await readRpc(client, "overview_days", { p_from: from, p_to: to }),
         (row) => pick(row, sleepKeys),
@@ -128,7 +143,7 @@ export function readServer(client: ReadClient): McpServer {
     inputSchema: period,
     annotations,
   }, ({ from, to }) =>
-    safely(async () => ({
+    run(async () => ({
       weight: weightOverview(
         await readRpc(client, "weight_overview", { p_from: from, p_to: to }),
       ),

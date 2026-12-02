@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createApp } from "./app.ts";
 import { callTool, config, keys, request, rpc, token } from "./fixtures.ts";
-import type { ReadClient, ReadRpc } from "./database.ts";
+import type { McpRpc, ReadClient } from "./database.ts";
 
 Deno.test("SQL and thrown transport errors never log details or personal data", async () => {
   const logs: unknown[] = [];
@@ -15,7 +15,7 @@ Deno.test("SQL and thrown transport errors never log details or personal data", 
   try {
     for (const fail of ["42501", "XX000", "throw"]) {
       const client: ReadClient = {
-        rpc(name: ReadRpc) {
+        rpc(name: McpRpc) {
           if (name === "ai_access_active") {
             return Promise.resolve({ data: true, error: null });
           }

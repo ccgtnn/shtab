@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
@@ -27,6 +27,10 @@ async function router() {
   const r = createRouter({ history: createMemoryHistory(), routes: gymRoutes })
   await r.push('/gym'); await r.isReady(); return r
 }
+beforeAll(() => {
+  HTMLDialogElement.prototype.showModal = function () { this.open = true }
+  HTMLDialogElement.prototype.close = function () { this.open = false }
+})
 beforeEach(async () => {
   vi.restoreAllMocks(); vi.clearAllMocks(); localStorage.clear(); await writeQueue.clearUser('gym-user'); await writeQueue.clearUser('other')
   vi.mocked(authRepository.session).mockResolvedValue({ userId: 'gym-user' })
@@ -50,10 +54,19 @@ describe('gym screen and drafts', () => {
     const chip = w.get('[aria-label="Изменить повторы: Отжимания, подход 1"]')
     expect(chip.text()).toBe('8')
     await chip.trigger('click')
-    const input = w.get('[aria-label="Отжимания: подход 1, повторы"]')
+    const sheet = w.get('dialog[open][aria-label="Подход 1"]')
+    const input = sheet.get<HTMLInputElement>('[aria-label="Отжимания: подход 1, повторы"]')
+    await sheet.get('[aria-label="Добавить повтор"]').trigger('click')
+    expect(input.element.value).toBe('9')
+    await sheet.get('[aria-label="Убавить повтор"]').trigger('click')
     expect(input.attributes()).toMatchObject({ min: '1', max: '999', step: '1', inputmode: 'numeric' })
+    expect(input.element.value).toBe('8')
+    await input.setValue('1000')
+    expect(sheet.get('button[type=submit]').attributes('disabled')).toBeDefined()
     await input.setValue('15')
-    await input.trigger('keydown', { key: 'Enter' })
+    await sheet.get('form').trigger('submit')
+    await flushPromises()
+    expect(w.find('dialog[open]').exists()).toBe(false)
     expect(w.get('[aria-label="Изменить повторы: Отжимания, подход 1"]').text()).toBe('15')
     expect(gymRepository.execute).not.toHaveBeenCalled()
     await w.findAll('button').find(b => b.text() === 'Сохранить')!.trigger('click'); await flushPromises()
@@ -93,25 +106,21 @@ describe('gym screen and drafts', () => {
     expect(first.text()).toBe('6')
     await first.trigger('click')
     await w.get('[aria-label="Жим стоя: подход 1, повторы"]').setValue('11')
+    await w.get('dialog[open] form').trigger('submit')
     await add.trigger('click')
     expect(w.get('[aria-label="Изменить повторы: Жим стоя, подход 2"]').text()).toBe('11')
-    await w.get('[aria-label="Убрать подход 1: Жим стоя"]').trigger('click')
+    await first.trigger('click')
+    await w.get('dialog[open]').findAll('button').find(button => button.text() === 'Удалить подход')!.trigger('click')
     expect(w.get('[aria-label="Изменить повторы: Жим стоя, подход 1"]').text()).toBe('11')
-    expect(w.find('[aria-label="Убрать подход 2: Жим стоя"]').exists()).toBe(false)
+    expect(w.find('[aria-label="Изменить повторы: Жим стоя, подход 2"]').exists()).toBe(false)
     w.unmount()
   })
-  it('rejects a workout without sets and names the exercise with invalid reps or weight', async () => {
+  it('rejects a workout without sets and names the exercise with missing weight', async () => {
     const w = mount(GymView, { global: { plugins: [await router()] } }); await ready(w)
     const save = w.findAll('button').find(b => b.text() === 'Сохранить')!
     await save.trigger('click')
     expect(w.get('[role="alert"]').text()).toContain('Добавьте хотя бы один подход')
     await w.get('[aria-label="Добавить подход: Жим стоя"]').trigger('click')
-    await w.get('[aria-label="Изменить повторы: Жим стоя, подход 1"]').trigger('click')
-    const reps = w.get('[aria-label="Жим стоя: подход 1, повторы"]')
-    await reps.setValue('1000')
-    await save.trigger('click')
-    expect(w.get('[role="alert"]').text()).toContain('Жим стоя: до 50 подходов, повторы')
-    await reps.setValue('6')
     const weight = w.get('[aria-label="Вес: Жим стоя"]')
     await weight.trigger('click')
     await w.get('[aria-label="Точный вес: Жим стоя"]').setValue('')
@@ -119,6 +128,53 @@ describe('gym screen and drafts', () => {
     await save.trigger('click')
     expect(w.get('[role="alert"]').text()).toContain('Жим стоя: укажите вес')
     expect(gymRepository.execute).not.toHaveBeenCalled()
+    w.unmount()
+  })
+  it('validates invalid reps restored from an older draft', async () => {
+    const h = harness(); await loaded(h)
+    h.vm.rows.value[0]!.reps = [1000]; h.vm.remember(); h.wrapper.unmount()
+    const restored = harness(); await loaded(restored)
+    await restored.vm.save()
+    expect(restored.vm.error.value).toContain('Жим стоя: до 50 подходов, повторы')
+    expect(gymRepository.execute).not.toHaveBeenCalled()
+    restored.wrapper.unmount()
+  })
+  it('colors set badges by position, keeps the add button in the header and dismisses edits on backdrop tap', async () => {
+    const w = mount(GymView, { global: { plugins: [await router()] } }); await ready(w)
+    const add = w.get('.gym-exercise-heading [aria-label="Добавить подход: Жим стоя"]')
+    for (let i = 0; i < 6; i++) await add.trigger('click')
+    const badges = w.findAll('.gym-set')
+    expect(badges.map(badge => badge.attributes('data-tone'))).toEqual(['blue', 'blue-purple', 'purple', 'purple-red', 'red', 'red'])
+    await badges[0]!.trigger('click')
+    await w.get('dialog[open] input').setValue('25')
+    await w.get('dialog[open]').trigger('click')
+    await flushPromises()
+    expect(w.find('dialog[open]').exists()).toBe(false)
+    expect(badges[0]!.text()).toBe('6')
+    w.unmount()
+  })
+  it('cycles through the ordered progress catalog by swiping horizontally, preserving vertical scroll', async () => {
+    const third = { ...data().catalog[0]!, id: 'third', sort_order: 3, name: 'Тяга' }
+    const catalog = [...data().catalog, third]
+    vi.mocked(gymRepository.load).mockResolvedValue({ ...data(), catalog })
+    const w = mount(GymView, { global: { plugins: [await router()] } }); await ready(w)
+    const card = w.get('.gym-progress')
+    async function swipe(x: number, y: number) {
+      await card.trigger('touchstart', { touches: [{ identifier: 1, clientX: 120, clientY: 100 }] })
+      await card.trigger('touchend', { touches: [], changedTouches: [{ identifier: 1, clientX: x, clientY: y }] })
+    }
+    expect(w.findAll('.gym-progress-dots button').map(button => button.attributes('aria-label'))).toEqual(['Жим стоя', 'Тяга', 'Отжимания'])
+    await swipe(50, 230)
+    expect(w.get('.gym-progress-dots [aria-current]').attributes('aria-label')).toBe('Жим стоя')
+    await swipe(50, 105)
+    expect(w.get('.gym-progress-dots [aria-current]').attributes('aria-label')).toBe('Тяга')
+    expect(gymRepository.progress).toHaveBeenLastCalledWith(third.id)
+    await swipe(195, 105)
+    await swipe(195, 105)
+    expect(w.get('.gym-progress-dots [aria-current]').attributes('aria-label')).toBe('Отжимания')
+    await swipe(50, 105)
+    expect(w.get('.gym-progress-dots [aria-current]').attributes('aria-label')).toBe('Жим стоя')
+    await flushPromises()
     w.unmount()
   })
   it('opens the date picker and selects a past date', async () => {
@@ -211,8 +267,9 @@ describe('gym screen and drafts', () => {
   })
   it('renders SQL progress and marks the supplied personal best with a star', async () => {
     vi.mocked(gymRepository.progress).mockResolvedValue({ exercise_id: bodyweight, unit: 'reps', from: '2026-09-02', to: '2026-12-02', points: [{ date: '2026-12-01', value: 15, is_record: true, is_personal_best: true }], personal_best: { date: '2026-12-01', value: 15 } })
-    const w = mount(GymProgress, { props: { exerciseId: bodyweight, name: 'Отжимания', revision: 0 }, global: { stubs: { LineChart: { props: ['series'], template: '<div class="chart-stub" />' } } } }); await flushPromises()
+    const w = mount(GymProgress, { props: { exerciseId: bodyweight, name: 'Отжимания', revision: 0 }, global: { stubs: { LineChart: { props: ['series', 'labels'], template: '<div class="chart-stub" />' } } } }); await flushPromises()
     expect(w.text()).toContain('★ 15 повторов'); expect(w.text()).toContain('Максимум повторов')
+    expect(w.findComponent(LineChart).props('labels')).toMatchObject([{ day: '2026-12-01', tooltipTitle: '01.12.2026' }])
     const series = w.findComponent(LineChart).props('series')
     expect(series[1]).toMatchObject({ pointStyle: 'star', points: [{ y: 15 }] }); w.unmount()
   })

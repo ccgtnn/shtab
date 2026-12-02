@@ -7,7 +7,7 @@ const props = defineProps<{ exerciseId: string; name: string; revision: number }
 const data = ref<GymProgress | null>(null), error = ref(''), loading = ref(false)
 let generation = 0
 const x = (date: string) => Date.parse(date + 'T00:00:00Z') / 86400000
-const labels = computed(() => data.value?.points.map(p => ({ x: x(p.date), day: p.date, label: p.date })) ?? [])
+const labels = computed(() => data.value?.points.map(p => ({ x: x(p.date), day: p.date, label: p.date, tooltipTitle: p.date.split('-').reverse().join('.') })) ?? [])
 const series = computed<PlotSeries[]>(() => data.value ? [
   { id: 'gym', label: data.value.unit === 'kg' ? 'Вес, кг' : 'Макс. повторы', tone: 'blue', points: data.value.points.map(p => ({ x: x(p.date), y: p.value })) },
   { id: 'best', label: '★ Рекорд', tone: 'yellow', showLine: false, pointRadius: 7, pointStyle: 'star', points: data.value.points.filter(p => p.is_personal_best).map(p => ({ x: x(p.date), y: p.value })) },
@@ -36,5 +36,6 @@ onBeforeUnmount(() => generation++)
       <p class="muted">{{ data.unit === 'kg' ? 'Рабочий вес, кг' : 'Максимум повторов в одном подходе' }}</p>
     </template>
     <p v-else class="muted">Выберите упражнение.</p>
+    <slot />
   </Card>
 </template>

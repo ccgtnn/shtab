@@ -39,7 +39,10 @@ onMounted(() => {
     options: { responsive: true, maintainAspectRatio: false, animation: false, parsing: false,
       layout: { padding: { top: 16, right: 8 } },
       interaction: { mode: 'nearest', axis: 'x', intersect: false },
-      plugins: { tooltip: { callbacks: { title: items => props.labels.find(label => label.x === items[0]?.parsed.x)?.day ?? '' } } },
+      plugins: { tooltip: { callbacks: { title: items => {
+        const label = props.labels.find(label => label.x === items[0]?.parsed.x)
+        return label?.tooltipTitle ?? label?.day ?? ''
+      } } } },
       scales: { x: { type: 'linear', min: props.xMin ?? props.labels[0]?.x, max: props.xMax ?? props.labels.at(-1)?.x, ticks: { maxTicksLimit: 6, precision: 0, color: color('muted'), callback: value => new Intl.DateTimeFormat('ru-RU', { day: '2-digit', month: '2-digit', timeZone: 'UTC' }).format(new Date(Number(value) * 86400000)) }, grid: { display: false } },
         y: { min: props.yMin, max: props.yMax, ticks: { color: color('muted'), maxTicksLimit: 6 }, grid: { color: color('border') }, afterFit: axis => { axis.width = 40 } } },
       onClick(event) {

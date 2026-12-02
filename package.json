@@ -11,7 +11,7 @@
     "preview": "vite preview --config web/vite.config.ts",
     "lint": "eslint . --max-warnings 0",
     "check:types": "vue-tsc --noEmit -p web/tsconfig.json",
-    "test": "vitest run --config web/vite.config.ts && node scripts/check-architecture.mjs && node --test scripts/mcp-deploy.test.mjs scripts/check-today-response.test.mjs scripts/validate-pooler.test.mjs",
+    "test": "vitest run --config web/vite.config.ts && node scripts/check-architecture.mjs && node --test scripts/mcp-deploy.test.mjs scripts/check-today-response.test.mjs scripts/validate-pooler.test.mjs scripts/request-backup.test.mjs",
     "check": "npm run lint && npm run check:types && npm test && npm run build"
   },
   "dependencies": {

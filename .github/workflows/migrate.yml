@@ -24,6 +24,7 @@ jobs:
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
       - name: Request and await encrypted backup
+        timeout-minutes: 15
         run: node scripts/request-backup.mjs
         env:
           BACKUP_REPO_TOKEN: ${{ secrets.BACKUP_REPO_TOKEN }}

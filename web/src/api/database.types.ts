@@ -79,6 +79,39 @@ export type Database = {
         }
         Relationships: []
       }
+      ai_connections: {
+        Row: {
+          agent: string
+          client_id: string
+          created_at: string
+          id: string
+          mode: string
+          note: string | null
+          revoked_at: string | null
+          user_id: string
+        }
+        Insert: {
+          agent: string
+          client_id: string
+          created_at?: string
+          id?: string
+          mode?: string
+          note?: string | null
+          revoked_at?: string | null
+          user_id?: string
+        }
+        Update: {
+          agent?: string
+          client_id?: string
+          created_at?: string
+          id?: string
+          mode?: string
+          note?: string | null
+          revoked_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       days: {
         Row: {
           created_at: string
@@ -443,6 +476,17 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      ai_access_active: { Args: { p_mode?: string }; Returns: boolean }
+      ai_connection_create: {
+        Args: {
+          p_agent: string
+          p_client_id: string
+          p_mode?: string
+          p_note?: string
+        }
+        Returns: string
+      }
+      ai_connection_revoke: { Args: { p_id: string }; Returns: undefined }
       discipline_score: { Args: { p_days: number }; Returns: Json }
       import_history: { Args: { p_payload: Json }; Returns: Json }
       logical_date: {
@@ -481,6 +525,7 @@ export type Database = {
           wellbeing: number
         }[]
       }
+      request_client_id: { Args: never; Returns: string }
       shtab_clock: {
         Args: never
         Returns: {

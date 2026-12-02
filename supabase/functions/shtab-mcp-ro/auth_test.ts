@@ -115,6 +115,7 @@ Deno.test("tokens in query are rejected even with a valid Authorization header",
 
 Deno.test("configuration requires explicit safe URLs and exact origins", () => {
   const env: Record<string, string> = {
+    MCP_OWNER_USER_ID: config.ownerUserId,
     MCP_RESOURCE_URL: config.resource,
     MCP_AUTH_ISSUER: config.issuer,
     MCP_SUPABASE_URL: config.supabaseUrl,
@@ -184,12 +185,86 @@ Deno.test("configuration refuses admin/legacy secret keys", () => {
     assert.throws(() =>
       readConfig((name) =>
         ({
+          MCP_OWNER_USER_ID: config.ownerUserId,
           MCP_RESOURCE_URL: config.resource,
           MCP_AUTH_ISSUER: config.issuer,
           MCP_SUPABASE_URL: config.supabaseUrl,
           MCP_SUPABASE_PUBLISHABLE_KEY: key,
         } as Record<string, string>)[name]
       )
+    );
+  }
+});
+
+Deno.test("only authenticated OAuth access JWTs for the owner reach RPC", async () => {
+  const invalid = [
+    { role: undefined },
+    { role: "anon" },
+    { role: "service_role" },
+    { aud: undefined },
+    { aud: "other" },
+    { aud: ["other"] },
+    { nonce: "fictional" },
+    { nonce: null },
+    { at_hash: "fictional" },
+  ];
+  const db = mockDatabase();
+  for (const claims of invalid) {
+    const response = await db.app(request(await token(claims)));
+    assert.equal(response.status, 401);
+    assert.ok(response.headers.has("WWW-Authenticate"));
+  }
+  const otherOwner = await db.app(
+    request(await token({ sub: "22222222-2222-4222-8222-222222222222" })),
+  );
+  assert.equal(otherOwner.status, 403);
+  assert.equal(db.calls.length, 0);
+  assert.equal(db.auditCalls.length, 0);
+  assert.equal(
+    (await db.app(request(await token({ aud: ["other", "authenticated"] }))))
+      .status,
+    200,
+  );
+});
+
+Deno.test("JWKS transport failure, HTTP failure and timeout are unavailable, invalid JWT is unauthorized", async () => {
+  const { errors } = await import("jose");
+  const fetchers: typeof fetch[] = [
+    () => Promise.reject(new TypeError("FICTIONAL PRIVATE NETWORK ERROR")),
+    () => Promise.resolve(new Response("unavailable", { status: 503 })),
+  ];
+  for (const fetcher of fetchers) {
+    const db = mockDatabase();
+    const serve = createApp(
+      config,
+      projectKeys(config.issuer, fetcher),
+      db.factory,
+    );
+    const response = await serve(request(await token()));
+    assert.equal(response.status, 503);
+    assert.equal(db.calls.length, 0);
+    assert.ok(!(await response.text()).includes("PRIVATE"));
+  }
+  const serve = createApp(config, () => {
+    throw new errors.JWKSTimeout();
+  }, mockDatabase().factory);
+  assert.equal((await serve(request(await token()))).status, 503);
+  assert.equal((await serve(request("invalid.jwt"))).status, 401);
+});
+
+Deno.test("owner configuration requires a UUID", () => {
+  const env: Record<string, string> = {
+    MCP_OWNER_USER_ID: config.ownerUserId,
+    MCP_RESOURCE_URL: config.resource,
+    MCP_AUTH_ISSUER: config.issuer,
+    MCP_SUPABASE_URL: config.supabaseUrl,
+    MCP_SUPABASE_PUBLISHABLE_KEY: config.publishableKey,
+  };
+  for (
+    const invalid of [undefined, "", "not-a-uuid", `${config.ownerUserId}\n`]
+  ) {
+    assert.throws(() =>
+      readConfig((key) => key === "MCP_OWNER_USER_ID" ? invalid : env[key])
     );
   }
 });

@@ -189,7 +189,7 @@ Deno.test("denied, SQL and transport failures are classified without recording d
   assert.equal(response.status, 403);
   await response.text();
   await Promise.resolve();
-  assert.equal(denied.auditCalls[0]?.args.p_status, "denied");
+  assert.equal(denied.auditCalls.length, 0);
 });
 Deno.test("arbitrary names are redacted; EdgeRuntime extends background lifetime", () => {
   assert.equal(

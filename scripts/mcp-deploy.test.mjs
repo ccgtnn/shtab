@@ -5,14 +5,14 @@ import { deployMcp } from './mcp-deploy.mjs'
 
 const ref = 'abcdefghijklmnopqrst'
 const url = `https://${ref}.supabase.co`
-const env = { SUPABASE_ACCESS_TOKEN: 'fictional-deploy-token', SUPABASE_PROJECT_REF: ref,
+const env = { MCP_OWNER_USER_ID: '11111111-1111-4111-8111-111111111111', SUPABASE_ACCESS_TOKEN: 'fictional-deploy-token', SUPABASE_PROJECT_REF: ref,
   MCP_RESOURCE_URL: `${url}/functions/v1/shtab-mcp-ro`, MCP_AUTH_ISSUER: `${url}/auth/v1`,
   MCP_ALLOWED_ORIGINS: 'https://claude.ai', MCP_SUPABASE_URL: url,
   MCP_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_fictional' }
 
 test('validates all secrets and project URLs before either remote command', () => {
   const invalid = Object.keys(env).map((name) => ({ ...env, [name]: '' }))
-  invalid.push({ ...env, MCP_RESOURCE_URL: 'https://other.example.invalid/mcp' },
+  invalid.push({ ...env, MCP_OWNER_USER_ID: 'not-a-uuid' },{ ...env, MCP_RESOURCE_URL: 'https://other.example.invalid/mcp' },
     { ...env, MCP_AUTH_ISSUER: 'https://other.example.invalid/auth/v1' },
     { ...env, MCP_SUPABASE_URL: 'https://other.example.invalid' },
     { ...env, MCP_SUPABASE_PUBLISHABLE_KEY: 'sb_secret_fictional' },

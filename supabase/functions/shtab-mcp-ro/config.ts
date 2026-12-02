@@ -1,4 +1,5 @@
 export interface McpConfig {
+  ownerUserId: string;
   resource: string;
   issuer: string;
   supabaseUrl: string;
@@ -26,7 +27,17 @@ export function readConfig(
   ) {
     throw new Error("A Supabase publishable key is required");
   }
+  const ownerUserId = env("MCP_OWNER_USER_ID");
+  if (
+    !ownerUserId ||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+      ownerUserId,
+    )
+  ) {
+    throw new Error("Missing or invalid MCP_OWNER_USER_ID");
+  }
   return {
+    ownerUserId: ownerUserId.toLowerCase(),
     supabaseUrl: endpoint(env("MCP_SUPABASE_URL"), "MCP_SUPABASE_URL"),
     publishableKey,
     resource: endpoint(env("MCP_RESOURCE_URL"), "MCP_RESOURCE_URL"),

@@ -91,11 +91,11 @@ reset role;
 
 -- Real additional backends: one running transaction, one queued on quota,
 -- and a third rejected before it can join the queue. Local Supabase only.
--- Local trust auth does not consume the supplied password, so dblink_connect
--- rejects this non-superuser even with credentials. connect_u is confined to
--- these fixed loopback test connections, never installed as an application RPC.
-select extensions.dblink_connect_u('quota_waiter',format('host=127.0.0.1 port=%s dbname=%I user=postgres password=postgres',current_setting('port'),current_database()));
-select extensions.dblink_connect_u('quota_third',format('host=127.0.0.1 port=%s dbname=%I user=postgres password=postgres',current_setting('port'),current_database()));
+-- The container loopback HBA uses trust, which dblink correctly rejects for
+-- non-superusers. Connect to this SAME local test DB on its network interface
+-- (the interface used by pg_prove), where the development password is checked.
+select extensions.dblink_connect('quota_waiter',format('host=%s port=%s dbname=%I user=postgres password=postgres',inet_server_addr(),current_setting('port'),current_database()));
+select extensions.dblink_connect('quota_third',format('host=%s port=%s dbname=%I user=postgres password=postgres',inet_server_addr(),current_setting('port'),current_database()));
 select extensions.dblink_exec('quota_waiter','begin');
 select extensions.dblink_exec('quota_third','begin');
 select * from extensions.dblink('quota_waiter',$$select set_config('request.jwt.claims','{"sub":"a3500000-0000-4000-8000-000000000001","client_id":"fictional-parallel"}',true)$$) as x(claims text);

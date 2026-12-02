@@ -48,6 +48,8 @@ select ok(position('public.request_client_id() is null' in prosrc)>0
 from pg_proc where oid='public.ai_audit_log(text,text,integer)'::regprocedure;
 select ok(not has_function_privilege('authenticated',v,'execute'),'trigger helper is not a callable RPC: '||v)
 from unnest(array['public.touch_updated_at()','public.history_site_edit()','public.validate_settings_timezone()']) v;
+select ok(not pg_has_role(r,'postgres','set'),r||' cannot SET the trusted postgres role')
+from unnest(array['anon','authenticated','service_role','authenticator']) r;
 -- V3-5 step 1: every data-reading invoker has its own first-statement guard.
 select is((select count(*) from pg_proc where pronamespace='public'::regnamespace
   and proname in ('shtab_clock','trackers_due','today_rings','ratings_compare','today_snapshot',

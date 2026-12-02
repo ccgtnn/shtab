@@ -65,7 +65,7 @@ select ok(not public.ai_access_active('invalid'),'unknown requested mode denied'
 select is((select count(*) from public.ai_connections),1::bigint,'AI cannot see foreign connection');
 select is((select revoked_at from public.ai_connections where id=current_setting('test.connection_id')::uuid),null::timestamptz,'own connection active');
 select is((public.today_snapshot('2025-01-08')->'day'->>'mood')::int,8,'AI snapshot reads own day');
-select is((public.overview_stats('2025-01-08','2025-01-08')->>'mood')::int,8,'AI overview reads own ratings');
+select is((public.overview_stats('2025-01-08','2025-01-08')->>'mood')::numeric,8::numeric,'AI overview reads own ratings');
 select is((select count(*) from public.tracker_stats('2025-01-08','2025-01-08')),1::bigint,'AI reads own tracker only');
 select is((select count(*) from public.tracker_grid('b2000000-0000-4000-8000-000000000002','2025-01-08','2025-01-08')),0::bigint,'foreign grid hidden');
 select is((select count(*) from public.settings),1::bigint,'own settings visible to active AI');

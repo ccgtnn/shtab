@@ -11,8 +11,8 @@ const { needRefresh, updateServiceWorker } = useRegisterSW()
 const showShell = computed(() => !!session.session && !route.meta.public)
 const items: NavItem[] = [
   { to: '/today', label: 'Сегодня', icon: 'calendar' }, { to: '/overview', label: 'Обзор', icon: 'overview' },
-  { to: '/trackers', label: 'Трекеры', icon: 'trackers' }, { to: '/money', label: 'Деньги', icon: 'money' },
-  { to: '/training', label: 'Тренировки', icon: 'training' }, { to: '/more', label: 'Ещё', icon: 'more' },
+  { to: '/trackers', label: 'Трекеры', icon: 'trackers' },
+  { to: '/gym', label: 'Тренировки', icon: 'training' }, { to: '/more', label: 'Ещё', icon: 'more' },
 ]
 watch(() => session.session, (next) => { if (!next && !route.meta.public) void router.replace({ name: 'login', query: { returnTo: route.fullPath } }) })
 watch(() => route.meta.title, (title) => { document.title = title ? `${String(title)} · Штаб` : 'Штаб' }, { immediate: true })

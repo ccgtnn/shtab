@@ -14,3 +14,7 @@ export { trackerDashboardRepository } from './tracker-dashboard'
 export type * from './tracker-dashboard.models'
 export { aiAccessRepository } from './ai-access'
 export type * from './ai-access.models'
+
+export { gymRepository, GymConflictError } from './gym'
+export type * from './gym.models'
+export { gymSnapshotSchema } from './gym'

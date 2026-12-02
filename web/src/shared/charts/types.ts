@@ -8,6 +8,7 @@ export interface PlotSeries {
   dashed?: boolean
   showLine?: boolean
   showValues?: boolean
+  pointStyle?: 'circle' | 'star'
   pointRadius?: number
 }
 export interface PlotLabel { x: number; day: string; label: string }

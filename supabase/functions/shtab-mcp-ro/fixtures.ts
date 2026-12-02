@@ -5,6 +5,7 @@ import type { ClientFactory, McpRpc, ReadClient } from "./database.ts";
 import { overview, snapshot, stats, trackers, weight } from "./samples.ts";
 
 export const config = {
+  ownerUserId: "11111111-1111-4111-8111-111111111111",
   resource: "https://example.supabase.co/functions/v1/shtab-mcp-ro",
   issuer: "https://example.supabase.co/auth/v1",
   supabaseUrl: "https://example.supabase.co",
@@ -79,6 +80,7 @@ export async function token(
     sub: subject,
     exp: Math.floor(Date.now() / 1000) + 300,
     aud: "authenticated",
+    role: "authenticated",
     client_id: "fictional-client",
     ...claims,
   }).setProtectedHeader({ alg: "ES256", kid: "local-test" }).sign(key);

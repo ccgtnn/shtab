@@ -56,7 +56,7 @@ Deno.test("concurrent requests get distinct user clients and incoming Bearer tok
   const db = mockDatabase();
   const tokens = await Promise.all([
     token(),
-    token({ sub: "22222222-2222-4222-8222-222222222222" }),
+    token({ client_id: "fictional-second-client" }),
   ]);
   await Promise.all(
     tokens.map(async (bearer) => rpc(await db.app(request(bearer)))),
@@ -66,8 +66,8 @@ Deno.test("concurrent requests get distinct user clients and incoming Bearer tok
   assert.deepEqual(db.calls.map((call) => call.token).sort(), tokens.sort());
   assert.ok(db.calls.every((call) => call.name === "ai_access_active"));
 });
-Deno.test("V3-2 recipient policy uses client_id and registry, not a custom audience", async () => {
-  for (const aud of [undefined, "authenticated"]) {
+Deno.test("authenticated audience is required alongside client_id and registry", async () => {
+  for (const aud of ["authenticated", ["authenticated", "other"]]) {
     await rpc(await app(request(await token({ aud }))));
   }
 });

@@ -19,9 +19,10 @@
 | `MCP_SUPABASE_PUBLISHABLE_KEY` | **Settings → API Keys → Publishable key → Copy**: начинается с `sb_publishable_`. Не берите Secret key, service_role или старый anon. |
 | `MCP_RESOURCE_URL` | `https://<project-ref>.supabase.co/functions/v1/shtab-mcp-ro`, без `/` в конце. |
 | `MCP_AUTH_ISSUER` | `https://<project-ref>.supabase.co/auth/v1`, без `/` в конце. |
+| `MCP_OWNER_USER_ID` | UUID владельца: Supabase → **Authentication → Users → User ID**. Добавить **до мёржа** исправления MCP. |
 | `MCP_ALLOWED_ORIGINS` | Пока `https://claude.ai`; позже можно `https://claude.ai,https://chatgpt.com`. Без путей, завершающих `/` и `*`. |
 
-Пароль БД для этого workflow не нужен. Все пять значений `MCP_*` workflow сам передаст функции; вручную в Edge Function Secrets ничего добавлять не надо.
+Пароль БД для этого workflow не нужен. Все шесть значений `MCP_*` workflow сам передаст функции; вручную в Edge Function Secrets ничего добавлять не надо.
 
 ## 2. Настройте вход в Supabase
 
@@ -63,3 +64,9 @@
 V3-5 (общий лимит запросов) пока не реализован. Подключение — ручной эксперимент; полный запуск ещё требует проверки лимитов, обновления входа после истечения токена, `resource`, чтения через БД и немедленного отказа после отзыва. При ошибке не выключайте проверки JWT/реестра и не включайте Dynamic OAuth Apps.
 
 Источники: [деплой](https://supabase.com/docs/guides/functions/deploy), [переменные](https://supabase.com/docs/guides/functions/secrets), [права токена](https://supabase.com/docs/guides/platform/personal-access-tokens), [OAuth Apps](https://supabase.com/docs/guides/auth/oauth-server/getting-started), [Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp).
+
+## Аудит: привязка владельца
+
+До мёржа исправления добавьте GitHub Actions Secret `MCP_OWNER_USER_ID`: UUID владельца из Supabase → Authentication → Users → User ID. Значение не публиковать в issue/PR/логах. Workflow валидирует UUID и передаёт его через `supabase secrets`; без него деплой останавливается. Функция принимает только OAuth access JWT с role/aud authenticated, без nonce/at_hash, и возвращает 403 для другого sub до RPC/аудита.
+
+Невалидный JWT и PGRST301/302 дают 401 с WWW-Authenticate; недоступный JWKS — 503. JSON-RPC batch/примитивы отклоняются до проверки реестра/аудита. Для конечного stateless tools/call ответ SSE буферизуется до окончания инструмента, чтобы ошибка JWT от Data API могла изменить HTTP-статус до отправки заголовков. Отказ реестра (403) не вызывает ai_audit_log; статус denied сохранён для V3-5.

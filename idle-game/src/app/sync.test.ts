@@ -18,7 +18,7 @@ function harness() {
     return current.version
   })
   const cache={load:()=>cached,save:(record:CacheRecord<SaveState,Command,WireSaveState>)=>{cached=JSON.parse(JSON.stringify(record)) as CacheRecord<SaveState,Command,WireSaveState>}}
-  const deps={clock:{nowMs:()=>now},seed:()=>42,key:()=>String(++id),eventAt:()=> '1970-01-02T00:00:00.000Z',
+  const deps={clock:{nowMs:()=>now},seed:()=>42,key:()=>`00000000-0000-4000-8000-${String(++id).padStart(12,'0')}`,eventAt:()=> '1970-01-02T00:00:00.000Z',
     feed:{load:vi.fn(async()=>feed)},save:{load,write},cache}
   const make=()=>new GameSync(deps,v=>{view=v})
   return {make,load,write,cache,get view(){return view},setCurrent:(s:ServerSnapshot<SaveState>)=>{current=s}}

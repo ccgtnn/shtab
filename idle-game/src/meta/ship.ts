@@ -1,10 +1,11 @@
 import type { CompartmentId, SaveState } from './state'
 import type { EconomyConfig } from './economy/config'
+import { campaignAfkMultiplier } from './campaign-progress'
 const HOUR_MS = 3_600_000
 const interpolate = (level: number, min: number, max: number, config: EconomyConfig) =>
   min + (max - min) * (level - config.ship.minLevel) / (config.ship.maxLevel - config.ship.minLevel)
 export function afkRate(state: SaveState, config: EconomyConfig) {
-  return interpolate(state.compartments.engines, config.ship.afkMin, config.ship.afkMax, config)
+  return interpolate(state.compartments.engines, config.ship.afkMin, config.ship.afkMax, config)*campaignAfkMultiplier(state.campaign,config)
 }
 export function storageHours(state: SaveState, config: EconomyConfig) {
   return interpolate(state.compartments.storage, config.ship.storageMin, config.ship.storageMax, config)

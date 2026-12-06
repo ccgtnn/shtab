@@ -1,6 +1,7 @@
 """One-off art conversion. Run from any cwd: python scripts/prepare-game-art.py."""
 import argparse
 import runpy
+import re
 from pathlib import Path
 from PIL import Image, ImageChops, ImageOps
 
@@ -49,6 +50,35 @@ def cognitive_profile_art():
         currency(name, size=size)
 
 
+def campaign_art():
+    ART.mkdir(parents=True, exist_ok=True)
+    # Read the approved coordinates from the catalog; no second hard-coded table.
+    catalog = (ROOT / "src/meta/hero-catalog.ts").read_text(encoding="utf-8")
+    crops = re.findall(r'id:"([a-z]+)"[^\n]*?portraitCrop:\{cx:([\d.]+),cy:([\d.]+),size:([\d.]+)\}', catalog)
+    if len(crops) != 12:
+        raise ValueError("Expected 12 portrait crops in hero catalog")
+    for hero_id, cx, cy, side in crops:
+        name = f"hero-{hero_id}"
+        image = ImageOps.exif_transpose(Image.open(SOURCE / f"{name}.jpg")).convert("RGB")
+        w, h = image.size
+        x, y, half = float(cx)*w, float(cy)*h, float(side)*w/2
+        box = (x-half, y-half, x+half, y+half)
+        if box[0] < 0 or box[1] < 0 or box[2] > w or box[3] > h:
+            raise ValueError(f"Crop outside image: {name}")
+        image.resize((128, 128), RESAMPLE, box=box).save(ART / f"{name}-face.webp", "WEBP", quality=90, method=6)
+        ImageOps.fit(image, (720, 1080), RESAMPLE).save(ART / f"{name}.webp", "WEBP", quality=85, method=6)
+    for faction in ("aurora", "abyss", "forge", "nebula"):
+        currency(f"faction-{faction}")
+    image = ImageOps.exif_transpose(Image.open(SOURCE / "summon-bg.jpg")).convert("RGB")
+    image.resize((720, round(image.height*720/image.width)), RESAMPLE).save(ART / "summon-bg.webp", "WEBP", quality=85, method=6)
+    for source in sorted(SOURCE.glob("loc-*.jpg")):
+        image = ImageOps.exif_transpose(Image.open(source)).convert("RGB")
+        ImageOps.fit(image, (960, 540), RESAMPLE).save(ART / f"{source.stem}.webp", "WEBP", quality=85, method=6)
+    for source in sorted(SOURCE.glob("boss-*.jpg")):
+        image = ImageOps.exif_transpose(Image.open(source)).convert("RGB")
+        ImageOps.fit(image, (128, 128), RESAMPLE).save(ART / f"{source.stem}.webp", "WEBP", quality=90, method=6)
+
+
 def save_icon(image, name):
     # Visual comparison at native size: the two 512px icons show gradient
     # banding after quantization. Keep their RGB data, as requested.
@@ -75,7 +105,11 @@ if __name__ == "__main__":
     parser.add_argument("--games-only", action="store_true")
     parser.add_argument("--ranks-only", action="store_true")
     parser.add_argument("--profile-art-only", action="store_true")
+    parser.add_argument("--campaign-art-only", action="store_true")
     args = parser.parse_args()
+    if args.campaign_art_only:
+        campaign_art()
+        raise SystemExit(0)
     if args.profile_art_only:
         cognitive_profile_art()
         for name in ("training-complete", "rules-robot"):
@@ -102,6 +136,7 @@ if __name__ == "__main__":
         for name in ("training-complete", "rules-robot"):
             currency(name, size=512)
         cognitive_profile_art()
+        campaign_art()
         for rank in range(1, 6):
             currency(f"rank-{rank}")
         for game in ("stroop", "memory", "hiddenrule", "nback", "tower"):

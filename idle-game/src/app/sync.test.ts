@@ -8,13 +8,13 @@ const blank=(day:string)=>({day,sleep_logged:false,bed_before_target:false,worko
 const feed:GameFeed={server_now_ms:now,today:{...blank(today),main_task_done:true},yesterday:blank(yesterday)}
 const claim:Command={type:'CLAIM_SHTAB_DAY',day:today,feedDay:feed.today,serverToday:today,claimed:[]}
 const initial=createInitialState(42,0)
-const snapshot=(version=1,state=initial):ServerSnapshot<SaveState>=>({version,schemaVersion:6,state,claims:[]})
+const snapshot=(version=1,state=initial):ServerSnapshot<SaveState>=>({version,schemaVersion:7,state,claims:[]})
 function harness() {
   let cached:CacheRecord<SaveState,Command,WireSaveState>|null=null, current=snapshot(), view!:SyncView, id=0
   const load=vi.fn(async()=>current)
   const write=vi.fn(async(payload:CommitPayload<WireSaveState>,_key:string,_at:string)=>{
     void _key; void _at
-    current={version:payload.expected_version+1,schemaVersion:6,state:decodeState(payload.state,payload.schema_version),claims:payload.claims.map(c=>({key:c.key,ratio:c.ratio??null}))}
+    current={version:payload.expected_version+1,schemaVersion:7,state:decodeState(payload.state,payload.schema_version),claims:payload.claims.map(c=>({key:c.key,ratio:c.ratio??null}))}
     return current.version
   })
   const cache={load:()=>cached,save:(record:CacheRecord<SaveState,Command,WireSaveState>)=>{cached=JSON.parse(JSON.stringify(record)) as CacheRecord<SaveState,Command,WireSaveState>}}
@@ -87,9 +87,10 @@ it('offline before any send keeps the command, later sync sends it',async()=>{
   expect(h.view.pending).toBe(0)
 })
 
-it('retries an old v1 uncertain attempt without changing its wire payload, then commits v6',async()=>{
+it('retries an old v1 uncertain attempt without changing its wire payload, then commits v7',async()=>{
   const h=harness()
-  const {brain,training,zoneCounts,heroes,squad,shards,lastHeroResetDay,summonPity,wishlist,starterSummonUsed,summonRng,lastSummon,...rest}=initial
+  const {brain,training,zoneCounts,heroes,squad,shards,lastHeroResetDay,summonPity,wishlist,starterSummonUsed,summonRng,lastSummon,campaign,campaignRng,freeSummons,lastBattle,...rest}=initial
+  void campaign;void campaignRng;void freeSummons;void lastBattle
   void summonPity;void wishlist;void starterSummonUsed;void summonRng;void lastSummon
   void heroes;void squad;void shards;void lastHeroResetDay
   void brain;void training;void zoneCounts
@@ -98,11 +99,11 @@ it('retries an old v1 uncertain attempt without changing its wire payload, then 
   h.cache.save(decodeCache({snapshot:{version:1,schemaVersion:1,state:old,claims:[]},initial:old,pendingCommands:[{command:{type:'COLLECT_AFK'},nowMs:now}],attempt}))
   const s=h.make();s.hydrate();await s.sync()
   expect(h.write.mock.calls[0]).toEqual([attempt.payload,attempt.key,attempt.eventAt])
-  expect(h.view.state?.schemaVersion).toBe(6)
+  expect(h.view.state?.schemaVersion).toBe(7)
   expect(h.view.pending).toBe(0)
   expect(s.dispatch({type:'RECORD_PRACTICE',day:today,game:'stroop',round:{difficulty:10,q:1,passedAntiAfk:true,durationMs:1000,interrupted:false}})).toBe(true)
   await s.sync()
-  expect(h.write.mock.calls[1]?.[0].schema_version).toBe(6)
+  expect(h.write.mock.calls[1]?.[0].schema_version).toBe(7)
   expect(h.write.mock.calls[1]?.[0].sessions).toHaveLength(1)
 })
 
@@ -153,4 +154,25 @@ it('restarts an uncertain starter summon with identical RNG, cards and wire payl
   expect(h.view.state?.lastSummon).toEqual(optimistic.lastSummon)
   expect(h.view.state?.starterSummonUsed).toBe(true)
   expect(restored.dispatch({type:'summon-starter'})).toBe(false)
+})
+
+it('restarts uncertain battle result without rolling or rewarding again',async()=>{
+  const h=harness(),s=h.make();await s.sync()
+  const state=createInitialState(42,0)
+  state.heroes.seira={level:35,stars:1,breakthroughs:[10,20,30],invested:{credits:0,heroXp:0,essence:0}}
+  state.squad=['seira',null,null,null,null]
+  h.setCurrent(snapshot(2,state));await s.sync()
+  const command={type:'battle-resolve',chapter:1,stage:1,seed:state.campaignRng} as const
+  expect(s.dispatch(command)).toBe(true)
+  const optimistic=h.view.state!
+  expect(optimistic.lastBattle?.winner).toBe('A')
+  h.write.mockRejectedValueOnce(new Offline());await s.sync()
+  const attempt=h.cache.load()?.attempt
+  expect(attempt?.payload.state).toEqual(optimistic)
+  s.dispose();const restored=h.make();restored.hydrate()
+  expect(h.view.state?.lastBattle).toEqual(optimistic.lastBattle)
+  await restored.sync()
+  expect(h.write.mock.calls[1]).toEqual(h.write.mock.calls[0])
+  expect(h.view.state?.balances).toEqual(optimistic.balances)
+  expect(restored.dispatch(command)).toBe(false)
 })

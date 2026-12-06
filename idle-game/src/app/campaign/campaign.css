@@ -1,0 +1,41 @@
+.campaign-view,.campaign-prep,.squad-picker{display:grid;gap:12px}
+.campaign-view h2,.campaign-view h3,.campaign-view p{margin:0}
+.location-carousel,.stage-strip{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:10px 15%;scroll-padding-inline:15%}
+.location-card{position:relative;flex:0 0 85%;aspect-ratio:16/9;overflow:hidden;border-radius:12px;border:1px solid #526781;background:linear-gradient(145deg,#253458,#16243b);color:#fff;scroll-snap-align:center;opacity:.72}
+.location-card[aria-current=true]{opacity:1;border-color:#eac66a;transform:scale(1.04)}
+.location-card img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.location-label{position:absolute;inset:auto 0 0;padding:10px;background:linear-gradient(transparent,#111722 30%);font-weight:700}
+.stage-strip{padding:8px 4px;scroll-padding-inline:4px}
+.stage-dot{flex:none;min-width:42px;min-height:48px;border:1px solid #50617a;border-radius:9px;background:#1d2939;color:#fff;scroll-snap-align:center}
+.stage-dot span{display:block;font-size:.8em}
+.stage-dot.boss{min-width:54px;border-color:#d8b36b}
+.stage-dot.chosen{outline:2px solid #eac66a}
+.stage-dot:disabled{opacity:.45}
+.squad-row,.battle-row,.campaign-enemies{display:flex;justify-content:center;gap:8px;min-width:0}
+.squad-slot{display:grid;place-items:center;width:min(26%,86px);aspect-ratio:1;border:1px dashed #607a99;border-radius:10px;background:#162131;color:#c7ddff;font-size:2rem;overflow:hidden;padding:0}
+.squad-slot img,.squad-option img{width:100%;height:100%;object-fit:cover}
+.squad-option{display:flex;align-items:center;gap:8px}
+.squad-option img{width:42px;height:42px;border-radius:6px}
+.faction-bonus{display:flex;align-items:center;gap:8px}
+.campaign-enemies>span{display:grid;gap:3px;justify-items:center;min-width:0;flex:1;text-align:center}
+.campaign-enemies img{width:100%;max-width:58px;aspect-ratio:1;border:2px solid #c64d5a;border-radius:8px}
+.enemy-face{filter:brightness(.7) saturate(.65) hue-rotate(335deg)}
+.battle-controls{display:flex;gap:8px;justify-content:center}
+.battle-field{display:grid;gap:8px;padding:10px;background:linear-gradient(160deg,#381d34,#142033 48%,#152b3a);border-radius:14px}
+.battle-row:nth-child(2){margin-bottom:20px}
+.battle-unit{width:min(29%,100px);display:grid;gap:3px;min-width:0;text-align:center;color:white}
+.battle-unit.dead{opacity:.3}
+.battle-face{position:relative;aspect-ratio:1;border:2px solid #a1a9b4;border-radius:9px}
+.battle-face img{width:100%;height:100%;object-fit:cover;border-radius:6px}
+.rarity-SR .battle-face{border-color:#b789e8}
+.rarity-SSR .battle-face{border-color:#eac66a}
+.enemy .battle-face{border-color:#da5963}
+.battle-bar{height:5px;background:#303c4f;border-radius:3px;overflow:hidden}
+.battle-bar span{display:block;height:100%}
+.battle-bar.hp span{background:#68c397}.battle-bar.shield span{background:#88d4ff}.battle-bar.energy span{background:#eac66a}
+.battle-statuses{font-size:10px;min-height:13px;color:#c0a5ea}
+.battle-float,.ult-flash{position:absolute;left:0;right:0;top:10%;font-weight:900;color:#ff777e;text-shadow:0 1px 4px black;pointer-events:none;animation:battle-float .65s ease-out forwards}
+.battle-float.heal{color:#8df5ab}.ult-flash{color:#ffda85;top:55%;animation:ult-flash .45s ease-out forwards}
+@keyframes battle-float{to{transform:translateY(-24px);opacity:0}}
+@keyframes ult-flash{from{filter:brightness(2);opacity:1}to{opacity:0}}
+@media(prefers-reduced-motion:reduce){.battle-float,.ult-flash{display:none}.location-card{transform:none}}

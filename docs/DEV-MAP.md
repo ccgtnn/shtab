@@ -28,6 +28,7 @@
 | Cognitive Ship экипаж | idle-game/src/core/heroes.ts, meta/heroes.ts, meta/hero-catalog.ts, meta/economy/config.ts, app/crew/ | heroes.test.ts, save-codec.test.ts, CrewView.test.ts |
 | Cognitive Ship призыв | idle-game/src/meta/summon.ts, meta/economy/config.ts, app/summon/, app/save-codec.ts | summon.test.ts, SummonView.test.ts, save-codec.test.ts, sync.test.ts |
 | Cognitive Ship бой | idle-game/src/core/battle.ts, engines/battle/, meta/hero-skills.ts, meta/battle.ts, economy/config.ts | battle.test.ts (engine/meta), idle-game/scripts/balance.ts |
+| Cognitive Ship кампания | idle-game/src/meta/campaign.ts, campaign-progress.ts, campaign-locations.ts, app/campaign/, app/save-codec.ts | campaign.test.ts, CampaignView.test.ts, save-codec.test.ts, check-game-build.mjs |
 | Cognitive Ship профиль | idle-game/src/meta/profile.ts, infra/rpc.ts, app/profile/ | profile.test.ts, ProfileView.test.ts, SQL game_profile |
 | Cognitive Ship SQL | SQL-MAP M22–M25, supabase/migrations/20261206171000_game_core.sql, 20261206202300_game_weighted_habits.sql | SQL game_core / game_weighted_habits / game_status / game_profile / ai_security_catalog |
 | CI и деплой | .github/workflows/ci.yml, migrate.yml; конкретный scripts/ | соответствующий *.test.mjs |

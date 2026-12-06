@@ -1,0 +1,110 @@
+import { next, type Squad,type BattleUnitInput,type CampaignUnit,type CampaignBattleReceipt } from '../core'
+import { simulateBattle } from '../engines'
+import { economyConfig, hourlyRate, zeroAmounts,type EconomyConfig,type Amounts } from './economy/config'
+import { heroDefinition, factionBonus } from './heroes'
+import { battleUnit,positionFor } from './battle'
+import { chapterLocation } from './campaign-locations'
+import { settleAfk } from './ship'
+import { globalStage } from './campaign-progress'
+export { globalStage,completedStages,campaignAfkMultiplier } from './campaign-progress'
+import type { SaveState } from './state'
+export { chapterLocation,locations } from './campaign-locations'
+export type CampaignAction={type:'squad-set';slots:Squad}|{type:'battle-start'|'battle-resolve';chapter:number;stage:number;seed:number}
+export const enemyCount=(chapter:number,stage:number)=>chapter===1?Math.min(5,stage):5
+export const validStage=(chapter:number,stage:number)=>Number.isSafeInteger(chapter)&&chapter>=1&&Number.isSafeInteger(stage)&&stage>=1&&stage<=20&&Number.isSafeInteger(globalStage(chapter,stage))
+export function validSquad(state:Pick<SaveState,'heroes'>,slots:readonly (string|null)[],config:EconomyConfig=economyConfig):slots is Squad{
+  if(slots.length!==5)return false
+  const seen=new Set<string>()
+  for(const [i,id] of slots.entries()){
+    if(id===null)continue
+    const def=heroDefinition(id,config)
+    if(!def||!Object.hasOwn(state.heroes,id)||seen.has(id)||positionFor(def)!==(i<2?'front':'back'))return false
+    seen.add(id)
+  }
+  return true
+}
+const snapshot=(u:BattleUnitInput,level:number,scale=1):CampaignUnit=>({id:u.id,heroId:u.heroId!,position:u.position,stats:{hp:u.stats.hp*scale,attack:u.stats.attack*scale,defense:u.stats.defense*scale,attackSpeed:u.stats.attackSpeed*scale},stars:u.stars,level,scale})
+export function playerTeam(state:SaveState,config:EconomyConfig=economyConfig):CampaignUnit[]{
+  return state.squad.flatMap((id,i)=>{
+    const h=id&&Object.hasOwn(state.heroes,id)?state.heroes[id]:undefined
+    return id&&h&&heroDefinition(id,config)?.skills?[snapshot(battleUnit(id,h.level,h.stars,'A-'+i,config),h.level)]:[]
+  })
+}
+export function enemyTeam(chapter:number,stage:number,config:EconomyConfig=economyConfig):CampaignUnit[]{
+  if(!validStage(chapter,stage))throw Error('Invalid campaign stage')
+  const g=globalStage(chapter,stage),level=1+Math.floor(g*.5),count=enemyCount(chapter,stage)
+  // Continue scaling beyond the player cap; use finite numbers only.
+  const growth=config.campaign.endlessGrowth**Math.max(0,g-200)
+  if(!Number.isFinite(growth))throw Error('Campaign stat overflow')
+  let rng=g>>>0
+  const pick=(pool:string[])=>{const d=next(rng);rng=d.nextState;return pool.splice(Math.floor(d.value*pool.length),1)[0]!}
+  const front=config.heroes.catalog.filter(h=>positionFor(h)==='front').map(h=>h.id)
+  const back=config.heroes.catalog.filter(h=>positionFor(h)==='back').map(h=>h.id)
+  const layout=count===1?['front']:count===2?['front','back']:count===3?['front','back','back']:count===4?['front','front','back','back']:['front','front','back','back','back']
+  const units=layout.map((row,i)=>{
+    const id=pick(row==='front'?front:back)
+    const boss=i===0&&stage%5===0,scale=growth*(boss?(stage===20?config.campaign.chapterBossScale:config.campaign.stageBossScale):1)
+    const u=snapshot(battleUnit(id,level,1,'B-'+i,config),level,scale)
+    if(boss&&stage===20){
+      const loc=chapterLocation(chapter)
+      u.bossId=loc.bossId;u.bossName=loc.bossName
+      u.ultimateHeroId=config.heroes.catalog[(chapter-1)%config.heroes.catalog.length]!.id
+    }else if(boss){u.bossName='Элитный противник'}
+    return u
+  })
+  return units
+}
+export function teamFaction(units:readonly CampaignUnit[],config:EconomyConfig=economyConfig){
+  return factionBonus(units.map(u=>heroDefinition(u.heroId,config)?.faction??null),config)
+}
+export function teamPower(units:readonly CampaignUnit[],config:EconomyConfig=economyConfig){
+  return Math.round(units.reduce((n,u)=>n+u.stats.hp/10+u.stats.attack*2+u.stats.defense*1.5,0)*(1+teamFaction(units,config)))
+}
+function engineTeam(units:readonly CampaignUnit[],config:EconomyConfig){
+  return {units:units.map(u=>{
+    const hero=heroDefinition(u.heroId,config)
+    const ult=u.ultimateHeroId?heroDefinition(u.ultimateHeroId,config)?.skills?.ult:undefined
+    if(!hero?.skills)throw Error('Unknown combat template')
+    return {id:u.id,heroId:u.heroId,position:u.position,faction:hero.faction,stats:{...u.stats},stars:u.stars,skills:ult?{passive:hero.skills.passive,ult}:hero.skills}
+  })}
+}
+export function replayCampaignBattle(receipt:Pick<CampaignBattleReceipt,'seed'|'teamA'|'teamB'>,config:EconomyConfig=economyConfig){
+  return simulateBattle(engineTeam(receipt.teamA,config),engineTeam(receipt.teamB,config),receipt.seed,{...config.battle,faction:config.heroes.factionBonus})
+}
+export function campaignReward(chapter:number,stage:number,config:EconomyConfig=economyConfig):Amounts{
+  const c=config.campaign,kind=stage===20?'chapterBoss':stage%5===0?'stageBoss':'normal'
+  return {...zeroAmounts(),credits:hourlyRate('credits',chapter,config)*c.hours[kind],heroXp:hourlyRate('heroXp',chapter,config)*c.hours[kind],crystals:c.crystals[kind]}
+}
+// Both command names are atomic: no separately persisted battle-start, and no
+// client-supplied result/reward. The expected stream word rejects stale replays.
+export function applyCampaignAction(draft:SaveState,cmd:CampaignAction,nowMs:number,config:EconomyConfig):Amounts|null{
+  if(cmd.type==='squad-set'){
+    if(!validSquad(draft,cmd.slots,config))return null
+    draft.squad=[...cmd.slots];return zeroAmounts()
+  }
+  if(!validStage(cmd.chapter,cmd.stage)||cmd.seed!==draft.campaignRng||!validSquad(draft,draft.squad,config))return null
+  const g=globalStage(cmd.chapter,cmd.stage),current=globalStage(draft.campaign.chapter,draft.campaign.stage)
+  if(g>current)return null
+  if(!Number.isFinite(config.campaign.endlessGrowth**Math.max(0,g-200)))return null
+  const teamA=playerTeam(draft,config),teamB=enemyTeam(cmd.chapter,cmd.stage,config)
+  if(teamA.length<enemyCount(cmd.chapter,cmd.stage))return null
+  const draw=next(draft.campaignRng),seed=Math.floor(draw.value*4294967296)
+  const result=replayCampaignBattle({seed,teamA,teamB},config)
+  const firstClear=g===current&&result.winner==='A'
+  const reward=firstClear?campaignReward(cmd.chapter,cmd.stage,config):zeroAmounts()
+  if(Object.values(reward).some(n=>!Number.isFinite(n)||n>Number.MAX_SAFE_INTEGER))return null
+  const freeSummons=firstClear&&cmd.stage===20?1:0
+  if(firstClear){
+    // Accrued AFK is settled under the old rate before advancing.
+    settleAfk(draft,nowMs,config)
+    const oldChapter=draft.maxReachedChapter
+    draft.campaign=cmd.stage===20?{chapter:cmd.chapter+1,stage:1}:{chapter:cmd.chapter,stage:cmd.stage+1}
+    draft.maxReachedChapter=draft.campaign.chapter
+    // Bank is stored in equivalent reward-hours; preserve earned currency when B(C) rises.
+    draft.afkBank*=hourlyRate('credits',oldChapter,config)/hourlyRate('credits',draft.maxReachedChapter,config)
+    draft.freeSummons+=freeSummons
+  }
+  draft.campaignRng=draw.nextState
+  draft.lastBattle={chapter:cmd.chapter,stage:cmd.stage,seed,teamA,teamB,winner:result.winner,durationMs:result.durationMs,firstClear,reward:{...reward},freeSummons}
+  return reward
+}

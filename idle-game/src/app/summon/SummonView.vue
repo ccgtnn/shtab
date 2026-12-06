@@ -2,6 +2,7 @@
 import { computed,ref,watch,onBeforeUnmount } from 'vue'
 import { economyConfig,heroDefinition,type SaveState,type Command } from '../../meta'
 import '../crew/crew.css'
+import { artUrl } from '../ship/layout'
 import './summon.css'
 const props=defineProps<{state:SaveState;busy:boolean;dispatch:(command:Command)=>Promise<boolean>;notice?:string}>()
 defineEmits<{back:[]}>()
@@ -47,7 +48,7 @@ function toggle(id:string){
 }
 </script>
 <template>
-  <section class="summon-view">
+  <section class="summon-view" :style="{backgroundImage:'linear-gradient(to bottom, transparent, #111722 60%), url('+artUrl('summon-bg')+')'}">
     <h2>Призыв</h2>
     <p>Кристаллы: {{ state.balances.crystals }} · Осколки: {{ state.shards }}</p>
     <div class="summon-tabs" aria-label="Разделы призыва">
@@ -58,6 +59,7 @@ function toggle(id:string){
       <p>SSR гарантирована через {{ c.pityLimit-state.summonPity }} призывов</p>
       <p class="ship-small">R {{ c.chances.R*100 }}% · SR {{ c.chances.SR*100 }}% · SSR {{ c.chances.SSR*100 }}% (до гаранта)</p>
       <button v-if="!state.starterSummonUsed" class="ship-button" :disabled="locked" @click="act({type:'summon-starter'})">Бесплатный стартовый призыв ×10</button>
+      <button v-if="state.freeSummons>0" class="ship-button" :disabled="locked" @click="act({type:'summon-free'})">Бесплатный призыв · {{ state.freeSummons }}</button>
       <div class="summon-tabs">
         <button class="ship-button" :disabled="locked||state.balances.crystals<c.singleCost" @click="act({type:'summon-1'})">×1 · {{ c.singleCost }}</button>
         <button class="ship-button" :disabled="locked||state.balances.crystals<c.batchCost" @click="act({type:'summon-10'})">×10 · {{ c.batchCost }}</button>
@@ -72,7 +74,7 @@ function toggle(id:string){
         <button v-if="revealing" class="ship-button" @click="skip">Пропустить</button>
         <div class="summon-grid" aria-live="polite">
           <article v-for="item in results.slice(0,shown)" :key="item.index" class="summon-result" :class="'summon-'+item.hero.rarity">
-            <span class="crew-portrait" :class="'crew-'+item.hero.faction" aria-hidden="true">{{ item.hero.name.slice(0,1) }}</span>
+            <img class="crew-portrait" :src="artUrl('hero-'+item.hero.id+'-face')" alt="">
             <strong>{{ item.hero.name }}</strong><span>{{ item.hero.rarity }}</span><span>{{ labels[item.kind] }}</span>
           </article>
         </div>

@@ -21,7 +21,7 @@ it('renders a collected heroine and routes actions without doing economy in UI',
   const w=mount(CrewView,{props:{state:result.value.state,busy:false,dispatch,config}})
   expect(w.text()).toContain('Аврора · Танк · SSR')
   expect(w.text()).toContain('Тестовый навык')
-  expect(w.get('.crew-portrait').text()).toBe('Т')
+  expect(w.get('.crew-portrait').attributes('src')).toContain('hero-test-hero-face.webp')
   await w.findAll('button').find(b=>b.text().startsWith('Улучшить'))!.trigger('click')
   expect(dispatch).toHaveBeenCalledWith({type:'hero-level-up',id:'test-hero'})
   w.unmount()

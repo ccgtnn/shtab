@@ -72,7 +72,12 @@ export function simulateBattle(teamA:BattleTeam,teamB:BattleTeam,seed:number,rul
   const units=[...init(teamA,'A',rules),...init(teamB,'B',rules)]
   if(new Set(units.map(u=>u.id)).size!==units.length)throw Error('Duplicate battle unit ID')
   let rng=seed>>>0
-  const r:Runtime={units,tMs:0,rules,events:[],roll:()=>{const n=next(rng);rng=n.nextState;return n.value},trigger:(u,k,c)=>trigger(r,u,k,c),effect:(u,e,c)=>executeEffect(r,u,e,c)}
+  const active=new Set<string>()
+  const r:Runtime={units,tMs:0,rules,events:[],roll:()=>{const n=next(rng);rng=n.nextState;return n.value},trigger:(u,k,c)=>{
+    const key=u.id+':'+k
+    if(active.has(key))return
+    active.add(key);try{trigger(r,u,k,c)}finally{active.delete(key)}
+  },effect:(u,e,c)=>executeEffect(r,u,e,c)}
   // Log initial state so UI can reproduce scaled max HP and initial energy.
   for(const u of units)emit(r,'energy',u,u,{amount:0})
   for(const u of units)r.trigger(u,'always',{})

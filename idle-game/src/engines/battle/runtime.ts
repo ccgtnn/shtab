@@ -75,6 +75,7 @@ export function damage(r:Runtime,source:Unit,target:Unit,amount:number,cause:str
     const guard=best>0?pick(r,guards.filter(u=>u.statuses.some(s=>s.modifier==='redirect'&&s.amount===best))):undefined
     if(guard){const part=amount*Math.min(1,best);damage(r,source,guard,part,'redirect',false,false);amount-=part}
   }
+  const reflect=modifier(target,'reflect')
   const modified=amount*Math.max(0,1+modifier(target,'damageTaken'))
   let remaining=modified
   for(const s of [...target.statuses]){
@@ -102,7 +103,7 @@ export function damage(r:Runtime,source:Unit,target:Unit,amount:number,cause:str
   }else if(hpLoss>0)r.trigger(target,'onHitTaken',{target,attacker:source,damage:hpLoss,cause})
   if(hpLoss>0)for(const ally of living(r,target.side))if(ally!==target)r.trigger(ally,'onAllyDamaged',{target,attacker:source,damage:hpLoss,cause})
   if(allowReflect&&source.hp>0&&source.position==='front'&&cause!=='reflect'&&cause!=='redirect'){
-    const reflected=modifier(target,'reflect')*hpLoss
+    const reflected=reflect*hpLoss
     if(reflected>0)damage(r,target,source,reflected,'reflect',false,false)
   }
 }

@@ -58,7 +58,7 @@ export function executeEffect(r:Runtime,u:Unit,e:Effect,ctx:Context){
         }
         if(e.modifier==='copy'){
           const gained=ctx.gained
-          if(gained&&gained.kind==='buff')add(r,u,target,{...gained,sourceId:u.id},gained.stacks,false)
+          if(gained&&gained.kind==='buff')add(r,u,target,{...gained,sourceId:u.id},gained.stacks)
           break
         }
         add(r,u,target,{...status(e.kind,e.key,e.durationMs,starValue(e.stacks??1,u.stars)),modifier:e.modifier,lowHpBonus:e.lowHpBonus},e.maxStacks??1)

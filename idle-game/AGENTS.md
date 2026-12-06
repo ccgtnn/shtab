@@ -31,3 +31,5 @@
 - Новые game_write payload содержат status (AFK settled/full из ship.ts); старый in-flight payload не дополнять. SQL зоны M24 зеркалят economyConfig, проверяются тестом.
 
 - Призыв: только summonRng; последний пакет результатов (до 10) сохраняется вместе с выдачей, гарант и стартовый флаг — часть SaveState. Не перебрасывать при восстановлении cache/in-flight.
+
+- Бой: чистый engines/battle, вход BattleTeam/seed/правила; meta/battle.ts переводит прогрессию в BattleUnitInput. UI PR 4 только проигрывает события. Баланс: node --experimental-strip-types idle-game/scripts/balance.ts из корня; таблица навыков в docs/v02-crew-campaign.md не меняется при настройке профилей.

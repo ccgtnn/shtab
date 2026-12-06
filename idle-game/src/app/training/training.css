@@ -1,6 +1,10 @@
 .training-zones { display:grid; grid-template-columns:repeat(3,1fr); gap:4px; font-size:.85rem; }
-.training-zones span { text-align:center; padding:6px 2px; border-radius:var(--ship-radius); background:var(--ship-bg); }
-.training-zones .current { outline:1px solid var(--ship-accent); color:var(--ship-accent); }
+.training-zones span { display:grid; justify-items:center; gap:2px; text-align:center; padding:6px 2px; border-radius:var(--ship-radius); background:var(--ship-bg); }
+.training-zones img { width:32px; height:32px; object-fit:contain; }
+.training-zones .done { color:var(--brain-green); }
+.training-zones .ready { outline:1px solid var(--brain-yellow); color:var(--brain-yellow); }
+.training-zones .missed { opacity:.55; }
+.training-zones .upcoming { opacity:.7; }
 .training-panel p,.training-view h3 { margin:0; }
 .training-rewards { display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px; }
 .training-rewards span { display:inline-flex; align-items:center; gap:2px; font-size:.85rem; font-variant-numeric:tabular-nums; }

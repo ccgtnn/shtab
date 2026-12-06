@@ -21,7 +21,7 @@
 | Cognitive Ship RPG (изолированная игра) | idle-game/AGENTS.md, idle-game/src/app/, core/, engines/, infra/, meta/; idle-game/vite.config.ts, vitest.config.ts | idle-game/src/app/App.test.ts, scripts/check-game-architecture.mjs, scripts/check-game-build.mjs |
 | Cognitive Ship экономика | idle-game/src/core/index.ts, idle-game/src/meta/index.ts, economy/config.ts, commands.ts | core.test.ts, economy.test.ts, simulation.test.ts |
 | Cognitive Ship синхронизация | idle-game/src/infra/index.ts, idle-game/src/app/sync.ts, replay.ts, save-codec.ts, store.ts | infra/cache.test.ts, app/sync.test.ts, App.test.ts |
-| Cognitive Ship тренажёры | idle-game/src/engines/brain/, meta/practice.ts, app/brain/ (StroopView, MemoryView, NbackView, BrainRules), app/save-codec.ts | stroop.test.ts, memory.test.ts, nback.test.ts, practice.test.ts, save-codec.test.ts |
+| Cognitive Ship тренажёры | idle-game/src/engines/brain/, meta/practice.ts, app/brain/ (StroopView, MemoryView, HiddenRuleView, NbackView, BrainRules), app/save-codec.ts | stroop.test.ts, memory.test.ts, hiddenrule.test.ts, nback.test.ts, practice.test.ts, save-codec.test.ts |
 | Cognitive Ship корабль и арт | idle-game/src/app/ship/, idle-game/art-src/, idle-game/public/art/, scripts/prepare-game-art.py, idle-game/vite.config.ts | ship.test.ts, scripts/check-game-build.mjs |
 | Cognitive Ship тренировка дня | idle-game/src/meta/training.ts, training-types.ts, app/training/, app/brain/ | training.test.ts, simulation.test.ts, save-codec.test.ts |
 | Статус Cognitive Ship в Сегодня | api/game-status.ts, modules/today/useToday.ts, components/GameStatusCard.vue, idle-game/src/meta/ship.ts, app/sync.ts | TodayView.game-status.test.ts, status.test.ts, SQL game_status |

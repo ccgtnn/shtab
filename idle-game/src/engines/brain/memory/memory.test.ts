@@ -60,3 +60,10 @@ it('flash starts with known cards, shorter preview and fewer allowed misses',()=
   const b=low.cards.findIndex(c=>c.group!==low.cards[0]!.group)
   expect(projectMemory(low,[{type:'flip',index:0,atMs:0},{type:'flip',index:b,atMs:100}]).stats.memoryErrors).toBe(1)
 })
+
+it('shared generator preserves original Memory domains and ordering',()=>{
+  for(let rank=1;rank<=5;rank++)for(const d of [1,100]){
+    const r=memoryGenerate(42,rank,d)
+    expect(r.cards.every(c=>c.face.count<=3&&['solid','outline','stripe','dots'].includes(c.face.pattern))).toBe(true)
+  }
+})

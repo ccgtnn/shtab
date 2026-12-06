@@ -39,6 +39,14 @@ def ships():
         image.resize(size, RESAMPLE).save(ART / f"ship-{mode}.webp", "WEBP", quality=82, method=6)
 
 
+def new_art():
+    image = Image.open(SOURCE / "space-bg.jpg").convert("RGB")
+    image.resize((1080, round(image.height * 1080 / image.width)), RESAMPLE).save(
+        ART / "space-bg.webp", "WEBP", quality=80, method=6)
+    for name in ("afk-chest", "zone-morning", "zone-day", "zone-evening"):
+        currency(name)
+
+
 def save_icon(image, name):
     # Visual comparison at native size: the two 512px icons show gradient
     # banding after quantization. Keep their RGB data, as requested.
@@ -61,13 +69,18 @@ def icons():
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--icons-only", action="store_true")
+    parser.add_argument("--new-art-only", action="store_true")
     args = parser.parse_args()
     ART.mkdir(parents=True, exist_ok=True)
-    if not args.icons_only:
+    if args.new_art_only:
+        new_art()
+    elif not args.icons_only:
         for name in ("cur-credits", "cur-xp", "cur-crystals", "cur-essence"):
             currency(name)
         ships()
-    icons()
+        new_art()
+    if not args.new_art_only:
+        icons()
     for path in sorted([*ART.glob("*.webp"), *PUBLIC.glob("*.png")]):
         with Image.open(path) as image:
             print(f"{path.relative_to(ROOT)}: {image.width}x{image.height}, {path.stat().st_size} bytes, {image.mode}")

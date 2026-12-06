@@ -125,3 +125,11 @@ it('includes AFK status after collection and after rebase',async()=>{
   expect(h.write.mock.calls[1]?.[0].status).toEqual({afk_settled_at_ms:now,afk_full_at_ms:now+12*3600000})
   expect(h.cache.load()?.attempt).toBeNull()
 })
+
+it('preserves a queued training started before Hidden Rule was added',async()=>{
+  const h=harness()
+  h.cache.save(decodeCache({snapshot:snapshot(),initial,pendingCommands:[{command:{type:'START_TRAINING',id:'legacy',day:today,correctedNowMs:now,attempt:1},nowMs:now}],attempt:null}))
+  const s=h.make();s.hydrate();await s.sync()
+  expect(h.view.state?.training?.games).toHaveLength(4)
+  expect(new Set(h.view.state?.training?.games)).toEqual(new Set(['stroop','memory','nback']))
+})

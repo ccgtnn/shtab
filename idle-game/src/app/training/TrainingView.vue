@@ -8,7 +8,7 @@ import { gameNames,zoneNames } from './labels'
 import TrainingRewards from './TrainingRewards.vue'
 import './training.css'
 const emit=defineEmits<{back:[]}>(),game=useGameStore()
-const games={stroop:defineAsyncComponent(()=>import('../brain/StroopView.vue')),memory:defineAsyncComponent(()=>import('../brain/MemoryView.vue')),nback:defineAsyncComponent(()=>import('../brain/NbackView.vue'))}
+const games={stroop:defineAsyncComponent(()=>import('../brain/StroopView.vue')),memory:defineAsyncComponent(()=>import('../brain/MemoryView.vue')),hiddenrule:defineAsyncComponent(()=>import('../brain/HiddenRuleView.vue')),nback:defineAsyncComponent(()=>import('../brain/NbackView.vue'))}
 const training=computed(()=>game.view.state?.training)
 const index=computed(()=>training.value?.rounds.length??0)
 const current=computed(()=>training.value?.games[index.value])

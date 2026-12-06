@@ -1,7 +1,8 @@
 import { next } from '../../../core'
 import { clampDifficulty } from '../staircase'
 import { colors,shapes,patterns,similarity,type CardFace,type MemoryCard,type MemoryRound } from './types'
-const faces:CardFace[]=shapes.flatMap(shape=>colors.flatMap(color=>patterns.flatMap(pattern=>([1,2,3] as const).map(count=>({shape,color,pattern,count})))))
+import { generateCardFaces,memoryCounts } from '../card-faces'
+export const cardFaces:readonly CardFace[]=generateCardFaces(shapes,colors,patterns,memoryCounts)
 export function memoryGenerate(seed:number,rank:number,difficulty:number):MemoryRound {
   if(!Number.isInteger(rank)||rank<1||rank>5)throw Error('Invalid memory rank')
   const d=clampDifficulty(difficulty), t=(d-1)/99
@@ -13,7 +14,7 @@ export function memoryGenerate(seed:number,rank:number,difficulty:number):Memory
   function draw(n:number){const v=next(rng);rng=v.nextState;return Math.floor(v.value*n)}
   const representatives:CardFace[]=[], cards:MemoryCard[]=[]
   for(let group=0;group<groups;group++){
-    const candidates=faces.filter(face=>!representatives.some(other=>rank===2?other.shape===face.shape&&other.count===face.count:similarity(other,face)===4))
+    const candidates=cardFaces.filter(face=>!representatives.some(other=>rank===2?other.shape===face.shape&&other.count===face.count:similarity(other,face)===4))
     // Low d: minimize overlap; high d: favor a near twin differing in exactly one feature.
     const twin=representatives.length>0&&draw(100)<t*100
     let best=-Infinity, choices:CardFace[]=[]

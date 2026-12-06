@@ -50,7 +50,9 @@ export function beginTraining(state:SaveState,cmd:TrainingStart,config:EconomyCo
   if(!Number.isFinite(dayOrdinal(cmd.day))||!Number.isSafeInteger(cmd.correctedNowMs)||cmd.correctedNowMs<0||!cmd.id)return false
   const zone=trainingZone(cmd.correctedNowMs,config)
   if(cmd.attempt!==trainingAttempt(state,cmd.day,zone))return false
-  state.training={id:cmd.id,day:cmd.day,zone,attempt:cmd.attempt,games:dailyGames(cmd.day),rounds:[],reward:null}
+  const games=cmd.games??dailyGames(cmd.day)
+  if(games.length!==4||games.some(g=>!availableGames.some(a=>a===g)))return false
+  state.training={id:cmd.id,day:cmd.day,zone,attempt:cmd.attempt,games:[...games],rounds:[],reward:null}
   return true
 }
 export function trainingQuality(rounds:TrainingRound[],config:EconomyConfig){

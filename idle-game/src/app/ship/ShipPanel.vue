@@ -29,6 +29,7 @@ async function collect(){
 <template>
   <section aria-label="Корабль Mk.I" class="ship-panel">
     <div class="ship-art">
+      <img class="ship-space" :src="artUrl('space-bg')" :width="SHIP_WIDTH" :height="SHIP_HEIGHT" decoding="async" alt="">
       <img class="ship-base" :src="artUrl('ship-off')" :width="SHIP_WIDTH" :height="SHIP_HEIGHT" decoding="async" alt="Корабль Mk.I">
       <img v-for="band in shipBands" :key="band.id" class="ship-lit" :class="{lit:lit.has(band.id)}" :src="artUrl('ship-on')" :width="SHIP_WIDTH" :height="SHIP_HEIGHT" decoding="async" alt="" :style="{clipPath:bandClip(band)}">
       <button v-for="band in shipBands" :key="band.id" type="button" class="ship-band" :style="bandPosition(band)" :aria-label="band.label+', уровень '+state.compartments[band.id]" @click="selected=band.id">
@@ -37,6 +38,7 @@ async function collect(){
     </div>
     <div class="afk-panel">
       <div class="afk-row">
+        <img class="afk-chest" :src="artUrl('afk-chest')" width="40" height="40" decoding="async" alt="">
         <div class="afk-amounts" aria-label="Предполагаемая награда AFK">
           <span v-for="currency in currenciesA" :key="currency">+{{ afk.reward[currency].toLocaleString('ru-RU') }} <CurrencyIcon :currency="currency" /></span>
         </div>

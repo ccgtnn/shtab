@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed,ref,onMounted,onBeforeUnmount } from 'vue'
-import { economyConfig,trainingZone,trainingHour,trainingAttempt,trainingScale,trainingZones,trainingPreview,type TrainingZone } from '../../meta'
+import { dailyGames,economyConfig,trainingZone,trainingHour,trainingAttempt,trainingScale,trainingZones,trainingPreview,type TrainingZone } from '../../meta'
 import { randomKey,systemClock } from '../../infra'
 import { useGameStore } from '../store'
 import { trainingClock } from './clock'
 import { zoneNames } from './labels'
+import { artUrl } from '../ship/layout'
 import TrainingRewards from './TrainingRewards.vue'
 import './training.css'
 const emit=defineEmits<{open:[]}>(),game=useGameStore()
@@ -20,11 +21,13 @@ const attempt=computed(()=>active.value?.attempt??(game.view.state?trainingAttem
 const rewardZone=computed(()=>active.value?.zone??zone.value)
 const percent=computed(()=>Math.round(trainingScale(rewardZone.value,attempt.value)*100))
 const reward=computed(()=>game.view.state?trainingPreview(game.view.state,rewardZone.value,attempt.value):null)
-function mark(z:TrainingZone){
-  if(game.view.state&&trainingAttempt(game.view.state,clock.value.day,z)>1)return '✓'
-  if(zone.value===z)return '●'
-  return hour.value<economyConfig.training.zones[z][0]!?'○':'—'
+function zoneState(z:TrainingZone){
+  if(game.view.state&&trainingAttempt(game.view.state,clock.value.day,z)>1)return 'done'
+  if(zone.value===z)return 'ready'
+  const logicalHour=hour.value<economyConfig.training.zones.morning[0]!?hour.value+24:hour.value
+  return logicalHour<economyConfig.training.zones[z][0]!?'upcoming':'missed'
 }
+const marks={done:'✓',ready:'●',upcoming:'○',missed:'—'}
 async function open(){
   if(starting.value||!game.view.state||game.view.blocked)return
   if(active.value){emit('open');return}
@@ -32,7 +35,7 @@ async function open(){
   try{
     const time=trainingClock(systemClock.nowMs(),game.serverOffsetMs,game.view.feed)
     const id=randomKey(),slot=trainingZone(time.correctedNowMs)
-    const saved=await game.dispatch({type:'START_TRAINING',id,...time,attempt:trainingAttempt(game.view.state,time.day,slot)})
+    const saved=await game.dispatch({type:'START_TRAINING',id,...time,games:dailyGames(time.day),attempt:trainingAttempt(game.view.state,time.day,slot)})
     if(saved&&game.view.state?.training?.id===id)emit('open')
   }finally{starting.value=false}
 }
@@ -41,7 +44,10 @@ async function open(){
   <section class="ship-placeholder ship-home-card training-panel">
     <h2>Тренировка дня</h2>
     <div class="training-zones">
-      <span v-for="z in trainingZones" :key="z" :class="{current:zone===z}">{{ mark(z) }} {{ zoneNames[z] }}</span>
+      <span v-for="z in trainingZones" :key="z" :class="zoneState(z)">
+        <img :src="artUrl('zone-'+z)" width="32" height="32" decoding="async" alt="">
+        {{ marks[zoneState(z)] }} {{ zoneNames[z] }}
+      </span>
     </div>
     <p v-if="zone==='free'&&!active">Наград до утра нет, отдыхай 🌙</p>
     <template v-else>

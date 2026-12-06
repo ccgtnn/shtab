@@ -10,7 +10,8 @@ ART = PUBLIC / "art"
 RESAMPLE = Image.Resampling.LANCZOS
 
 
-def currency(name):
+def currency(name, destination=ART):
+    destination.mkdir(parents=True, exist_ok=True)
     rgb = Image.open(SOURCE / f"{name}.jpg").convert("RGB")
     r, g, b = rgb.split()
     rb = ImageChops.lighter(r, b)
@@ -26,7 +27,7 @@ def currency(name):
     pad = round(edge * .04)
     canvas = Image.new("RGBA", (edge + 2 * pad,) * 2)
     canvas.paste(image, ((canvas.width - image.width) // 2, (canvas.height - image.height) // 2))
-    canvas.resize((128, 128), RESAMPLE).save(ART / f"{name}.webp", "WEBP", quality=90, method=6)
+    canvas.resize((128, 128), RESAMPLE).save(destination / f"{name}.webp", "WEBP", quality=90, method=6)
 
 
 def ships():
@@ -70,7 +71,14 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--icons-only", action="store_true")
     parser.add_argument("--new-art-only", action="store_true")
+    parser.add_argument("--games-only", action="store_true")
     args = parser.parse_args()
+    if args.games_only:
+        for game in ("stroop", "memory", "hiddenrule", "nback", "tower"):
+            currency("game-" + game, ROOT / "src/assets/games")
+        for path in sorted((ROOT / "src/assets/games").glob("*.webp")):
+            print(f"{path.name}: {path.stat().st_size} bytes")
+        raise SystemExit(0)
     ART.mkdir(parents=True, exist_ok=True)
     if args.new_art_only:
         new_art()
@@ -79,6 +87,8 @@ if __name__ == "__main__":
             currency(name)
         ships()
         new_art()
+        for game in ("stroop", "memory", "hiddenrule", "nback", "tower"):
+            currency("game-" + game, ROOT / "src/assets/games")
     if not args.new_art_only:
         icons()
     for path in sorted([*ART.glob("*.webp"), *PUBLIC.glob("*.png")]):

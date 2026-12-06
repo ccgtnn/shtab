@@ -16,7 +16,7 @@ onBeforeUnmount(()=>{if(timer!==undefined)globalThis.clearInterval(timer)})
 const clock=computed(()=>trainingClock(now.value,game.serverOffsetMs,game.view.feed))
 const zone=computed(()=>trainingZone(clock.value.correctedNowMs))
 const hour=computed(()=>trainingHour(clock.value.correctedNowMs))
-const active=computed(()=>{const t=game.view.state?.training;return t&&t.rounds.length<4?t:null})
+const active=computed(()=>{const t=game.view.state?.training;return t&&t.rounds.length<t.games.length?t:null})
 const attempt=computed(()=>active.value?.attempt??(game.view.state?trainingAttempt(game.view.state,clock.value.day,zone.value):1))
 const rewardZone=computed(()=>active.value?.zone??zone.value)
 const percent=computed(()=>Math.round(trainingScale(rewardZone.value,attempt.value)*100))
@@ -56,7 +56,7 @@ async function open(){
       <TrainingRewards v-if="reward" :reward="reward"/>
     </template>
     <button class="ship-button" :disabled="!game.view.state||game.view.blocked||starting" @click="open">
-      {{ active?'Продолжить: раунд '+(active.rounds.length+1)+' из 4':zone==='free'?'Свободная тренировка':'Начать тренировку' }}
+      {{ active?'Продолжить: раунд '+(active.rounds.length+1)+' из '+active.games.length:zone==='free'?'Свободная тренировка':'Начать тренировку' }}
     </button>
   </section>
 </template>

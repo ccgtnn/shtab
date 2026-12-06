@@ -17,7 +17,7 @@ export interface BrainProgressV2 { difficulty: number; lastBand: DifficultyBand 
 export interface BrainProgress extends BrainProgressV2 { rank: number; highStreak: number }
 export type BrainState = Record<string, BrainProgress>
 export const initialProgress = (): BrainProgress => ({rank:1,difficulty:10,lastBand:null,highStreak:0})
-export const initialBrain = (): BrainState => ({stroop:initialProgress(),memory:initialProgress(),hiddenrule:initialProgress(),nback:initialProgress()})
+export const initialBrain = (): BrainState => ({stroop:initialProgress(),memory:initialProgress(),hiddenrule:initialProgress(),nback:initialProgress(),tower:initialProgress()})
 export interface SaveStateV1 {
   schemaVersion: 1; configVersion: number
   balances: Amounts; pendingFractions: Amounts

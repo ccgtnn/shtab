@@ -4,11 +4,11 @@ import { initialProgress, type SaveState, type BrainProgress } from './state'
 import { sessionId, type GameSession } from './training'
 export interface PracticeRound { rank?:number; difficulty:number; q:number; passedAntiAfk:boolean; durationMs:number; interrupted:boolean }
 export function validPractice(game:string, round:PracticeRound) {
-  return (game==='stroop'||game==='memory'||game==='hiddenrule'||game==='nback') && (round.rank===undefined || (Number.isInteger(round.rank)&&round.rank>=1&&round.rank<=maxRank(game))) && Number.isInteger(round.difficulty)&&round.difficulty>=1&&round.difficulty<=100
+  return (game==='stroop'||game==='memory'||game==='hiddenrule'||game==='nback'||game==='tower') && (round.rank===undefined || (Number.isInteger(round.rank)&&round.rank>=1&&round.rank<=maxRank(game))) && Number.isInteger(round.difficulty)&&round.difficulty>=1&&round.difficulty<=100
     && Number.isFinite(round.q)&&round.q>=0&&round.q<=1&&typeof round.passedAntiAfk==='boolean'
     && Number.isInteger(round.durationMs)&&round.durationMs>0&&round.durationMs<=2147483647&&typeof round.interrupted==='boolean'
 }
-export const maxRank = (game:string) => game==='memory'||game==='hiddenrule'||game==='nback'?5:1
+export const maxRank = (game:string) => game==='memory'||game==='hiddenrule'||game==='nback'||game==='tower'?5:1
 export function advanceProgress(prior:BrainProgress,round:PracticeRound,cap:number):BrainProgress {
   if(round.interrupted || (round.rank??1)!==prior.rank)return prior
   const highStreak=prior.rank<cap && round.difficulty>=90 && round.q>=.9 ? prior.highStreak+1 : 0

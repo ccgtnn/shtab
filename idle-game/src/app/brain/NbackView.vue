@@ -88,7 +88,7 @@ onBeforeUnmount(()=>{generation++;stop();document.removeEventListener('visibilit
 </script>
 <template>
   <section class="brain-field nback-field" aria-label="N-Back">
-    <BrainRules v-if="phase==='rules'" title="N-Back" :rank="progress.rank" :rank-name="rankName(progress.rank)"
+    <BrainRules v-if="phase==='rules'" game="nback" title="N-Back" :rank="progress.rank" :rank-name="rankName(progress.rank)"
       :rule="'Жми кнопку, если сейчас то же, что было '+rulesN+' шагов назад. Каналы: '+rulesChannels.map(c=>reminder[c]).join(', ')+'.'" @start="start()" @back="emit('back')">
       <p>Пример при N = 2:</p>
       <div class="nback-example">

@@ -4,13 +4,11 @@ import type { JsonValue, RunningTask, Task, TodaySnapshot } from '@/api'
 type TaskContext = {
   snapshot: Ref<TodaySnapshot | null>
   selectedDate: Ref<string>
-  loading: Ref<boolean>
   pending: Ref<boolean>
   write: (kind: string, body: Record<string, JsonValue | undefined>, date: string) => Promise<boolean>
-  load: (date?: string) => Promise<void>
 }
 
-export function useTodayTasks({ snapshot, selectedDate, loading, pending, write, load }: TaskContext) {
+export function useTodayTasks({ snapshot, selectedDate, pending, write }: TaskContext) {
   const timersReady = ref(false)
   const taskOverrides = reactive(new Map<string, Partial<Task>>())
   const taskRevisions = new Map<string, number>()
@@ -55,9 +53,8 @@ export function useTodayTasks({ snapshot, selectedDate, loading, pending, write,
     }
     taskOverrides.set(id, local)
     const saved = await write(command, { id, ...(done == null ? {} : { done }) }, date)
-    if (saved && (command === 'task_stop' || command === 'task_done' || command === 'task_delete'))
+    if (saved && taskRevisions.get(id) === revision && (command === 'task_stop' || command === 'task_done' || command === 'task_delete'))
       runningTasks.value = runningTasks.value.filter((task) => task.id !== id)
-    if (saved && date !== selectedDate.value && !loading.value) await load(selectedDate.value)
     if (taskRevisions.get(id) === revision && (saved || !pending.value)) taskOverrides.delete(id)
   }
   function hydrate(active: RunningTask[]) {

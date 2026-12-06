@@ -13,7 +13,7 @@ const shortfall=computed(()=>cost.value?[
 ]:[])
 const effect=computed(()=>props.id==='engines'?'AFK: '+afkRate(props.state,economyConfig).toLocaleString('ru-RU',{maximumFractionDigits:2})+' ч за сутки':
   props.id==='storage'?'Вмещает '+storageHours(props.state,economyConfig).toLocaleString('ru-RU',{maximumFractionDigits:2})+' ч':'Эффект появится в следующих версиях')
-const closeButton=ref<HTMLButtonElement|null>(null)
+const closeButton=ref<HTMLElement|null>(null)
 onMounted(()=>closeButton.value?.focus())
 function upgrade(){if(cost.value&&!props.busy&&!shortfall.value.length)emit('upgrade',props.id)}
 </script>

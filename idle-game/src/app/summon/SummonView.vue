@@ -1,0 +1,92 @@
+<script setup lang="ts">
+import { computed,ref,watch,onBeforeUnmount } from 'vue'
+import { economyConfig,heroDefinition,type SaveState,type Command } from '../../meta'
+import '../crew/crew.css'
+import './summon.css'
+const props=defineProps<{state:SaveState;busy:boolean;dispatch:(command:Command)=>Promise<boolean>;notice?:string}>()
+defineEmits<{back:[]}>()
+const c=economyConfig.summon
+const tab=ref<'summon'|'shop'>('summon')
+const working=ref(false),message=ref('')
+const ssrs=economyConfig.heroes.catalog.filter(h=>h.rarity==='SSR')
+const wishes=computed(()=>ssrs.filter(h=>props.state.wishlist.includes(h.id)))
+const results=computed(()=>props.state.lastSummon.flatMap((result,index)=>{
+  const hero=heroDefinition(result.id)
+  return hero?[{hero,kind:result.kind,index}]:[]
+}))
+const labels={new:'Новая',star:'+1★',shard:'+1 Осколок'}
+const shown=ref(results.value.length)
+let timer:ReturnType<typeof globalThis.setInterval>|undefined
+const stop=()=>{if(timer!==undefined)globalThis.clearInterval(timer);timer=undefined}
+const skip=()=>{stop();shown.value=results.value.length}
+const revealing=computed(()=>shown.value<results.value.length)
+const locked=computed(()=>props.busy||working.value||revealing.value)
+watch(()=>JSON.stringify([props.state.summonRng,props.state.lastSummon]),()=>{
+  stop()
+  if(tab.value!=='summon'||globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches){skip();return}
+  shown.value=0
+  if(!results.value.length)return
+  shown.value=1
+  if(shown.value<results.value.length)timer=globalThis.setInterval(()=>{
+    shown.value++
+    if(shown.value>=results.value.length)skip()
+  },180)
+})
+onBeforeUnmount(stop)
+async function act(command:Command){
+  if(locked.value)return
+  working.value=true;message.value=''
+  try{if(!await props.dispatch(command))message.value='Действие недоступно.'
+    else if(command.type==='shard-buy')message.value='Покупка обработана. Проверьте экипаж.'
+  }finally{working.value=false}
+}
+function toggle(id:string){
+  const ids=props.state.wishlist
+  if(ids.includes(id))void act({type:'wishlist-set',ids:ids.filter(x=>x!==id)})
+  else if(ids.length<c.wishlistLimit)void act({type:'wishlist-set',ids:[...ids,id]})
+}
+</script>
+<template>
+  <section class="summon-view">
+    <h2>Призыв</h2>
+    <p>Кристаллы: {{ state.balances.crystals }} · Осколки: {{ state.shards }}</p>
+    <div class="summon-tabs" aria-label="Разделы призыва">
+      <button class="ship-button" :aria-pressed="tab==='summon'" @click="tab='summon'">Призыв</button>
+      <button class="ship-button" :aria-pressed="tab==='shop'" @click="skip();tab='shop'">Лавка Осколков</button>
+    </div>
+    <template v-if="tab==='summon'">
+      <p>SSR гарантирована через {{ c.pityLimit-state.summonPity }} призывов</p>
+      <p class="ship-small">R {{ c.chances.R*100 }}% · SR {{ c.chances.SR*100 }}% · SSR {{ c.chances.SSR*100 }}% (до гаранта)</p>
+      <button v-if="!state.starterSummonUsed" class="ship-button" :disabled="locked" @click="act({type:'summon-starter'})">Бесплатный стартовый призыв ×10</button>
+      <div class="summon-tabs">
+        <button class="ship-button" :disabled="locked||state.balances.crystals<c.singleCost" @click="act({type:'summon-1'})">×1 · {{ c.singleCost }}</button>
+        <button class="ship-button" :disabled="locked||state.balances.crystals<c.batchCost" @click="act({type:'summon-10'})">×10 · {{ c.batchCost }}</button>
+      </div>
+      <section class="ship-placeholder summon-wishlist">
+        <h3>Список желаемых ({{ state.wishlist.length }}/{{ c.wishlistLimit }})</h3>
+        <p class="ship-small">При SSR: {{ c.wishlistChance*100 }}% — из списка, иначе из всех SSR.</p>
+        <button v-for="hero in ssrs" :key="hero.id" class="ship-button" :aria-pressed="state.wishlist.includes(hero.id)" :disabled="locked||(!state.wishlist.includes(hero.id)&&state.wishlist.length>=c.wishlistLimit)" @click="toggle(hero.id)">{{ hero.name }} {{ state.wishlist.includes(hero.id)?'✓':'' }}</button>
+      </section>
+      <section v-if="results.length" aria-label="Результат призыва">
+        <h3>Последний призыв</h3>
+        <button v-if="revealing" class="ship-button" @click="skip">Пропустить</button>
+        <div class="summon-grid" aria-live="polite">
+          <article v-for="item in results.slice(0,shown)" :key="item.index" class="summon-result" :class="'summon-'+item.hero.rarity">
+            <span class="crew-portrait" :class="'crew-'+item.hero.faction" aria-hidden="true">{{ item.hero.name.slice(0,1) }}</span>
+            <strong>{{ item.hero.name }}</strong><span>{{ item.hero.rarity }}</span><span>{{ labels[item.kind] }}</span>
+          </article>
+        </div>
+      </section>
+    </template>
+    <template v-else>
+      <h3>Лавка Осколков</h3>
+      <p v-if="!wishes.length">Добавьте SSR в список желаемых, чтобы открыть покупку.</p>
+      <article v-for="hero in wishes" :key="hero.id" class="ship-placeholder summon-wishlist">
+        <strong>{{ hero.name }} · SSR</strong>
+        <button class="ship-button" :disabled="locked||state.shards<c.shardCost" @click="act({type:'shard-buy',id:hero.id})">Купить · {{ c.shardCost }} Осколков</button>
+      </article>
+    </template>
+    <p v-if="message||notice" role="status">{{ message||notice }}</p>
+    <button class="ship-button" :disabled="working" @click="$emit('back')">Назад</button>
+  </section>
+</template>

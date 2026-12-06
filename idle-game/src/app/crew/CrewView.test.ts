@@ -3,10 +3,12 @@ import { expect,it,vi } from 'vitest'
 import { createInitialState,economyConfig,applyCommand } from '../../meta'
 import type { HeroIdentity } from '../../core'
 import CrewView from './CrewView.vue'
-it('shows an empty collection and shards before summon exists',()=>{
+it('shows an empty collection, shards and summon entry',async()=>{
   const w=mount(CrewView,{props:{state:createInitialState(42,0),busy:false,dispatch:vi.fn(async()=>true)}})
-  expect(w.text()).toContain('Призыв появится скоро')
+  expect(w.text()).toContain('Экипаж пока пуст')
   expect(w.text()).toContain('Осколки: 0')
+  await w.findAll('button').find(b=>b.text()==='Призыв')!.trigger('click')
+  expect(w.emitted('summon')).toHaveLength(1)
   w.unmount()
 })
 it('renders a collected heroine and routes actions without doing economy in UI',async()=>{

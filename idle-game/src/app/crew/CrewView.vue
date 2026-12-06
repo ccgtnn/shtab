@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { economyConfig,heroDefinition,heroStats,heroLevelCap,heroLevelCost,heroBreakthroughCost,needsHeroBreakthrough,type SaveState,type Command,type EconomyConfig } from '../../meta'
 import './crew.css'
 const props=defineProps<{state:SaveState;busy:boolean;dispatch:(command:Command)=>Promise<boolean>;config?:EconomyConfig}>()
-defineEmits<{back:[]}>()
+defineEmits<{back:[];summon:[]}>()
 const config=computed(()=>props.config??economyConfig)
 const factions={aurora:'Аврора',abyss:'Бездна',forge:'Кузня',nebula:'Туманность'}
 const roles={tank:'Танк',fighter:'Боец',shooter:'Стрелок',mage:'Маг',support:'Поддержка'}
@@ -17,7 +17,8 @@ const cards=computed(()=>Object.entries(props.state.heroes).flatMap(([id,hero])=
   <section class="crew-view">
     <h2>Экипаж</h2>
     <p>Осколки: {{ state.shards }}</p>
-    <p v-if="!cards.length" class="ship-placeholder">Призыв появится скоро</p>
+    <button class="ship-button" :disabled="busy" @click="$emit('summon')">Призыв</button>
+    <p v-if="!cards.length" class="ship-placeholder">Экипаж пока пуст. Получите героинь в разделе «Призыв».</p>
     <article v-for="card in cards" :key="card.def.id" class="ship-placeholder crew-card">
       <header class="crew-heading">
         <span class="crew-portrait" :class="'crew-'+card.def.faction" aria-hidden="true">{{ card.def.name.slice(0,1) }}</span>

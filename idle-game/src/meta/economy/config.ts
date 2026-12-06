@@ -23,13 +23,14 @@ export const economyConfig = {
   mainTask: { hours: 1, crystals: 20 },
   ship: { minLevel: 1, maxLevel: 35, creditBase: 400, creditGrowth: 1.14, essenceEvery: 5, essencePerLevel: 20,
     afkMin: 4, afkMax: 6, storageMin: 12, storageMax: 48 },
-  // Provisional coefficients: review against the v0.2 design before merging.
+  // Approved v0.2 starting hypotheses; see idle-game/docs/v02-crew-campaign.md.
   heroes: {
     catalog:heroCatalog, initialStars:1, rarityCap:{R:3,SR:4,SSR:5},
     rarityMultiplier:{R:1,SR:1.15,SSR:1.3}, starBonus:.15, levelBonus:.05,
     roles:{tank:{hp:1400,attack:80,defense:160,attackSpeed:.8},fighter:{hp:1050,attack:120,defense:100,attackSpeed:1},shooter:{hp:750,attack:170,defense:60,attackSpeed:1.2},mage:{hp:700,attack:180,defense:55,attackSpeed:.9},support:{hp:1000,attack:100,defense:90,attackSpeed:1}} satisfies Record<Role,HeroStats>,
     maxLevel:100,capBase:20,capPerStar:15,finalStars:5,finalBreakthroughLevel:95,breakthroughEvery:10,
     levelHours:1,breakthroughHours:5,costGrowth:1.04,shardsPerDuplicate:1,
+    factionBonus:{minCount:3,bonus:.10,fullCount:5,fullBonus:.20},
   },
   rollbackToleranceMs: 60_000,
 }

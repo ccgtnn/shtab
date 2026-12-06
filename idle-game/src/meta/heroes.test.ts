@@ -1,6 +1,8 @@
 import { expect,it } from 'vitest'
 import { DAY_MS, type HeroIdentity } from '../core'
-import { applyCommand,createInitialState,economyConfig,heroDefinition,heroStats,heroLevelCap,heroLevelCost,heroBreakthroughCost,needsHeroBreakthrough,type Command,type SaveState } from './index'
+import { applyCommand,createInitialState,economyConfig,factionBonus,heroDefinition,heroStats,heroLevelCap,heroLevelCost,heroBreakthroughCost,needsHeroBreakthrough,type Command,type SaveState } from './index'
+import { heroCatalog } from './hero-catalog'
+import { readFileSync } from 'node:fs'
 const catalog:readonly HeroIdentity[]=[
   {id:'test-r',name:'Тест R',faction:'aurora',role:'tank',rarity:'R',skillText:'Тест'},
   {id:'test-sr',name:'Тест SR',faction:'forge',role:'tank',rarity:'SR',skillText:'Тест'},
@@ -96,4 +98,39 @@ it('refunds all actual investment even if prices changed, preserves stars, limit
   const another=level(give(reset,'test-r'),'test-r')
   expect(applyCommand(another,{type:'hero-reset',id:'test-r'},0,config)).toEqual({ok:false,error:'RESET_LIMIT'})
   expect(run(another,{type:'hero-reset',id:'test-r'},DAY_MS).heroes['test-r']!.level).toBe(1)
+})
+
+it('matches the twelve approved catalog rows verbatim, with unique IDs and one of each rarity per faction',()=>{
+  const spec=readFileSync(new URL('../../docs/v02-crew-campaign.md',import.meta.url),'utf8')
+  const rows=spec.split('\n').filter(line=>/^\| [a-z]+ \|/.test(line)&&!line.startsWith('| id |'))
+    .map(line=>line.split('|').slice(1,-1).map(cell=>cell.trim()))
+  expect(heroCatalog).toHaveLength(12)
+  expect(new Set(heroCatalog.map(h=>h.id)).size).toBe(12)
+  expect(heroCatalog.map(h=>[h.id,h.name,h.faction,h.role,h.rarity,h.skillText])).toEqual(rows)
+  for(const faction of ['aurora','abyss','forge','nebula'] as const){
+    const members=heroCatalog.filter(h=>h.faction===faction)
+    expect(members).toHaveLength(3)
+    expect(members.map(h=>h.rarity).sort()).toEqual(['R','SR','SSR'])
+    for(const h of members)expect(heroDefinition(h.id)?.baseStats.hp).toBeGreaterThan(0)
+  }
+})
+it('calculates faction bonus for empty, mixed, three, four and five matching slots without stacking',()=>{
+  expect(factionBonus([])).toBe(0)
+  expect(factionBonus([null,null,null,null,null])).toBe(0)
+  expect(factionBonus(['aurora','aurora','forge','forge','nebula'])).toBe(0)
+  expect(factionBonus(['aurora',null,'aurora',null,'aurora'])).toBe(.10)
+  expect(factionBonus(['abyss','abyss','forge','abyss','forge'])).toBe(.10)
+  expect(factionBonus(['forge','forge','forge','forge',null])).toBe(.10)
+  expect(factionBonus(['nebula','nebula','nebula','nebula','nebula'])).toBe(.20)
+})
+it('keeps the approved progression coefficients and real catalog grant opt-in only',()=>{
+  expect(economyConfig.heroes).toMatchObject({
+    initialStars:1,rarityCap:{R:3,SR:4,SSR:5},rarityMultiplier:{R:1,SR:1.15,SSR:1.3},
+    starBonus:.15,levelBonus:.05,costGrowth:1.04,breakthroughEvery:10,
+    capBase:20,capPerStar:15,maxLevel:100,finalStars:5,finalBreakthroughLevel:95,shardsPerDuplicate:1
+  })
+  const state=createInitialState(42,0)
+  expect(applyCommand(state,{type:'dev-grant-hero',id:'lyra'},0)).toEqual({ok:false,error:'INVALID_COMMAND'})
+  const grant=applyCommand(state,{type:'dev-grant-hero',id:'lyra'},0,economyConfig,undefined,true)
+  expect(grant.ok&&grant.value.state.heroes.lyra?.stars).toBe(1)
 })

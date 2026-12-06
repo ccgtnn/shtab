@@ -1,0 +1,64 @@
+import { defineStore } from 'pinia'
+import { ref, shallowRef } from 'vue'
+import { createFeedAdapter,createSaveAdapter,LocalCacheAdapter,readSession,onSessionChange,systemClock,eventAt,randomKey,randomSeed,Offline } from '../infra'
+import { type Command, type SaveState } from '../meta'
+import { decodeCache, decodeState } from './save-codec'
+import { GameSync, type SyncView } from './sync'
+
+export const useGameStore = defineStore('cognitive-ship',()=>{
+  const view = shallowRef<SyncView>({state:null,feed:null,pending:0,busy:false,offline:false,notice:'',blocked:false,sessionLost:false})
+  const auth = ref<'loading'|'signed-out'|'signed-in'|'error'>('loading')
+  let controller: GameSync | null = null, owner: string | null = null
+  let unsubscribe: (()=>void) | undefined
+  let generation=0
+  function reset() {
+    controller?.dispose(); controller=null; owner=null
+    view.value={state:null,feed:null,pending:0,busy:false,offline:false,notice:'',blocked:false,sessionLost:false}
+  }
+  async function connect(userId: string | null) {
+    if (userId && userId===owner && controller) return
+    reset()
+    if (!userId) { auth.value='signed-out'; return }
+    owner=userId; auth.value='signed-in'
+    const cache = new LocalCacheAdapter<SaveState,Command>(localStorage,userId,decodeCache)
+    controller = new GameSync({clock:systemClock,seed:randomSeed,key:randomKey,eventAt,
+      feed:createFeedAdapter(userId),save:createSaveAdapter(userId,decodeState),cache},next=>{
+      view.value=next
+      if (next.sessionLost) { reset(); auth.value='signed-out' }
+    })
+    controller.hydrate()
+    if (cache.recovered) view.value={...view.value,notice:'Повреждённый кэш восстановлен; неподтверждённые действия могли потеряться.'}
+    await controller?.sync()
+  }
+  async function start() {
+    const current=++generation
+    try {
+      const session=await readSession()
+      if (current!==generation) return
+      unsubscribe?.()
+      unsubscribe=onSessionChange(userId=>{
+        // Do not call Supabase while its auth callback holds the internal lock.
+        queueMicrotask(()=>{ if (current===generation) void connect(userId) })
+      })
+      await connect(session?.user.id ?? null)
+    } catch (error) {
+      if (current!==generation) return
+      auth.value='error'; view.value={...view.value,offline:error instanceof Offline,notice:'Не удалось проверить сессию Штаба.'}
+    }
+  }
+  async function sync() {
+    if (controller) await controller.sync()
+    else await start()
+  }
+  async function dispatch(command:Command) {
+    if (controller?.dispatch(command)) await controller.sync()
+  }
+  async function claim() {
+    const c=controller, feed=view.value.feed
+    if (!c || !feed) return
+    for (const day of [feed.yesterday,feed.today]) c.dispatch({type:'CLAIM_SHTAB_DAY',day:day.day,feedDay:day,serverToday:feed.today.day,claimed:[]})
+    await c.sync()
+  }
+  function stop() { generation++; unsubscribe?.(); unsubscribe=undefined; reset() }
+  return { view,auth,start,sync,dispatch,claim,stop }
+})

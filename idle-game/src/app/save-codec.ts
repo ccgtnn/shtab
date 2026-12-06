@@ -1,0 +1,53 @@
+import { z } from 'zod'
+import { migrateEnvelope, CURRENT_SCHEMA, type SaveState, type Command } from '../meta'
+import { FutureSchema, uint, ratio, daySchema, feedDaySchema, claimSchema, claimedSchema, sessionSchema, type CacheRecord } from '../infra'
+const currencyA = z.enum(['credits','heroXp','essence'])
+const amounts = <T extends z.ZodType>(value: T) => z.object({ credits:value, heroXp:value, essence:value, crystals:value })
+const level = z.number().int().min(1).max(35)
+const word = uint.max(4294967295)
+const stateSchema = z.object({
+  schemaVersion: z.literal(1), configVersion: uint.positive(), balances: amounts(uint),
+  pendingFractions: amounts(z.number().min(0).lt(1)),
+  rng: z.object({ gacha:word, bag:word, combat:word, puzzles:word }),
+  bag: z.array(currencyA).max(12),
+  compartments: z.object({ bridge:level, synchronizer:level, reactor:level, armory:level, cabins:level, storage:level, engines:level }),
+  afkBank:z.number().nonnegative(), afkLastSettledAtMs:uint, lastSeenNowMs:uint, clockRollback:z.boolean(),
+  streaks:z.object({ barbell:z.array(daySchema), sleep:z.array(daySchema), bedtime:z.array(daySchema), habits:z.array(daySchema) }),
+  trainingCounts:z.record(z.string(),uint), localClaims:z.record(z.string(),ratio),
+  habitSlots:z.record(z.string(),currencyA), habitMultipliers:z.record(z.string(),z.number().min(1)),
+  maxReachedChapter:uint.positive(), sessionSeed:word, sessionCounter:uint,
+})
+export function decodeState(data: unknown, version: number): SaveState {
+  if (version > CURRENT_SCHEMA) throw new FutureSchema()
+  const migrated = migrateEnvelope({ schemaVersion: version, savedAtMs: 0, data })
+  if (!migrated.ok) throw new Error(migrated.error)
+  return stateSchema.parse(migrated.value.data)
+}
+const round = z.object({ game:z.string(),difficulty:uint.positive().max(100),q:ratio,passedAntiAfk:z.boolean(),durationMs:uint.positive() })
+const commandSchema = z.discriminatedUnion('type', [
+  z.object({ type:z.literal('COMPLETE_TRAINING'),day:daySchema,serverToday:daySchema.optional(),rounds:z.array(round).length(4) }),
+  z.object({ type:z.literal('CLAIM_SHTAB_DAY'),day:daySchema,feedDay:feedDaySchema,claimed:z.array(claimedSchema),serverToday:daySchema }),
+  z.object({ type:z.literal('COLLECT_AFK') }),
+  z.object({ type:z.literal('UPGRADE_COMPARTMENT'),id:z.enum(['bridge','synchronizer','reactor','armory','cabins','storage','engines']) }),
+])
+const cacheSchema = z.object({
+  snapshot:z.object({version:uint,schemaVersion:uint.positive().nullable(),state:stateSchema.nullable(),claims:z.array(claimedSchema)}),
+  initial:stateSchema,
+  pendingCommands:z.array(z.object({command:commandSchema,nowMs:uint})),
+  attempt:z.object({key:z.string().uuid(),eventAt:z.string().datetime(),count:uint.positive(),payload:z.object({
+    expected_version:uint,schema_version:z.literal(1),state:stateSchema,claims:z.array(claimSchema),sessions:z.array(sessionSchema),
+  })}).nullable(),
+})
+function checkFuture(raw: unknown) {
+  if (!raw || typeof raw !== 'object') return
+  const data = raw as { snapshot?: { schemaVersion?: number; state?: { schemaVersion?: number } }; initial?: { schemaVersion?: number }; attempt?: { payload?: { schema_version?: number; state?: {schemaVersion?:number} } } }
+  if ([data.snapshot?.schemaVersion,data.snapshot?.state?.schemaVersion,data.initial?.schemaVersion,data.attempt?.payload?.schema_version,data.attempt?.payload?.state?.schemaVersion].some(v => typeof v === 'number' && v > CURRENT_SCHEMA)) throw new FutureSchema()
+}
+export function decodeCache(raw: unknown): CacheRecord<SaveState,Command> {
+  checkFuture(raw)
+  const record = cacheSchema.parse(raw)
+  if (record.snapshot.state === null ? record.snapshot.version !== 0 || record.snapshot.schemaVersion !== null
+    : record.snapshot.version === 0 || record.snapshot.schemaVersion !== 1) throw new Error('Invalid cached snapshot')
+  if (record.attempt && (record.attempt.count > record.pendingCommands.length || record.attempt.payload.expected_version !== record.snapshot.version)) throw new Error('Invalid cached attempt')
+  return record
+}

@@ -1,0 +1,32 @@
+import { applyCommand, type SaveState, type Command, type Claim, type Claimed, type GameSession } from '../meta'
+import type { CacheRecord, GameFeed, Pending } from '../infra'
+export type GameRecord = CacheRecord<SaveState,Command>
+export function mergeClaims(base: Claimed[], added: Claim[]): Claimed[] {
+  const result = new Map(base.map(c => [c.key,c]))
+  for (const c of added) result.set(c.key,{key:c.key,ratio:c.ratio ?? null})
+  return [...result.values()]
+}
+export function replay(record: GameRecord, feed: GameFeed | null, count = record.pendingCommands.length) {
+  let state = record.snapshot.state ?? record.initial
+  let known = record.snapshot.claims
+  const claims: Claim[] = [], sessions: GameSession[] = [], kept: Pending<Command>[] = []
+  let dropped = 0
+  for (const pending of record.pendingCommands.slice(0,count)) {
+    let command = pending.command
+    if (command.type === 'CLAIM_SHTAB_DAY') {
+      const day = command.day
+      const fresh = feed ? [feed.today,feed.yesterday].find(d => d.day === day) : command.feedDay
+      if (!fresh) { dropped++; continue }
+      command = {...command,feedDay:fresh,serverToday:feed?.today.day ?? command.serverToday,claimed:mergeClaims(known,[])}
+    }
+    const result = applyCommand(state,command,pending.nowMs)
+    if (!result.ok) { dropped++; continue }
+    // A claim already fully acknowledged by the server needs no second commit.
+    if (command.type === 'CLAIM_SHTAB_DAY' && !result.value.claims.length) continue
+    state = result.value.state
+    claims.push(...result.value.claims); sessions.push(...result.value.sessions)
+    known = mergeClaims(known,result.value.claims)
+    kept.push({command,nowMs:pending.nowMs})
+  }
+  return {state,claims,sessions,kept,dropped}
+}

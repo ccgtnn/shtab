@@ -1,0 +1,51 @@
+import { fileURLToPath, URL } from 'node:url'
+import { defineConfig, loadEnv, type Plugin } from 'vite'
+import vue from '@vitejs/plugin-vue'
+import { VitePWA } from 'vite-plugin-pwa'
+
+const root = fileURLToPath(new URL('.', import.meta.url))
+const repoRoot = fileURLToPath(new URL('..', import.meta.url))
+const base = '/shtab/idle-game/'
+
+function gameCsp(raw: string | undefined): Plugin {
+  let origin = ''
+  if (raw) {
+    const url = new URL(raw)
+    if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash || url.pathname !== '/') {
+      throw new Error('VITE_SUPABASE_URL must be an HTTPS origin')
+    }
+    origin = url.origin
+  }
+  return {
+    name: 'idle-game-csp',
+    transformIndexHtml: { order: 'pre', handler(html) {
+      return html.replace('__GAME_CONNECT_SRC__', () => origin).replace("connect-src 'self' ;", "connect-src 'self';")
+    } },
+  }
+}
+
+export default defineConfig(({ mode }) => {
+  const env = { ...loadEnv(mode, repoRoot, 'VITE_'), ...loadEnv(mode, root, 'VITE_') }
+  return {
+    root, base,
+    build: { outDir: fileURLToPath(new URL('../web/dist/idle-game/', import.meta.url)), emptyOutDir: true },
+    plugins: [vue(), gameCsp(env.VITE_SUPABASE_URL), VitePWA({
+      registerType: 'prompt', injectRegister: null,
+      includeAssets: ['icon.svg', 'icon-192.png', 'icon-512.png'],
+      manifest: {
+        id: base, scope: base, start_url: base,
+        name: 'Cognitive Ship', short_name: 'Cognitive Ship', lang: 'ru',
+        display: 'standalone', orientation: 'portrait',
+        background_color: '#111722', theme_color: '#111722',
+        icons: [
+          { src: 'icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
+        ],
+      },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        navigateFallback: 'index.html', cleanupOutdatedCaches: true, runtimeCaching: [],
+      },
+    })],
+  }
+})

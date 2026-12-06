@@ -13,7 +13,7 @@ export default defineConfig({
     registerType: 'prompt',
     includeAssets: ['icon.svg', 'icon-192.png', 'icon-512.png'],
     manifest: {
-      name: 'Штаб', short_name: 'Штаб', lang: 'ru',
+      id: '/shtab/', name: 'Штаб', short_name: 'Штаб', lang: 'ru',
       description: 'Личный трекер жизни', start_url: './', scope: './',
       display: 'standalone', background_color: '#12151b', theme_color: '#12151b',
       icons: [
@@ -24,7 +24,7 @@ export default defineConfig({
     workbox: {
       globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
       navigateFallback: 'index.html', cleanupOutdatedCaches: true,
-      navigateFallbackDenylist: [/\/oauth\/consent(?:\/index\.html)?\/?(?:\?|$)/],
+      navigateFallbackDenylist: [/\/oauth\/consent(?:\/index\.html)?\/?(?:\?|$)/, /^\/shtab\/idle-game(?:\/|\?|$)/],
       // No API caching: auth responses and personal records never enter Cache Storage.
       runtimeCaching: [],
     },

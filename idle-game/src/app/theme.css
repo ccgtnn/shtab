@@ -1,0 +1,38 @@
+:root {
+  color-scheme: dark;
+  --ship-bg: #111722;
+  --ship-card: #202b3a;
+  --ship-text: #e6edf7;
+  --ship-accent: #7dbbe9;
+  --ship-space: 1rem;
+  --ship-radius: .75rem;
+  --ship-max-width: 430px;
+  --ship-tap: 48px;
+  font-family: system-ui, sans-serif;
+  color: var(--ship-text);
+  background: var(--ship-bg);
+  overscroll-behavior: none;
+  touch-action: manipulation;
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100dvh; overscroll-behavior: none; }
+#app { min-height: 100dvh; }
+.ship-shell {
+  min-height: 100dvh;
+  max-width: var(--ship-max-width);
+  margin-inline: auto;
+  padding: max(var(--ship-space), env(safe-area-inset-top))
+    max(var(--ship-space), env(safe-area-inset-right))
+    max(var(--ship-space), env(safe-area-inset-bottom))
+    max(var(--ship-space), env(safe-area-inset-left));
+  display: grid;
+  align-content: center;
+  gap: var(--ship-space);
+}
+.ship-placeholder, .ship-update { background: var(--ship-card); border-radius: var(--ship-radius); padding: var(--ship-space); text-align: center; }
+h1 { margin: 0; font-size: 1.25rem; }
+.ship-update button {
+  min-height: var(--ship-tap); min-width: var(--ship-tap); padding: 0 var(--ship-space);
+  border: 0; border-radius: var(--ship-radius); background: var(--ship-bg); color: var(--ship-accent);
+  font: inherit; cursor: pointer;
+}

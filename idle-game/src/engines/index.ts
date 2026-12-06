@@ -1,3 +1,6 @@
 export * from './brain/contracts'
 export * from './brain/staircase'
 export * from './brain/stroop'
+export * from './brain/memory/types'
+export * from './brain/memory/generate'
+export * from './brain/memory/engine'

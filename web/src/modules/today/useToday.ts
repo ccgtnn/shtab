@@ -8,12 +8,11 @@ import {
   type ComparePeriod,
   type JsonValue,
   type TodaySnapshot,
-  type Task,
-  type RunningTask,
   type WriteOperation,
 } from '@/api'
 import { shiftIsoDate as shiftDate } from '@/shared'
 import { hasSavedHealth, useHealthDraft } from './useHealthDraft'
+import { useTodayTasks } from './useTodayTasks'
 export function useToday(requestedDate?: () => string | undefined) {
   const snapshot = ref<TodaySnapshot | null>(null),
     comparison = ref<Comparison | null>(null),
@@ -25,33 +24,10 @@ export function useToday(requestedDate?: () => string | undefined) {
     loading = ref(true),
     saving = ref(0),
     pending = ref(false),
-    expanded = ref(true),
-    timersReady = ref(false)
+    expanded = ref(true)
   const healthDraft = useHealthDraft(snapshot, userId, write, pending)
   const health = healthDraft.health
-  const taskOverrides = reactive(new Map<string, Partial<Task>>())
-  const taskRevisions = new Map<string, number>()
-  const displayTasks = computed(() =>
-    (snapshot.value?.tasks ?? []).map((task) => ({ ...task, ...taskOverrides.get(task.id) })),
-  )
-  const runningTasks = ref<RunningTask[]>([])
-  const activeTimer = computed(() => {
-    const all = new Map(runningTasks.value.map((task) => [task.id, task]))
-    for (const task of [...(snapshot.value?.tasks ?? []), ...(snapshot.value?.inbox ?? [])]) {
-      if (task.timerStartedAt && !task.doneAt && !all.has(task.id))
-        all.set(task.id, { ...task, date: snapshot.value?.date ?? null })
-    }
-    for (const [id, override] of taskOverrides) {
-      if (override.timerStartedAt === null || override.doneAt) all.delete(id)
-      else if (override.timerStartedAt) {
-        const current = snapshot.value?.tasks.find((task) => task.id === id)
-        const original =
-          all.get(id) ?? (current ? { ...current, date: selectedDate.value } : undefined)
-        if (original) all.set(id, { ...original, ...override })
-      }
-    }
-    return [...all.values()].find((task) => task.timerStartedAt && !task.doneAt) ?? null
-  })
+  const tasks = useTodayTasks({ snapshot, selectedDate, loading, pending, write, load })
   const entryOverrides = reactive(new Map<string, { bool?: boolean; number?: number }>())
   let generation = 0,
     compareGeneration = 0,
@@ -94,8 +70,7 @@ export function useToday(requestedDate?: () => string | undefined) {
       if (disposed || id !== generation) return
       if (data.date > data.today) return await load(undefined, initial)
       snapshot.value = data
-      runningTasks.value = active
-      timersReady.value = true
+      tasks.hydrate(active)
       selectedDate.value = data.date
       backendPending.value = false
       error.value = ''
@@ -170,31 +145,6 @@ export function useToday(requestedDate?: () => string | undefined) {
   async function navigate(amount: number) {
     if (selectedDate.value) await selectDate(shiftDate(selectedDate.value, amount))
   }
-  async function taskCommand(
-    id: string,
-    command: string,
-    done?: boolean,
-    date = selectedDate.value,
-  ) {
-    if (command === 'task_start' && (!timersReady.value || activeTimer.value)) return
-
-    const revision = (taskRevisions.get(id) ?? 0) + 1
-    taskRevisions.set(id, revision)
-    const local = { ...taskOverrides.get(id) }
-    if (command === 'task_start')
-      local.timerStartedAt = local.timerStartedAt ?? new Date().toISOString()
-    if (command === 'task_stop' || command === 'task_delete') local.timerStartedAt = null
-    if (command === 'task_done') {
-      local.doneAt = done ? new Date().toISOString() : null
-      local.timerStartedAt = null
-    }
-    taskOverrides.set(id, local)
-    const saved = await write(command, { id, ...(done == null ? {} : { done }) }, date)
-    if (saved && (command === 'task_stop' || command === 'task_done' || command === 'task_delete'))
-      runningTasks.value = runningTasks.value.filter((task) => task.id !== id)
-    if (saved && date !== selectedDate.value && !loading.value) await load(selectedDate.value)
-    if (taskRevisions.get(id) === revision && (saved || !pending.value)) taskOverrides.delete(id)
-  }
   async function setEntry(trackerId: string, value: boolean | number) {
     entryOverrides.set(trackerId, typeof value === 'boolean' ? { bool: value } : { number: value })
     const override = entryOverrides.get(trackerId)
@@ -212,7 +162,7 @@ export function useToday(requestedDate?: () => string | undefined) {
       if (!result.pending) {
         if (!saving.value && !loading.value) {
           entryOverrides.clear()
-          taskOverrides.clear()
+          tasks.clearOverrides()
           await load(selectedDate.value || undefined)
         }
       }
@@ -283,10 +233,10 @@ export function useToday(requestedDate?: () => string | undefined) {
     rememberHealth: healthDraft.remember,
     rememberSymptom: healthDraft.rememberSymptom,
     entryOverrides,
-    displayTasks,
-    activeTimer,
-    timersReady,
-    taskCommand,
+    displayTasks: tasks.displayTasks,
+    activeTimer: tasks.activeTimer,
+    timersReady: tasks.timersReady,
+    taskCommand: tasks.taskCommand,
     status,
     load,
     write,

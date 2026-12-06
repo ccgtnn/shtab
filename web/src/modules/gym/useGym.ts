@@ -2,6 +2,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { z } from 'zod'
 import { authRepository, gymRepository, gymSnapshotSchema, GymConflictError, writeService, type GymRow, type GymSnapshot, type WriteOperation } from '@/api'
 import { draftsFor, writeQueue } from '@/shared'
+import { prepareWorkout } from './workoutForm'
 const draftSchema = z.object({ snapshot: gymSnapshotSchema, rows: z.array(z.object({ exercise_id: z.string(), weight_kg: z.number().nullable(), reps: z.array(z.number()) })), version: z.number().int().nonnegative(), pendingId: z.string().nullable(), failure: z.enum(['conflict', 'invalid']).nullable() })
 type Draft = z.infer<typeof draftSchema>
 const isDraft = (v: unknown): v is Draft => draftSchema.safeParse(v).success
@@ -75,28 +76,9 @@ export function useGym(requestedDate: () => string | undefined) {
   }
   async function save(clear = false) {
     if (locked.value || !userId.value || !original.value || failure.value === 'conflict') return
-    const active = rows.value.filter(row => row.reps.length)
-    const catalog = new Map(original.value.catalog.map(exercise => [exercise.id, exercise]))
-    if (!clear) {
-      if (!active.length || active.length > 50) {
-        error.value = active.length ? 'Можно сохранить до 50 упражнений.' : 'Добавьте хотя бы один подход к любому упражнению.'
-        return
-      }
-      for (const row of active) {
-        const exercise = catalog.get(row.exercise_id)
-        const name = exercise?.name ?? row.exercise_id
-        const weight = row.weight_kg
-        if (row.reps.length > 50 || row.reps.some(n => !Number.isInteger(n) || n < 1 || n > 999)) {
-          error.value = `${name}: до 50 подходов, повторы — целое число от 1 до 999.`
-          return
-        }
-        if (exercise?.kind === 'weighted' && (weight == null || !Number.isFinite(weight) || weight < .01 || weight > 1000 || Math.abs(weight * 100 - Math.round(weight * 100)) > 1e-7)) {
-          error.value = `${name}: укажите вес от 0,01 до 1000 кг с точностью до сотых.`
-          return
-        }
-      }
-    }
-    const op: WriteOperation = { id: crypto.randomUUID(), userId: userId.value, date: date.value, eventAt: new Date().toISOString(), module: 'gym-v1', kind: clear ? 'clear_workout' : 'save_workout', body: { expected_version: version.value, ...(!clear ? { exercises: clone(active).map(r => ({ exercise_id: r.exercise_id, reps: r.reps, weight_kg: catalog.get(r.exercise_id)?.kind === 'bodyweight' ? null : r.weight_kg })) } : {}) } }
+    const prepared = prepareWorkout({ rows: rows.value, snapshot: original.value, version: version.value, clear })
+    if ('error' in prepared) { error.value = prepared.error; return }
+    const op: WriteOperation = { id: crypto.randomUUID(), userId: userId.value, date: date.value, eventAt: new Date().toISOString(), module: 'gym-v1', ...prepared }
     pendingId.value = op.id; failure.value = null; dirty.value = true; persist(); saving.value = true; error.value = ''
     let saveError = ''
     try { await writeService.submit(op) }

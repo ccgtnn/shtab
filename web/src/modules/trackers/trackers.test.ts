@@ -78,3 +78,28 @@ it('can clear a numeric mark and shows the null discipline hint', async () => {
   await w.findAll('button').find(b => b.text() === 'Снять отметку')!.trigger('click'); await flushPromises()
   expect(vi.mocked(writeService.submit).mock.calls[0]?.[0]).toMatchObject({ kind:'entry_clear', date:'2025-01-08', body:{ tracker_id:'tracker-0' } })
 })
+
+it('ignores an older grid response after a newer grid request', async () => {
+  const { useTrackerDashboard } = await import('./useTrackerDashboard')
+  let vm!: ReturnType<typeof useTrackerDashboard>
+  const w = mount({ setup() { vm = useTrackerDashboard(); return () => null } })
+  wrappers.push(w); await flushPromises()
+  const old = grids.get('tracker-0')!
+  const fresh = old.map(cell => ({ ...cell, note: 'new' }))
+  let resolve!: (cells: TrackerCell[]) => void
+  vi.mocked(trackerDashboardRepository.grid).mockImplementationOnce(() => new Promise(done => { resolve = done })).mockResolvedValueOnce(fresh)
+  const first = vm.loadGrid('tracker-0')
+  await vm.loadGrid('tracker-0')
+  resolve(old); await first
+  expect(vm.grids.value.get('tracker-0')).toEqual(fresh)
+})
+it('reloads cached grids when explicitly refreshing server data', async () => {
+  const { useTrackerDashboard } = await import('./useTrackerDashboard')
+  let vm!: ReturnType<typeof useTrackerDashboard>
+  const w = mount({ setup() { vm = useTrackerDashboard(); return () => null } })
+  wrappers.push(w); await flushPromises()
+  const fresh = grids.get('tracker-0')!.map(cell => ({ ...cell, note: 'remote change' }))
+  grids.set('tracker-0', fresh)
+  await vm.refresh(true)
+  expect(vm.grids.value.get('tracker-0')).toEqual(fresh)
+})

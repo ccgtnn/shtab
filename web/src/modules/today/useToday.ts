@@ -84,6 +84,7 @@ export function useToday(requestedDate?: () => string | undefined) {
   }
   async function load(date?: string, initial = false) {
     const id = ++generation
+    compareGeneration++
     if (initial) loading.value = true
     try {
       const [data, active] = await Promise.all([
@@ -115,6 +116,7 @@ export function useToday(requestedDate?: () => string | undefined) {
     date = selectedDate.value,
   ): Promise<boolean> {
     if (!date || !userId.value) return false
+    const startedGeneration = generation
     saving.value++
     error.value = ''
     const op: WriteOperation = {
@@ -129,7 +131,7 @@ export function useToday(requestedDate?: () => string | undefined) {
     try {
       const result = await writeService.submit(op)
       pending.value = result.pending
-      if (!result.pending && selectedDate.value === date) await load(date)
+      if (!result.pending && selectedDate.value === date && generation === startedGeneration) await load(date)
       return !result.pending
     } catch (cause) {
       error.value = cause instanceof Error ? cause.message : 'Не удалось сохранить запись.'
@@ -190,16 +192,17 @@ export function useToday(requestedDate?: () => string | undefined) {
     const saved = await write(command, { id, ...(done == null ? {} : { done }) }, date)
     if (saved && (command === 'task_stop' || command === 'task_done' || command === 'task_delete'))
       runningTasks.value = runningTasks.value.filter((task) => task.id !== id)
-    if (saved && date !== selectedDate.value) await load(selectedDate.value)
+    if (saved && date !== selectedDate.value && !loading.value) await load(selectedDate.value)
     if (taskRevisions.get(id) === revision && (saved || !pending.value)) taskOverrides.delete(id)
   }
   async function setEntry(trackerId: string, value: boolean | number) {
     entryOverrides.set(trackerId, typeof value === 'boolean' ? { bool: value } : { number: value })
+    const override = entryOverrides.get(trackerId)
     const saved = await write('entry', {
       tracker_id: trackerId,
       ...(typeof value === 'boolean' ? { value_bool: value } : { value_num: value }),
     })
-    if (saved) entryOverrides.delete(trackerId)
+    if (saved && entryOverrides.get(trackerId) === override) entryOverrides.delete(trackerId)
   }
   async function reconnect() {
     if (!userId.value) return
@@ -207,9 +210,11 @@ export function useToday(requestedDate?: () => string | undefined) {
       const result = await writeService.flush(userId.value)
       pending.value = result.pending
       if (!result.pending) {
-        entryOverrides.clear()
-        if (!saving.value) taskOverrides.clear()
-        await load(selectedDate.value || undefined)
+        if (!saving.value && !loading.value) {
+          entryOverrides.clear()
+          taskOverrides.clear()
+          await load(selectedDate.value || undefined)
+        }
       }
       if (result.errors.size)
         error.value = 'Не удалось отправить часть записей. Проверьте «Ещё → Неотправленные записи».'

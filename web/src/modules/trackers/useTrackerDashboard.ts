@@ -43,7 +43,7 @@ export function useTrackerDashboard() {
       if (disposed) return
       current.value = snapshot; today.value = snapshot.today; metadata.value = all
       await refresh()
-      if (queue.errors.size && !disposed) error.value = 'Не удалось отправить часть отметок. Проверьте записи.'
+      if (queue.errors.size && !disposed) error.value = 'Часть отметок отклонена. Проверьте «Ещё → Неотправленные записи».'
     } catch (cause) { if (!disposed) { error.value = cause instanceof Error ? cause.message : 'Не удалось загрузить трекеры.'; loading.value = false } }
   }
   const locked = (tracker: string, date: string) => date === today.value && current.value?.trackers.some(t => t.id === tracker && t.group === 'pills' && !t.available) === true

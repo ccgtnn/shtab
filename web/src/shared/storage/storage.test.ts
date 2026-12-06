@@ -31,3 +31,15 @@ it('ignores quota failures during draft saves and removals', async () => {
   expect(() => drafts.clear()).not.toThrow()
   save.mockRestore(); remove.mockRestore()
 })
+
+it('quarantines only owned records and keeps them until explicit removal or logout', async () => {
+  const write = { idempotency_key: crypto.randomUUID(), user_id: 'fictional-a', module: 'example', payload: { value: 4 }, queued_at: '2026-01-01' }
+  await writeQueue.enqueue(write)
+  await writeQueue.reject('fictional-b', write.idempotency_key, 'Rejected')
+  expect(await writeQueue.list('fictional-a')).toContainEqual(write)
+  await writeQueue.reject('fictional-a', write.idempotency_key, 'Rejected')
+  expect(await writeQueue.list('fictional-a')).not.toContainEqual(write)
+  expect(await writeQueue.failed('fictional-a')).toContainEqual({ ...write, failure: 'Rejected' })
+  await writeQueue.clearUser('fictional-a')
+  expect(await writeQueue.failed('fictional-a')).toEqual([])
+})

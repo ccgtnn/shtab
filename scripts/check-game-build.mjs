@@ -23,7 +23,7 @@ assert.equal(JSON.parse(webManifest).id, '/shtab/')
 assert.ok(webSW.includes('idle-game'), 'Shtab SW must exclude game navigation')
 for (const icon of manifest.icons) await readFile(new URL('idle-game/' + icon.src, root))
 const gameSW = await read('idle-game/sw.js')
-for (const path of ['art/ship-on.webp','art/ship-off.webp','art/space-bg.webp','art/afk-chest.webp','art/zone-morning.webp','art/zone-day.webp','art/zone-evening.webp','art/cur-credits.webp','art/cur-xp.webp','art/cur-crystals.webp','art/cur-essence.webp','apple-touch-icon.png', ...manifest.icons.map(icon => icon.src)]) {
+for (const path of ['art/ship-on.webp','art/ship-off.webp','art/space-bg.webp','art/afk-chest.webp','art/zone-morning.webp','art/zone-day.webp','art/zone-evening.webp','art/cur-credits.webp','art/cur-xp.webp','art/cur-crystals.webp','art/cur-essence.webp', ...Array.from({length:5}, (_, i) => `art/rank-${i + 1}.webp`), 'apple-touch-icon.png', ...manifest.icons.map(icon => icon.src)]) {
   await readFile(new URL('idle-game/' + path, root))
   assert.ok(gameSW.includes(path), path + ' must be precached')
 }

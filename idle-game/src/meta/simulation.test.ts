@@ -17,7 +17,7 @@ function simulate(seed: number,zones:number,attempts:number) {
     for(const h of hours)for(let a=0;a<attempts;a++){
       const now=base+(h-5)*3600000,id=day+'-'+h+'-'+a
       step({type:'START_TRAINING',id,day,correctedNowMs:now,attempt:trainingAttempt(state,day,trainingZone(now))},now)
-      for(let index=0;index<4;index++){
+      for(let index=0;index<state.training!.games.length;index++){
         const game=state.training!.games[index]!,p=state.brain[game]!
         step({type:'TRAINING_ROUND',id,index,game,serverToday:day,round:{rank:p.rank,difficulty:p.difficulty,q:.8,passedAntiAfk:true,durationMs:1000,interrupted:false}},now,'training')
       }

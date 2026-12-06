@@ -49,7 +49,7 @@ it('finishing a training no longer prunes zone counts aged two through seven day
   let s=createInitialState(42,now)
   for(const day of ['1970-01-02','1970-01-03','1970-01-08'])s.zoneCounts[day+':morning']=1
   s=run(s,{type:'START_TRAINING',id:'a',day:today,attempt:1,correctedNowMs:now+3*3600000}).state
-  for(let index=0;index<4;index++){
+  for(let index=0;index<s.training!.games.length;index++){
     const game=s.training!.games[index]!
     s=run(s,{type:'TRAINING_ROUND',id:'a',index,game,serverToday:today,round:{difficulty:10,q:1,passedAntiAfk:true,durationMs:1000,interrupted:false}}).state
   }

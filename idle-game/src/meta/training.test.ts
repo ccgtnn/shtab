@@ -17,7 +17,7 @@ function round(s:SaveState,now=at(8),q=1,passedAntiAfk=true){
 }
 function finish(s:SaveState,h:number,id:string,q=1){
   s=start(s,h,id)
-  for(let n=0;n<3;n++)s=round(s,at(h),q).state
+  for(let n=0;n<4;n++)s=round(s,at(h),q).state
   return round(s,at(h),q)
 }
 it('all zone boundaries are exact in UTC+5',()=>{
@@ -43,7 +43,7 @@ it('three zones pay three full rewards; free zone pays none',()=>{
   expect(d.claims).toEqual([])
 })
 it('daily lineup is deterministic, repeats a focus, and covers five games in two days',()=>{
-  expect(dailyGames(day)).toEqual(['stroop','memory','hiddenrule','nback'])
+  expect(dailyGames(day)).toEqual(['stroop','memory','hiddenrule','nback','tower'])
   const legacy=['stroop','memory','nback'],a=dailyGames(day,legacy)
   expect(a).toEqual(dailyGames(day,legacy));expect(a).toHaveLength(4);expect(new Set(a).size).toBe(3)
   expect(a[0]).toBe('stroop');expect(a.at(-1)).toBe('nback')
@@ -59,23 +59,38 @@ it('resumes serialized progress and pays the start zone after crossing noon',()=
   const t=s.training!,game=t.games[1]!
   const interrupted=run(s,{type:'TRAINING_ROUND',id:t.id,index:1,game,round:{difficulty:10,q:0,passedAntiAfk:false,durationMs:1,interrupted:true}})
   expect(interrupted.state).toEqual(s);expect(interrupted.sessions).toEqual([])
-  for(let n=1;n<3;n++)s=round(s,at(12)).state
+  for(let n=1;n<4;n++)s=round(s,at(12)).state
   const end=round(s,at(12))
   expect(end.claims).toEqual([{key:'training-morning:'+day,day}])
-  expect(end.state.training?.rounds).toHaveLength(4)
+  expect(end.state.training?.rounds).toHaveLength(5)
   expect(end.state.brain.stroop?.difficulty).toBeGreaterThan(10)
 })
 it('quality scales by honest rounds and q, rejected duplicates do not pay twice',()=>{
   let s=start(initial(),8,'a')
   s=round(s,at(8),.5,false).state
-  s=round(s,at(8),.5).state;s=round(s,at(8),.5).state
-  expect(round(s,at(8),.5).reward.crystals).toBeCloseTo(75*.75*.875)
-  const t=s.training!,game=t.games[3]!
-  const end=run(s,{type:'TRAINING_ROUND',id:t.id,index:3,game,serverToday:day,claimed:[{key:'training-morning:'+day}],round:{difficulty:10,q:1,passedAntiAfk:true,durationMs:1,interrupted:false}})
+  s=round(s,at(8),.5).state;s=round(s,at(8),.5).state;s=round(s,at(8),.5).state
+  expect(round(s,at(8),.5).reward.crystals).toBeCloseTo(75*.8*.875)
+  const t=s.training!,game=t.games[4]!
+  const end=run(s,{type:'TRAINING_ROUND',id:t.id,index:4,game,serverToday:day,claimed:[{key:'training-morning:'+day}],round:{difficulty:10,q:1,passedAntiAfk:true,durationMs:1,interrupted:false}})
   expect(end.reward).toEqual(zeroAmounts());expect(end.sessions).toHaveLength(1)
 })
 it('migrates real v3 state, preserving historical balances and counts',()=>{
   const {training,zoneCounts,...rest}=initial();void training;void zoneCounts
   const old:SaveStateV3={...rest,schemaVersion:3,trainingCounts:{[day]:2},balances:{credits:12,heroXp:3,essence:4,crystals:5}}
   expect(migrateEnvelope({schemaVersion:3,savedAtMs:0,data:old})).toEqual({ok:true,value:{schemaVersion:4,savedAtMs:0,data:{...old,schemaVersion:4,training:null,zoneCounts:{}}}})
+})
+
+it('five rounds pay exactly once on the last round; legacy four-round plans finish unchanged',()=>{
+  for(const games of [dailyGames(day),['stroop','memory','hiddenrule','nback']]){
+    let s=run(initial(),{type:'START_TRAINING',id:'legacy-or-new',day,correctedNowMs:at(8),attempt:1,games}).state
+    for(let i=0;i<games.length;i++){
+      const result=round(s)
+      expect(result.claims).toHaveLength(i===games.length-1?1:0)
+      expect(result.reward.crystals).toBe(i===games.length-1?75:0)
+      s=result.state
+    }
+    expect(s.balances.crystals).toBe(75)
+    const duplicate=applyCommand(s,{type:'TRAINING_ROUND',id:'legacy-or-new',index:games.length-1,game:games.at(-1)!,serverToday:day,round:{difficulty:10,q:1,passedAntiAfk:true,durationMs:1,interrupted:false}},at(8))
+    expect(duplicate.ok).toBe(false)
+  }
 })

@@ -1,4 +1,4 @@
-import { dayOrdinal, ok, err, type Result, type HeroGrantKind, type Faction, type HeroDef, type HeroStats, type HeroProgress, type HeroInvestment, type GameDay } from '../core'
+import { calculateFactionBonus, dayOrdinal, ok, err, type Result, type HeroGrantKind, type Faction, type HeroDef, type HeroStats, type HeroProgress, type HeroInvestment, type GameDay } from '../core'
 import { economyConfig, hourlyRate, type EconomyConfig } from './economy/config'
 import type { SaveState } from './state'
 export type HeroAction = { type:'hero-level-up'|'hero-breakthrough'|'hero-reset'|'dev-grant-hero'; id:string }
@@ -20,13 +20,7 @@ export function heroStats(def:HeroDef,hero:HeroProgress,config:EconomyConfig=eco
 // Team-wide fractional bonus, based on the largest faction group. Empty slots
 // are ignored; the higher threshold replaces (does not stack with) the lower.
 export function factionBonus(factions: readonly (Faction|null)[],config:EconomyConfig=economyConfig):number {
-  const counts = new Map<Faction,number>()
-  for(const faction of factions) {
-    if(faction===null)continue
-    counts.set(faction,(counts.get(faction)??0)+1)
-  }
-  const largest=Math.max(0,...counts.values()),c=config.heroes.factionBonus
-  return largest>=c.fullCount?c.fullBonus:largest>=c.minCount?c.bonus:0
+  return calculateFactionBonus(factions,config.heroes.factionBonus)
 }
 export function heroLevelCap(hero:HeroProgress,config:EconomyConfig=economyConfig) {
   const c=config.heroes

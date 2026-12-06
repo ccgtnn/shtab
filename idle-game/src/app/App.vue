@@ -19,7 +19,8 @@ const NbackView=defineAsyncComponent(()=>import('./brain/NbackView.vue'))
 const TowerView=defineAsyncComponent(()=>import('./brain/TowerView.vue'))
 const ProfileView=defineAsyncComponent(()=>import('./profile/ProfileRoute.vue'))
 const TrainingView=defineAsyncComponent(()=>import('./training/TrainingView.vue'))
-const page=ref<'home'|'brain'|'stroop'|'memory'|'hiddenrule'|'nback'|'tower'|'training'|'profile'>('home')
+const CrewView=defineAsyncComponent(()=>import('./crew/CrewView.vue'))
+const page=ref<'home'|'brain'|'stroop'|'memory'|'hiddenrule'|'nback'|'tower'|'training'|'profile'|'crew'>('home')
 watch(()=>game.auth, auth=>{if(auth!=='signed-in')page.value='home'})
 let timer: ReturnType<typeof globalThis.setInterval>
 const sync=()=>{void game.sync()}
@@ -56,6 +57,7 @@ const mark=(done:boolean)=>done?'✓':'—'
       </button>
       <div class="ship-actions"><button class="ship-button" @click="page='home'">Назад</button></div>
     </template>
+    <CrewView v-else-if="page==='crew'&&game.view.state" :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" @back="page='home'" />
     <ProfileView v-else-if="page==='profile'" @back="page='brain'" />
     <StroopView v-else-if="page==='stroop'" @back="page='brain'" />
     <MemoryView v-else-if="page==='memory'" @back="page='brain'" />
@@ -81,6 +83,10 @@ const mark=(done:boolean)=>done?'✓':'—'
         </dl>
         <p v-else>Сводка пока недоступна.</p>
         <button class="ship-button" :disabled="game.view.busy||game.view.blocked||!game.view.state||!game.view.feed" @click="game.claim()">Забрать</button>
+      </section>
+      <section class="ship-placeholder ship-home-card">
+        <h2>Экипаж</h2>
+        <button class="ship-button" :disabled="!game.view.state" @click="page='crew'">Открыть экипаж</button>
       </section>
       <TrainingPanel @open="page='training'" />
       <section class="ship-placeholder ship-home-card">

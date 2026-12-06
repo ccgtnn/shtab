@@ -1,0 +1,10 @@
+.crew-view,.crew-card { display:grid; gap:12px; }
+.crew-card { text-align:left; }
+.crew-heading { display:flex; align-items:center; gap:12px; }
+.crew-heading h3,.crew-heading p,.crew-card p,.crew-card dl { margin:0; }
+.crew-portrait { flex:none; width:56px; height:56px; display:grid; place-items:center; border-radius:var(--ship-radius); color:var(--brain-button-text); font-size:2rem; font-weight:800; }
+.crew-aurora { background:var(--brain-blue); }
+.crew-abyss { background:var(--brain-red); }
+.crew-forge { background:var(--brain-yellow); }
+.crew-nebula { background:var(--memory-purple); }
+.crew-card .ship-button { background:var(--ship-bg); text-align:center; }

@@ -1,16 +1,14 @@
-import { draftsFor, writeQueue } from '@/shared'
+import { writeQueue } from '@/shared'
 import type { WriteOperation } from './today.models'
-import { PermanentWriteError, todayRepository } from './today'
-import { gymRepository, GymConflictError } from './gym'
+import { PermanentWriteError } from './today'
+import { isWriteModule, writeHandler } from './write-handlers'
 const listeners = new Set<(op: WriteOperation) => void>()
-function settleGym(op: WriteOperation, error?: PermanentWriteError) {
-  if (op.module !== 'gym-v1') return
-  const store = draftsFor(op.userId), key = `gym:${op.date}`
-  const draft = store.read<Record<string, unknown>>(key, (v): v is Record<string, unknown> => !!v && typeof v === 'object')
-  if (draft?.pendingId === op.id) {
-    if (error) store.save(key, { ...draft, pendingId: null, failure: error instanceof GymConflictError ? 'conflict' : 'invalid' })
-    else store.remove(key)
-  }
+function settle(op: WriteOperation, error?: PermanentWriteError) {
+  const handler = writeHandler(op.module)
+  // Preserve the existing settlement subscription contract: only modules
+  // with local draft settlement emit notifications.
+  if (!handler.settle) return
+  handler.settle(op, error)
   for (const listener of listeners) listener(op)
 }
 type FlushResult = { pending: boolean; errors: Map<string, Error> }
@@ -26,7 +24,7 @@ function isOperation(value: unknown): value is WriteOperation {
     typeof v.eventAt === 'string' &&
     typeof v.kind === 'string' &&
     !!v.body &&
-    (v.module === 'today-v1a' || v.module === 'tracker-v1a' || v.module === 'gym-v1')
+    isWriteModule(v.module)
   )
 }
 export const writeService = {
@@ -59,28 +57,26 @@ export const writeService = {
       do {
         state.requested = false
         const records = (await writeQueue.list(userId))
-          .filter((w) => w.module === 'today-v1a' || w.module === 'tracker-v1a' || w.module === 'gym-v1')
+          .filter((w) => isWriteModule(w.module))
           .sort((a, b) => a.queued_at.localeCompare(b.queued_at))
         for (const record of records) {
-          if (!isOperation(record.payload) || record.payload.userId !== userId) {
+          if (!isOperation(record.payload) || record.payload.userId !== userId || record.payload.module !== record.module || record.payload.id !== record.idempotency_key) {
             errors.set(record.idempotency_key, new PermanentWriteError('Черновик повреждён.'))
             await writeQueue.reject(userId, record.idempotency_key, 'Повреждённая запись')
             continue
           }
           try {
-            if (record.payload.module === 'gym-v1') await gymRepository.execute(record.payload)
-            else await todayRepository.execute(record.payload)
+            await writeHandler(record.payload.module).execute(record.payload)
             await writeQueue.remove(userId, record.idempotency_key)
-            settleGym(record.payload)
+            settle(record.payload)
           } catch (cause) {
             errors.set(
               record.idempotency_key,
               cause instanceof Error ? cause : new Error('Не удалось сохранить запись.'),
             )
             if (!(cause instanceof PermanentWriteError)) return { pending: true, errors }
-            // Gym has its own editable draft; preserve the rejected payload as well.
             await writeQueue.reject(userId, record.idempotency_key, 'Сервер отклонил запись')
-            settleGym(record.payload, cause)
+            settle(record.payload, cause)
           }
         }
       } while (state.requested)

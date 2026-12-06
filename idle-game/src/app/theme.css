@@ -17,6 +17,7 @@
   --brain-blue: #75baff;
   --brain-green: #75d6a0;
   --brain-yellow: #ffdc6b;
+  --zone-missed: #737b88; --zone-upcoming: rgba(230,237,247,.15);
   --brain-button-text: #111722;
   --memory-blue:#56b4e9; --memory-orange:#e69f00; --memory-teal:#009e73;
   --memory-pink:#cc79a7; --memory-yellow:#f0e442; --memory-purple:#b49aff;
@@ -92,10 +93,7 @@ h1 { margin: 0; font-size: 1.25rem; }
 .ship-panel { width:100%; display:grid; gap:calc(var(--ship-space)/2); }
 .ship-art { position:relative; width:100%; margin-inline:auto; max-width:var(--ship-max-width); }
 .ship-space { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; pointer-events:none; mask-image:linear-gradient(transparent,#000 5%,#000 95%,transparent); }
-.ship-base { position:relative; display:block; width:100%; height:auto;
-  /* Keep original ship geometry; reveal the space art outside the hull. */
-  clip-path:polygon(50% 3.5%,55% 4.2%,60% 6%,66% 10%,72% 16%,76% 23%,79% 32%,79% 61.7%,81% 64%,94% 72%,94.5% 77.3%,78.7% 73.7%,78.5% 80%,76% 84.5%,73% 87.9%,68% 88.8%,68.5% 91%,70.5% 94.8%,68.5% 96%,58% 96%,56.5% 94.5%,57.5% 90.7%,42.5% 90.7%,43.5% 94.5%,42% 96%,31.5% 96%,29.5% 94.8%,31.5% 91%,32% 88.8%,27% 87.9%,24% 84.5%,21.5% 80%,21.3% 73.7%,5.5% 77.3%,5.5% 72%,19% 64%,21% 61.7%,21% 32%,24% 23%,28% 16%,34% 10%,40% 6%,45% 4.2%);
-}
+.ship-base { position:relative; display:block; width:100%; height:auto; }
 .afk-chest { flex:none; width:40px; height:40px; object-fit:contain; }
 .ship-lit { position:absolute; inset:0; width:100%; height:100%; opacity:0; pointer-events:none; transition:opacity var(--ship-light-duration) ease; }
 .ship-lit.lit { opacity:1; }

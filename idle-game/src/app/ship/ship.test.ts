@@ -1,10 +1,11 @@
 import { mount,flushPromises } from '@vue/test-utils'
 import { expect,it,vi } from 'vitest'
-import { createInitialState } from '../../meta'
+import { applyCommand,createInitialState,currenciesA } from '../../meta'
 import { shipBands,bandClip,bandPosition,visibleBands,LIGHT_LEVEL } from './layout'
 import { afkPreview } from './afk-preview'
 import CompartmentSheet from './CompartmentSheet.vue'
 import ShipPanel from './ShipPanel.vue'
+import CurrencyBar from './CurrencyBar.vue'
 it('uses the specified seven band clips and threshold',()=>{
   expect(LIGHT_LEVEL).toBe(2)
   expect(shipBands.map(b=>[b.id,b.top,b.bottom])).toEqual([
@@ -43,6 +44,7 @@ it('tapping compartment opens sheet; upgrade dispatches existing command',async(
   const dispatch=vi.fn(async()=>true)
   const w=mount(ShipPanel,{props:{state,busy:false,dispatch}})
   expect(w.findAll('.ship-lit.lit')).toHaveLength(0)
+  expect(w.findAll('.ship-level-badge.muted')).toHaveLength(7)
   await w.get('button[aria-label="Мостик, уровень 1"]').trigger('click')
   await w.findAll('button').find(b=>b.text()==='Улучшить')!.trigger('click')
   await flushPromises()
@@ -50,11 +52,40 @@ it('tapping compartment opens sheet; upgrade dispatches existing command',async(
   expect(w.find('[role="dialog"]').exists()).toBe(false)
   await w.setProps({state:{...state,compartments:{...state.compartments,bridge:2}}})
   expect(w.findAll('.ship-lit.lit')).toHaveLength(1)
+  expect(w.findAll('.ship-level-badge.muted')).toHaveLength(6)
+  expect(w.get('button[aria-label="Мостик, уровень 2"] .ship-level-badge').classes()).not.toContain('muted')
   w.unmount()
 })
 it('AFK preview uses settlement without mutating state',()=>{
   const state=createInitialState(1,0)
-  expect(afkPreview(state,6*3600000)).toEqual({hours:1,cap:2,percent:50})
-  expect(afkPreview(state,24*3600000)).toEqual({hours:2,cap:2,percent:100})
+  expect(afkPreview(state,6*3600000)).toMatchObject({hours:1,cap:2,percent:50,reward:{credits:120,heroXp:80,essence:12}})
+  expect(afkPreview(state,24*3600000)).toMatchObject({hours:2,cap:2,percent:100,reward:{credits:240,heroXp:160,essence:24}})
   expect(state.afkBank).toBe(0)
+})
+
+it('AFK preview matches actual credited integers with fractions, upgrades and rollback',()=>{
+  const state=createInitialState(1,0)
+  state.compartments.engines=17;state.compartments.storage=9
+  state.pendingFractions={credits:.8,heroXp:.7,essence:.9,crystals:.1}
+  state.balances={credits:100,heroXp:200,essence:300,crystals:400}
+  state.lastSeenNowMs=120000
+  const original=structuredClone(state)
+  for(const now of [0,1234567,3600000,86400000]){
+    const preview=afkPreview(state,now),result=applyCommand(state,{type:'COLLECT_AFK'},now)
+    if(!result.ok)throw Error(result.error)
+    for(const currency of currenciesA)expect(preview.reward[currency]).toBe(result.value.state.balances[currency]-state.balances[currency])
+  }
+  expect(state).toEqual(original)
+})
+it('currency changes show signed deltas for 600 ms and not on initial mount',async()=>{
+  vi.useFakeTimers()
+  const balances=createInitialState(1,0).balances
+  const w=mount(CurrencyBar,{props:{balances}})
+  try{
+    expect(w.findAll('.currency-delta')).toHaveLength(0)
+    await w.setProps({balances:{...balances,credits:27,heroXp:18,essence:3}})
+    expect(w.findAll('.currency-delta').map(x=>x.text())).toEqual(['+27','+18','+3'])
+    vi.advanceTimersByTime(600);await flushPromises()
+    expect(w.findAll('.currency-delta')).toHaveLength(0)
+  }finally{w.unmount();vi.useRealTimers()}
 })

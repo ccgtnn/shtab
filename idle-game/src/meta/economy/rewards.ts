@@ -20,7 +20,7 @@ export function addHours(reward: Amounts, state: SaveState, currency: CurrencyA,
 }
 export function bagReward(state: SaveState, hours: number, slots: number, config: EconomyConfig): Amounts {
   const reward = zeroAmounts()
-  for (let i = 0; i < slots; i++) addHours(reward, state, drawSlot(state, config), hours / slots, config)
+  for (let i = 0; i < slots; i++) addHours(reward, state, drawSlot(state, config), hours * config.bagValueScale / slots, config)
   return reward
 }
 export function allReward(state: SaveState, hours: number, config: EconomyConfig): Amounts {

@@ -11,6 +11,8 @@ export const economyConfig = {
   breakthroughEnabled: false,
   chapterGrowth: 1.07,
   baseHourly: { credits: 120, heroXp: 80, essence: 12 },
+  // allReward grants N hours of each A currency; the bag must distribute the same total currency-hours.
+  bagValueScale: currenciesA.length,
   bagSlots: { credits: 5, heroXp: 4, essence: 3 },
   training: { hours: 14, crystals: 150, repeat: 0.3, further: 0.02, completionWeight: 0.75 },
   barbell: { hours: 5, slots: 3, crystals: 40, prHours: 2, prSlots: 1, prCrystals: 30, streakRate: 0.03, streakCap: 0.30, maxGapDays: 3 },

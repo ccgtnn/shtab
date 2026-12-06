@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest'
 import { DAY_MS } from '../core'
 import { applyCommand, createInitialState, economyConfig as config, migrateEnvelope, upgradeCost, type Command, type SaveState, type FeedDay, type TrainingRound } from './index'
-import { drawSlot, creditReward } from './economy/rewards'
-import { zeroAmounts } from './economy/config'
+import { drawSlot, creditReward, bagReward, allReward } from './economy/rewards'
+import { currenciesA, hourlyRate, zeroAmounts, type Amounts } from './economy/config'
 const now = 0, day = '1970-01-01'
 const initial = () => createInitialState(42, now)
 const rounds: TrainingRound[] = ['a','b','c','d'].map(game => ({ game, difficulty: 10, q: 1, passedAntiAfk: true, durationMs: 1000 }))
@@ -21,6 +21,18 @@ it('bag has exactly 5/4/3 slots and touches only bag RNG', () => {
   expect(s.bag).toEqual([])
   expect(s.rng).toEqual({ ...rng, bag: s.rng.bag })
   expect(s.rng.bag).not.toBe(rng.bag)
+})
+it('bag and direct rewards have equal total currency-hours for the same N', () => {
+  const s = initial()
+  const hours = (r: Amounts) => currenciesA.reduce((sum, c) => sum + r[c] / hourlyRate(c, s.maxReachedChapter, config), 0)
+  for (const n of [1, 5, 14, 5 / 3]) {
+    for (const slots of [1, 3, 12, 13]) {
+      const direct = allReward(s, n, config)
+      const bag = bagReward(s, n, slots, config)
+      expect(hours(bag)).toBeCloseTo(hours(direct), 10)
+      expect(hours(bag)).toBeCloseTo(n * currenciesA.length, 10)
+    }
+  }
 })
 it('accumulates fractions for all four currencies', () => {
   const s = initial()
@@ -51,6 +63,8 @@ it('floors habits ratio and pays top-up once using the same currency and multipl
   expect(next.claims).toEqual([{key:'habits:'+day,day,ratio:.6666}])
   expect(next.state.rng.bag).toBe(first.state.rng.bag)
   expect(next.state.habitSlots).toEqual(first.state.habitSlots)
+  const slot = first.state.habitSlots[day]!
+  expect(next.reward[slot] / hourlyRate(slot, first.state.maxReachedChapter, config)).toBeCloseTo(5 * .3333 * 1.02)
   expect(next.reward.crystals).toBeCloseTo(10 * .3333 * 1.02)
   const repeat = run(next.state, { type:'CLAIM_SHTAB_DAY',day,feedDay:{...feed,habits_done:2},claimed:[],serverToday:day })
   expect(repeat.claims).toEqual([])

@@ -36,13 +36,11 @@ function simulate(seed: number) {
     return {source,income:Math.round(totals[source]),percent:Number(percent.toFixed(2)),target:min+'–'+max,within:percent>=min&&percent<=max}
   })
 }
-it('28-day economy simulation is deterministic; reports target deviations without retuning', () => {
+it('28-day economy simulation is deterministic and meets every income share target', () => {
   const rows=simulate(42)
   console.table(rows)
   expect(rows).toEqual(simulate(42))
   expect(rows.reduce((sum,r)=>sum+r.percent,0)).toBeCloseTo(100,1)
   expect(rows.every(r=>r.income>0)).toBe(true)
-  // A direct reward grants all three currencies, a bag slot only one. The initial
-  // hypotheses therefore miss the Shtab target; report rather than silently change them.
-  expect(rows.find(r=>r.source==='shtab')?.within).toBe(false)
+  for (const row of rows) expect(row.within, row.source + ': ' + row.percent + '% outside ' + row.target + '%').toBe(true)
 })

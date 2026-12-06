@@ -53,7 +53,7 @@ export function shtabReward(state: SaveState, feed: FeedDay, claimed: Claimed[],
       const multiplier = state.habitMultipliers[day] ?? streakMultiplier(state, kind, day, w.streakRate, w.streakCap, 0)
       const slot = state.habitSlots[day] ?? drawSlot(state, config)
       state.habitSlots[day] = slot; state.habitMultipliers[day] = multiplier
-      addHours(reward, state, slot, shareHours * (ratio - old) * multiplier, config)
+      addHours(reward, state, slot, shareHours * (ratio - old) * multiplier * config.bagValueScale, config)
       reward.crystals += shareCrystals * (ratio - old) * multiplier
       claim('habits', ratio)
     }

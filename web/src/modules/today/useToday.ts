@@ -27,12 +27,14 @@ export function useToday(requestedDate?: () => string | undefined) {
     expanded = ref(true)
   const healthDraft = useHealthDraft(snapshot, userId, write, pending)
   const health = healthDraft.health
-  const tasks = useTodayTasks({ snapshot, selectedDate, loading, pending, write, load })
+  const tasks = useTodayTasks({ snapshot, selectedDate, pending, write })
   const entryOverrides = reactive(new Map<string, { bool?: boolean; number?: number }>())
   let generation = 0,
     compareGeneration = 0,
     interval: ReturnType<typeof globalThis.setInterval> | undefined,
     disposed = false
+  let navigationLoad: Promise<void> | undefined
+  let refreshTail = Promise.resolve()
   const status = computed(() =>
     backendPending.value
       ? 'pending'
@@ -85,13 +87,22 @@ export function useToday(requestedDate?: () => string | undefined) {
       if (id === generation) loading.value = false
     }
   }
+  function refreshAfterWrite(): Promise<void> {
+    // A later successful write must get a fresh snapshot even when an earlier
+    // write has already started loading one. Never replace a date navigation.
+    const refresh = refreshTail.then(async () => {
+      while (navigationLoad) await navigationLoad
+      if (!disposed && selectedDate.value) await load(selectedDate.value)
+    })
+    refreshTail = refresh
+    return refresh
+  }
   async function write(
     kind: string,
     body: Record<string, JsonValue | undefined>,
     date = selectedDate.value,
   ): Promise<boolean> {
-    if (!date || !userId.value) return false
-    const startedGeneration = generation
+    if (disposed || !date || !userId.value) return false
     saving.value++
     error.value = ''
     const op: WriteOperation = {
@@ -105,11 +116,12 @@ export function useToday(requestedDate?: () => string | undefined) {
     }
     try {
       const result = await writeService.submit(op)
+      if (disposed) return !result.pending
       pending.value = result.pending
-      if (!result.pending && selectedDate.value === date && generation === startedGeneration) await load(date)
+      if (!result.pending) await refreshAfterWrite()
       return !result.pending
     } catch (cause) {
-      error.value = cause instanceof Error ? cause.message : 'Не удалось сохранить запись.'
+      if (!disposed) error.value = cause instanceof Error ? cause.message : 'Не удалось сохранить запись.'
       return false
     } finally {
       saving.value--
@@ -134,7 +146,10 @@ export function useToday(requestedDate?: () => string | undefined) {
   async function selectDate(next: string) {
     if (!snapshot.value || loading.value || next > snapshot.value.today) return
     entryOverrides.clear()
-    await load(next, true)
+    const request = load(next, true)
+    navigationLoad = request
+    try { await request }
+    finally { if (navigationLoad === request) navigationLoad = undefined }
   }
   function cancelHealth() {
     if (healthDraft.saving.value || !snapshot.value) return

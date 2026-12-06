@@ -240,3 +240,58 @@ it('blocks a second timer immediately while the first start is still in flight',
   list.unmount()
   w.unmount()
 })
+
+it('refreshes after each overlapping successful write even when the first snapshot is already loading', async () => {
+  const initial = snapshot()
+  mockToday(initial)
+  const { w, vm } = await controller()
+  try {
+    let completeFirst!: (result: { pending: boolean }) => void
+    let completeSecond!: (result: { pending: boolean }) => void
+    vi.mocked(writeService.submit)
+      .mockImplementationOnce(() => new Promise(resolve => { completeFirst = resolve }))
+      .mockImplementationOnce(() => new Promise(resolve => { completeSecond = resolve }))
+    let completeSnapshot!: (value: typeof initial) => void
+    const firstSnapshot = { ...initial, rings: { ...initial.rings, trackers: 0.5 } }
+    const latest = { ...initial, rings: { ...initial.rings, trackers: 1 } }
+    vi.mocked(todayRepository.load)
+      .mockImplementationOnce(() => new Promise(resolve => { completeSnapshot = resolve }))
+      .mockResolvedValueOnce(latest)
+    const first = vm.setEntry('tracker-a', true)
+    const second = vm.setEntry('tracker-b', true)
+    completeFirst({ pending: false })
+    await flushPromises()
+    expect(todayRepository.load).toHaveBeenCalledTimes(2)
+    completeSecond({ pending: false })
+    await flushPromises()
+    expect(todayRepository.load).toHaveBeenCalledTimes(2)
+    expect(vm.entryOverrides.has('tracker-b')).toBe(true)
+    completeSnapshot(firstSnapshot)
+    await Promise.all([first, second])
+    expect(todayRepository.load).toHaveBeenCalledTimes(3)
+    expect(vm.snapshot.value?.rings.trackers).toBe(1)
+    expect(vm.entryOverrides.size).toBe(0)
+  } finally { w.unmount() }
+})
+
+it('waits for date navigation and refreshes the newly selected date after a write', async () => {
+  mockToday(snapshot())
+  const { w, vm } = await controller()
+  try {
+    let completeWrite!: (result: { pending: boolean }) => void
+    let completeNavigation!: (value: ReturnType<typeof snapshot>) => void
+    vi.mocked(writeService.submit).mockImplementationOnce(() => new Promise(resolve => { completeWrite = resolve }))
+    vi.mocked(todayRepository.load).mockImplementationOnce(() => new Promise(resolve => { completeNavigation = resolve }))
+    const write = vm.setEntry('tracker-a', true)
+    const navigation = vm.selectDate('2025-01-07')
+    completeWrite({ pending: false })
+    await flushPromises()
+    expect(todayRepository.load).toHaveBeenCalledTimes(2)
+    completeNavigation(snapshot('2025-01-07'))
+    await Promise.all([write, navigation])
+    expect(todayRepository.load).toHaveBeenCalledTimes(3)
+    expect(todayRepository.load).toHaveBeenLastCalledWith('2025-01-07')
+    expect(vm.selectedDate.value).toBe('2025-01-07')
+    expect(vm.snapshot.value?.date).toBe('2025-01-07')
+  } finally { w.unmount() }
+})

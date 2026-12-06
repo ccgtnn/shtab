@@ -1,4 +1,4 @@
-import type { HeroStats, Role } from '../../core'
+import { defaultBattleRules, defaultFactionRules, type HeroStats, type Role } from '../../core'
 import { heroCatalog } from '../hero-catalog'
 export const currenciesA = ['credits', 'heroXp', 'essence'] as const
 export type CurrencyA = typeof currenciesA[number]
@@ -28,10 +28,13 @@ export const economyConfig = {
     catalog:heroCatalog, initialStars:1, rarityCap:{R:3,SR:4,SSR:5},
     rarityMultiplier:{R:1,SR:1.15,SSR:1.3}, starBonus:.15, levelBonus:.05,
     roles:{tank:{hp:1400,attack:80,defense:160,attackSpeed:.8},fighter:{hp:1050,attack:120,defense:100,attackSpeed:1},shooter:{hp:750,attack:170,defense:60,attackSpeed:1.2},mage:{hp:700,attack:180,defense:55,attackSpeed:.9},support:{hp:1000,attack:100,defense:90,attackSpeed:1}} satisfies Record<Role,HeroStats>,
+    // Per-hero stat factors; keep approved skill parameters and rarity multipliers separate.
+    statFactors:{selena:{attackSpeed:.52,attack:.95},nox:{attack:.65,attackSpeed:.95},airi:{attack:.72},pix:{attack:1.5},mia:{attack:1.1},runa:{attack:1.2},echo:{attack:1.15,hp:1.15},vale:{attack:1.2},gretta:{hp:.85,defense:.95}} as Readonly<Record<string,Partial<HeroStats>>>,
     maxLevel:100,capBase:20,capPerStar:15,finalStars:5,finalBreakthroughLevel:95,breakthroughEvery:10,
     levelHours:1,breakthroughHours:5,costGrowth:1.04,shardsPerDuplicate:1,
-    factionBonus:{minCount:3,bonus:.10,fullCount:5,fullBonus:.20},
+    factionBonus:{...defaultFactionRules},
   },
+  battle:{...defaultBattleRules},
   summon:{singleCost:150,batchCost:1350,batchSize:10,chances:{R:.655,SR:.30,SSR:.045},pityLimit:30,wishlistLimit:2,wishlistChance:.75,starterUnique:5,shardCost:30},
   rollbackToleranceMs: 60_000,
 }

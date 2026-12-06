@@ -9,16 +9,19 @@ import { pruneClaimHistory } from './claim-history'
 
 import { recordPractice, validPractice, type PracticeRound } from './practice'
 
+import { applyHeroAction, type HeroAction, type HeroError } from './heroes'
+
 export type Command =
+  | HeroAction
   | TrainingStart | TrainingRecord
   | { type: 'RECORD_PRACTICE'; day: GameDay; game: string; round: PracticeRound }
   | { type: 'COMPLETE_TRAINING'; day: GameDay; rounds: TrainingRound[]; serverToday?: GameDay }
   | { type: 'CLAIM_SHTAB_DAY'; day: GameDay; feedDay: FeedDay | LegacyFeedDay; claimed: Claimed[]; serverToday: GameDay }
   | { type: 'COLLECT_AFK' }
   | { type: 'UPGRADE_COMPARTMENT'; id: CompartmentId }
-export type CommandError = 'INVALID_DAY' | 'INVALID_COMMAND' | 'INVALID_TIME' | 'INSUFFICIENT_RESOURCES' | 'MAX_LEVEL'
+export type CommandError = HeroError | 'INVALID_DAY' | 'INVALID_COMMAND' | 'INVALID_TIME' | 'INSUFFICIENT_RESOURCES' | 'MAX_LEVEL'
 export interface CommandResult { state: SaveState; claims: Claim[]; sessions: GameSession[]; reward: Amounts }
-export function applyCommand(state: SaveState, cmd: Command, nowMs: number, config: EconomyConfig = economyConfig, currentDay?: GameDay): Result<CommandResult, CommandError> {
+export function applyCommand(state: SaveState, cmd: Command, nowMs: number, config: EconomyConfig = economyConfig, currentDay?: GameDay, allowDevHeroGrant = false): Result<CommandResult, CommandError> {
   if (!Number.isSafeInteger(nowMs) || nowMs < 0) return err('INVALID_TIME')
   // Legacy uncommitted batch commands cannot establish a start zone. In-flight
   // wire requests remain unchanged in the cache and can still be acknowledged.
@@ -74,6 +77,14 @@ export function applyCommand(state: SaveState, cmd: Command, nowMs: number, conf
       if (cmd.id === 'engines' || cmd.id === 'storage') settleAfk(draft, nowMs, config)
       draft.balances.credits -= cost.credits; draft.balances.essence -= cost.essence
       draft.compartments[cmd.id]++
+      break
+    }
+    case 'hero-level-up':
+    case 'hero-breakthrough':
+    case 'hero-reset':
+    case 'dev-grant-hero': {
+      const error=applyHeroAction(draft,cmd,today,config,allowDevHeroGrant)
+      if(error)return err(error)
       break
     }
     default: return err('INVALID_COMMAND')

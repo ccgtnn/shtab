@@ -1,14 +1,17 @@
 import { expect,it } from 'vitest'
-import { createInitialState,type SaveStateV1,type SaveStateV2,type SaveStateV3 } from '../meta'
+import { createInitialState,type SaveStateV1,type SaveStateV2,type SaveStateV3,type SaveStateV4 } from '../meta'
 import { decodeCache,decodeState } from './save-codec'
 import { FutureSchema } from '../infra'
 const current=createInitialState(42,0)
-const {brain,training,zoneCounts,...old}=current
+const {heroes,squad,shards,lastHeroResetDay,...previous}=current
+void heroes;void squad;void shards;void lastHeroResetDay
+const v4:SaveStateV4={...previous,schemaVersion:4}
+const {brain,training,zoneCounts,...old}=v4
 void training;void zoneCounts
 const v1:SaveStateV1={...old,schemaVersion:1}
 it('decodes live v1 server shape and rejects future schemas',()=>{
   expect(decodeState(v1,1)).toEqual(current)
-  expect(()=>decodeState({...current,schemaVersion:5},5)).toThrow(FutureSchema)
+  expect(()=>decodeState({...current,schemaVersion:6},6)).toThrow(FutureSchema)
 })
 it('migrates cached state but preserves exact uncertain v1 request',()=>{
   const attempt={key:'00000000-0000-4000-8000-000000000001',eventAt:'1970-01-01T00:00:00.000Z',count:1,payload:{expected_version:1,schema_version:1,state:v1,claims:[],sessions:[]}}
@@ -16,7 +19,7 @@ it('migrates cached state but preserves exact uncertain v1 request',()=>{
   const decoded=decodeCache(raw)
   expect(decoded.initial).toEqual(current)
   expect(decoded.snapshot.state).toEqual(current)
-  expect(decoded.snapshot.schemaVersion).toBe(4)
+  expect(decoded.snapshot.schemaVersion).toBe(5)
   expect(decoded.attempt).toEqual(attempt)
   expect(decodeCache(JSON.parse(JSON.stringify(decoded))).attempt).toEqual(attempt)
 })
@@ -46,8 +49,8 @@ it('accepts legacy pending feed without inventing tracker weights and preserves 
   const day='1970-01-01'
   const feedDay={day,sleep_logged:false,bed_before_target:false,workout_done:false,workout_is_pr:false,habits_done:1,habits_total:3,main_task_done:false}
   const cmd={type:'CLAIM_SHTAB_DAY',day,feedDay,claimed:[],serverToday:day}
-  const attempt={key:'00000000-0000-4000-8000-000000000004',eventAt:'1970-01-01T00:00:00.000Z',count:1,payload:{expected_version:1,schema_version:4,state:current,claims:[{key:'habits:'+day,day,ratio:.3333}],sessions:[]}}
-  const raw={snapshot:{version:1,schemaVersion:4,state:current,claims:[]},initial:current,pendingCommands:[{command:cmd,nowMs:0}],attempt}
+  const attempt={key:'00000000-0000-4000-8000-000000000004',eventAt:'1970-01-01T00:00:00.000Z',count:1,payload:{expected_version:1,schema_version:4,state:v4,claims:[{key:'habits:'+day,day,ratio:.3333}],sessions:[]}}
+  const raw={snapshot:{version:1,schemaVersion:4,state:v4,claims:[]},initial:current,pendingCommands:[{command:cmd,nowMs:0}],attempt}
   expect(decodeCache(raw).pendingCommands[0]?.command).toEqual(cmd)
   expect(decodeCache(raw).attempt).toEqual(attempt)
 })
@@ -55,8 +58,18 @@ it('accepts legacy pending feed without inventing tracker weights and preserves 
 it('preserves absent and present session rank in an uncertain write payload',()=>{
   const legacy={id:'00000000-0000-4000-8000-000000000011',day:'1970-01-01',game:'stroop',difficulty:10,q:.5,duration_ms:1000}
   const ranked={...legacy,id:'00000000-0000-4000-8000-000000000012',rank:3}
-  const attempt={key:'00000000-0000-4000-8000-000000000013',eventAt:'1970-01-01T00:00:00.000Z',count:1,payload:{expected_version:1,schema_version:4,state:current,claims:[],sessions:[legacy,ranked]}}
-  const raw={snapshot:{version:1,schemaVersion:4,state:current,claims:[]},initial:current,pendingCommands:[{command:{type:'COLLECT_AFK'},nowMs:0}],attempt}
+  const attempt={key:'00000000-0000-4000-8000-000000000013',eventAt:'1970-01-01T00:00:00.000Z',count:1,payload:{expected_version:1,schema_version:4,state:v4,claims:[],sessions:[legacy,ranked]}}
+  const raw={snapshot:{version:1,schemaVersion:4,state:v4,claims:[]},initial:current,pendingCommands:[{command:{type:'COLLECT_AFK'},nowMs:0}],attempt}
   expect(decodeCache(raw).attempt).toEqual(attempt)
   expect(Object.hasOwn(decodeCache(raw).attempt!.payload.sessions[0]!,'rank')).toBe(false)
+})
+
+it('migrates v4 without losses and preserves its in-flight payload',()=>{
+  const legacy={...v4,balances:{...v4.balances,heroXp:123}}
+  expect(decodeState(legacy,4)).toEqual({...current,balances:legacy.balances})
+  const attempt={key:'00000000-0000-4000-8000-000000000015',eventAt:'1970-01-01T00:00:00.000Z',count:1,payload:{expected_version:1,schema_version:4,state:legacy,claims:[],sessions:[]}}
+  const raw={snapshot:{version:1,schemaVersion:4,state:legacy,claims:[]},initial:legacy,pendingCommands:[{command:{type:'COLLECT_AFK'},nowMs:0}],attempt}
+  expect(decodeCache(raw).attempt).toEqual(attempt)
+  expect(decodeCache(raw).snapshot.state?.heroes).toEqual({})
+  expect(decodeCache(raw).snapshot.state?.squad).toEqual([null,null,null,null,null])
 })

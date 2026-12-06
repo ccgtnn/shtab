@@ -25,6 +25,7 @@
 | Cognitive Ship корабль и арт | idle-game/src/app/ship/, idle-game/art-src/, idle-game/public/art/, idle-game/tools/ship_alpha.py, scripts/prepare-game-art.py, idle-game/vite.config.ts | ship.test.ts, scripts/check-game-build.mjs |
 | Cognitive Ship тренировка дня | idle-game/src/meta/training.ts, training-types.ts, app/training/, app/brain/ | training.test.ts, simulation.test.ts, save-codec.test.ts, TrainingPanel.test.ts |
 | Статус Cognitive Ship в Сегодня | api/game-status.ts, modules/today/useToday.ts, components/GameStatusCard.vue, idle-game/src/meta/ship.ts, app/sync.ts | TodayView.game-status.test.ts, status.test.ts, SQL game_status |
+| Cognitive Ship экипаж | idle-game/src/core/heroes.ts, meta/heroes.ts, meta/hero-catalog.ts, meta/economy/config.ts, app/crew/ | heroes.test.ts, save-codec.test.ts, CrewView.test.ts |
 | Cognitive Ship профиль | idle-game/src/meta/profile.ts, infra/rpc.ts, app/profile/ | profile.test.ts, ProfileView.test.ts, SQL game_profile |
 | Cognitive Ship SQL | SQL-MAP M22–M25, supabase/migrations/20261206171000_game_core.sql, 20261206202300_game_weighted_habits.sql | SQL game_core / game_weighted_habits / game_status / game_profile / ai_security_catalog |
 | CI и деплой | .github/workflows/ci.yml, migrate.yml; конкретный scripts/ | соответствующий *.test.mjs |

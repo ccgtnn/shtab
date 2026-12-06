@@ -22,6 +22,9 @@ function client(name, weight, reps) {
   let errors = ''
   child.stdout.on('data', (data) => { output += data })
   child.stderr.on('data', (data) => { errors += data })
+  child.stdin.on('error', (error) => {
+    if (error.code !== 'EPIPE') throw error
+  })
   const done = new Promise((resolve, reject) => {
     child.on('error', reject)
     child.on('exit', (code) => resolve({ code, errors }))

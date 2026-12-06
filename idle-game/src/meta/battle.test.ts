@@ -23,10 +23,10 @@ it('balance gates: solo SSR loses, random lineups <=70%, mirrors finish >=95%',(
   expect(report.mirrorFinishRate).toBeGreaterThanOrEqual(.95)
 },60_000)
 
-it('diagnostic stat tuning candidates (temporary)',()=>{
-  for(const [speed,attack] of [[.8,1],[.65,1],[.5,1],[.65,.85],[.5,.85],[.4,.8]] as const){
-    const config={...economyConfig,heroes:{...economyConfig.heroes,statFactors:{selena:{attackSpeed:speed,attack}}}}
-    const reports=[runBalance(config),runBalance(config,20261208)]
-    console.log('TUNING '+JSON.stringify({speed,attack,reports:reports.map(r=>({rates:r.rates.map(x=>[x.id,x.winRate]),mirrors:r.mirrorFinishRate,solo:r.solo}))}))
+it('diagnostic combined stat tuning candidates (temporary)',()=>{
+  for(const [selSpeed,noxAtk,noxSpeed,supportAtk] of [[.65,.85,1,100],[.65,.9,.9,100],[.65,.85,.9,110],[.68,.85,.9,115],[.65,.8,.9,115],[.68,.85,.85,110]] as const){
+    const config={...economyConfig,heroes:{...economyConfig.heroes,roles:{...economyConfig.heroes.roles,support:{...economyConfig.heroes.roles.support,attack:supportAtk}},statFactors:{selena:{attackSpeed:selSpeed},nox:{attack:noxAtk,attackSpeed:noxSpeed}}}}
+    const reports=[runBalance(config),runBalance(config,20261208),runBalance(config,20261209)]
+    console.log('TUNING '+JSON.stringify({selSpeed,noxAtk,noxSpeed,supportAtk,reports:reports.map(r=>({rates:r.rates.map(x=>[x.id,x.winRate]),mirrors:r.mirrorFinishRate,solo:r.solo.every(x=>x.losses===64)}))}))
   }
 },120_000)

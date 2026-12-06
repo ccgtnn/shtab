@@ -103,6 +103,7 @@ it('shows all daily pills with server availability and unlock captions, and adds
     w.findAll('.pill-switch input').filter((input) => input.attributes('disabled') !== undefined),
   ).toHaveLength(2)
   expect(w.get('.tasks-panel').text()).toBe('Дела на сегодняПока дел нет')
+  expect(w.findAll('.quick-actions button').map(button => button.text())).toEqual(['+ действие', '+ дело'])
   await w.findAll('.quick-actions button')[1]?.trigger('click')
   expect(w.findAll('.task-add-menu button').map((b) => b.text())).toEqual([
     'Новое дело на сегодня',
@@ -119,7 +120,7 @@ it('shows all daily pills with server availability and unlock captions, and adds
   w.unmount()
 })
 
-it('switches dates from the calendar without saving sleep and offers existing inbox tasks only in the bottom menu', async () => {
+it('switches dates from the calendar without saving sleep and offers existing inbox tasks through the bottom menu', async () => {
   const data = snapshot()
   data.inbox = [
     {
@@ -155,7 +156,7 @@ it('switches dates from the calendar without saving sleep and offers existing in
     'Из кучи',
   ])
   await w.findAll('.task-add-menu button')[2]?.trigger('click')
-  await w.get('.inbox-choice').trigger('click')
+  await w.findAll('.inbox-choice button').find(button => button.text() === 'На сегодня')!.trigger('click')
   await flushPromises()
   expect(vi.mocked(writeService.submit).mock.calls[0]?.[0]).toMatchObject({
     kind: 'task_today',
@@ -214,3 +215,38 @@ it.each(['2025-01-08', '2025-01-07'])(
     }
   },
 )
+
+it('shows the inbox count and plan, deletes through the queue, and moves the remaining item', async () => {
+  const data = snapshot()
+  data.inbox = ['a', 'b'].map((id, index) => ({
+    id: `inbox-${id}`, title: `Дело ${id}`, main: false, doneAt: null,
+    timerStartedAt: null, planMin: index === 0 ? 30 : null, factMin: null,
+  }))
+  mockToday(data)
+  vi.mocked(writeService.submit).mockImplementation(async op => {
+    data.inbox = data.inbox.filter(item => item.id !== op.body.id)
+    return { pending: false }
+  })
+  const w = mount(TodayView, viewOptions)
+  try {
+    await flushPromises()
+    await w.findAll('.quick-actions button').find(button => button.text() === 'Куча (2)')!.trigger('click')
+    expect(w.get('[data-test-sheet] h2').text()).toBe('Из кучи')
+    expect(w.findAll('.inbox-choice')[0]?.text()).toContain('30 мин')
+    expect(w.findAll('.inbox-choice')[1]?.text()).not.toContain('мин')
+    await w.findAll('.inbox-choice')[0]!.findAll('button').find(button => button.text() === 'Удалить')!.trigger('click')
+    await flushPromises()
+    expect(writeService.submit).toHaveBeenNthCalledWith(1, expect.objectContaining({
+      module: 'today-v1a', date: data.date, kind: 'task_delete', body: { id: 'inbox-a' },
+    }))
+    expect(w.findAll('.quick-actions button').map(button => button.text())).toContain('Куча (1)')
+    expect(w.findAll('.inbox-choice')).toHaveLength(1)
+    await w.get('.inbox-choice').findAll('button').find(button => button.text() === 'На сегодня')!.trigger('click')
+    await flushPromises()
+    expect(writeService.submit).toHaveBeenNthCalledWith(2, expect.objectContaining({
+      module: 'today-v1a', date: data.date, kind: 'task_today', body: { id: 'inbox-b' },
+    }))
+    expect(w.findAll('.quick-actions button').map(button => button.text())).toEqual(['+ действие', '+ дело'])
+    expect(w.find('[data-test-sheet]').exists()).toBe(false)
+  } finally { w.unmount() }
+})

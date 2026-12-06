@@ -7,7 +7,7 @@ import { cellColor, gridRange, streakText } from './trackerDashboardPresentation
 import { shiftIsoDate as dateShift } from '@/shared'
 vi.mock('@/api', async original => ({ ...await original<typeof import('@/api')>(), authRepository: { session: vi.fn() }, todayRepository: { load: vi.fn(), trackers: vi.fn() }, trackerDashboardRepository: { discipline: vi.fn(), stats: vi.fn(), grid: vi.fn() }, writeService: { flush: vi.fn(), submit: vi.fn() } }))
 const wrappers: { unmount: () => void }[] = []
-afterEach(() => { wrappers.splice(0).forEach(w => w.unmount()); vi.clearAllMocks(); localStorage.clear() })
+afterEach(() => { wrappers.splice(0).forEach(w => w.unmount()); vi.useRealTimers(); vi.restoreAllMocks(); vi.clearAllMocks(); localStorage.clear() })
 let metadata: Tracker[], stats: TrackerStats[], grids: Map<string, TrackerCell[]>
 const options = { global: { stubs: { RouterLink: { template: '<a><slot /></a>' }, Sheet: { props: ['open','title'], template: '<section v-if="open"><h2>{{ title }}</h2><slot /></section>' } } } }
 function setupTrackers(impacts: number[] = [0,-1,2], kind: Tracker['kind'] = 'check') {
@@ -102,4 +102,41 @@ it('reloads cached grids when explicitly refreshing server data', async () => {
   grids.set('tracker-0', fresh)
   await vm.refresh(true)
   expect(vm.grids.value.get('tracker-0')).toEqual(fresh)
+})
+
+it('checks SQL availability each minute but reloads grids only every five minutes', async () => {
+  vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+  vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
+  const { useTrackerDashboard } = await import('./useTrackerDashboard')
+  let vm!: ReturnType<typeof useTrackerDashboard>
+  const w = mount({ setup() { vm = useTrackerDashboard(); return () => null } })
+  wrappers.push(w); await flushPromises()
+  expect(trackerDashboardRepository.grid).toHaveBeenCalledTimes(3)
+  vi.mocked(todayRepository.load).mockResolvedValue({ ...snapshot(), trackers: metadata.map(t => ({ ...t, group: 'pills', available: false })) })
+  await vi.advanceTimersByTimeAsync(60_000); await flushPromises()
+  expect(vm.locked('tracker-0', vm.today.value)).toBe(true)
+  expect(todayRepository.load).toHaveBeenCalledTimes(2)
+  expect(todayRepository.trackers).toHaveBeenCalledTimes(1)
+  expect(trackerDashboardRepository.grid).toHaveBeenCalledTimes(3)
+  expect(trackerDashboardRepository.stats).toHaveBeenCalledTimes(1)
+  await vi.advanceTimersByTimeAsync(4 * 60_000); await flushPromises()
+  expect(todayRepository.load).toHaveBeenCalledTimes(6)
+  expect(todayRepository.trackers).toHaveBeenCalledTimes(2)
+  expect(trackerDashboardRepository.grid).toHaveBeenCalledTimes(6)
+  expect(trackerDashboardRepository.stats).toHaveBeenCalledTimes(2)
+})
+it('refreshes all grids immediately when the SQL logical day changes', async () => {
+  vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+  vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
+  const { useTrackerDashboard } = await import('./useTrackerDashboard')
+  let vm!: ReturnType<typeof useTrackerDashboard>
+  const w = mount({ setup() { vm = useTrackerDashboard(); return () => null } })
+  wrappers.push(w); await flushPromises()
+  const next = dateShift(vm.today.value, 1)
+  vi.mocked(todayRepository.load).mockResolvedValue({ ...snapshot(), today: next, date: next, trackers: metadata })
+  await vi.advanceTimersByTimeAsync(60_000); await flushPromises()
+  expect(vm.today.value).toBe(next)
+  expect(trackerDashboardRepository.grid).toHaveBeenCalledTimes(6)
+  expect(trackerDashboardRepository.stats).toHaveBeenCalledTimes(2)
+  expect(trackerDashboardRepository.grid).toHaveBeenLastCalledWith('tracker-2', gridRange(next).from, gridRange(next).to)
 })

@@ -76,6 +76,7 @@ insert into classified_functions values
  ('public.logical_date(timestamp with time zone,text,integer)','pure'),
  ('public.sleep_score(timestamp with time zone,timestamp with time zone,text)','pure'),
  ('public.shtab_scheduled(text,smallint[],date,date)','pure'),
+ ('public.shtab_tracker_due(uuid,date)','guarded-read'),
  ('public.touch_updated_at()','trigger'),
  ('public.history_site_edit()','trigger'),
  ('public.validate_settings_timezone()','trigger'),

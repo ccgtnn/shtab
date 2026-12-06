@@ -26,6 +26,7 @@ const initial = () => ({
   impact: 1,
   scheduleType: 'daily' as Tracker['scheduleType'],
   scheduleDays: [] as number[],
+  intervalDays: 3,
   time: '',
   unit: '',
   startsOn: '',
@@ -79,6 +80,7 @@ function edit(tracker?: Tracker) {
           impact: tracker.impact,
           scheduleType: tracker.scheduleType,
           scheduleDays: [...tracker.scheduleDays],
+          intervalDays: tracker.intervalDays ?? 3,
           time: tracker.time?.slice(0, 5) ?? '',
           unit: tracker.unit ?? '',
           startsOn: tracker.startsOn,
@@ -140,7 +142,8 @@ async function save() {
       grp: v.group,
       impact: v.impact,
       schedule_type: v.scheduleType,
-      schedule_days: v.scheduleDays,
+      schedule_days: ['weekdays', 'weekly'].includes(v.scheduleType) ? v.scheduleDays : [],
+      interval_days: ['interval', 'after_done'].includes(v.scheduleType) ? v.intervalDays : null,
       time_of_day: v.time || null,
       unit: v.unit || null,
       starts_on: v.startsOn,
@@ -200,7 +203,11 @@ onBeforeUnmount(() => globalThis.removeEventListener('online', load))
           ><span class="muted">{{
             tracker.scheduleType === 'daily'
               ? 'Каждый день'
-              : tracker.scheduleDays.map((d) => weekdays[d - 1]).join(', ')
+              : tracker.scheduleType === 'interval'
+                ? `Интервал: ${tracker.intervalDays} дн.`
+                : tracker.scheduleType === 'after_done'
+                  ? `После выполнения: ${tracker.intervalDays} дн.`
+                  : tracker.scheduleDays.map((d) => weekdays[d - 1]).join(', ')
           }}</span></button
         ><button
           class="text-button"
@@ -248,9 +255,15 @@ onBeforeUnmount(() => globalThis.removeEventListener('online', load))
             <option value="daily">Каждый день</option>
             <option value="weekdays">Выбранные дни недели</option>
             <option value="weekly">Еженедельно</option>
+            <option value="interval">Каждые N дней</option>
+            <option value="after_done">Через N дней после выполнения</option>
           </select></label
         >
-        <fieldset v-if="form.scheduleType !== 'daily'" class="weekday-field">
+        <label v-if="form.scheduleType === 'interval' || form.scheduleType === 'after_done'" class="field">
+          Интервал (дней)<input v-model.number="form.intervalDays" class="input" type="number" min="1" max="3650" step="1" required />
+          <span v-if="form.scheduleType === 'after_done'" class="muted">После пропуска трекер остаётся доступен до выполнения.</span>
+        </label>
+        <fieldset v-if="form.scheduleType === 'weekdays' || form.scheduleType === 'weekly'" class="weekday-field">
           <legend>Дни недели</legend>
           <button
             v-for="(day, index) in weekdays"

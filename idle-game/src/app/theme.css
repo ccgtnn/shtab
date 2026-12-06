@@ -14,6 +14,9 @@
   --brain-green: #75d6a0;
   --brain-yellow: #ffdc6b;
   --brain-button-text: #111722;
+  --memory-blue:#56b4e9; --memory-orange:#e69f00; --memory-teal:#009e73;
+  --memory-pink:#cc79a7; --memory-yellow:#f0e442; --memory-purple:#b49aff;
+  --memory-gap:4px; --memory-flip:200ms; --memory-found-opacity:.35;
   font-family: system-ui, sans-serif;
   color: var(--ship-text);
   background: var(--ship-bg);
@@ -61,3 +64,21 @@ h1 { margin: 0; font-size: 1.25rem; }
 .brain-buttons button { min-height:var(--brain-tap); min-width:var(--brain-tap); border:0; border-radius:var(--ship-radius); color:var(--brain-button-text); font:inherit; font-weight:bold; touch-action:none; }
 .brain-red { background:var(--brain-red); } .brain-blue { background:var(--brain-blue); }
 .brain-green { background:var(--brain-green); } .brain-yellow { background:var(--brain-yellow); }
+
+.brain-rules { flex:1; display:flex; flex-direction:column; gap:var(--ship-space); }
+.brain-example { flex:1; display:grid; place-content:center; }
+.brain-reminder { margin:0; }
+.memory-field { gap:calc(var(--ship-space)/2); }
+.memory-field h2 { margin:0; font-size:1.1rem; }
+.memory-hud { display:flex; justify-content:space-between; gap:var(--memory-gap); font-size:.85rem; font-variant-numeric:tabular-nums; }
+.memory-grid { display:grid; grid-template-columns:repeat(var(--memory-columns),minmax(0,1fr)); gap:var(--memory-gap); width:100%; max-width:calc((100dvh - 176px) * var(--memory-aspect)); margin:auto; }
+.memory-card { display:block; aspect-ratio:1; width:100%; border:0; padding:0; background:none; perspective:500px; touch-action:none; }
+.memory-inner { position:relative; display:block; width:100%; height:100%; transform-style:preserve-3d; transition:transform var(--memory-flip); }
+.memory-card.flipped .memory-inner { transform:rotateY(180deg); }
+.memory-back,.memory-front { position:absolute; inset:0; display:grid; place-items:center; border-radius:calc(var(--ship-radius)/2); background:var(--ship-card); color:var(--ship-accent); backface-visibility:hidden; }
+.memory-front { transform:rotateY(180deg); border:1px solid var(--ship-accent); }
+.memory-card.found { opacity:var(--memory-found-opacity); }
+.memory-face { width:100%; height:100%; max-height:100%; }
+.memory-example { display:flex; gap:var(--memory-gap); }
+.memory-example .memory-face { width:80px; height:95px; background:var(--ship-card); border-radius:var(--ship-radius); }
+.memory-swap-move { transition:transform var(--memory-flip); }

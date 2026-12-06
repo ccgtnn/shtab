@@ -5,7 +5,8 @@ import { useGameStore } from './store'
 const { needRefresh, updateServiceWorker } = useRegisterSW()
 const game=useGameStore()
 const StroopView=defineAsyncComponent(()=>import('./brain/StroopView.vue'))
-const page=ref<'home'|'brain'|'stroop'>('home')
+const MemoryView=defineAsyncComponent(()=>import('./brain/MemoryView.vue'))
+const page=ref<'home'|'brain'|'stroop'|'memory'>('home')
 watch(()=>game.auth, auth=>{if(auth!=='signed-in')page.value='home'})
 let timer: ReturnType<typeof globalThis.setInterval>
 const sync=()=>{void game.sync()}
@@ -36,10 +37,12 @@ const mark=(done:boolean)=>done?'✓':'—'
     </section>
     <template v-else-if="page==='brain'">
       <section class="ship-placeholder"><h2>Тренажёры</h2><p class="ship-small">Тренажёр внимания и памяти, не тест IQ</p></section>
-      <button class="ship-button" :disabled="!game.view.state||game.view.blocked" @click="page='stroop'">Тест Струпа · сложность {{ game.view.state?.brain.stroop?.difficulty ?? 10 }}</button>
+      <button class="ship-button" :disabled="!game.view.state||game.view.blocked" @click="page='stroop'">Тест Струпа · Ранг {{ game.view.state?.brain.stroop?.rank ?? 1 }} · сложность {{ game.view.state?.brain.stroop?.difficulty ?? 10 }}</button>
+      <button class="ship-button" :disabled="!game.view.state||game.view.blocked" @click="page='memory'">Мемори · Ранг {{ game.view.state?.brain.memory?.rank ?? 1 }} · сложность {{ game.view.state?.brain.memory?.difficulty ?? 10 }}</button>
       <div class="ship-actions"><button class="ship-button" @click="page='home'">Назад</button></div>
     </template>
     <StroopView v-else-if="page==='stroop'" @back="page='brain'" />
+    <MemoryView v-else-if="page==='memory'" @back="page='brain'" />
     <template v-else>
       <p class="ship-status" role="status">{{ game.view.offline ? 'Нет сети' : game.view.pending ? 'Ожидает отправки ('+game.view.pending+')' : game.view.busy ? 'Синхронизация…' : game.view.blocked ? 'Сохранение недоступно' : 'Синхронизировано' }}</p>
       <section v-if="game.view.state" class="ship-balances">

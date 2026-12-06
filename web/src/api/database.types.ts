@@ -208,6 +208,93 @@ export type Database = {
         }
         Relationships: []
       }
+      game_claims: {
+        Row: {
+          created_at: string
+          day: string
+          key: string
+          ratio: number | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          day: string
+          key: string
+          ratio?: number | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          day?: string
+          key?: string
+          ratio?: number | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      game_saves: {
+        Row: {
+          created_at: string
+          schema_version: number
+          state: Json
+          updated_at: string
+          user_id: string
+          version: number
+        }
+        Insert: {
+          created_at?: string
+          schema_version: number
+          state: Json
+          updated_at?: string
+          user_id: string
+          version: number
+        }
+        Update: {
+          created_at?: string
+          schema_version?: number
+          state?: Json
+          updated_at?: string
+          user_id?: string
+          version?: number
+        }
+        Relationships: []
+      }
+      game_sessions: {
+        Row: {
+          created_at: string
+          day: string
+          difficulty: number
+          duration_ms: number
+          game: string
+          id: string
+          q: number
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          day: string
+          difficulty: number
+          duration_ms: number
+          game: string
+          id: string
+          q: number
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          day?: string
+          difficulty?: number
+          duration_ms?: number
+          game?: string
+          id?: string
+          q?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
       gym_exercises: {
         Row: {
           archived_at: string | null
@@ -918,6 +1005,12 @@ export type Database = {
       ai_get_trackers: { Args: { p_from: string; p_to: string }; Returns: Json }
       ai_get_weight: { Args: { p_from: string; p_to: string }; Returns: Json }
       discipline_score: { Args: { p_days: number }; Returns: Json }
+      game_feed: { Args: never; Returns: Json }
+      game_load: { Args: never; Returns: Json }
+      game_write: {
+        Args: { p_event_at: string; p_idempotency_key: string; p_payload: Json }
+        Returns: Json
+      }
       gym_overview_days: {
         Args: { p_from: string; p_to: string }
         Returns: {

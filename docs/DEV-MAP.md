@@ -19,6 +19,7 @@
 | MCP Edge | supabase/functions/shtab-mcp-ro/README.md, tools.ts, database.ts, transport.ts или auth.ts | соседние *_test.ts; SQL ai_*; docs/mcp-launch.md для эксплуатации |
 | Общий UI | shared/ui/ нужный компонент, theme.css | соседние *.test.ts |
 | Cognitive Ship RPG (изолированная игра) | idle-game/AGENTS.md, idle-game/src/app/, core/, engines/, infra/, meta/; idle-game/vite.config.ts, vitest.config.ts | idle-game/src/app/App.test.ts, scripts/check-game-architecture.mjs, scripts/check-game-build.mjs |
+| Cognitive Ship SQL | SQL-MAP M22, supabase/migrations/20261206171000_game_core.sql | SQL game_core / ai_security_catalog |
 | CI и деплой | .github/workflows/ci.yml, migrate.yml; конкретный scripts/ | соответствующий *.test.mjs |
 
 ## Экономия контекста

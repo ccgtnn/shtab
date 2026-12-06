@@ -31,7 +31,8 @@ jobs:
             git diff --name-only "$BASE_SHA" "$GITHUB_SHA" > /tmp/shtab-changed-paths
             while IFS= read -r path; do
               case "$path" in
-                web/*|supabase/*) web=true ;;
+                web/*) web=true ;;
+                supabase/*) web=true; game=true ;;
                 idle-game/*) game=true ;;
                 docs/*|*.md) ;;
                 *) web=true; game=true ;;

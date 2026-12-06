@@ -24,18 +24,27 @@ export function useOverviewCharts(today: Ref<string>) {
   const visibleSleep = computed(() => sleepDays.value.slice(0, sleepCount.value))
   let generation = 0, statsGeneration = 0, sleepGeneration = 0, disposed = false
   const inFlight = new Map<string, Promise<void>>()
+  let loadedFrom = '', loadedToday = '', weightLoaded = false
+  const requestedFrom = () => shiftDay(today.value, period.value === 'all' ? -399 : 1 - Number(period.value))
   async function load() {
     if (!today.value) return
+    const date = today.value, start = requestedFrom()
     const id = ++generation
-    ready.value = false; loading.value = true; error.value = ''; weightError.value = ''; weight.value = null
+    const needsHistory = loadedToday !== date || !loadedFrom || start < loadedFrom
+    const needsWeight = !weightLoaded
+    if (!needsHistory && !needsWeight) { loading.value = false; ready.value = true; return }
+    ready.value = false; loading.value = true; error.value = ''; weightError.value = ''
     try {
-      const start = shiftDay(today.value, -399)
-      const [rows, weights] = await Promise.allSettled([overviewRepository.days(start, today.value), overviewRepository.weight(start, today.value)])
-      if (disposed || id !== generation) return
+      const [rows, weights] = await Promise.allSettled([
+        needsHistory ? overviewRepository.days(start, date) : Promise.resolve(history.value),
+        needsWeight ? overviewRepository.weight(shiftDay(date, -399), date) : Promise.resolve(weight.value),
+      ])
+      if (disposed || id !== generation || date !== today.value) return
+      if (weights.status === 'fulfilled') { weight.value = weights.value; weightLoaded = true }
+      else weightError.value = 'Не удалось загрузить вес.'
       if (rows.status === 'rejected') throw rows.reason
       history.value = rows.value
-      if (weights.status === 'fulfilled') weight.value = weights.value
-      else weightError.value = 'Не удалось загрузить вес.'
+      if (needsHistory) { loadedFrom = start; loadedToday = date }
       ready.value = true
     } catch (cause) {
       if (!disposed && id === generation) error.value = cause instanceof Error ? cause.message : 'Не удалось загрузить графики.'
@@ -44,7 +53,7 @@ export function useOverviewCharts(today: Ref<string>) {
   async function loadAverages() {
     const id = ++statsGeneration
     averages.value = null; averagesError.value = ''
-    if (!ready.value || !from.value) return
+    if (!ready.value || !from.value) { averagesLoading.value = false; return }
     averagesLoading.value = true
     try {
       const result = await overviewRepository.averages(from.value, today.value)
@@ -57,9 +66,12 @@ export function useOverviewCharts(today: Ref<string>) {
     const existing = inFlight.get(day.date)
     if (existing) return existing
     if (day.bedLocal == null && day.wakeLocal == null) { sleepRecords.value.set(day.date, null); return Promise.resolve() }
+    const date = today.value
     const request = overviewRepository.sleep(day.date).then(record => {
-      if (!disposed) { sleepRecords.value.set(day.date, record); sleepErrors.value.delete(day.date) }
-    }).catch(() => { if (!disposed) sleepErrors.value.add(day.date) }).finally(() => { inFlight.delete(day.date) })
+      if (!disposed && date === today.value) { sleepRecords.value.set(day.date, record); sleepErrors.value.delete(day.date) }
+    }).catch(() => { if (!disposed && date === today.value) sleepErrors.value.add(day.date) }).finally(() => {
+      if (inFlight.get(day.date) === request) inFlight.delete(day.date)
+    })
     inFlight.set(day.date, request)
     return request
   }
@@ -74,7 +86,14 @@ export function useOverviewCharts(today: Ref<string>) {
   }
   function toggle(line: OverviewMetric) { selected.value = selected.value.includes(line) ? selected.value.filter(value => value !== line) : [...selected.value, line] }
   watch(selected, value => { try { localStorage.setItem(key, JSON.stringify(value)) } catch { /* Choice works without storage. */ } })
-  watch(today, () => { history.value = []; sleepRecords.value.clear(); sleepErrors.value.clear(); void load() }, { immediate: true })
+  watch(today, () => {
+    generation++; statsGeneration++; sleepGeneration++
+    loadedFrom = ''; loadedToday = ''; weightLoaded = false
+    history.value = []; weight.value = null; ready.value = false
+    inFlight.clear(); sleepRecords.value.clear(); sleepErrors.value.clear()
+    void load()
+  }, { immediate: true })
+  watch(period, () => { void load() })
   watch([from, ready], () => { sleepCount.value = 14; void loadAverages() })
   watch([visibleSleep, ready], () => { void loadSleep() })
   onBeforeUnmount(() => { disposed = true; generation++; statsGeneration++; sleepGeneration++ })

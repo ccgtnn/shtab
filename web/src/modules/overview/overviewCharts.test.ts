@@ -21,10 +21,11 @@ beforeEach(() => {
   vi.mocked(overviewRepository.sleep).mockImplementation(async date => ({ id: `sleep-${date}`, bedMinute: 1395, wakeMinute: 1875, duration: 480, segments: [{ from: 1395, to: 1875, tone: 'green' }] }))
 })
 const options = { global: { stubs: { LineChart: { name: 'LineChart', props: ['series', 'labels', 'values', 'xMin', 'xMax'], template: '<div data-plot />' }, RouterLink: { template: '<a><slot /></a>' } } } }
-it('loads at most 400 days once, reuses data across chips/periods, and expands the sleep ribbon in order', async () => {
+it('loads only the initial 30 days, reuses shorter ranges and expands the sleep ribbon in order', async () => {
   const w = mount(OverviewCharts, { ...options, props: { today: '2025-01-30' } }); wrappers.push(w)
   await flushPromises()
-  expect(overviewRepository.days).toHaveBeenCalledWith('2023-12-28', '2025-01-30')
+  expect(overviewRepository.days).toHaveBeenCalledWith('2025-01-01', '2025-01-30')
+  expect(overviewRepository.weight).toHaveBeenCalledWith('2023-12-28', '2025-01-30')
   expect(w.findAll('.sleep-ribbon-date')).toHaveLength(14)
   expect(w.findAll('.sleep-ribbon-date')[0]?.text()).toBe('30.01')
   expect(w.get('.chart-averages').text()).toContain('Оценка сна8')
@@ -105,5 +106,22 @@ it('keeps full weight history when the health period changes and expands the vie
   expect(weight.props('xMin')).toBe(Date.parse('2025-01-01T00:00:00Z') / 86400000)
   await w.findAllComponents({ name: 'RangeSlider' })[1]!.get('.range-heading button').trigger('click')
   expect(weight.props('xMax')).toBe(Date.parse('2025-06-01T00:00:00Z') / 86400000)
+  expect(overviewRepository.weight).toHaveBeenCalledOnce()
+})
+
+it('loads longer health history only on demand and retains the full weight forecast', async () => {
+  vi.mocked(overviewRepository.days).mockImplementation(async (from, to) =>
+    Array.from({ length: Math.round((Date.parse(to) - Date.parse(from)) / 86400000) + 1 }, (_, index) => ({ ...rows[0]!, date: shiftDay(from, index) })))
+  const w = mount(OverviewCharts, { ...options, props: { today: '2025-01-30' } }); wrappers.push(w)
+  await flushPromises()
+  const period = w.get('select[aria-label="Период графиков"]')
+  await period.setValue('90'); await flushPromises()
+  expect(overviewRepository.days).toHaveBeenLastCalledWith('2024-11-02', '2025-01-30')
+  await period.setValue('7'); await flushPromises()
+  expect(overviewRepository.days).toHaveBeenCalledTimes(2)
+  await period.setValue('all'); await flushPromises()
+  expect(overviewRepository.days).toHaveBeenLastCalledWith('2023-12-28', '2025-01-30')
+  await period.setValue('90'); await flushPromises()
+  expect(overviewRepository.days).toHaveBeenCalledTimes(3)
   expect(overviewRepository.weight).toHaveBeenCalledOnce()
 })

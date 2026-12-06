@@ -240,6 +240,7 @@ export type Database = {
           created_at: string
           schema_version: number
           state: Json
+          status: Json | null
           updated_at: string
           user_id: string
           version: number
@@ -248,6 +249,7 @@ export type Database = {
           created_at?: string
           schema_version: number
           state: Json
+          status?: Json | null
           updated_at?: string
           user_id: string
           version: number
@@ -256,6 +258,7 @@ export type Database = {
           created_at?: string
           schema_version?: number
           state?: Json
+          status?: Json | null
           updated_at?: string
           user_id?: string
           version?: number
@@ -1007,6 +1010,7 @@ export type Database = {
       discipline_score: { Args: { p_days: number }; Returns: Json }
       game_feed: { Args: never; Returns: Json }
       game_load: { Args: never; Returns: Json }
+      game_status: { Args: never; Returns: Json }
       game_write: {
         Args: { p_event_at: string; p_idempotency_key: string; p_payload: Json }
         Returns: Json

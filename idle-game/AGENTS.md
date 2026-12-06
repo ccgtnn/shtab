@@ -28,3 +28,4 @@
 - Тренировка: START_TRAINING фиксирует день, зону и заход; TRAINING_ROUND сохраняет каждый раунд и прогрессию; только четвёртый выдаёт награду. Вне зон — практика без наград. Старые in-flight payload неизменны.
 - applyCommand удаляет localClaims и zoneCounts старше 7 логических дней; corrected day хранится в pendingCommands, старые очереди используют fallback. Серверные claims не удаляются.
 - Привычки: game_feed сообщает штуки и очки impact; rewards только по очкам, прежний ratio сохраняется. Старые команды без очков пересчитываются на свежем feed, in-flight payload неизменен.
+- Новые game_write payload содержат status (AFK settled/full из ship.ts); старый in-flight payload не дополнять. SQL зоны M24 зеркалят economyConfig, проверяются тестом.

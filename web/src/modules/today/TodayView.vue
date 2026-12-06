@@ -5,6 +5,7 @@ import { Card, Button, decimal } from '@/shared'
 import type { Tracker } from '@/api'
 import { useToday } from './useToday'
 import DayRings from './components/DayRings.vue'
+import GameStatusCard from './components/GameStatusCard.vue'
 import ActiveTimer from './components/ActiveTimer.vue'
 import DateSelector from './components/DateSelector.vue'
 import HealthPanel from './components/HealthPanel.vue'
@@ -75,6 +76,7 @@ function pillPeriod(time: string | null) {
         )
       "
     />
+    <GameStatusCard v-if="vm.gameStatus" :status="vm.gameStatus" />
     <Card class="rings-panel"
       ><DayRings
         :values="vm.snapshot?.rings ?? null"

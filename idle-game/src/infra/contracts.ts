@@ -19,7 +19,9 @@ export type ClaimedRecord = z.infer<typeof claimedSchema>
 export type ClaimRecord = z.infer<typeof claimSchema>
 export type SessionRecord = z.infer<typeof sessionSchema>
 export interface ServerSnapshot<T> { version: number; schemaVersion: number | null; state: T | null; claims: ClaimedRecord[] }
-export interface CommitPayload<T> { expected_version: number; schema_version: number; state: T; claims: ClaimRecord[]; sessions: SessionRecord[] }
+export const afkStatusSchema=z.object({afk_settled_at_ms:uint,afk_full_at_ms:uint}).strict().refine(s=>s.afk_full_at_ms>=s.afk_settled_at_ms)
+export type AfkStatus=z.infer<typeof afkStatusSchema>
+export interface CommitPayload<T> { status?:AfkStatus; expected_version: number; schema_version: number; state: T; claims: ClaimRecord[]; sessions: SessionRecord[] }
 export interface Attempt<T> { key: string; eventAt: string; count: number; payload: CommitPayload<T> }
 export interface Pending<C> { command: C; nowMs: number; currentDay?: string }
 export interface CacheRecord<T,C,W=T> { snapshot: ServerSnapshot<T>; initial: T; pendingCommands: Pending<C>[]; attempt: Attempt<W> | null }

@@ -2,6 +2,8 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import {
   authRepository,
   todayRepository,
+  gameStatusRepository,
+  type GameStatus,
   writeService,
   BackendPendingError,
   type Comparison,
@@ -17,6 +19,7 @@ export function useToday(requestedDate?: () => string | undefined) {
   const snapshot = ref<TodaySnapshot | null>(null),
     comparison = ref<Comparison | null>(null),
     period = ref<ComparePeriod>('week')
+  const gameStatus=ref<GameStatus|null>(null)
   const selectedDate = ref(''),
     userId = ref(''),
     error = ref(''),
@@ -64,10 +67,19 @@ export function useToday(requestedDate?: () => string | undefined) {
       if (id === compareGeneration) comparison.value = null
     }
   }
+  async function loadGameStatus(id:number) {
+    try {
+      const result=await gameStatusRepository.load(userId.value)
+      if(!disposed&&id===generation)gameStatus.value=result
+    }catch{
+      if(!disposed&&id===generation)gameStatus.value=null
+    }
+  }
   async function load(date?: string, initial = false) {
     const id = ++generation
     compareGeneration++
     if (initial) loading.value = true
+    void loadGameStatus(id)
     try {
       const [data, active] = await Promise.all([
         todayRepository.load(date),
@@ -270,6 +282,7 @@ export function useToday(requestedDate?: () => string | undefined) {
   })
   return {
     snapshot,
+    gameStatus,
     comparison,
     period,
     selectedDate,

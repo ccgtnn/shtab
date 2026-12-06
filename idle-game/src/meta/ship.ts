@@ -29,3 +29,11 @@ export function settleAfk(state: SaveState, nowMs: number, config: EconomyConfig
   state.afkBank += Math.min(elapsed * rate, Math.max(0, cap - state.afkBank))
   state.afkLastSettledAtMs = Math.max(state.afkLastSettledAtMs, nowMs)
 }
+
+export function afkStatus(state:SaveState,config:EconomyConfig) {
+  const rate=afkRate(state,config)/24
+  const cap=storageHours(state,config)*rate
+  const remainingMs=Math.ceil(Math.max(0,cap-state.afkBank)/rate*HOUR_MS)
+  return {afk_settled_at_ms:state.afkLastSettledAtMs,
+    afk_full_at_ms:Math.min(Number.MAX_SAFE_INTEGER,state.afkLastSettledAtMs+remainingMs)}
+}

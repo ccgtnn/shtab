@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { economyConfig,heroDefinition,heroStats,heroLevelCap,heroLevelCost,heroBreakthroughCost,needsHeroBreakthrough,type SaveState,type Command,type EconomyConfig } from '../../meta'
 import './crew.css'
+import { artUrl } from '../ship/layout'
 const props=defineProps<{state:SaveState;busy:boolean;dispatch:(command:Command)=>Promise<boolean>;config?:EconomyConfig}>()
 defineEmits<{back:[];summon:[]}>()
 const config=computed(()=>props.config??economyConfig)
@@ -21,9 +22,10 @@ const cards=computed(()=>Object.entries(props.state.heroes).flatMap(([id,hero])=
     <p v-if="!cards.length" class="ship-placeholder">Экипаж пока пуст. Получите героинь в разделе «Призыв».</p>
     <article v-for="card in cards" :key="card.def.id" class="ship-placeholder crew-card">
       <header class="crew-heading">
-        <span class="crew-portrait" :class="'crew-'+card.def.faction" aria-hidden="true">{{ card.def.name.slice(0,1) }}</span>
-        <div><h3>{{ card.def.name }}</h3><p>{{ factions[card.def.faction] }} · {{ roles[card.def.role] }} · {{ card.def.rarity }}</p></div>
+        <img class="crew-portrait" :src="artUrl('hero-'+card.def.id+'-face')" alt="">
+        <div><h3>{{ card.def.name }}</h3><p><img class="crew-emblem" :src="artUrl('faction-'+card.def.faction)" alt="">{{ factions[card.def.faction] }} · {{ roles[card.def.role] }} · {{ card.def.rarity }}</p></div>
       </header>
+      <img class="crew-splash" :src="artUrl('hero-'+card.def.id)" :alt="card.def.name" loading="lazy" width="720" height="1080">
       <p>{{ card.hero.stars }}★ · Уровень {{ card.hero.level }} / {{ card.cap }}</p>
       <dl class="ship-feed">
         <dt>HP</dt><dd>{{ card.stats.hp }}</dd>

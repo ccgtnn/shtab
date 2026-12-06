@@ -1,6 +1,6 @@
 import type { CompartmentId, SaveState } from './state'
 import type { EconomyConfig } from './economy/config'
-import { campaignAfkMultiplier } from './campaign'
+import { campaignAfkMultiplier } from './campaign-progress'
 const HOUR_MS = 3_600_000
 const interpolate = (level: number, min: number, max: number, config: EconomyConfig) =>
   min + (max - min) * (level - config.ship.minLevel) / (config.ship.maxLevel - config.ship.minLevel)

@@ -1,16 +1,15 @@
-import { next, type Squad,type BattleUnitInput,type CampaignUnit,type CampaignProgress,type CampaignBattleReceipt } from '../core'
+import { next, type Squad,type BattleUnitInput,type CampaignUnit,type CampaignBattleReceipt } from '../core'
 import { simulateBattle } from '../engines'
 import { economyConfig, hourlyRate, zeroAmounts,type EconomyConfig,type Amounts } from './economy/config'
 import { heroDefinition, factionBonus } from './heroes'
 import { battleUnit,positionFor } from './battle'
 import { chapterLocation } from './campaign-locations'
 import { settleAfk } from './ship'
+import { globalStage } from './campaign-progress'
+export { globalStage,completedStages,campaignAfkMultiplier } from './campaign-progress'
 import type { SaveState } from './state'
 export { chapterLocation,locations } from './campaign-locations'
 export type CampaignAction={type:'squad-set';slots:Squad}|{type:'battle-start'|'battle-resolve';chapter:number;stage:number;seed:number}
-export const globalStage=(chapter:number,stage:number)=>(chapter-1)*20+stage
-export const completedStages=(p:CampaignProgress)=>globalStage(p.chapter,p.stage)-1
-export const campaignAfkMultiplier=(p:CampaignProgress,config:EconomyConfig=economyConfig)=>1+Math.min(config.campaign.afkCap,completedStages(p)*config.campaign.afkPerStage)
 export const enemyCount=(chapter:number,stage:number)=>chapter===1?Math.min(5,stage):5
 export const validStage=(chapter:number,stage:number)=>Number.isSafeInteger(chapter)&&chapter>=1&&Number.isSafeInteger(stage)&&stage>=1&&stage<=20&&Number.isSafeInteger(globalStage(chapter,stage))
 export function validSquad(state:Pick<SaveState,'heroes'>,slots:readonly (string|null)[],config:EconomyConfig=economyConfig):slots is Squad{

@@ -27,6 +27,19 @@ for (const path of ['art/ship-on.webp','art/ship-off.webp','art/space-bg.webp','
   await readFile(new URL('idle-game/' + path, root))
   assert.ok(gameSW.includes(path), path + ' must be precached')
 }
+for(const id of ['lyra','seira','mia','nox','vale','tara','airi','gretta','pix','selena','echo','runa']) {
+  for(const suffix of ['', '-face']) {
+    const path='art/hero-'+id+suffix+'.webp'
+    const bytes=await readFile(new URL('idle-game/'+path,root))
+    assert.equal(bytes.toString('ascii',0,4),'RIFF')
+    assert.equal(bytes.toString('ascii',8,12),'WEBP')
+    assert.ok(gameSW.includes(path),path+' must be precached')
+  }
+}
+for(const path of ['art/faction-aurora.webp','art/faction-abyss.webp','art/faction-forge.webp','art/faction-nebula.webp','art/summon-bg.webp','art/loc-aurora-harbor.webp','art/loc-khara-canyons.webp','art/loc-selva-moon.webp']){
+  await readFile(new URL('idle-game/'+path,root))
+  assert.ok(gameSW.includes(path),path+' must be precached')
+}
 assert.ok(manifest.icons.some(icon => icon.src === 'icon-maskable-512.png' && icon.purpose === 'maskable'))
 assert.ok(!gameSW.includes('art-src/'))
 await assert.rejects(readFile(new URL('idle-game/art-src/ship-on.jpg', root)), { code: 'ENOENT' })

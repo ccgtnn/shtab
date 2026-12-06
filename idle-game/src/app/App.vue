@@ -21,7 +21,10 @@ const ProfileView=defineAsyncComponent(()=>import('./profile/ProfileRoute.vue'))
 const TrainingView=defineAsyncComponent(()=>import('./training/TrainingView.vue'))
 const CrewView=defineAsyncComponent(()=>import('./crew/CrewView.vue'))
 const SummonView=defineAsyncComponent(()=>import('./summon/SummonView.vue'))
-const page=ref<'home'|'brain'|'stroop'|'memory'|'hiddenrule'|'nback'|'tower'|'training'|'profile'|'crew'|'summon'>('home')
+const CampaignView=defineAsyncComponent(()=>import('./campaign/CampaignView.vue'))
+const BattleView=defineAsyncComponent(()=>import('./campaign/BattleView.vue'))
+const summonBack=ref<'crew'|'campaign'>('crew')
+const page=ref<'home'|'brain'|'stroop'|'memory'|'hiddenrule'|'nback'|'tower'|'training'|'profile'|'crew'|'summon'|'campaign'|'battle'>('home')
 watch(()=>game.auth, auth=>{if(auth!=='signed-in')page.value='home'})
 let timer: ReturnType<typeof globalThis.setInterval>
 const sync=()=>{void game.sync()}
@@ -58,8 +61,10 @@ const mark=(done:boolean)=>done?'✓':'—'
       </button>
       <div class="ship-actions"><button class="ship-button" @click="page='home'">Назад</button></div>
     </template>
-    <CrewView v-else-if="page==='crew'&&game.view.state" :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" @back="page='home'" @summon="page='summon'" />
-    <SummonView v-else-if="page==='summon'&&game.view.state" :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" :notice="game.view.notice" @back="page='crew'" />
+    <CrewView v-else-if="page==='crew'&&game.view.state" :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" @back="page='home'" @summon="summonBack='crew';page='summon'" />
+    <SummonView v-else-if="page==='summon'&&game.view.state" :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" :notice="game.view.notice" @back="page=summonBack" />
+    <CampaignView v-else-if="page==='campaign'&&game.view.state" :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" :notice="game.view.notice" @back="page='home'" @summon="summonBack='campaign';page='summon'" @battle="page='battle'" />
+    <BattleView v-else-if="page==='battle'&&game.view.state?.lastBattle" :state="game.view.state" :receipt="game.view.state.lastBattle" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" @back="page='campaign'" />
     <ProfileView v-else-if="page==='profile'" @back="page='brain'" />
     <StroopView v-else-if="page==='stroop'" @back="page='brain'" />
     <MemoryView v-else-if="page==='memory'" @back="page='brain'" />
@@ -90,6 +95,7 @@ const mark=(done:boolean)=>done?'✓':'—'
         <h2>Экипаж</h2>
         <button class="ship-button" :disabled="!game.view.state" @click="page='crew'">Открыть экипаж</button>
       </section>
+      <section class="ship-placeholder ship-home-card"><h2>Кампания</h2><button class="ship-button" :disabled="!game.view.state" @click="page='campaign'">Открыть кампанию</button></section>
       <TrainingPanel @open="page='training'" />
       <section class="ship-placeholder ship-home-card">
         <h2>Тренажёры</h2>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed,nextTick,ref,shallowRef } from 'vue'
+import { nextTick,ref,shallowRef } from 'vue'
 import { hiddenEngine,projectHiddenRule,hiddenRankNames,HIDDEN_TURNS,type HiddenRound,type HiddenEvent,type HiddenProjection,type HiddenStats,type BrainResult,type ProceduralFace } from '../../engines'
 import { practiceSeed, type PracticeRound } from '../../meta'
 import { useTrainerSession } from './useTrainerSession'

@@ -27,7 +27,8 @@ function zoneState(z:TrainingZone){
   const logicalHour=hour.value<economyConfig.training.zones.morning[0]!?hour.value+24:hour.value
   return logicalHour<economyConfig.training.zones[z][0]!?'upcoming':'missed'
 }
-const marks={done:'✓',ready:'●',upcoming:'○',missed:'—'}
+const stateLabels={done:'выполнена',ready:'готова',missed:'пропущена',upcoming:'впереди'}
+const zoneLabel=(z:TrainingZone)=>zoneNames[z]+' — '+stateLabels[zoneState(z)]
 async function open(){
   if(starting.value||!game.view.state||game.view.blocked)return
   if(active.value){emit('open');return}
@@ -44,9 +45,8 @@ async function open(){
   <section class="ship-placeholder ship-home-card training-panel">
     <h2>Тренировка дня</h2>
     <div class="training-zones">
-      <span v-for="z in trainingZones" :key="z" :class="zoneState(z)">
-        <img :src="artUrl('zone-'+z)" width="32" height="32" decoding="async" alt="">
-        {{ marks[zoneState(z)] }} {{ zoneNames[z] }}
+      <span v-for="z in trainingZones" :key="z" class="training-zone" :class="zoneState(z)" role="img" :aria-label="zoneLabel(z)" :title="zoneLabel(z)">
+        <img :src="artUrl('zone-'+z)" width="48" height="48" decoding="async" alt="">
       </span>
     </div>
     <p v-if="zone==='free'&&!active">Наград до утра нет, отдыхай 🌙</p>

@@ -1,5 +1,6 @@
 """One-off art conversion. Run from any cwd: python scripts/prepare-game-art.py."""
 import argparse
+import runpy
 from pathlib import Path
 from PIL import Image, ImageChops, ImageOps
 
@@ -31,13 +32,8 @@ def currency(name, destination=ART):
 
 
 def ships():
-    images = [Image.open(SOURCE / f"ship-{mode}.jpg").convert("RGB") for mode in ("on", "off")]
-    if images[0].size != images[1].size:
-        raise ValueError("Ship source geometry differs; refusing separate cropping.")
-    width, height = images[0].size
-    size = (1080, round(height * 1080 / width))
-    for mode, image in zip(("on", "off"), images):
-        image.resize(size, RESAMPLE).save(ART / f"ship-{mode}.webp", "WEBP", quality=82, method=6)
+    # Keep the shared alpha contour when regenerating the full art set.
+    runpy.run_path(str(ROOT / "tools" / "ship_alpha.py"), run_name="__main__")
 
 
 def new_art():

@@ -23,7 +23,7 @@
 - app/sync: только applyCommand для экономики; перед отправкой сохранять точный payload, key и eventAt; неизвестный исход не ребейзить до повторного подтверждения. При FUTURE_SCHEMA не писать кэш.
 - Brain: engines/brain чистые, ввод с performance.now в app; hidden прерывает раунд. Практика не даёт наград. Старый in-flight payload сохраняет исходную схему до подтверждения.
 - Brain: три квалифицирующие сессии подряд повышают ранг до лимита игры; d=40, highStreak=0. Струп пока rank 1, Мемори, Скрытое правило, N-Back и Башня rank 1..5.
-- Art: исходники art-src/ не входят в сборку; scripts/prepare-game-art.py запускается разово, результаты public/art/ и PWA PNG коммитятся. Геометрия ship-on/off одинакова; полосы отсеков только в app/ship/layout.ts.
+- Art: исходники art-src/ не входят в сборку; scripts/prepare-game-art.py запускается разово, результаты public/art/ и PWA PNG коммитятся. Геометрия и альфа ship-on/off одинаковы (разовый idle-game/tools/ship_alpha.py); полосы отсеков только в app/ship/layout.ts.
 
 - Тренировка: START_TRAINING фиксирует день, зону и заход; TRAINING_ROUND сохраняет каждый раунд и прогрессию; только последний выдаёт награду (5 раундов, старые 4 сохраняются). Вне зон — практика без наград. Старые in-flight payload неизменны.
 - applyCommand удаляет localClaims и zoneCounts старше 7 логических дней; corrected day хранится в pendingCommands, старые очереди используют fallback. Серверные claims не удаляются.

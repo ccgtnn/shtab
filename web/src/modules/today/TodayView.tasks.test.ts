@@ -282,3 +282,12 @@ it('undoes removal without queuing task_delete', async () => {
     expect(writeService.submit).not.toHaveBeenCalled()
   } finally { w.unmount() }
 })
+
+it('renders the supplied quick-actions slot after the built-in buttons', async () => {
+  mockToday(snapshot())
+  const w = mount(TodayView, { ...viewOptions, slots: { 'quick-actions': '<button type="button">Дополнительное действие</button>' } })
+  try {
+    await flushPromises()
+    expect(w.findAll('.quick-actions button').map(button => button.text())).toEqual(['+ действие', '+ дело', 'Дополнительное действие'])
+  } finally { w.unmount() }
+})

@@ -28,3 +28,9 @@
 .money-debt { width: 100%; text-align: left; background: none; color: var(--text); border-inline: 0; border-top: 0; }
 .money-setting-row { border-bottom: calc(var(--space-1) / 4) solid var(--border); }
 .money-setting-row .money-row { border: 0; }
+
+.money-clickable { width: 100%; text-align: left; background: none; color: var(--text); border-inline: 0; border-top: 0; }
+.money-chips { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.money-chips button { background: var(--card-low); color: var(--muted); border: calc(var(--space-1) / 4) solid var(--border); border-radius: var(--radius-sm); padding: var(--space-2) var(--space-3); font-size: var(--text-sm); }
+.money-chips button[aria-pressed="true"] { color: var(--blue); border-color: var(--blue); background: var(--quick-bg); }
+.money-form-actions { position: sticky; bottom: 0; background: var(--card); padding-block: var(--space-2); }

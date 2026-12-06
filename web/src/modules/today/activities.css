@@ -100,11 +100,13 @@
 }
 .quick-actions {
   display: flex;
-  gap: var(--space-3);
+  gap: var(--space-2);
   padding: 0 var(--space-1) var(--space-2);
 }
 .quick-actions > button {
   flex: 1;
+  min-width: 0;
+  padding-inline: var(--space-1);
   border: 0;
   border-radius: var(--radius);
   background: var(--quick-bg);

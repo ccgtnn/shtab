@@ -29,6 +29,8 @@ export default tseslint.config(
         { from: { file: { categories: 'bootstrap' } }, allow: { to: { element: { type: 'app', fileInternalPath: 'index.ts' } } } },
         { from: { element: { type: 'app' } }, allow: { to: { element: { type: ['shared', 'api', 'module'], fileInternalPath: 'index.ts' } } } },
         { from: { element: { type: 'module' } }, allow: { to: { element: { type: ['shared', 'api'], fileInternalPath: 'index.ts' } } } },
+        // One public cross-module dependency for quick expense entry on Today.
+        { from: { element: { type: 'module', captured: { module: 'today' } } }, allow: { to: { element: { type: 'module', captured: { module: 'money' }, fileInternalPath: 'index.ts' } } } },
         { from: { element: { type: 'api' } }, allow: { to: { element: { type: 'shared', fileInternalPath: 'index.ts' } } } },
       ] }],
       'boundaries/no-unknown-files': 'error',

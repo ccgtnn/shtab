@@ -1,7 +1,6 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
 import { gymRoutes } from '@/modules/gym'
 import { trackerRoutes } from '@/modules/trackers'
-import { todayRoutes } from '@/modules/today'
 import { moneyRoutes } from '@/modules/money'
 import { historyRoutes } from '@/modules/history'
 import { overviewRoutes } from '@/modules/overview'
@@ -21,7 +20,7 @@ export const router = createRouter({
     { path: '/', redirect: '/today' },
     ...moneyRoutes,
     ...gymRoutes,
-    ...todayRoutes,
+    { path: '/today', component: () => import('./views/TodayRoute.vue'), props: route => ({ date: typeof route.query.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(route.query.date) ? route.query.date : undefined }), meta: { title: 'Сегодня' } },
     ...trackerRoutes,
     ...historyRoutes,
     ...overviewRoutes,

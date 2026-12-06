@@ -61,3 +61,62 @@ it('opens empty setup and creates consecutive accounts through money-v4a queue',
   expect((w.findAll('.money-account-form input')[0]!.element as HTMLInputElement).value).toBe('')
   w.unmount()
 })
+
+const transaction = { id: 'fictional-tx', date: '2026-12-03', kind: 'expense' as const, amount: '100', account_id: 'fictional-card', to_account_id: null, category_id: 'fictional-cat', debt_id: null, direction: null, note: null }
+function operationSnapshot(): MoneySnapshot {
+  return { ...empty(), accounts: [account, { ...account, id: 'fictional-card', kind: 'card', valuation_date: null }],
+    categories: [{ id: 'fictional-cat', name: 'Пример категории', direction: 'expense', sort_order: 0, archived_at: null }],
+    transactions: [transaction], recent_expense_categories: ['fictional-cat'] }
+}
+it('selects card by default and submits chosen operation date, not today', async () => {
+  vi.mocked(moneyRepository.load).mockResolvedValue(operationSnapshot())
+  const w = mount(MoneyView, options)
+  try {
+    await flushPromises()
+    await w.findAll('button').find(b => b.text() === '+ операция')!.trigger('click')
+    expect((w.get('[data-test="operation-account"]').element as HTMLSelectElement).value).toBe('fictional-card')
+    await w.get('.money-operation-form input[inputmode="decimal"]').setValue('12,50')
+    await w.findAll('.money-chips button').find(b => b.text() === 'Пример категории')!.trigger('click')
+    await w.get('.money-operation-form input[type="date"]').setValue('2026-12-02')
+    await w.get('.money-operation-form').trigger('submit'); await flushPromises()
+    expect(writeService.submit).toHaveBeenCalledWith(expect.objectContaining({ module: 'money-v4a', kind: 'tx_create', date: '2026-12-02', body: expect.objectContaining({ amount: '1250', account_id: 'fictional-card' }) }))
+    expect(moneyRepository.load).toHaveBeenLastCalledWith('2026-12-01')
+  } finally { w.unmount() }
+})
+it('blocks transfer to the same account', async () => {
+  vi.mocked(moneyRepository.load).mockResolvedValue(operationSnapshot())
+  const w = mount(MoneyView, options)
+  try {
+    await flushPromises()
+    await w.findAll('button').find(b => b.text() === '+ операция')!.trigger('click')
+    await w.findAll('.money-chips button').find(b => b.text() === 'Перевод')!.trigger('click')
+    await w.get('.money-operation-form input[inputmode="decimal"]').setValue('1')
+    await w.get('[data-test="operation-to"]').setValue('fictional-card')
+    await w.get('.money-operation-form').trigger('submit')
+    expect(w.text()).toContain('Выберите другой счёт.')
+    expect(writeService.submit).not.toHaveBeenCalled()
+  } finally { w.unmount() }
+})
+it('undoes a deletion before queueing, and queues only after four seconds', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  vi.mocked(moneyRepository.load).mockResolvedValue(operationSnapshot())
+  const w = mount(MoneyView, options)
+  try {
+    await flushPromises()
+    const remove = async () => {
+      await w.findAll('.money-clickable').find(b => b.text().includes('Пример категории'))!.trigger('click')
+      await w.findAll('.money-operation-form button').find(b => b.text() === 'Удалить')!.trigger('click')
+    }
+    await remove()
+    expect(writeService.submit).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(2000)
+    await w.findAll('button').find(b => b.text() === 'Отменить')!.trigger('click')
+    await vi.advanceTimersByTimeAsync(4000)
+    expect(writeService.submit).not.toHaveBeenCalled()
+    await remove()
+    await vi.advanceTimersByTimeAsync(3999)
+    expect(writeService.submit).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1); await flushPromises()
+    expect(writeService.submit).toHaveBeenCalledWith(expect.objectContaining({ kind: 'tx_delete', date: '2026-12-06', body: { id: 'fictional-tx' } }))
+  } finally { w.unmount(); vi.useRealTimers() }
+})

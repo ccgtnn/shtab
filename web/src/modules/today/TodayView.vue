@@ -181,6 +181,7 @@ function pillPeriod(time: string | null) {
       <div class="quick-actions">
         <Button tone="blue" @click="sheets?.openAction()">+ действие</Button
         ><Button tone="blue" @click="sheets?.openTaskMenu()">+ дело</Button>
+        <slot name="quick-actions" />
       </div>
     </template>
     <template v-else

@@ -20,7 +20,7 @@ beforeEach(() => {
   vi.mocked(overviewRepository.days).mockResolvedValue(rows)
   vi.mocked(overviewRepository.weight).mockResolvedValue(weight)
   vi.mocked(overviewRepository.averages).mockResolvedValue({ mood: 6, energy: 5, wellbeing: 7, efficiency: null, bedtime: 1380, sleepScore: 8, sleepMinutes: 480, counts: { mood: 22, energy: 20, wellbeing: 30, efficiency: 0, bedtime: 24, sleepScore: 24, sleepMinutes: 24 } })
-  vi.mocked(overviewRepository.sleep).mockResolvedValue({ id: 'sleep-a', bedMinute: 1380, wakeMinute: 1860, duration: 480, segments: [{ from: 1380, to: 1860, tone: 'green' }] })
+  vi.mocked(overviewRepository.sleep).mockResolvedValue(new Map(rows.filter(row => row.bedLocal != null).map(row => [row.date, { id: 'sleep-a', bedMinute: 1380, wakeMinute: 1860, duration: 480, segments: [{ from: 1380, to: 1860, tone: 'green' }] }])))
 })
 afterEach(() => { wrappers.splice(0).forEach(w => w.unmount()); vi.restoreAllMocks(); vi.clearAllMocks(); localStorage.clear() })
 function render(today: string) {

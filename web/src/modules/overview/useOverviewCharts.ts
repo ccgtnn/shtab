@@ -23,7 +23,7 @@ export function useOverviewCharts(today: Ref<string>) {
   const sleepDays = computed(() => newestSleepFirst(days.value))
   const visibleSleep = computed(() => sleepDays.value.slice(0, sleepCount.value))
   let generation = 0, statsGeneration = 0, sleepGeneration = 0, disposed = false
-  const inFlight = new Map<string, Promise<void>>()
+  let sleepFlight: Promise<void> | undefined
   let loadedFrom = '', loadedToday = '', weightLoaded = false
   const requestedFrom = () => shiftDay(today.value, period.value === 'all' ? -399 : 1 - Number(period.value))
   async function load() {
@@ -61,28 +61,34 @@ export function useOverviewCharts(today: Ref<string>) {
     } catch { if (!disposed && id === statsGeneration) averagesError.value = 'Средние временно недоступны.' }
     finally { if (!disposed && id === statsGeneration) averagesLoading.value = false }
   }
-  function fetchSleep(day: OverviewDay): Promise<void> {
-    if (sleepRecords.value.has(day.date)) return Promise.resolve()
-    const existing = inFlight.get(day.date)
-    if (existing) return existing
-    if (day.bedLocal == null && day.wakeLocal == null) { sleepRecords.value.set(day.date, null); return Promise.resolve() }
-    const date = today.value
-    const request = overviewRepository.sleep(day.date).then(record => {
-      if (!disposed && date === today.value) { sleepRecords.value.set(day.date, record); sleepErrors.value.delete(day.date) }
-    }).catch(() => { if (!disposed && date === today.value) sleepErrors.value.add(day.date) }).finally(() => {
-      if (inFlight.get(day.date) === request) inFlight.delete(day.date)
-    })
-    inFlight.set(day.date, request)
-    return request
-  }
   async function loadSleep() {
     const id = ++sleepGeneration
     if (!ready.value) return
-    const rows = visibleSleep.value
-    for (let start = 0; start < rows.length; start += 3) {
-      if (disposed || id !== sleepGeneration) return
-      await Promise.all(rows.slice(start, start + 3).map(fetchSleep))
+    // One batch at a time; expanding while a request is pending waits for
+    // its cached results before requesting the remaining visible dates.
+    if (sleepFlight) await sleepFlight
+    if (disposed || id !== sleepGeneration || !ready.value) return
+    const date = today.value
+    const missing = visibleSleep.value.filter(day => !sleepRecords.value.has(day.date))
+    for (const day of missing) {
+      if (day.bedLocal == null && day.wakeLocal == null) sleepRecords.value.set(day.date, null)
     }
+    const dates = missing.filter(day => !sleepRecords.value.has(day.date)).map(day => day.date).sort()
+    const first = dates[0], last = dates[dates.length - 1]
+    if (!first || !last) return
+    const request = overviewRepository.sleep(first, last).then(records => {
+      if (disposed || date !== today.value) return
+      for (const day of dates) {
+        sleepRecords.value.set(day, records.get(day) ?? null)
+        sleepErrors.value.delete(day)
+      }
+    }).catch(() => {
+      if (!disposed && date === today.value) for (const day of dates) sleepErrors.value.add(day)
+    }).finally(() => {
+      if (sleepFlight === request) sleepFlight = undefined
+    })
+    sleepFlight = request
+    await request
   }
   function toggle(line: OverviewMetric) { selected.value = selected.value.includes(line) ? selected.value.filter(value => value !== line) : [...selected.value, line] }
   watch(selected, value => { try { localStorage.setItem(key, JSON.stringify(value)) } catch { /* Choice works without storage. */ } })
@@ -90,7 +96,7 @@ export function useOverviewCharts(today: Ref<string>) {
     generation++; statsGeneration++; sleepGeneration++
     loadedFrom = ''; loadedToday = ''; weightLoaded = false
     history.value = []; weight.value = null; ready.value = false
-    inFlight.clear(); sleepRecords.value.clear(); sleepErrors.value.clear()
+    sleepFlight = undefined; sleepRecords.value.clear(); sleepErrors.value.clear()
     void load()
   }, { immediate: true })
   watch(period, () => { void load() })

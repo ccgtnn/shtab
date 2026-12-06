@@ -731,6 +731,7 @@ export type Database = {
           wellbeing: number
         }[]
       }
+      overview_sleep: { Args: { p_from: string; p_to: string }; Returns: Json }
       overview_stats: { Args: { p_from: string; p_to: string }; Returns: Json }
       ratings_compare: {
         Args: { p_date: string; p_period: string }

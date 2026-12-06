@@ -18,7 +18,12 @@ beforeEach(() => {
   vi.mocked(overviewRepository.days).mockResolvedValue(rows)
   vi.mocked(overviewRepository.weight).mockResolvedValue({ trackerId: 'tracker-a', target: 80, points: [{ date: '2025-01-20', value: 90 }], trendKgPerWeek: null, forecastDate: null, trendLine: null })
   vi.mocked(overviewRepository.averages).mockResolvedValue({ mood: 5, energy: null, wellbeing: 6, efficiency: null, bedtime: 1395, sleepScore: 8, sleepMinutes: 480, counts: { mood: 30, energy: 0, wellbeing: 30, efficiency: 0, sleepScore: 30, sleepMinutes: 30, bedtime: 30 } })
-  vi.mocked(overviewRepository.sleep).mockImplementation(async date => ({ id: `sleep-${date}`, bedMinute: 1395, wakeMinute: 1875, duration: 480, segments: [{ from: 1395, to: 1875, tone: 'green' }] }))
+  vi.mocked(overviewRepository.sleep).mockImplementation(async (from, to) => new Map(
+    Array.from({ length: Math.round((Date.parse(to) - Date.parse(from)) / 86400000) + 1 }, (_, index) => {
+      const date = shiftDay(from, index)
+      return [date, { id: `sleep-${date}`, bedMinute: 1395, wakeMinute: 1875, duration: 480, segments: [{ from: 1395, to: 1875, tone: 'green' }] }] as const
+    }),
+  ))
 })
 const options = { global: { stubs: { LineChart: { name: 'LineChart', props: ['series', 'labels', 'values', 'xMin', 'xMax'], template: '<div data-plot />' }, RouterLink: { template: '<a><slot /></a>' } } } }
 it('loads only the initial 30 days, reuses shorter ranges and expands the sleep ribbon in order', async () => {
@@ -27,14 +32,18 @@ it('loads only the initial 30 days, reuses shorter ranges and expands the sleep 
   expect(overviewRepository.days).toHaveBeenCalledWith('2025-01-01', '2025-01-30')
   expect(overviewRepository.weight).toHaveBeenCalledWith('2023-12-28', '2025-01-30')
   expect(w.findAll('.sleep-ribbon-date')).toHaveLength(14)
+  expect(overviewRepository.sleep).toHaveBeenCalledExactlyOnceWith('2025-01-17', '2025-01-30')
   expect(w.findAll('.sleep-ribbon-date')[0]?.text()).toBe('30.01')
   expect(w.get('.chart-averages').text()).toContain('Оценка сна8')
   expect(w.get('.overview-sleep-means').text()).toMatch(/Средняя оценка\s*8/)
   expect(w.get('.overview-sleep-means').text()).toContain('8 ч 0 мин')
   await w.get('.chart-more').trigger('click'); await flushPromises()
   expect(w.findAll('.sleep-ribbon-date')).toHaveLength(28)
+  expect(overviewRepository.sleep).toHaveBeenCalledTimes(2)
+  expect(overviewRepository.sleep).toHaveBeenLastCalledWith('2025-01-03', '2025-01-16')
   await w.get('select[aria-label="Период графиков"]').setValue('7'); await flushPromises()
   expect(w.findAll('.sleep-ribbon-date')).toHaveLength(7)
+  expect(overviewRepository.sleep).toHaveBeenCalledTimes(2)
   expect(overviewRepository.averages).toHaveBeenLastCalledWith('2025-01-24', '2025-01-30')
   await w.findAll('.chart-chip')[0]!.trigger('click')
   expect(JSON.parse(localStorage.getItem('shtab:overview:lines')!)).not.toContain('mood')

@@ -4,19 +4,19 @@ import { useRegisterSW } from 'virtual:pwa-register/vue'
 import { useGameStore } from './store'
 const { needRefresh, updateServiceWorker } = useRegisterSW()
 const game=useGameStore()
-let timer: ReturnType<typeof setInterval>
+let timer: ReturnType<typeof globalThis.setInterval>
 const sync=()=>{void game.sync()}
 const visible=()=>{if(document.visibilityState==='visible')sync()}
 onMounted(()=>{
   void game.start()
-  window.addEventListener('online',sync)
+  globalThis.addEventListener('online',sync)
   document.addEventListener('visibilitychange',visible)
-  timer=setInterval(visible,60_000)
+  timer=globalThis.setInterval(visible,60_000)
 })
 onBeforeUnmount(()=>{
-  window.removeEventListener('online',sync)
+  globalThis.removeEventListener('online',sync)
   document.removeEventListener('visibilitychange',visible)
-  clearInterval(timer);game.stop()
+  globalThis.clearInterval(timer);game.stop()
 })
 const mark=(done:boolean)=>done?'✓':'—'
 </script>

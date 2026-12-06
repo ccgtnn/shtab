@@ -12,6 +12,7 @@ function harness() {
   let cached:CacheRecord<SaveState,Command>|null=null, current=snapshot(), view!:SyncView, id=0
   const load=vi.fn(async()=>current)
   const write=vi.fn(async(payload:CommitPayload<SaveState>,_key:string,_at:string)=>{
+    void _key; void _at
     current={version:payload.expected_version+1,schemaVersion:1,state:payload.state,claims:payload.claims.map(c=>({key:c.key,ratio:c.ratio??null}))}
     return current.version
   })

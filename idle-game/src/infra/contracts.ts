@@ -18,10 +18,10 @@ export interface ServerSnapshot<T> { version: number; schemaVersion: number | nu
 export interface CommitPayload<T> { expected_version: number; schema_version: number; state: T; claims: ClaimRecord[]; sessions: SessionRecord[] }
 export interface Attempt<T> { key: string; eventAt: string; count: number; payload: CommitPayload<T> }
 export interface Pending<C> { command: C; nowMs: number }
-export interface CacheRecord<T,C> { snapshot: ServerSnapshot<T>; initial: T; pendingCommands: Pending<C>[]; attempt: Attempt<T> | null }
+export interface CacheRecord<T,C,W=T> { snapshot: ServerSnapshot<T>; initial: T; pendingCommands: Pending<C>[]; attempt: Attempt<W> | null }
 export interface FeedAdapter { load(): Promise<GameFeed> }
-export interface SaveAdapter<T> { load(): Promise<ServerSnapshot<T>>; write(payload: CommitPayload<T>, key: string, eventAt: string): Promise<number> }
-export interface LocalCache<T,C> { load(): CacheRecord<T,C> | null; save(record: CacheRecord<T,C>): void }
+export interface SaveAdapter<T,W=T> { load(): Promise<ServerSnapshot<T>>; write(payload: CommitPayload<W>, key: string, eventAt: string): Promise<number> }
+export interface LocalCache<T,C,W=T> { load(): CacheRecord<T,C,W> | null; save(record: CacheRecord<T,C,W>): void }
 export class VersionConflict extends Error { constructor() { super('VersionConflict') } }
 export class ClaimRejected extends Error { constructor() { super('ClaimRejected') } }
 export class Offline extends Error { constructor() { super('Offline') } }

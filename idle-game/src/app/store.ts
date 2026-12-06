@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, shallowRef } from 'vue'
 import { createFeedAdapter,createSaveAdapter,LocalCacheAdapter,readSession,onSessionChange,systemClock,eventAt,randomKey,randomSeed,Offline } from '../infra'
-import { type Command, type SaveState } from '../meta'
+import { type Command, type SaveState, type WireSaveState } from '../meta'
 import { decodeCache, decodeState } from './save-codec'
 import { GameSync, type SyncView } from './sync'
 
@@ -20,9 +20,9 @@ export const useGameStore = defineStore('cognitive-ship',()=>{
     reset()
     if (!userId) { auth.value='signed-out'; return }
     owner=userId; auth.value='signed-in'
-    const cache = new LocalCacheAdapter<SaveState,Command>(localStorage,userId,decodeCache)
+    const cache = new LocalCacheAdapter<SaveState,Command,WireSaveState>(localStorage,userId,decodeCache)
     controller = new GameSync({clock:systemClock,seed:randomSeed,key:randomKey,eventAt,
-      feed:createFeedAdapter(userId),save:createSaveAdapter(userId,decodeState),cache},next=>{
+      feed:createFeedAdapter(userId),save:createSaveAdapter<SaveState,WireSaveState>(userId,decodeState),cache},next=>{
       view.value=next
       if (next.sessionLost) { reset(); auth.value='signed-out' }
     })
@@ -51,7 +51,12 @@ export const useGameStore = defineStore('cognitive-ship',()=>{
     else await start()
   }
   async function dispatch(command:Command) {
-    if (controller?.dispatch(command)) await controller.sync()
+    const c=controller
+    if (!c) return false
+    if (view.value.busy) await c.sync()
+    if (controller!==c || !c.dispatch(command)) return false
+    await c.sync()
+    return controller===c
   }
   async function claim() {
     const c=controller, feed=view.value.feed

@@ -1,6 +1,6 @@
-import { applyCommand, type SaveState, type Command, type Claim, type Claimed, type GameSession } from '../meta'
+import { applyCommand, type SaveState, type Command, type Claim, type Claimed, type GameSession, type WireSaveState } from '../meta'
 import type { CacheRecord, GameFeed, Pending } from '../infra'
-export type GameRecord = CacheRecord<SaveState,Command>
+export type GameRecord = CacheRecord<SaveState,Command,WireSaveState>
 export function mergeClaims(base: Claimed[], added: Claim[]): Claimed[] {
   const result = new Map(base.map(c => [c.key,c]))
   for (const c of added) result.set(c.key,{key:c.key,ratio:c.ratio ?? null})
@@ -21,6 +21,7 @@ export function replay(record: GameRecord, feed: GameFeed | null, count = record
     }
     const result = applyCommand(state,command,pending.nowMs)
     if (!result.ok) { dropped++; continue }
+    if (command.type === 'RECORD_PRACTICE' && command.round.interrupted) continue
     // A claim already fully acknowledged by the server needs no second commit.
     if (command.type === 'CLAIM_SHTAB_DAY' && !result.value.claims.length) continue
     state = result.value.state

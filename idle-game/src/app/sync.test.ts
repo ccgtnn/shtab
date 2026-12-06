@@ -1,22 +1,23 @@
 import { expect, it, vi } from 'vitest'
-import { createInitialState, type Command, type SaveState } from '../meta'
+import { createInitialState, type Command, type SaveState, type WireSaveState } from '../meta'
 import { VersionConflict, ClaimRejected, Offline, type GameFeed, type ServerSnapshot, type CacheRecord, type CommitPayload } from '../infra'
 import { GameSync, type SyncView } from './sync'
+import { decodeState, decodeCache } from './save-codec'
 const now=86_400_000, today='1970-01-02', yesterday='1970-01-01'
 const blank=(day:string)=>({day,sleep_logged:false,bed_before_target:false,workout_done:false,workout_is_pr:false,habits_done:0,habits_total:0,main_task_done:false})
 const feed:GameFeed={server_now_ms:now,today:{...blank(today),main_task_done:true},yesterday:blank(yesterday)}
 const claim:Command={type:'CLAIM_SHTAB_DAY',day:today,feedDay:feed.today,serverToday:today,claimed:[]}
 const initial=createInitialState(42,0)
-const snapshot=(version=1,state=initial):ServerSnapshot<SaveState>=>({version,schemaVersion:1,state,claims:[]})
+const snapshot=(version=1,state=initial):ServerSnapshot<SaveState>=>({version,schemaVersion:2,state,claims:[]})
 function harness() {
-  let cached:CacheRecord<SaveState,Command>|null=null, current=snapshot(), view!:SyncView, id=0
+  let cached:CacheRecord<SaveState,Command,WireSaveState>|null=null, current=snapshot(), view!:SyncView, id=0
   const load=vi.fn(async()=>current)
-  const write=vi.fn(async(payload:CommitPayload<SaveState>,_key:string,_at:string)=>{
+  const write=vi.fn(async(payload:CommitPayload<WireSaveState>,_key:string,_at:string)=>{
     void _key; void _at
-    current={version:payload.expected_version+1,schemaVersion:1,state:payload.state,claims:payload.claims.map(c=>({key:c.key,ratio:c.ratio??null}))}
+    current={version:payload.expected_version+1,schemaVersion:2,state:decodeState(payload.state,payload.schema_version),claims:payload.claims.map(c=>({key:c.key,ratio:c.ratio??null}))}
     return current.version
   })
-  const cache={load:()=>cached,save:(record:CacheRecord<SaveState,Command>)=>{cached=JSON.parse(JSON.stringify(record)) as CacheRecord<SaveState,Command>}}
+  const cache={load:()=>cached,save:(record:CacheRecord<SaveState,Command,WireSaveState>)=>{cached=JSON.parse(JSON.stringify(record)) as CacheRecord<SaveState,Command,WireSaveState>}}
   const deps={clock:{nowMs:()=>now},seed:()=>42,key:()=>String(++id),eventAt:()=> '1970-01-02T00:00:00.000Z',
     feed:{load:vi.fn(async()=>feed)},save:{load,write},cache}
   const make=()=>new GameSync(deps,v=>{view=v})
@@ -82,4 +83,21 @@ it('offline before any send keeps the command, later sync sends it',async()=>{
   await s.sync()
   expect(h.write).toHaveBeenCalledTimes(1)
   expect(h.view.pending).toBe(0)
+})
+
+it('retries an old v1 uncertain attempt without changing its wire payload, then commits v2',async()=>{
+  const h=harness()
+  const {brain,...rest}=initial
+  void brain
+  const old={...rest,schemaVersion:1 as const}
+  const attempt={key:'00000000-0000-4000-8000-000000000001',eventAt:'1970-01-02T00:00:00.000Z',count:1,payload:{expected_version:1,schema_version:1,state:old,claims:[],sessions:[]}}
+  h.cache.save(decodeCache({snapshot:{version:1,schemaVersion:1,state:old,claims:[]},initial:old,pendingCommands:[{command:{type:'COLLECT_AFK'},nowMs:now}],attempt}))
+  const s=h.make();s.hydrate();await s.sync()
+  expect(h.write.mock.calls[0]).toEqual([attempt.payload,attempt.key,attempt.eventAt])
+  expect(h.view.state?.schemaVersion).toBe(2)
+  expect(h.view.pending).toBe(0)
+  expect(s.dispatch({type:'RECORD_PRACTICE',day:today,game:'stroop',round:{difficulty:10,q:1,passedAntiAfk:true,durationMs:1000,interrupted:false}})).toBe(true)
+  await s.sync()
+  expect(h.write.mock.calls[1]?.[0].schema_version).toBe(2)
+  expect(h.write.mock.calls[1]?.[0].sessions).toHaveLength(1)
 })

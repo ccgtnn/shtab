@@ -20,7 +20,7 @@ export function createFeedAdapter(userId: string): FeedAdapter {
   } }
 }
 const loadSchema = z.object({ version: uint, schema_version: uint.positive().nullable(), state: z.unknown(), claims: z.array(claimedSchema) })
-export function createSaveAdapter<T>(userId: string, decode: (data: unknown, schemaVersion: number) => T): SaveAdapter<T> {
+export function createSaveAdapter<T,W=T>(userId: string, decode: (data: unknown, schemaVersion: number) => T): SaveAdapter<T,W> {
   return {
     async load() {
       const token = await authorization(userId)

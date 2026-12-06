@@ -6,9 +6,9 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { cwd } from 'node:process'
 const catalog:readonly HeroIdentity[]=[
-  {id:'test-r',name:'Тест R',faction:'aurora',role:'tank',rarity:'R',skillText:'Тест'},
-  {id:'test-sr',name:'Тест SR',faction:'forge',role:'tank',rarity:'SR',skillText:'Тест'},
-  {id:'test-ssr',name:'Тест SSR',faction:'nebula',role:'tank',rarity:'SSR',skillText:'Тест'},
+  {id:'test-r',name:'Тест R',faction:'aurora',role:'tank',rarity:'R',skillText:'Тест',portraitCrop:{cx:.5,cy:.5,size:.3}},
+  {id:'test-sr',name:'Тест SR',faction:'forge',role:'tank',rarity:'SR',skillText:'Тест',portraitCrop:{cx:.5,cy:.5,size:.3}},
+  {id:'test-ssr',name:'Тест SSR',faction:'nebula',role:'tank',rarity:'SSR',skillText:'Тест',portraitCrop:{cx:.5,cy:.5,size:.3}},
 ]
 const config={...economyConfig,heroes:{...economyConfig.heroes,catalog}}
 const initial=()=>{const s=createInitialState(42,0);s.balances={credits:1e9,heroXp:1e9,essence:1e9,crystals:0};return s}
@@ -104,7 +104,7 @@ it('refunds all actual investment even if prices changed, preserves stars, limit
 
 it('matches the twelve approved catalog rows verbatim, with unique IDs and one of each rarity per faction',()=>{
   const spec=readFileSync(resolve(cwd(),'idle-game/docs/v02-crew-campaign.md'),'utf8')
-  const rows=spec.split('\n').filter(line=>/^\| [a-z]+ \|/.test(line)&&!line.startsWith('| id |'))
+  const rows=spec.split('## Прокачка')[0]!.split('\n').filter(line=>/^\| [a-z]+ \|/.test(line)&&!line.startsWith('| id |'))
     .map(line=>line.split('|').slice(1,-1).map(cell=>cell.trim()))
   expect(heroCatalog).toHaveLength(12)
   expect(new Set(heroCatalog.map(h=>h.id)).size).toBe(12)
@@ -135,4 +135,25 @@ it('keeps the approved progression coefficients and real catalog grant opt-in on
   expect(applyCommand(state,{type:'dev-grant-hero',id:'lyra'},0)).toEqual({ok:false,error:'INVALID_COMMAND'})
   const grant=applyCommand(state,{type:'dev-grant-hero',id:'lyra'},0,economyConfig,undefined,true)
   expect(grant.ok&&grant.value.state.heroes.lyra?.stars).toBe(1)
+})
+
+it('matches all approved portrait crops and keeps the square inside a 2:3 splash',()=>{
+  const spec=readFileSync(resolve(cwd(),'idle-game/docs/v02-crew-campaign.md'),'utf8')
+  const art=spec.split('## Арт (PR 5)')[1]!.split('## План PR')[0]!
+  const rows=art.split('\n').filter(line=>/^\| [a-z]+ \|/.test(line)&&!line.startsWith('| id |'))
+    .map(line=>line.split('|').slice(1,-1).map(cell=>cell.trim()))
+    .map(([id,cx,cy,size])=>({id,portraitCrop:{cx:Number(cx),cy:Number(cy),size:Number(size)}}))
+  expect(rows).toHaveLength(12)
+  expect(heroCatalog.map(({id,portraitCrop})=>({id,portraitCrop}))).toEqual(rows)
+  for(const {id,portraitCrop} of heroCatalog){
+    const {cx,cy,size}=portraitCrop
+    expect([cx,cy,size].every(Number.isFinite),id).toBe(true)
+    expect(size,id).toBeGreaterThan(0)
+    const halfWidth=size/2,halfHeight=halfWidth*2/3
+    expect(cx-halfWidth,id).toBeGreaterThanOrEqual(0)
+    expect(cx+halfWidth,id).toBeLessThanOrEqual(1)
+    expect(cy-halfHeight,id).toBeGreaterThanOrEqual(0)
+    expect(cy+halfHeight,id).toBeLessThanOrEqual(1)
+    expect(heroDefinition(id)?.portraitCrop).toEqual(portraitCrop)
+  }
 })

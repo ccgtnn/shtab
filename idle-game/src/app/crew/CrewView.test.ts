@@ -10,7 +10,7 @@ it('shows an empty collection and shards before summon exists',()=>{
   w.unmount()
 })
 it('renders a collected heroine and routes actions without doing economy in UI',async()=>{
-  const catalog:HeroIdentity[]=[{id:'test-hero',name:'Тест',faction:'aurora',role:'tank',rarity:'SSR',skillText:'Тестовый навык'}]
+  const catalog:HeroIdentity[]=[{id:'test-hero',name:'Тест',faction:'aurora',role:'tank',rarity:'SSR',skillText:'Тестовый навык',portraitCrop:{cx:.5,cy:.5,size:.3}}]
   const config={...economyConfig,heroes:{...economyConfig.heroes,catalog}}
   const initial=createInitialState(42,0)
   const result=applyCommand(initial,{type:'dev-grant-hero',id:'test-hero'},0,config,undefined,true)

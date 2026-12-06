@@ -1,6 +1,6 @@
 import { mount,flushPromises } from '@vue/test-utils'
 import { expect,it,vi } from 'vitest'
-import { applyCommand,createInitialState,type Command } from '../../meta'
+import { applyCommand,createInitialState } from '../../meta'
 import SummonView from './SummonView.vue'
 
 it('disables unaffordable pulls, permits starter, switches to empty shop',async()=>{
@@ -18,7 +18,7 @@ it('disables unaffordable pulls, permits starter, switches to empty shop',async(
   w.unmount()
 })
 it('updates wishlist through commands and exposes only listed SSR in shop',async()=>{
-  const state=createInitialState(42,0),dispatch=vi.fn(async(_cmd:Command)=>true)
+  const state=createInitialState(42,0),dispatch=vi.fn(async()=>true)
   const w=mount(SummonView,{props:{state,busy:false,dispatch}})
   await w.findAll('button').find(b=>b.text()==='Лира')!.trigger('click');await flushPromises()
   expect(dispatch).toHaveBeenCalledWith({type:'wishlist-set',ids:['lyra']})

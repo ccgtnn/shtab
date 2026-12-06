@@ -1,4 +1,4 @@
-import { createRngStates, next, type HeroGrantOutcome, type RngStates, type GameDay, type HeroProgress, type Squad } from '../core'
+import { createRngStates, next, type CampaignProgress, type CampaignBattleReceipt, type HeroGrantOutcome, type RngStates, type GameDay, type HeroProgress, type Squad } from '../core'
 import type { ActiveTraining } from './training-types'
 import type { DifficultyBand } from '../engines'
 import { economyConfig, zeroAmounts, type Amounts, type CurrencyA } from './economy/config'
@@ -40,17 +40,23 @@ export interface SaveStateV5 extends Omit<SaveStateV4,'schemaVersion'> {
   schemaVersion:5; heroes:Record<string,HeroProgress>; squad:Squad; shards:number; lastHeroResetDay:GameDay|null
 }
 export const initialCrew = ():Pick<SaveState,'heroes'|'squad'|'shards'|'lastHeroResetDay'> => ({heroes:{},squad:[null,null,null,null,null],shards:0,lastHeroResetDay:null})
-export interface SaveState extends Omit<SaveStateV5,'schemaVersion'> {
+export interface SaveStateV6 extends Omit<SaveStateV5,'schemaVersion'> {
   schemaVersion:6; summonPity:number; wishlist:string[]; starterSummonUsed:boolean; summonRng:number; lastSummon:HeroGrantOutcome[]
 }
 // Mix a dedicated stream from the original session seed; old streams stay intact.
 export const initialSummon = (seed:number):Pick<SaveState,'summonPity'|'wishlist'|'starterSummonUsed'|'summonRng'|'lastSummon'> => ({
   summonPity:0,wishlist:[],starterSummonUsed:false,summonRng:Math.floor(next((seed^0x9e3779b9)>>>0).value*4294967296),lastSummon:[]
 })
-export type WireSaveState = SaveStateV1 | SaveStateV2 | SaveStateV3 | SaveStateV4 | SaveStateV5 | SaveState
+export interface SaveState extends Omit<SaveStateV6,'schemaVersion'> {
+  schemaVersion:7; campaign:CampaignProgress; campaignRng:number; freeSummons:number; lastBattle:CampaignBattleReceipt|null
+}
+export const initialCampaign=(seed:number):Pick<SaveState,'campaign'|'campaignRng'|'freeSummons'|'lastBattle'>=>({
+  campaign:{chapter:1,stage:1},campaignRng:Math.floor(next((seed^0x85ebca6b)>>>0).value*4294967296),freeSummons:0,lastBattle:null
+})
+export type WireSaveState = SaveStateV1 | SaveStateV2 | SaveStateV3 | SaveStateV4 | SaveStateV5 | SaveStateV6 | SaveState
 export function createInitialState(seed: number, nowMs: number): SaveState {
   return {
-    schemaVersion: 6, ...initialCrew(), ...initialSummon(seed), training:null, zoneCounts:{}, brain: initialBrain(), configVersion: economyConfig.configVersion,
+    schemaVersion: 7, ...initialCrew(), ...initialSummon(seed), ...initialCampaign(seed), training:null, zoneCounts:{}, brain: initialBrain(), configVersion: economyConfig.configVersion,
     balances: zeroAmounts(), pendingFractions: zeroAmounts(), rng: createRngStates(seed), bag: [],
     compartments: { bridge: 1, synchronizer: 1, reactor: 1, armory: 1, cabins: 1, storage: 1, engines: 1 },
     afkBank: 0, afkLastSettledAtMs: nowMs, lastSeenNowMs: nowMs, clockRollback: false,
@@ -61,7 +67,7 @@ export function createInitialState(seed: number, nowMs: number): SaveState {
 }
 export function cloneState(state: SaveState): SaveState {
   return {
-    ...state, wishlist:[...state.wishlist], lastSummon:state.lastSummon.map(r=>({...r})), heroes:Object.fromEntries(Object.entries(state.heroes).map(([id,h])=>[id,{...h,breakthroughs:[...h.breakthroughs],invested:{...h.invested}}])), squad:[...state.squad], zoneCounts:{...state.zoneCounts}, training:state.training?{...state.training,games:[...state.training.games],rounds:state.training.rounds.map(r=>({...r})),reward:state.training.reward?{...state.training.reward}:null}:null, brain: Object.fromEntries(Object.entries(state.brain).map(([key,value])=>[key,{...value}])), balances: { ...state.balances }, pendingFractions: { ...state.pendingFractions },
+    ...state, campaign:{...state.campaign}, lastBattle:state.lastBattle?{...state.lastBattle,reward:{...state.lastBattle.reward},teamA:state.lastBattle.teamA.map(u=>({...u,stats:{...u.stats}})),teamB:state.lastBattle.teamB.map(u=>({...u,stats:{...u.stats}}))}:null, wishlist:[...state.wishlist], lastSummon:state.lastSummon.map(r=>({...r})), heroes:Object.fromEntries(Object.entries(state.heroes).map(([id,h])=>[id,{...h,breakthroughs:[...h.breakthroughs],invested:{...h.invested}}])), squad:[...state.squad], zoneCounts:{...state.zoneCounts}, training:state.training?{...state.training,games:[...state.training.games],rounds:state.training.rounds.map(r=>({...r})),reward:state.training.reward?{...state.training.reward}:null}:null, brain: Object.fromEntries(Object.entries(state.brain).map(([key,value])=>[key,{...value}])), balances: { ...state.balances }, pendingFractions: { ...state.pendingFractions },
     rng: { ...state.rng }, bag: [...state.bag], compartments: { ...state.compartments },
     streaks: { barbell: [...state.streaks.barbell], sleep: [...state.streaks.sleep], bedtime: [...state.streaks.bedtime], habits: [...state.streaks.habits] },
     trainingCounts: { ...state.trainingCounts }, localClaims: { ...state.localClaims },

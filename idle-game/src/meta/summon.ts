@@ -4,7 +4,7 @@ import { grant, heroDefinition } from './heroes'
 import type { SaveState } from './state'
 
 export type SummonAction =
-  | {type:'summon-1'|'summon-10'|'summon-starter'}
+  | {type:'summon-1'|'summon-10'|'summon-starter'|'summon-free'}
   | {type:'wishlist-set';ids:string[]}
   | {type:'shard-buy';id:string}
 export type SummonError = 'INVALID_COMMAND'|'INSUFFICIENT_RESOURCES'|'STARTER_USED'
@@ -66,9 +66,10 @@ export function applySummonAction(draft:SaveState,cmd:SummonAction,config:Econom
     if(!result.ok)return 'INVALID_COMMAND'
     return
   }
-  const starter=cmd.type==='summon-starter',count=cmd.type==='summon-1'?1:c.batchSize
+  const starter=cmd.type==='summon-starter',free=cmd.type==='summon-free',count=cmd.type==='summon-1'||free?1:c.batchSize
+  if(free&&draft.freeSummons<1)return 'INSUFFICIENT_RESOURCES'
   if(starter&&draft.starterSummonUsed)return 'STARTER_USED'
-  const cost=starter?0:count===1?c.singleCost:c.batchCost
+  const cost=starter||free?0:count===1?c.singleCost:c.batchCost
   if(draft.balances.crystals<cost)return 'INSUFFICIENT_RESOURCES'
   let cursor={rng:draft.summonRng,pity:draft.summonPity}
   const draws:HeroIdentity[]=[]
@@ -87,6 +88,7 @@ export function applySummonAction(draft:SaveState,cmd:SummonAction,config:Econom
     outcomes.push({id:h.id,kind:granted.value})
     pity=h.rarity==='SSR'?0:pity+1
   }
+  if(free)draft.freeSummons--
   draft.balances.crystals-=cost
   draft.summonRng=cursor.rng
   draft.summonPity=pity

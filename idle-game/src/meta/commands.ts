@@ -13,7 +13,10 @@ import { applyHeroAction, type HeroAction, type HeroError } from './heroes'
 
 import { applySummonAction, type SummonAction, type SummonError } from './summon'
 
+import { applyCampaignAction,type CampaignAction } from './campaign'
+
 export type Command =
+  | CampaignAction
   | SummonAction
   | HeroAction
   | TrainingStart | TrainingRecord
@@ -90,6 +93,14 @@ export function applyCommand(state: SaveState, cmd: Command, nowMs: number, conf
       if(error)return err(error)
       break
     }
+    case 'squad-set':
+    case 'battle-start':
+    case 'battle-resolve': {
+      const result=applyCampaignAction(draft,cmd,nowMs,config)
+      if(!result)return err('INVALID_COMMAND')
+      reward=result;break
+    }
+    case 'summon-free':
     case 'summon-1':
     case 'summon-10':
     case 'summon-starter':

@@ -31,8 +31,12 @@ const heroProgress=z.object({level:uint.positive().max(100),stars:uint.positive(
 const slot=heroId.nullable()
 const stateV5Schema=stateV4Schema.extend({schemaVersion:z.literal(5),heroes:z.record(heroId,heroProgress),squad:z.tuple([slot,slot,slot,slot,slot]),shards:uint,lastHeroResetDay:daySchema.nullable()})
 const wishlistSchema=z.array(heroId).max(economyConfig.summon.wishlistLimit).refine(ids=>validWishlist(ids))
-const stateSchema=stateV5Schema.extend({schemaVersion:z.literal(6),summonPity:uint.max(economyConfig.summon.pityLimit-1),wishlist:wishlistSchema,starterSummonUsed:z.boolean(),summonRng:word,lastSummon:z.array(z.object({id:heroId,kind:z.enum(['new','star','shard'])})).max(economyConfig.summon.batchSize)})
-const wireSchema = z.union([stateV1Schema,stateV2Schema,stateV3Schema,stateV4Schema,stateV5Schema,stateSchema])
+const stateV6Schema=stateV5Schema.extend({schemaVersion:z.literal(6),summonPity:uint.max(economyConfig.summon.pityLimit-1),wishlist:wishlistSchema,starterSummonUsed:z.boolean(),summonRng:word,lastSummon:z.array(z.object({id:heroId,kind:z.enum(['new','star','shard'])})).max(economyConfig.summon.batchSize)})
+const campaignStage=z.object({chapter:uint.positive(),stage:uint.positive().max(20)})
+const battleUnitSchema=z.object({id:z.string().regex(/^[AB]-[0-4]$/),heroId,position:z.enum(['front','back']),stats:z.object({hp:z.number().positive(),attack:z.number().nonnegative(),defense:z.number().nonnegative(),attackSpeed:z.number().nonnegative()}),stars:uint.positive().max(5),level:uint.positive(),scale:z.number().positive(),bossId:heroId.optional(),bossName:z.string().optional(),ultimateHeroId:heroId.optional()})
+const battleReceipt=campaignStage.extend({seed:word,teamA:z.array(battleUnitSchema).min(1).max(5),teamB:z.array(battleUnitSchema).min(1).max(5),winner:z.enum(['A','B','timeout']),durationMs:uint.max(90000),firstClear:z.boolean(),reward:amounts(z.number().nonnegative()),freeSummons:uint.max(1)})
+const stateSchema=stateV6Schema.extend({schemaVersion:z.literal(7),campaign:campaignStage,campaignRng:word,freeSummons:uint,lastBattle:battleReceipt.nullable()})
+const wireSchema = z.union([stateV1Schema,stateV2Schema,stateV3Schema,stateV4Schema,stateV5Schema,stateV6Schema,stateSchema])
 export function decodeState(data: unknown, version: number): SaveState {
   if (version > CURRENT_SCHEMA) throw new FutureSchema()
   const validated = wireSchema.parse(data)
@@ -47,6 +51,10 @@ const commandSchema = z.discriminatedUnion('type', [
   z.object({type:z.literal('RECORD_PRACTICE'),day:daySchema,game:z.string(),round:round.omit({game:true}).extend({interrupted:z.boolean(),rank:uint.positive().max(5).optional()})}),
   z.object({ type:z.literal('COMPLETE_TRAINING'),day:daySchema,serverToday:daySchema.optional(),rounds:z.array(round).length(4) }),
   z.object({ type:z.literal('CLAIM_SHTAB_DAY'),day:daySchema,feedDay:cachedFeedDaySchema,claimed:z.array(claimedSchema),serverToday:daySchema }),
+  z.object({type:z.literal('squad-set'),slots:z.tuple([slot,slot,slot,slot,slot])}),
+  campaignStage.extend({type:z.literal('battle-start'),seed:word}),
+  campaignStage.extend({type:z.literal('battle-resolve'),seed:word}),
+  z.object({type:z.literal('summon-free')}),
   z.object({type:z.literal('summon-1')}),
   z.object({type:z.literal('summon-10')}),
   z.object({type:z.literal('summon-starter')}),
@@ -64,7 +72,7 @@ const cacheSchema = z.object({
   initial:wireSchema,
   pendingCommands:z.array(z.object({command:commandSchema,nowMs:uint,currentDay:daySchema.optional()})),
   attempt:z.object({key:z.string().uuid(),eventAt:z.string().datetime(),count:uint.positive(),payload:z.object({
-    status:afkStatusSchema.optional(),expected_version:uint,schema_version:z.union([z.literal(1),z.literal(2),z.literal(3),z.literal(4),z.literal(5),z.literal(6)]),state:wireSchema,claims:z.array(claimSchema),sessions:z.array(sessionSchema),
+    status:afkStatusSchema.optional(),expected_version:uint,schema_version:z.union([z.literal(1),z.literal(2),z.literal(3),z.literal(4),z.literal(5),z.literal(6),z.literal(7)]),state:wireSchema,claims:z.array(claimSchema),sessions:z.array(sessionSchema),
   })}).nullable(),
 })
 function checkFuture(raw: unknown) {

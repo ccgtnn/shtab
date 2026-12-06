@@ -1,5 +1,5 @@
 import { expect,it } from 'vitest'
-import { applyCommand,createInitialState,migrateEnvelope,zeroAmounts,type Command,type SaveStateV1 } from './index'
+import { applyCommand,createInitialState,migrateEnvelope,zeroAmounts,advanceProgress,type Command,type SaveStateV1,type SaveStateV2 } from './index'
 const initial=createInitialState(42,0)
 const cmd={type:'RECORD_PRACTICE',day:'1970-01-01',game:'stroop',round:{difficulty:10,q:.88,passedAntiAfk:true,durationMs:1000,interrupted:false}} satisfies Command
 it('migrates a complete v1 save preserving every existing field',()=>{
@@ -7,12 +7,12 @@ it('migrates a complete v1 save preserving every existing field',()=>{
   void brain
   const old:SaveStateV1={...rest,schemaVersion:1,balances:{credits:123,heroXp:45,essence:6,crystals:7},bag:['credits','essence'],localClaims:{'sleep:1970-01-01':1}}
   const result=migrateEnvelope({schemaVersion:1,savedAtMs:12,data:old})
-  expect(result).toEqual({ok:true,value:{schemaVersion:2,savedAtMs:12,data:{...old,schemaVersion:2,brain:{stroop:{difficulty:10,lastBand:null}}}}})
+  expect(result).toEqual({ok:true,value:{schemaVersion:3,savedAtMs:12,data:{...old,schemaVersion:3,brain:initial.brain}}})
 })
 it('records sessions without rewards; advances only puzzles RNG and staircase history',()=>{
   const a=applyCommand(initial,cmd,0)
   if(!a.ok)throw Error(a.error)
-  expect(a.value.state.brain.stroop).toEqual({difficulty:10,lastBand:'good'})
+  expect(a.value.state.brain.stroop).toEqual({rank:1,difficulty:10,lastBand:'good',highStreak:0})
   expect(a.value.reward).toEqual(zeroAmounts())
   expect(a.value.claims).toEqual([])
   expect(a.value.sessions).toHaveLength(1)
@@ -27,4 +27,25 @@ it('records sessions without rewards; advances only puzzles RNG and staircase hi
 it('interrupted round neither creates a session nor changes state',()=>{
   const result=applyCommand(initial,{...cmd,round:{...cmd.round,interrupted:true}},123)
   expect(result).toEqual({ok:true,value:{state:initial,reward:zeroAmounts(),claims:[],sessions:[]}})
+})
+
+it('migrates real v2 brain records without resetting difficulty or lastBand',()=>{
+  const {brain,...rest}=initial
+  void brain
+  const old:SaveStateV2={...rest,schemaVersion:2,brain:{stroop:{difficulty:97,lastBand:'excellent'}}}
+  expect(migrateEnvelope({schemaVersion:2,savedAtMs:0,data:old})).toEqual({ok:true,value:{schemaVersion:3,savedAtMs:0,data:{...old,schemaVersion:3,brain:{...initial.brain,stroop:{rank:1,difficulty:97,lastBand:'excellent',highStreak:0}}}}})
+})
+it('promotes memory after three qualifying sessions and resets difficulty to 40',()=>{
+  const state=createInitialState(42,0)
+  state.brain.memory={rank:1,difficulty:90,lastBand:null,highStreak:0}
+  const round={...cmd.round,rank:1,difficulty:90,q:.91}
+  let progress=state.brain.memory
+  progress=advanceProgress(progress,round,5);expect(progress.highStreak).toBe(1)
+  progress=advanceProgress(progress,round,5);expect(progress.highStreak).toBe(2)
+  expect(advanceProgress(progress,round,5)).toEqual({rank:2,difficulty:40,lastBand:null,highStreak:0})
+  expect(advanceProgress(progress,{...round,q:.89},5).highStreak).toBe(0)
+  expect(advanceProgress(progress,{...round,difficulty:89},5).highStreak).toBe(0)
+  expect(advanceProgress(progress,{...round,interrupted:true},5)).toEqual(progress)
+  expect(advanceProgress({...progress,rank:5,difficulty:99},{...round,rank:5,q:1},5)).toMatchObject({rank:5,difficulty:100,highStreak:0})
+  expect(advanceProgress(progress,round,1).rank).toBe(1)
 })

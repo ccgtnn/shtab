@@ -10,9 +10,11 @@ export interface FeedDay {
   day: GameDay; sleep_logged: boolean; bed_before_target: boolean; workout_done: boolean
   workout_is_pr: boolean; habits_done: number; habits_total: number; main_task_done: boolean
 }
-export interface BrainProgress { difficulty: number; lastBand: DifficultyBand | null }
+export interface BrainProgressV2 { difficulty: number; lastBand: DifficultyBand | null }
+export interface BrainProgress extends BrainProgressV2 { rank: number; highStreak: number }
 export type BrainState = Record<string, BrainProgress>
-export const initialBrain = (): BrainState => ({ stroop: { difficulty: 10, lastBand: null } })
+export const initialProgress = (): BrainProgress => ({rank:1,difficulty:10,lastBand:null,highStreak:0})
+export const initialBrain = (): BrainState => ({stroop:initialProgress(),memory:initialProgress()})
 export interface SaveStateV1 {
   schemaVersion: 1; configVersion: number
   balances: Amounts; pendingFractions: Amounts
@@ -28,11 +30,12 @@ export interface SaveStateV1 {
   maxReachedChapter: number
   sessionSeed: number; sessionCounter: number
 }
-export interface SaveState extends Omit<SaveStateV1, 'schemaVersion'> { schemaVersion: 2; brain: BrainState }
-export type WireSaveState = SaveStateV1 | SaveState
+export interface SaveStateV2 extends Omit<SaveStateV1, 'schemaVersion'> { schemaVersion: 2; brain: Record<string, BrainProgressV2> }
+export interface SaveState extends Omit<SaveStateV1, 'schemaVersion'> { schemaVersion: 3; brain: BrainState }
+export type WireSaveState = SaveStateV1 | SaveStateV2 | SaveState
 export function createInitialState(seed: number, nowMs: number): SaveState {
   return {
-    schemaVersion: 2, brain: initialBrain(), configVersion: economyConfig.configVersion,
+    schemaVersion: 3, brain: initialBrain(), configVersion: economyConfig.configVersion,
     balances: zeroAmounts(), pendingFractions: zeroAmounts(), rng: createRngStates(seed), bag: [],
     compartments: { bridge: 1, synchronizer: 1, reactor: 1, armory: 1, cabins: 1, storage: 1, engines: 1 },
     afkBank: 0, afkLastSettledAtMs: nowMs, lastSeenNowMs: nowMs, clockRollback: false,

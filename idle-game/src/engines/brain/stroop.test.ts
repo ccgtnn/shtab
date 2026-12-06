@@ -1,14 +1,14 @@
 import { expect,it } from 'vitest'
 import { stroopEngine,staircase,type StroopEvent,type DifficultyBand } from '../index'
 it('generates deterministic 24 stimuli and scales mismatch, timeout and target RT',()=>{
-  const low=stroopEngine.generate(42,1),high=stroopEngine.generate(42,100)
-  expect(low).toEqual(stroopEngine.generate(42,1))
+  const low=stroopEngine.generate(42,1,1),high=stroopEngine.generate(42,1,100)
+  expect(low).toEqual(stroopEngine.generate(42,1,1))
   expect(low.stimuli).toHaveLength(24)
   expect(low.stimuli.filter(s=>s.word!==s.ink)).toHaveLength(7)
   expect(high.stimuli.filter(s=>s.word!==s.ink)).toHaveLength(22)
   expect([low.limitMs,high.limitMs,low.targetRT,high.targetRT]).toEqual([3000,1000,1094,500])
 })
-const round=stroopEngine.generate(42,10)
+const round=stroopEngine.generate(42,1,10)
 function events(rt:number,button?:'red'):StroopEvent[]{
   return round.stimuli.flatMap((s,index)=>[{type:'stimulus' as const,index,atMs:index*4000},{type:'answer' as const,index,atMs:index*4000+rt,color:button??s.ink}])
 }

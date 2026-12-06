@@ -1,0 +1,27 @@
+# Маршруты разработки
+
+Выбери только строку своей задачи. Пути фронта относительно web/src/. Остальные — от корня. Для SQL — [SQL-MAP.md](SQL-MAP.md).
+
+| Задача | Первые файлы | Тесты (рядом с исходниками, если не указано иначе) |
+|---|---|---|
+| Сегодня: отметки, задачи, таймер | modules/today/useToday.ts, TodayView.vue, нужный components/; api/today.ts, today.models.ts | useToday.test.ts, TodayView.tasks.test.ts, TodayView.plan.test.ts |
+| Здоровье | modules/today/useHealthDraft.ts, components/HealthPanel.vue, forms.ts | useHealthDraft.test.ts, TodayView.health.test.ts |
+| Расписание трекеров | modules/trackers/TrackerSettingsView.vue, forms.ts; api/today.ts, today.models.ts; SQL-MAP | forms.test.ts, api/tracker-other.test.ts, SQL today / tracker_overview |
+| Сетки и дисциплина | modules/trackers/useTrackerDashboard.ts, TrackersView.vue, components/TrackerGrid.vue; api/tracker-dashboard.ts | trackers.test.ts, api/tracker-dashboard.test.ts |
+| Обзор и графики | modules/overview/useOverview.ts, useOverviewCharts.ts, нужный компонент; api/overview.ts | overview.test.ts, overviewCharts.test.ts, overviewRender.test.ts |
+| Тренировки | modules/gym/useGym.ts, нужный Gym*.vue; api/gym.ts, gym.models.ts | gym.test.ts, api/gym.test.ts, SQL gym / gym_volume |
+| Офлайн | api/writes.ts, shared/storage/queue.ts, drafts.ts, app/views/SettingsView.vue | api/writes.test.ts, shared/storage/storage.test.ts, app/stores/session.test.ts |
+| Импорт | modules/history/ImportHistoryView.vue, forms.ts; api/history.ts | history.test.ts, api/history.test.ts, SQL import_history |
+| Авторизация | app/stores/session.ts, app/auth-navigation.ts, api/auth.ts | session.test.ts, auth-navigation.test.ts, api/auth.test.ts |
+| AI-доступы | modules/ai-access/, api/ai-access.ts; SQL-MAP | AiAccessView.test.ts, ConsentView.test.ts, api/ai-access.test.ts |
+| MCP Edge | supabase/functions/shtab-mcp-ro/README.md, tools.ts, database.ts, transport.ts или auth.ts | соседние *_test.ts; SQL ai_*; docs/mcp-launch.md для эксплуатации |
+| Общий UI | shared/ui/ нужный компонент, theme.css | соседние *.test.ts |
+| CI и деплой | .github/workflows/ci.yml, migrate.yml; конкретный scripts/ | соответствующий *.test.mjs |
+
+## Экономия контекста
+
+- Сначала публичный контракт и узкий поиск символа; читай найденные диапазоны, не весь каталог.
+- database.types.ts: ищи имя таблицы/RPC, не читать целиком и не менять вручную.
+- Тесты: ищи describe/it по сценарию, затем нужные fixtures.
+- gym-design.md, mcp-design.md, v3-5-design.md — исторические проектные документы; открывай конкретный раздел только при необходимости. ARCHIVE.md — история.
+- Узкий фронтенд-тест: `npx vitest run --config web/vite.config.ts web/src/путь/файл.test.ts`. SQL: `supabase test db` после локального старта. Финально один полный check согласно AGENTS.md, CI не отключать.

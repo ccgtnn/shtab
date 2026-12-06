@@ -4,7 +4,6 @@ import { RouterLink } from 'vue-router'
 import { Card, Button, decimal } from '@/shared'
 import type { Tracker } from '@/api'
 import { useToday } from './useToday'
-import { OperationSheet, useMoney } from '@/modules/money'
 import DayRings from './components/DayRings.vue'
 import ActiveTimer from './components/ActiveTimer.vue'
 import DateSelector from './components/DateSelector.vue'
@@ -15,8 +14,6 @@ import TodaySheets from './components/TodaySheets.vue'
 const props = defineProps<{ date?: string }>()
 const vm = reactive(useToday(() => props.date))
 const sheets = ref<InstanceType<typeof TodaySheets>>()
-const money = reactive(useMoney(false)), expenseOpen = ref(false)
-function openExpense() { expenseOpen.value = true; void money.refresh() }
 const pills = computed(() => vm.snapshot?.trackers.filter((t) => t.group === 'pills') ?? []),
   trackers = computed(
     () =>
@@ -184,7 +181,7 @@ function pillPeriod(time: string | null) {
       <div class="quick-actions">
         <Button tone="blue" @click="sheets?.openAction()">+ действие</Button
         ><Button tone="blue" @click="sheets?.openTaskMenu()">+ дело</Button>
-        <Button tone="blue" @click="openExpense">+ трата</Button>
+        <slot name="quick-actions" />
       </div>
     </template>
     <template v-else
@@ -204,8 +201,6 @@ function pillPeriod(time: string | null) {
         </p></Card
       ></template
     >
-    <p v-if="money.notice" class="muted" role="status">{{ money.notice }}</p>
-    <OperationSheet v-if="expenseOpen" :open="true" :snapshot="money.snapshot" :busy="money.loading || money.saving" :error="money.error" :save="money.write" @close="expenseOpen = false" />
     <TodaySheets ref="sheets" :model="vm" />
   </div>
 </template>

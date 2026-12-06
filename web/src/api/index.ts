@@ -18,3 +18,6 @@ export type * from './ai-access.models'
 export { gymRepository, GymConflictError } from './gym'
 export type * from './gym.models'
 export { gymSnapshotSchema } from './gym'
+
+export { moneyRepository } from './money'
+export type * from './money.models'

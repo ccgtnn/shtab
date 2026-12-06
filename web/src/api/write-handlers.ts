@@ -2,6 +2,7 @@ import { draftsFor } from '@/shared'
 import type { WriteOperation } from './today.models'
 import { todayRepository, type PermanentWriteError } from './today'
 import { gymRepository, GymConflictError } from './gym'
+import { moneyRepository } from './money'
 
 type WriteHandler = {
   execute: (op: WriteOperation) => Promise<unknown>
@@ -27,6 +28,7 @@ const handlers: Record<WriteOperation['module'], WriteHandler> = {
   'today-v1a': todayHandler,
   'tracker-v1a': todayHandler,
   'gym-v1': gymHandler,
+  'money-v4a': { execute: op => moneyRepository.execute(op) },
 }
 
 export function isWriteModule(value: unknown): value is WriteOperation['module'] {

@@ -1,4 +1,3 @@
 import type { RouteRecordRaw } from 'vue-router'
-export const sectionRoutes: RouteRecordRaw[] = [
-  { path: '/money', title: 'Деньги' },
-].map(({ path, title }) => ({ path, component: () => import('./PlaceholderView.vue'), meta: { title } }))
+// Reserved for future placeholder sections; /money is now a real module.
+export const sectionRoutes: RouteRecordRaw[] = []

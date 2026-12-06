@@ -2,7 +2,7 @@ import { createRouter, createWebHashHistory } from 'vue-router'
 import { gymRoutes } from '@/modules/gym'
 import { trackerRoutes } from '@/modules/trackers'
 import { todayRoutes } from '@/modules/today'
-import { sectionRoutes } from '@/modules/sections'
+import { moneyRoutes } from '@/modules/money'
 import { historyRoutes } from '@/modules/history'
 import { overviewRoutes } from '@/modules/overview'
 import { useSessionStore } from './stores/session'
@@ -19,7 +19,7 @@ export const router = createRouter({
       meta: { public: true },
     },
     { path: '/', redirect: '/today' },
-    ...sectionRoutes,
+    ...moneyRoutes,
     ...gymRoutes,
     ...todayRoutes,
     ...trackerRoutes,

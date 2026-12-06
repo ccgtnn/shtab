@@ -35,12 +35,12 @@ function cellLabel(date: string) {
       <p class="overview-empty muted"><template v-if="!vm.loading && !vm.error && !vm.days.some(day => day[vm.metric] != null)">За этот месяц пока нет данных по показателю «{{ label }}».</template></p>
     </Card></BlockBoundary>
     <BlockBoundary label="Графики">
-      <OverviewCharts :today="vm.today" @select="vm.openDay($event.date, $event)">
+      <OverviewCharts :today="vm.today" @select="vm.openChartDay">
         <template #chart="{ model, select }"><BlockBoundary label="График"><OverviewHealthChart :today="vm.today" :model="model" @select="select" /></BlockBoundary></template>
-        <template #sleep="{ model }"><BlockBoundary label="Сон"><OverviewSleep :today="vm.today" :model="model" @select="vm.openDay($event.date, $event)" /></BlockBoundary></template>
+        <template #sleep="{ model }"><BlockBoundary label="Сон"><OverviewSleep :today="vm.today" :model="model" @select="vm.openChartDay" /></BlockBoundary></template>
         <template #weight="{ model, select }"><BlockBoundary label="Вес"><OverviewWeight :today="vm.today" :model="model" @select="select" /></BlockBoundary></template>
       </OverviewCharts>
     </BlockBoundary>
-    <DayDetail :date="vm.selected" :snapshot="vm.detail" :overview="vm.selectedOverview" :loading="vm.detailLoading" :error="vm.detailError" @close="vm.closeDay" @retry="vm.selected && vm.openDay(vm.selected)" />
+    <DayDetail :date="vm.selected" :snapshot="vm.detail" :overview="vm.selectedOverview" :loading="vm.detailLoading" :error="vm.detailError" @close="vm.closeDay" @retry="vm.retryDay" />
   </div>
 </template>

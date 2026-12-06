@@ -134,3 +134,14 @@ it('loads longer health history only on demand and retains the full weight forec
   expect(overviewRepository.days).toHaveBeenCalledTimes(3)
   expect(overviewRepository.weight).toHaveBeenCalledOnce()
 })
+
+it('emits an old weight date outside the health cache and ignores future forecast dates', async () => {
+  vi.mocked(overviewRepository.weight).mockResolvedValue({ trackerId: 'tracker-a', target: 80, points: [{ date: '2024-10-10', value: 90 }], trendKgPerWeek: null, forecastDate: '2025-06-01', trendLine: null })
+  const w = mount(OverviewCharts, { ...options, props: { today: '2025-01-30' } }); wrappers.push(w)
+  await flushPromises()
+  const weight = w.findAllComponents({ name: 'LineChart' })[1]!
+  weight.vm.$emit('select', '2024-10-10')
+  weight.vm.$emit('select', '2025-06-01')
+  expect(w.emitted('select')).toEqual([['2024-10-10']])
+  expect(overviewRepository.days).toHaveBeenCalledOnce()
+})

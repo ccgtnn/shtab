@@ -39,21 +39,41 @@ export function useOverview() {
     month.value = shiftMonth(month.value, amount)
     void loadMonth()
   }
-  async function openDay(date: string, overview?: OverviewDay) {
-    if (date > today.value || (overview ? overview.date !== date : loading.value || !byDate.value.has(date))) return
+  async function loadDetail(date: string, overview?: OverviewDay) {
     externalOverview.value = overview ?? null
     selected.value = date; detail.value = null; detailError.value = ''; detailLoading.value = true
     const id = ++detailGeneration
     try {
-      const result = await overviewRepository.day(date)
-      if (!disposed && id === detailGeneration) detail.value = result
+      // Old weight points can fall outside both the calendar and cached health range.
+      // Fetch only that date, retaining SQL-derived sleep score and the usual detail sheet.
+      const [result, summary] = await Promise.all([
+        overviewRepository.day(date),
+        overview ? Promise.resolve(overview) : overviewRepository.days(date, date).then(rows => rows.find(row => row.date === date)),
+      ])
+      if (!disposed && id === detailGeneration) {
+        detail.value = result
+        externalOverview.value = summary ?? null
+      }
     } catch (cause) {
       if (!disposed && id === detailGeneration) detailError.value = cause instanceof Error ? cause.message : 'Не удалось загрузить день.'
     } finally { if (!disposed && id === detailGeneration) detailLoading.value = false }
+  }
+  async function openDay(date: string) {
+    const overview = byDate.value.get(date)
+    if (!today.value || date > today.value || loading.value || !overview) return
+    await loadDetail(date, overview)
+  }
+  async function openChartDay(selection: OverviewDay | string) {
+    const date = typeof selection === 'string' ? selection : selection.date
+    if (!today.value || !/^\d{4}-\d{2}-\d{2}$/.test(date) || date > today.value) return
+    await loadDetail(date, typeof selection === 'string' ? byDate.value.get(date) : selection)
+  }
+  async function retryDay() {
+    if (selected.value) await loadDetail(selected.value, selectedOverview.value ?? undefined)
   }
   function closeDay() { detailGeneration++; selected.value = null; detail.value = null; externalOverview.value = null; detailError.value = ''; detailLoading.value = false }
   watch(metric, value => { try { localStorage.setItem(preferenceKey, value) } catch { /* The selection still works when storage is unavailable. */ } })
   onMounted(() => { void loadMonth() })
   onBeforeUnmount(() => { disposed = true; generation++; detailGeneration++ })
-  return { today, month, metric, days, byDate, selectedOverview, loading, error, selected, detail, detailLoading, detailError, navigate, loadMonth, openDay, closeDay }
+  return { today, month, metric, days, byDate, selectedOverview, loading, error, selected, detail, detailLoading, detailError, navigate, loadMonth, openDay, openChartDay, retryDay, closeDay }
 }

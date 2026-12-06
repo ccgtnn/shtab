@@ -11,7 +11,7 @@ export function validPractice(game:string, round:PracticeRound) {
 export const maxRank = (game:string) => game==='memory'?5:1
 export function advanceProgress(prior:BrainProgress,round:PracticeRound,cap:number):BrainProgress {
   if(round.interrupted || (round.rank??1)!==prior.rank)return prior
-  const highStreak=prior.rank<cap && round.difficulty>=90 && round.q>=.9 && round.passedAntiAfk ? prior.highStreak+1 : 0
+  const highStreak=prior.rank<cap && round.difficulty>=90 && round.q>=.9 ? prior.highStreak+1 : 0
   if(highStreak>=3)return {rank:prior.rank+1,difficulty:40,lastBand:null,highStreak:0}
   return {...prior,difficulty:staircase(prior.difficulty,round.q,prior),lastBand:qualityBand(round.q),highStreak}
 }

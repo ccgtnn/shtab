@@ -43,6 +43,7 @@ it('promotes memory after three qualifying sessions and resets difficulty to 40'
   progress=advanceProgress(progress,round,5);expect(progress.highStreak).toBe(1)
   progress=advanceProgress(progress,round,5);expect(progress.highStreak).toBe(2)
   expect(advanceProgress(progress,round,5)).toEqual({rank:2,difficulty:40,lastBand:null,highStreak:0})
+  expect(advanceProgress(progress,{...round,passedAntiAfk:false},5).rank).toBe(2)
   expect(advanceProgress(progress,{...round,q:.89},5).highStreak).toBe(0)
   expect(advanceProgress(progress,{...round,difficulty:89},5).highStreak).toBe(0)
   expect(advanceProgress(progress,{...round,interrupted:true},5)).toEqual(progress)

@@ -95,7 +95,7 @@ onBeforeUnmount(()=>{generation++;clear();document.removeEventListener('visibili
       <button class="ship-button" @click="phase='rules'">Ещё раз</button>
       <button class="ship-button" @click="emit('back')">Назад</button>
     </template>
-    <template v-else-if="outcome">
+    <template v-else-if="phase==='result'&&outcome">
       <section class="ship-placeholder">
         <h3>Результат</h3>
         <dl class="ship-feed">

@@ -3,6 +3,8 @@ import { DAY_MS, type HeroIdentity } from '../core'
 import { applyCommand,createInitialState,economyConfig,factionBonus,heroDefinition,heroStats,heroLevelCap,heroLevelCost,heroBreakthroughCost,needsHeroBreakthrough,type Command,type SaveState } from './index'
 import { heroCatalog } from './hero-catalog'
 import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { cwd } from 'node:process'
 const catalog:readonly HeroIdentity[]=[
   {id:'test-r',name:'Тест R',faction:'aurora',role:'tank',rarity:'R',skillText:'Тест'},
   {id:'test-sr',name:'Тест SR',faction:'forge',role:'tank',rarity:'SR',skillText:'Тест'},
@@ -101,7 +103,7 @@ it('refunds all actual investment even if prices changed, preserves stars, limit
 })
 
 it('matches the twelve approved catalog rows verbatim, with unique IDs and one of each rarity per faction',()=>{
-  const spec=readFileSync(new URL('../../docs/v02-crew-campaign.md',import.meta.url),'utf8')
+  const spec=readFileSync(resolve(cwd(),'idle-game/docs/v02-crew-campaign.md'),'utf8')
   const rows=spec.split('\n').filter(line=>/^\| [a-z]+ \|/.test(line)&&!line.startsWith('| id |'))
     .map(line=>line.split('|').slice(1,-1).map(cell=>cell.trim()))
   expect(heroCatalog).toHaveLength(12)

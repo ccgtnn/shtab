@@ -1,0 +1,22 @@
+.nback-field { gap:calc(var(--ship-space)/2); }
+.nback-field h2,.nback-field p { margin:0; }
+.nback-grid { display:grid; grid-template-columns:repeat(3,minmax(var(--nback-cell),1fr)); gap:var(--nback-gap); width:100%; max-width:330px; margin-inline:auto; }
+.nback-cell { aspect-ratio:1; min-height:var(--nback-cell); display:grid; place-items:center; border:1px solid var(--ship-accent); border-radius:var(--ship-radius); background:var(--ship-card); color:var(--brain-button-text); font-size:2rem; font-weight:bold; }
+.nback-cell.active { background:var(--ship-accent); }
+.nback-actions { display:grid; gap:var(--nback-gap); margin-top:auto; padding-bottom:calc(var(--ship-space)/2); }
+.nback-answer { min-height:var(--brain-tap); width:100%; touch-action:none; }
+.nback-answer.pressed { animation:nback-press 160ms ease-out; }
+@keyframes nback-press { from { background:var(--ship-accent); color:var(--brain-button-text); } to { background:var(--ship-card); color:var(--ship-accent); } }
+@media (prefers-reduced-motion:reduce) { .nback-answer.pressed { animation:none; outline:2px solid var(--ship-accent); } }
+.nback-example { display:flex; justify-content:center; gap:var(--nback-gap); margin-block:var(--nback-gap); }
+.nback-mini { display:grid; grid-template-columns:repeat(3,1fr); gap:2px; width:72px; }
+.nback-mini span { display:grid; place-items:center; aspect-ratio:1; background:var(--ship-bg); border-radius:2px; font-size:.75rem; }
+.nback-mini span.active { background:var(--ship-accent); color:var(--brain-button-text); }
+.nback-palette { display:flex; flex-wrap:wrap; gap:var(--nback-gap); justify-content:center; font-size:.8rem; }
+.nback-palette span { display:inline-flex; align-items:center; gap:4px; }
+.nback-palette i { width:16px; height:16px; border-radius:4px; }
+.nback-setting { display:flex; align-items:center; justify-content:center; min-height:var(--ship-tap); gap:var(--nback-gap); }
+.nback-setting input { width:24px; height:24px; accent-color:var(--ship-accent); }
+.nback-result { text-align:left; }
+.nback-result h4 { margin:0; }
+.nback-result dl { margin-block:calc(var(--ship-space)/2); }

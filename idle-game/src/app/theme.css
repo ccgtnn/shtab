@@ -12,6 +12,7 @@
   --ship-overlay:rgba(0,0,0,.72); --ship-badge-bg:rgba(17,23,34,.85);
   --ship-sheet-z:20;
   --brain-tap: 64px;
+  --nback-cell:72px; --nback-gap:8px;
   --brain-red: #ff777e;
   --brain-blue: #75baff;
   --brain-green: #75d6a0;

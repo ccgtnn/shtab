@@ -6,6 +6,7 @@ import { initialProgress,practiceSeed, type PracticeRound } from '../../meta'
 import { systemClock } from '../../infra'
 import { useGameStore } from '../store'
 import BrainRules from './BrainRules.vue'
+import RankCelebration from './RankCelebration.vue'
 import { useNbackSpeech } from './nback-speech'
 import './nback.css'
 const props=defineProps<{submitRound?:(round:PracticeRound)=>Promise<boolean>}>()
@@ -126,7 +127,7 @@ onBeforeUnmount(()=>{generation++;stop();document.removeEventListener('visibilit
     <template v-else-if="phase==='result'&&result&&round">
       <section class="ship-placeholder nback-result">
         <h3>Результат</h3>
-        <p v-if="after.rank>before.rank" role="status">Поздравляем! Новый ранг: {{ rankName(after.rank) }}</p>
+        <RankCelebration v-if="after.rank>before.rank" :rank="after.rank" :mode-name="rankName(after.rank)" />
         <div v-for="channel in round.channels" :key="channel">
           <h4>{{ labels[channel] }}</h4>
           <dl class="ship-feed">

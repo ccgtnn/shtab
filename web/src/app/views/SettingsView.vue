@@ -46,6 +46,7 @@ async function logout() {
         <div class="row">
           <span>Тема</span><Chip>{{ settings.theme === 'dark' ? 'Тёмная' : settings.theme }}</Chip>
         </div>
+        <a href="/shtab/idle-game/">🚀 Cognitive Ship</a>
         <RouterLink to="/more/gym">Упражнения</RouterLink>
         <RouterLink to="/more/money">Счета и долги</RouterLink>
         <RouterLink to="/more/trackers">Настройки трекеров</RouterLink

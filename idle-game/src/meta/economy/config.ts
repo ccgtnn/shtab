@@ -29,7 +29,7 @@ export const economyConfig = {
     rarityMultiplier:{R:1,SR:1.15,SSR:1.3}, starBonus:.15, levelBonus:.05,
     roles:{tank:{hp:1400,attack:80,defense:160,attackSpeed:.8},fighter:{hp:1050,attack:120,defense:100,attackSpeed:1},shooter:{hp:750,attack:170,defense:60,attackSpeed:1.2},mage:{hp:700,attack:180,defense:55,attackSpeed:.9},support:{hp:1000,attack:100,defense:90,attackSpeed:1}} satisfies Record<Role,HeroStats>,
     // Per-hero stat factors; keep approved skill parameters and rarity multipliers separate.
-    statFactors:{selena:{attackSpeed:.52,attack:.95},nox:{attack:.78},airi:{attack:.85},pix:{attack:1.3},runa:{attack:1.2},echo:{attack:1.15},vale:{attack:1.1}} as Readonly<Record<string,Partial<HeroStats>>>,
+    statFactors:{selena:{attackSpeed:.52,attack:.95},nox:{attack:.72,attackSpeed:.95},airi:{attack:.85},pix:{attack:1.3},runa:{attack:1.2},echo:{attack:1.15},vale:{attack:1.2}} as Readonly<Record<string,Partial<HeroStats>>>,
     maxLevel:100,capBase:20,capPerStar:15,finalStars:5,finalBreakthroughLevel:95,breakthroughEvery:10,
     levelHours:1,breakthroughHours:5,costGrowth:1.04,shardsPerDuplicate:1,
     factionBonus:{...defaultFactionRules},

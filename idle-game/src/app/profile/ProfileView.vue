@@ -4,6 +4,7 @@ import { cognitiveIndex,gameLevels,weeklyChange,trainingStreak,sparkline,type Sa
 import { gameNames,rankLabel } from '../training/labels'
 import { gameIcons } from '../brain/game-icons'
 import { rankIcon } from '../brain/rank-icons'
+import { profileArt } from './profile-art'
 import './profile.css'
 const props=defineProps<{state:SaveState;history:ProfileHistory|null}>()
 defineEmits<{back:[]}>()
@@ -16,9 +17,12 @@ const cards=computed(()=>gameLevels(props.state).map(g=>({...g,stats:props.histo
   <section class="profile-view">
     <section class="ship-placeholder">
       <h2>Когнитивный индекс</h2>
-      <strong class="profile-index">{{ index }}</strong>
+      <div class="profile-index-ring">
+        <img :src="profileArt.ring" width="180" height="180" alt="">
+        <strong class="profile-index">{{ index }}</strong>
+      </div>
       <p :class="change!==null&&change>0?'profile-positive':'profile-muted'">{{ change===null?'—':change>0?'+'+change:change<0?'−'+Math.abs(change):'0' }} за неделю</p>
-      <p>🔥 Серия дней: {{ streak===null?'—':streak }}</p>
+      <p class="profile-streak"><img :src="profileArt.flame" width="24" height="24" alt="">Серия дней: {{ streak===null?'—':streak }}</p>
       <p class="ship-small">Игровой показатель, не медицинская оценка и не тест IQ.</p>
     </section>
     <section v-for="card in cards" :key="card.game" class="ship-placeholder profile-card" :data-game="card.game">

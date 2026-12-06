@@ -1,5 +1,10 @@
 .profile-view,.profile-card { display:grid; gap:12px; }
-.profile-index { display:block; font-size:3rem; color:var(--ship-accent); }
+.profile-index-ring { display:grid; place-items:center; width:min(180px,100%); aspect-ratio:1; margin-inline:auto; }
+.profile-index-ring > * { grid-area:1/1; }
+.profile-index-ring img { width:100%; height:auto; object-fit:contain; pointer-events:none; }
+.profile-index { z-index:1; font-size:3rem; font-weight:800; line-height:1; color:var(--ship-accent); }
+.profile-streak { display:flex; align-items:center; justify-content:center; gap:6px; }
+.profile-streak img { flex:none; object-fit:contain; }
 .profile-positive { color:var(--brain-green); }
 .profile-muted { color:var(--zone-missed); }
 .profile-card h3,.profile-rank { display:flex; align-items:center; gap:8px; margin:0; text-align:left; }

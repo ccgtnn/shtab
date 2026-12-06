@@ -21,3 +21,5 @@ export { gymSnapshotSchema } from './gym'
 
 export { moneyRepository } from './money'
 export type * from './money.models'
+
+export { gameStatusRepository, type GameStatus } from './game-status'

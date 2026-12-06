@@ -2,10 +2,14 @@ import { z } from 'zod'
 export const daySchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 export const uint = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)
 export const ratio = z.number().min(0).max(1)
-export const feedDaySchema = z.object({
+const feedDayBase = z.object({
   day: daySchema, sleep_logged: z.boolean(), bed_before_target: z.boolean(),
   workout_done: z.boolean(), workout_is_pr: z.boolean(), habits_done: uint, habits_total: uint, main_task_done: z.boolean(),
-}).refine(d => d.habits_done <= d.habits_total)
+})
+export const feedDaySchema = feedDayBase.extend({habits_points_done:uint,habits_points_total:uint})
+  .refine(d=>d.habits_done<=d.habits_total&&d.habits_points_done<=d.habits_points_total)
+// Cache only: legacy commands survive decoding, but cannot earn without fresh weights.
+export const cachedFeedDaySchema=z.union([feedDaySchema,feedDayBase.extend({habits_points_done:z.never().optional(),habits_points_total:z.never().optional()}).refine(d=>d.habits_done<=d.habits_total)])
 export const feedSchema = z.object({ server_now_ms: uint, today: feedDaySchema, yesterday: feedDaySchema })
 export type GameFeed = z.infer<typeof feedSchema>
 export const claimedSchema = z.object({ key: z.string(), ratio: ratio.nullish() })

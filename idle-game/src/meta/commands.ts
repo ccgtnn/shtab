@@ -1,5 +1,5 @@
 import { dayOrdinal, gameDayKeyFallback, ok, err, type GameDay, type Result } from '../core'
-import { cloneState, compartmentIds, type SaveState, type CompartmentId, type FeedDay, type Claimed, type Claim } from './state'
+import { cloneState, compartmentIds, type SaveState, type CompartmentId, type FeedDay, type LegacyFeedDay, type Claimed, type Claim } from './state'
 import { economyConfig, zeroAmounts, type Amounts, type EconomyConfig } from './economy/config'
 import { allReward, creditReward } from './economy/rewards'
 import { beginTraining,recordTrainingRound,type TrainingRound,type GameSession,type TrainingStart,type TrainingRecord } from './training'
@@ -13,7 +13,7 @@ export type Command =
   | TrainingStart | TrainingRecord
   | { type: 'RECORD_PRACTICE'; day: GameDay; game: string; round: PracticeRound }
   | { type: 'COMPLETE_TRAINING'; day: GameDay; rounds: TrainingRound[]; serverToday?: GameDay }
-  | { type: 'CLAIM_SHTAB_DAY'; day: GameDay; feedDay: FeedDay; claimed: Claimed[]; serverToday: GameDay }
+  | { type: 'CLAIM_SHTAB_DAY'; day: GameDay; feedDay: FeedDay | LegacyFeedDay; claimed: Claimed[]; serverToday: GameDay }
   | { type: 'COLLECT_AFK' }
   | { type: 'UPGRADE_COMPARTMENT'; id: CompartmentId }
 export type CommandError = 'INVALID_DAY' | 'INVALID_COMMAND' | 'INVALID_TIME' | 'INSUFFICIENT_RESOURCES' | 'MAX_LEVEL'
@@ -57,6 +57,7 @@ export function applyCommand(state: SaveState, cmd: Command, nowMs: number, conf
       break
     }
     case 'CLAIM_SHTAB_DAY': {
+      if (!validFeed(cmd.feedDay)) return err('INVALID_COMMAND')
       const result = shtabReward(draft, cmd.feedDay, cmd.claimed, config)
       reward = result.reward; claims = result.claims
       break

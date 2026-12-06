@@ -5,7 +5,7 @@ import { drawSlot, creditReward, bagReward, allReward } from './economy/rewards'
 import { currenciesA, hourlyRate, zeroAmounts, type Amounts } from './economy/config'
 const now = 0, day = '1970-01-01'
 const initial = () => createInitialState(42, now)
-const feed: FeedDay = { day, sleep_logged: true, bed_before_target: true, workout_done: true, workout_is_pr: true, habits_done: 1, habits_total: 3, main_task_done: true }
+const feed: FeedDay = { day, sleep_logged: true, bed_before_target: true, workout_done: true, workout_is_pr: true, habits_done: 1, habits_total: 3, habits_points_done:2, habits_points_total:6, main_task_done: true }
 function run(s: SaveState, cmd: Command, ms = now) {
   const result = applyCommand(s, cmd, ms, config)
   if (!result.ok) throw new Error(result.error)
@@ -42,19 +42,19 @@ it('accumulates fractions for all four currencies', () => {
 it('floors habits ratio and pays top-up once using the same currency and multiplier', () => {
   const first = run(initial(), { type: 'CLAIM_SHTAB_DAY', day, feedDay: feed, claimed: [], serverToday: day })
   expect(first.claims.find(c => c.key.startsWith('habits:'))?.ratio).toBe(.3333)
-  const next = run(first.state, { type: 'CLAIM_SHTAB_DAY', day, feedDay: { ...feed, habits_done: 2 }, claimed: first.claims, serverToday: day })
+  const next = run(first.state, { type: 'CLAIM_SHTAB_DAY', day, feedDay: { ...feed, habits_done: 2, habits_points_done:4 }, claimed: first.claims, serverToday: day })
   expect(next.claims).toEqual([{key:'habits:'+day,day,ratio:.6666}])
   expect(next.state.rng.bag).toBe(first.state.rng.bag)
   expect(next.state.habitSlots).toEqual(first.state.habitSlots)
   const slot = first.state.habitSlots[day]!
   expect(next.reward[slot] / hourlyRate(slot, first.state.maxReachedChapter, config)).toBeCloseTo(5 * .3333 * 1.02)
   expect(next.reward.crystals).toBeCloseTo(10 * .3333 * 1.02)
-  const repeat = run(next.state, { type:'CLAIM_SHTAB_DAY',day,feedDay:{...feed,habits_done:2},claimed:[],serverToday:day })
+  const repeat = run(next.state, { type:'CLAIM_SHTAB_DAY',day,feedDay:{...feed,habits_done:2,habits_points_done:4},claimed:[],serverToday:day })
   expect(repeat.claims).toEqual([])
   expect(repeat.reward).toEqual(zeroAmounts())
 })
 it('zero scheduled habits splits the budget between sleep and bedtime, no habits claim', () => {
-  const f = {...feed, workout_done:false,workout_is_pr:false,main_task_done:false,habits_done:0,habits_total:0}
+  const f = {...feed, workout_done:false,workout_is_pr:false,main_task_done:false,habits_done:0,habits_total:0,habits_points_done:0,habits_points_total:0}
   const a = run(initial(),{type:'CLAIM_SHTAB_DAY',day,feedDay:f,claimed:[],serverToday:day})
   expect(a.claims.map(c=>c.key)).toEqual(['sleep:'+day,'bedtime:'+day])
   expect(a.reward.crystals).toBeCloseTo(30*1.02)
@@ -97,4 +97,23 @@ it('chains synthetic migrations and rejects future or missing versions', () => {
   expect(migrateEnvelope(envelope,3,{1:d=>Number(d)+1,2:d=>Number(d)*3})).toEqual({ok:true,value:{schemaVersion:3,savedAtMs:0,data:6}})
   expect(migrateEnvelope({...envelope,schemaVersion:5})).toEqual({ok:false,error:'FUTURE_SCHEMA'})
   expect(migrateEnvelope(envelope,2,{})).toEqual({ok:false,error:'MISSING_MIGRATION'})
+})
+
+it('weighted ratio is independent of tracker count and rounds down',()=>{
+  const f={...feed,habits_done:1,habits_total:3,habits_points_done:1,habits_points_total:6}
+  const first=run(initial(),{type:'CLAIM_SHTAB_DAY',day,feedDay:f,claimed:[],serverToday:day})
+  expect(first.claims.find(c=>c.key.startsWith('habits:'))?.ratio).toBe(.1666)
+  const heavy=run(initial(),{type:'CLAIM_SHTAB_DAY',day,feedDay:{...f,habits_points_done:3},claimed:[],serverToday:day})
+  expect(heavy.claims.find(c=>c.key.startsWith('habits:'))?.ratio).toBe(.5)
+})
+it('old count-based claim is never recalculated or clawed back; only a positive weighted difference is paid',()=>{
+  const s=initial(),key='habits:'+day
+  s.localClaims[key]=.6666;s.habitSlots[day]='credits';s.habitMultipliers[day]=1.02
+  const f={...feed,sleep_logged:false,bed_before_target:false,workout_done:false,workout_is_pr:false,main_task_done:false,habits_done:1,habits_points_done:3}
+  const old=run(s,{type:'CLAIM_SHTAB_DAY',day,feedDay:f,claimed:[{key,ratio:.6666}],serverToday:day})
+  expect(old.claims).toEqual([]);expect(old.reward).toEqual(zeroAmounts());expect(old.state.localClaims[key]).toBe(.6666)
+  const top=run(old.state,{type:'CLAIM_SHTAB_DAY',day,feedDay:{...f,habits_done:3,habits_points_done:6},claimed:[{key,ratio:.6666}],serverToday:day})
+  expect(top.claims).toEqual([{key,day,ratio:1}])
+  expect(top.reward.credits).toBeCloseTo(5*120*(1-.6666)*1.02)
+  expect(top.reward.crystals).toBeCloseTo(10*(1-.6666)*1.02)
 })

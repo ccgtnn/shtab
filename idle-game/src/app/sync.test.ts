@@ -4,7 +4,7 @@ import { VersionConflict, ClaimRejected, Offline, type GameFeed, type ServerSnap
 import { GameSync, type SyncView } from './sync'
 import { decodeState, decodeCache } from './save-codec'
 const now=86_400_000, today='1970-01-02', yesterday='1970-01-01'
-const blank=(day:string)=>({day,sleep_logged:false,bed_before_target:false,workout_done:false,workout_is_pr:false,habits_done:0,habits_total:0,main_task_done:false})
+const blank=(day:string)=>({day,sleep_logged:false,bed_before_target:false,workout_done:false,workout_is_pr:false,habits_done:0,habits_total:0,habits_points_done:0,habits_points_total:0,main_task_done:false})
 const feed:GameFeed={server_now_ms:now,today:{...blank(today),main_task_done:true},yesterday:blank(yesterday)}
 const claim:Command={type:'CLAIM_SHTAB_DAY',day:today,feedDay:feed.today,serverToday:today,claimed:[]}
 const initial=createInitialState(42,0)

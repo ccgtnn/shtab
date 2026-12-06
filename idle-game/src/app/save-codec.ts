@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { migrateEnvelope, CURRENT_SCHEMA, type SaveState, type Command, type WireSaveState } from '../meta'
-import { FutureSchema, uint, ratio, daySchema, feedDaySchema, claimSchema, claimedSchema, sessionSchema, type CacheRecord } from '../infra'
+import { FutureSchema, uint, ratio, daySchema, cachedFeedDaySchema, claimSchema, claimedSchema, sessionSchema, type CacheRecord } from '../infra'
 const currencyA = z.enum(['credits','heroXp','essence'])
 const amounts = <T extends z.ZodType>(value: T) => z.object({ credits:value, heroXp:value, essence:value, crystals:value })
 const level = z.number().int().min(1).max(35)
@@ -38,7 +38,7 @@ const commandSchema = z.discriminatedUnion('type', [
   z.object({type:z.literal('TRAINING_ROUND'),id:z.string().min(1),index:uint.max(3),game:z.string(),round:round.omit({game:true}).extend({interrupted:z.boolean()}),serverToday:daySchema.optional(),claimed:z.array(claimedSchema).optional()}),
   z.object({type:z.literal('RECORD_PRACTICE'),day:daySchema,game:z.string(),round:round.omit({game:true}).extend({interrupted:z.boolean(),rank:uint.positive().max(5).optional()})}),
   z.object({ type:z.literal('COMPLETE_TRAINING'),day:daySchema,serverToday:daySchema.optional(),rounds:z.array(round).length(4) }),
-  z.object({ type:z.literal('CLAIM_SHTAB_DAY'),day:daySchema,feedDay:feedDaySchema,claimed:z.array(claimedSchema),serverToday:daySchema }),
+  z.object({ type:z.literal('CLAIM_SHTAB_DAY'),day:daySchema,feedDay:cachedFeedDaySchema,claimed:z.array(claimedSchema),serverToday:daySchema }),
   z.object({ type:z.literal('COLLECT_AFK') }),
   z.object({ type:z.literal('UPGRADE_COMPARTMENT'),id:z.enum(['bridge','synchronizer','reactor','armory','cabins','storage','engines']) }),
 ])

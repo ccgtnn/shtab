@@ -1,9 +1,9 @@
 import { expect, it } from 'vitest'
-import { DAY_MS, gameDayKeyFallback } from '../core'
+import { DAY_MS, gameDayKeyFallback, next } from '../core'
 import { applyCommand, compartmentIds, createInitialState, economyConfig, trainingAttempt,trainingZone,type Command } from './index'
 import { currenciesA } from './economy/config'
 function simulate(seed: number,zones:number,attempts:number) {
-  let state = createInitialState(seed, 0)
+  let state = createInitialState(seed, 0), habitRng=seed
   const totals = { training: 0, shtab: 0, afk: 0 }
   function step(cmd: Command, now: number, source?: keyof typeof totals) {
     const result = applyCommand(state, cmd, now, economyConfig)
@@ -23,9 +23,11 @@ function simulate(seed: number,zones:number,attempts:number) {
       }
     }
     const now=base+17*3600000
+    const completed=[.9,.7,.5].map(probability=>{const draw=next(habitRng);habitRng=draw.nextState;return draw.value<probability})
+    const points=completed.reduce((sum,done,index)=>sum+(done?index+1:0),0)
     step({type:'CLAIM_SHTAB_DAY',day,serverToday:day,claimed:[],feedDay:{
       day, workout_done:n%2===0,workout_is_pr:n%14===0,sleep_logged:weekday<5,
-      bed_before_target:weekday<5,habits_done:7,habits_total:10,main_task_done:weekday<5,
+      bed_before_target:weekday<5,habits_done:completed.filter(Boolean).length,habits_total:3,habits_points_done:points,habits_points_total:6,main_task_done:weekday<5,
     }},now,'shtab')
     step({type:'COLLECT_AFK'},now,'afk')
     // Greedy: engines, storage, then remaining compartments, as long as affordable.

@@ -41,3 +41,13 @@ it('migrates v3 and keeps its in-flight request identical',()=>{
   expect(decoded.attempt).toEqual(attempt)
   expect(decodeCache(JSON.parse(JSON.stringify(decoded))).attempt).toEqual(attempt)
 })
+
+it('accepts legacy pending feed without inventing tracker weights and preserves uncertain payload',()=>{
+  const day='1970-01-01'
+  const feedDay={day,sleep_logged:false,bed_before_target:false,workout_done:false,workout_is_pr:false,habits_done:1,habits_total:3,main_task_done:false}
+  const cmd={type:'CLAIM_SHTAB_DAY',day,feedDay,claimed:[],serverToday:day}
+  const attempt={key:'00000000-0000-4000-8000-000000000004',eventAt:'1970-01-01T00:00:00.000Z',count:1,payload:{expected_version:1,schema_version:4,state:current,claims:[{key:'habits:'+day,day,ratio:.3333}],sessions:[]}}
+  const raw={snapshot:{version:1,schemaVersion:4,state:current,claims:[]},initial:current,pendingCommands:[{command:cmd,nowMs:0}],attempt}
+  expect(decodeCache(raw).pendingCommands[0]?.command).toEqual(cmd)
+  expect(decodeCache(raw).attempt).toEqual(attempt)
+})

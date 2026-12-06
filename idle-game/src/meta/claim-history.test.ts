@@ -30,7 +30,7 @@ it('retains today/yesterday claims, including training attempts, and never pays 
   s.localClaims['main-task:1970-01-01']=1
   let state=run(s,{type:'COLLECT_AFK'}).state
   for(const day of [today,yesterday]){
-    const result=run(state,{type:'CLAIM_SHTAB_DAY',day,serverToday:today,claimed:[],feedDay:{day,sleep_logged:false,bed_before_target:false,workout_done:false,workout_is_pr:false,habits_done:0,habits_total:0,main_task_done:true}})
+    const result=run(state,{type:'CLAIM_SHTAB_DAY',day,serverToday:today,claimed:[],feedDay:{day,sleep_logged:false,bed_before_target:false,workout_done:false,workout_is_pr:false,habits_done:0,habits_total:0,habits_points_done:0,habits_points_total:0,main_task_done:true}})
     expect(result.reward).toEqual(zeroAmounts());expect(result.claims).toEqual([])
     expect(trainingAttempt(result.state,day,'morning')).toBe(3)
     state=result.state

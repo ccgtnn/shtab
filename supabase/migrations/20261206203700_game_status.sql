@@ -117,10 +117,10 @@ language sql stable security invoker set search_path='' as $$
  select jsonb_agg(jsonb_build_object('zone',z.zone,'state',
   case when exists(select 1 from public.game_claims g where g.user_id=auth.uid()
     and g.key='training-'||z.zone||':'||to_char(p_day,'YYYY-MM-DD')) then 'done'
-   when t.hour>=z.start_hour and t.hour<z.end_hour then 'ready'
-   when t.hour>=z.end_hour then 'missed' else 'upcoming' end) order by z.start_hour)
+   when t.local_hour>=z.start_hour and t.local_hour<z.end_hour then 'ready'
+   when t.local_hour>=z.end_hour then 'missed' else 'upcoming' end) order by z.start_hour)
  from (values ('morning',4,12),('day',12,18),('evening',18,23)) z(zone,start_hour,end_hour)
- cross join (select extract(hour from (p_now at time zone 'UTC')+interval '5 hours') hour) t;
+ cross join (select extract(hour from (p_now at time zone 'UTC')+interval '5 hours') as local_hour) t;
 $$;
 revoke all on function private.game_zones(date,timestamptz) from public,anon,authenticated,service_role;
 

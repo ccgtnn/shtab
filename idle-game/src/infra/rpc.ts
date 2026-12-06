@@ -34,7 +34,7 @@ export function createSaveAdapter<T>(userId: string, decode: (data: unknown, sch
     },
     async write(payload, key, eventAt) {
       const token = await authorization(userId)
-      const { data, error, status } = await getGameClient().rpc('game_write', { p_payload: payload, p_idempotency_key: key, p_event_at: eventAt }).setHeader('Authorization', token)
+      const { data, error, status } = await getGameClient().rpc('game_write', { p_payload: { ...payload }, p_idempotency_key: key, p_event_at: eventAt }).setHeader('Authorization', token)
       if (error) throw rpcError(error, status)
       return z.object({ version: uint.positive() }).parse(data).version
     },

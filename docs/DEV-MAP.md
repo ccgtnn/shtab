@@ -4,12 +4,12 @@
 
 | Задача | Первые файлы | Тесты (рядом с исходниками, если не указано иначе) |
 |---|---|---|
-| Сегодня: отметки, задачи, таймер | modules/today/useToday.ts, TodayView.vue, нужный components/; api/today.ts, today.models.ts | useToday.test.ts, TodayView.tasks.test.ts, TodayView.plan.test.ts |
+| Сегодня: отметки, задачи, таймер | modules/today/useToday.ts, useTodayTasks.ts (задачи/таймер), TodayView.vue, нужный components/; api/today.ts, today.models.ts | useToday.test.ts, TodayView.tasks.test.ts, TodayView.plan.test.ts |
 | Здоровье | modules/today/useHealthDraft.ts, components/HealthPanel.vue, forms.ts | useHealthDraft.test.ts, TodayView.health.test.ts |
 | Расписание трекеров | modules/trackers/TrackerSettingsView.vue, forms.ts; api/today.ts, today.models.ts; SQL-MAP | forms.test.ts, api/tracker-other.test.ts, SQL today / tracker_overview |
 | Сетки и дисциплина | modules/trackers/useTrackerDashboard.ts, TrackersView.vue, components/TrackerGrid.vue; api/tracker-dashboard.ts | trackers.test.ts, api/tracker-dashboard.test.ts |
 | Обзор и графики | modules/overview/useOverview.ts, useOverviewCharts.ts, нужный компонент; api/overview.ts | overview.test.ts, overviewCharts.test.ts, overviewRender.test.ts |
-| Тренировки | modules/gym/useGym.ts, нужный Gym*.vue; api/gym.ts, gym.models.ts | gym.test.ts, api/gym.test.ts, SQL gym / gym_volume |
+| Тренировки | modules/gym/useGym.ts, workoutForm.ts (валидация/сериализация), нужный Gym*.vue; api/gym.ts, gym.models.ts | gym.test.ts, workoutForm.test.ts, api/gym.test.ts, SQL gym / gym_volume |
 | Офлайн | api/writes.ts (очередь), api/write-handlers.ts (доменные обработчики), shared/storage/queue.ts, drafts.ts, app/views/SettingsView.vue | api/writes.test.ts, shared/storage/storage.test.ts, app/stores/session.test.ts |
 | Импорт | modules/history/ImportHistoryView.vue, forms.ts; api/history.ts | history.test.ts, api/history.test.ts, SQL import_history |
 | Авторизация | app/stores/session.ts, app/auth-navigation.ts, api/auth.ts | session.test.ts, auth-navigation.test.ts, api/auth.test.ts |

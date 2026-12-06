@@ -43,8 +43,9 @@ it('three zones pay three full rewards; free zone pays none',()=>{
   expect(d.claims).toEqual([])
 })
 it('daily lineup is deterministic, repeats a focus, and covers five games in two days',()=>{
-  const a=dailyGames(day)
-  expect(a).toEqual(dailyGames(day));expect(a).toHaveLength(4);expect(new Set(a).size).toBe(3)
+  expect(dailyGames(day)).toEqual(['stroop','memory','hiddenrule','nback'])
+  const legacy=['stroop','memory','nback'],a=dailyGames(day,legacy)
+  expect(a).toEqual(dailyGames(day,legacy));expect(a).toHaveLength(4);expect(new Set(a).size).toBe(3)
   expect(a[0]).toBe('stroop');expect(a.at(-1)).toBe('nback')
   const games=['stroop','memory','logic','nback']
   expect(dailyGames(day,games)).toEqual(games)

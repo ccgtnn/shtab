@@ -45,7 +45,7 @@ const commandSchema = z.discriminatedUnion('type', [
 const cacheSchema = z.object({
   snapshot:z.object({version:uint,schemaVersion:uint.positive().nullable(),state:wireSchema.nullable(),claims:z.array(claimedSchema)}),
   initial:wireSchema,
-  pendingCommands:z.array(z.object({command:commandSchema,nowMs:uint})),
+  pendingCommands:z.array(z.object({command:commandSchema,nowMs:uint,currentDay:daySchema.optional()})),
   attempt:z.object({key:z.string().uuid(),eventAt:z.string().datetime(),count:uint.positive(),payload:z.object({
     expected_version:uint,schema_version:z.union([z.literal(1),z.literal(2),z.literal(3),z.literal(4)]),state:wireSchema,claims:z.array(claimSchema),sessions:z.array(sessionSchema),
   })}).nullable(),

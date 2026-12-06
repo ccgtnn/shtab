@@ -17,7 +17,7 @@ export type SessionRecord = z.infer<typeof sessionSchema>
 export interface ServerSnapshot<T> { version: number; schemaVersion: number | null; state: T | null; claims: ClaimedRecord[] }
 export interface CommitPayload<T> { expected_version: number; schema_version: number; state: T; claims: ClaimRecord[]; sessions: SessionRecord[] }
 export interface Attempt<T> { key: string; eventAt: string; count: number; payload: CommitPayload<T> }
-export interface Pending<C> { command: C; nowMs: number }
+export interface Pending<C> { command: C; nowMs: number; currentDay?: string }
 export interface CacheRecord<T,C,W=T> { snapshot: ServerSnapshot<T>; initial: T; pendingCommands: Pending<C>[]; attempt: Attempt<W> | null }
 export interface FeedAdapter { load(): Promise<GameFeed> }
 export interface SaveAdapter<T,W=T> { load(): Promise<ServerSnapshot<T>>; write(payload: CommitPayload<W>, key: string, eventAt: string): Promise<number> }

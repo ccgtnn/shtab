@@ -26,3 +26,4 @@
 - Art: исходники art-src/ не входят в сборку; scripts/prepare-game-art.py запускается разово, результаты public/art/ и PWA PNG коммитятся. Геометрия ship-on/off одинакова; полосы отсеков только в app/ship/layout.ts.
 
 - Тренировка: START_TRAINING фиксирует день, зону и заход; TRAINING_ROUND сохраняет каждый раунд и прогрессию; только четвёртый выдаёт награду. Вне зон — практика без наград. Старые in-flight payload неизменны.
+- applyCommand удаляет localClaims и zoneCounts старше 7 логических дней; corrected day хранится в pendingCommands, старые очереди используют fallback. Серверные claims не удаляются.

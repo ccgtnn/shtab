@@ -1,4 +1,5 @@
 """One-off art conversion. Run from any cwd: python scripts/prepare-game-art.py."""
+import argparse
 from pathlib import Path
 from PIL import Image, ImageChops, ImageOps
 
@@ -38,22 +39,34 @@ def ships():
         image.resize(size, RESAMPLE).save(ART / f"ship-{mode}.webp", "WEBP", quality=82, method=6)
 
 
+def save_icon(image, name):
+    # Visual comparison at native size: the two 512px icons show gradient
+    # banding after quantization. Keep their RGB data, as requested.
+    if name not in ("icon-512", "icon-maskable-512"):
+        image = image.quantize(colors=256, method=Image.Quantize.MEDIANCUT)
+    image.save(PUBLIC / f"{name}.png", optimize=True, compress_level=9)
+
+
 def icons():
     source = Image.open(SOURCE / "app-icon.jpg").convert("RGB")
     for size, name in ((192, "icon-192"), (512, "icon-512"), (180, "apple-touch-icon")):
-        ImageOps.fit(source, (size, size), RESAMPLE).save(PUBLIC / f"{name}.png", optimize=True)
+        save_icon(ImageOps.fit(source, (size, size), RESAMPLE), name)
     size = 512
     inset = round(size * .1)
     maskable = Image.new("RGB", (size, size), "#111722")
     maskable.paste(ImageOps.fit(source, (size - 2 * inset,) * 2, RESAMPLE), (inset, inset))
-    maskable.save(PUBLIC / "icon-maskable-512.png", optimize=True)
+    save_icon(maskable, "icon-maskable-512")
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--icons-only", action="store_true")
+    args = parser.parse_args()
     ART.mkdir(parents=True, exist_ok=True)
-    for name in ("cur-credits", "cur-xp", "cur-crystals", "cur-essence"):
-        currency(name)
-    ships()
+    if not args.icons_only:
+        for name in ("cur-credits", "cur-xp", "cur-crystals", "cur-essence"):
+            currency(name)
+        ships()
     icons()
     for path in sorted([*ART.glob("*.webp"), *PUBLIC.glob("*.png")]):
         with Image.open(path) as image:

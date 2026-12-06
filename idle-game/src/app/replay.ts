@@ -1,3 +1,4 @@
+import { gameDayKeyFallback } from '../core'
 import { applyCommand,dailyGames, type SaveState, type Command, type Claim, type Claimed, type GameSession, type WireSaveState } from '../meta'
 import type { CacheRecord, GameFeed, Pending } from '../infra'
 export type GameRecord = CacheRecord<SaveState,Command,WireSaveState>
@@ -21,8 +22,11 @@ export function replay(record: GameRecord, feed: GameFeed | null, count = record
     }
     if(command.type==='START_TRAINING'&&!command.games)command={...command,games:dailyGames(command.day,['stroop','memory','nback'])}
     if(command.type==='TRAINING_ROUND')command={...command,serverToday:feed?.today.day??command.serverToday,claimed:mergeClaims(known,[])}
+    // Preserve the bonus day of every queued action. Fresh server day still
+    // controls claim validation and other existing economy rules.
+    const originalDay=pending.currentDay??(pending.command.type==='TRAINING_ROUND'?pending.command.serverToday:undefined)??gameDayKeyFallback(pending.nowMs)
     const currentDay=feed?.today.day??pending.currentDay
-    const result = applyCommand(state,command,pending.nowMs,undefined,currentDay)
+    const result = applyCommand(state,command,pending.nowMs,undefined,currentDay,false,originalDay)
     if (!result.ok) { dropped++; continue }
     if ((command.type === 'RECORD_PRACTICE'||command.type==='TRAINING_ROUND') && command.round.interrupted) continue
     // A claim already fully acknowledged by the server needs no second commit.
@@ -30,7 +34,7 @@ export function replay(record: GameRecord, feed: GameFeed | null, count = record
     state = result.value.state
     claims.push(...result.value.claims); sessions.push(...result.value.sessions)
     known = mergeClaims(known,result.value.claims)
-    kept.push({...pending,command,currentDay})
+    kept.push({...pending,command,currentDay:originalDay})
   }
   return {state,claims,sessions,kept,dropped}
 }

@@ -1,9 +1,12 @@
 import { expect,it } from 'vitest'
-import { createInitialState,type SaveStateV1,type SaveStateV2,type SaveStateV3,type SaveStateV4,type SaveStateV5,type SaveStateV6 } from '../meta'
+import { createInitialState,type SaveStateV1,type SaveStateV2,type SaveStateV3,type SaveStateV4,type SaveStateV5,type SaveStateV6,type SaveStateV7, replayCampaignBattle, applyCommand } from '../meta'
 import { decodeCache,decodeState } from './save-codec'
 import { FutureSchema } from '../infra'
 const current=createInitialState(42,0)
-const {campaign,campaignRng,freeSummons,lastBattle,...preCampaign}=current
+const {neurosync,...preNeuro}=current
+void neurosync
+const v7:SaveStateV7={...preNeuro,schemaVersion:7,lastBattle:null}
+const {campaign,campaignRng,freeSummons,lastBattle,...preCampaign}=v7
 void campaign;void campaignRng;void freeSummons;void lastBattle
 const v6:SaveStateV6={...preCampaign,schemaVersion:6}
 const {summonPity,wishlist,starterSummonUsed,summonRng,lastSummon,...preSummon}=v6
@@ -17,7 +20,7 @@ void training;void zoneCounts
 const v1:SaveStateV1={...old,schemaVersion:1}
 it('decodes live v1 server shape and rejects future schemas',()=>{
   expect(decodeState(v1,1)).toEqual(current)
-  expect(()=>decodeState({...current,schemaVersion:8},8)).toThrow(FutureSchema)
+  expect(()=>decodeState({...current,schemaVersion:9},9)).toThrow(FutureSchema)
 })
 it('migrates cached state but preserves exact uncertain v1 request',()=>{
   const attempt={key:'00000000-0000-4000-8000-000000000001',eventAt:'1970-01-01T00:00:00.000Z',count:1,payload:{expected_version:1,schema_version:1,state:v1,claims:[],sessions:[]}}
@@ -25,7 +28,7 @@ it('migrates cached state but preserves exact uncertain v1 request',()=>{
   const decoded=decodeCache(raw)
   expect(decoded.initial).toEqual(current)
   expect(decoded.snapshot.state).toEqual(current)
-  expect(decoded.snapshot.schemaVersion).toBe(7)
+  expect(decoded.snapshot.schemaVersion).toBe(8)
   expect(decoded.attempt).toEqual(attempt)
   expect(decodeCache(JSON.parse(JSON.stringify(decoded))).attempt).toEqual(attempt)
 })
@@ -90,10 +93,10 @@ it('migrates v5 crew without losses and preserves exact old attempt',()=>{
 })
 it('keeps v6 summon data and pending wishlist command on round-trip',()=>{
   const state={...current,summonPity:29,wishlist:['lyra','nox'],starterSummonUsed:true,summonRng:123,lastSummon:[{id:'mia',kind:'new' as const}]}
-  const raw={snapshot:{version:1,schemaVersion:7,state,claims:[]},initial:current,pendingCommands:[{command:{type:'wishlist-set',ids:['lyra']},nowMs:0}],attempt:null}
+  const raw={snapshot:{version:1,schemaVersion:8,state,claims:[]},initial:current,pendingCommands:[{command:{type:'wishlist-set',ids:['lyra']},nowMs:0}],attempt:null}
   expect(decodeCache(JSON.parse(JSON.stringify(raw)))).toEqual(raw)
-  expect(()=>decodeState({...state,summonPity:30},7)).toThrow()
-  expect(()=>decodeState({...state,wishlist:['mia']},7)).toThrow()
+  expect(()=>decodeState({...state,summonPity:30},8)).toThrow()
+  expect(()=>decodeState({...state,wishlist:['mia']},8)).toThrow()
 })
 
 it('migrates v6 including summon collection and preserves exact old attempt',()=>{
@@ -102,4 +105,23 @@ it('migrates v6 including summon collection and preserves exact old attempt',()=
   expect(decodeState(state,6)).toEqual({...current,shards:23,wishlist:['lyra'],summonPity:20,starterSummonUsed:true})
   const attempt={key:'00000000-0000-4000-8000-000000000017',eventAt:'1970-01-01T00:00:00.000Z',count:1,payload:{expected_version:1,schema_version:6,state,claims:[],sessions:[]}}
   expect(decodeCache({snapshot:{version:1,schemaVersion:6,state,claims:[]},initial:state,pendingCommands:[{command:{type:'COLLECT_AFK'},nowMs:0}],attempt}).attempt).toEqual(attempt)
+})
+
+it('migrates v7 receipt with multiplier 1 and preserves legacy in-flight bytes',()=>{
+  const s=createInitialState(42,0)
+  s.heroes.seira={level:20,stars:1,breakthroughs:[10],invested:{credits:0,heroXp:0,essence:0}}
+  s.squad=['seira',null,null,null,null]
+  const r=applyCommand(s,{type:'battle-resolve',chapter:1,stage:1,seed:s.campaignRng},0)
+  if(!r.ok)throw Error(r.error)
+  const fresh=r.value.state
+  const {neuroSync,...battle}=fresh.lastBattle!;void neuroSync
+  const {neurosync,...old}=fresh;void neurosync
+  const legacy={...old,schemaVersion:7,lastBattle:battle}
+  expect(decodeState(legacy,7)).toEqual(fresh)
+  expect(replayCampaignBattle(decodeState(legacy,7).lastBattle!)).toEqual(replayCampaignBattle(fresh.lastBattle!))
+  const attempt={key:'00000000-0000-4000-8000-000000000018',eventAt:'1970-01-01T00:00:00.000Z',count:1,payload:{expected_version:1,schema_version:7,state:legacy,claims:[],sessions:[]}}
+  expect(decodeCache({snapshot:{version:1,schemaVersion:7,state:legacy,claims:[]},initial:legacy,pendingCommands:[{command:{type:'COLLECT_AFK'},nowMs:0}],attempt}).attempt).toEqual(attempt)
+  const buffed={...fresh,neurosync:{day:'1970-01-01',bestQ:.8},lastBattle:{...fresh.lastBattle!,neuroSync:1.12}}
+  expect(decodeState(JSON.parse(JSON.stringify(buffed)),8)).toEqual(buffed)
+  expect(()=>decodeState({...buffed,neurosync:{day:'1970-01-01',bestQ:1.1}},8)).toThrow()
 })

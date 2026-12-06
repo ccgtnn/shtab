@@ -9,6 +9,7 @@ export interface TrainingRound extends Omit<PracticeRound,'interrupted'> { game:
 export interface ActiveTraining {
   id:string; day:GameDay; zone:TrainingSlot; attempt:number; games:string[]; rounds:TrainingRound[]
   reward:Amounts|null
+  neurosyncImproved?:boolean
 }
 export interface TrainingStart { type:'START_TRAINING'; id:string; day:GameDay; correctedNowMs:number; attempt:number; games?:string[] }
 export interface TrainingRecord { type:'TRAINING_ROUND'; id:string; index:number; game:string; round:PracticeRound; serverToday?:GameDay; claimed?:{key:string;ratio?:number|null}[] }

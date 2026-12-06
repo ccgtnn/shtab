@@ -3,6 +3,7 @@ import type { SaveState, Claim } from './state'
 import { allReward } from './economy/rewards'
 import { economyConfig, zeroAmounts, type EconomyConfig } from './economy/config'
 import { availableGames,trainingZones,type TrainingRound,type TrainingSlot,type TrainingStart,type TrainingRecord } from './training-types'
+import { recordNeurosync,neurosyncQuality } from './neurosync'
 import { recordPractice,validPractice } from './practice'
 export type { TrainingRound,ActiveTraining,TrainingSlot,TrainingZone,TrainingStart,TrainingRecord } from './training-types'
 export { availableGames,trainingZones } from './training-types'
@@ -59,7 +60,7 @@ export function trainingQuality(rounds:TrainingRound[],config:EconomyConfig){
   const w=config.training.completionWeight
   return rounds.reduce((sum,r)=>sum+(r.passedAntiAfk?w+(1-w)*r.q:0),0)/Math.max(1,rounds.length)
 }
-export function recordTrainingRound(state:SaveState,cmd:TrainingRecord,nowDay:GameDay,config:EconomyConfig){
+export function recordTrainingRound(state:SaveState,cmd:TrainingRecord,nowDay:GameDay,config:EconomyConfig,completionDay:GameDay=nowDay){
   const t=state.training
   if(!t||t.id!==cmd.id||cmd.index!==t.rounds.length||cmd.index>=t.games.length||t.games[cmd.index]!==cmd.game||!validPractice(cmd.game,cmd.round))return null
   const reward=zeroAmounts(),claims:Claim[]=[]
@@ -80,6 +81,7 @@ export function recordTrainingRound(state:SaveState,cmd:TrainingRecord,nowDay:Ga
       for(const c of Object.keys(reward) as (keyof typeof reward)[])reward[c]=base[c]*quality
       if(key&&quality>0){claims.push({key,day:t.day});state.localClaims[key]=1}
     }
+    t.neurosyncImproved=recordNeurosync(state,completionDay,neurosyncQuality(t.rounds))
     t.reward={...reward}
   }
   return {reward,claims,sessions}

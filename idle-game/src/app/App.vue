@@ -1,15 +1,18 @@
 <script setup lang="ts">
-import { onMounted, onBeforeUnmount, defineAsyncComponent, ref, watch } from 'vue'
+import { onMounted, onBeforeUnmount, defineAsyncComponent, ref, watch, computed } from 'vue'
 import { useRegisterSW } from 'virtual:pwa-register/vue'
 import { useGameStore } from './store'
 import CurrencyBar from './ship/CurrencyBar.vue'
 import ShipPanel from './ship/ShipPanel.vue'
 import TrainingPanel from './training/TrainingPanel.vue'
 import { gameIcons } from './brain/game-icons'
-import { availableGames } from '../meta'
+import { availableGames,neurosyncBonus } from '../meta'
 import { gameNames, rankLabel } from './training/labels'
 import { rankIcon } from './brain/rank-icons'
 import { profileArt } from './profile/profile-art'
+import { systemClock } from '../infra'
+import { trainingClock } from './training/clock'
+import NeurosyncBadge from './training/NeurosyncBadge.vue'
 const { needRefresh, updateServiceWorker } = useRegisterSW()
 const game=useGameStore()
 const StroopView=defineAsyncComponent(()=>import('./brain/StroopView.vue'))
@@ -24,21 +27,27 @@ const SummonView=defineAsyncComponent(()=>import('./summon/SummonView.vue'))
 const CampaignView=defineAsyncComponent(()=>import('./campaign/CampaignView.vue'))
 const BattleView=defineAsyncComponent(()=>import('./campaign/BattleView.vue'))
 const summonBack=ref<'crew'|'campaign'>('crew')
-const page=ref<'home'|'brain'|'stroop'|'memory'|'hiddenrule'|'nback'|'tower'|'training'|'profile'|'crew'|'summon'|'campaign'|'battle'>('home')
+const trainingBack=ref<'home'|'training-hub'>('home')
+const now=ref(systemClock.nowMs())
+const day=computed(()=>trainingClock(now.value,game.serverOffsetMs,game.view.feed).day)
+const neuroBonus=computed(()=>game.view.state?neurosyncBonus(game.view.state,day.value):0)
+const page=ref<'home'|'brain'|'stroop'|'memory'|'hiddenrule'|'nback'|'tower'|'training'|'profile'|'crew'|'summon'|'campaign'|'battle'|'training-hub'>('home')
 watch(()=>game.auth, auth=>{if(auth!=='signed-in')page.value='home'})
+let dayTimer:ReturnType<typeof globalThis.setInterval>
 let timer: ReturnType<typeof globalThis.setInterval>
 const sync=()=>{void game.sync()}
-const visible=()=>{if(document.visibilityState==='visible')sync()}
+const visible=()=>{now.value=systemClock.nowMs();if(document.visibilityState==='visible')sync()}
 onMounted(()=>{
   void game.start()
   globalThis.addEventListener('online',sync)
   document.addEventListener('visibilitychange',visible)
   timer=globalThis.setInterval(visible,60_000)
+  dayTimer=globalThis.setInterval(()=>{now.value=systemClock.nowMs()},1000)
 })
 onBeforeUnmount(()=>{
   globalThis.removeEventListener('online',sync)
   document.removeEventListener('visibilitychange',visible)
-  globalThis.clearInterval(timer);game.stop()
+  globalThis.clearInterval(timer);globalThis.clearInterval(dayTimer);game.stop()
 })
 const mark=(done:boolean)=>done?'✓':'—'
 </script>
@@ -63,7 +72,7 @@ const mark=(done:boolean)=>done?'✓':'—'
     </template>
     <CrewView v-else-if="page==='crew'&&game.view.state" :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" @back="page='home'" @summon="summonBack='crew';page='summon'" />
     <SummonView v-else-if="page==='summon'&&game.view.state" :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" :notice="game.view.notice" @back="page=summonBack" />
-    <CampaignView v-else-if="page==='campaign'&&game.view.state" :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" :notice="game.view.notice" @back="page='home'" @summon="summonBack='campaign';page='summon'" @battle="page='battle'" />
+    <CampaignView v-else-if="page==='campaign'&&game.view.state" :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" :notice="game.view.notice" @back="page='home'" @summon="summonBack='campaign';page='summon'" @battle="page='battle'" :day="day" @training="page='training-hub'" />
     <BattleView v-else-if="page==='battle'&&game.view.state?.lastBattle" :state="game.view.state" :receipt="game.view.state.lastBattle" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" @back="page='campaign'" />
     <ProfileView v-else-if="page==='profile'" @back="page='brain'" />
     <StroopView v-else-if="page==='stroop'" @back="page='brain'" />
@@ -71,11 +80,13 @@ const mark=(done:boolean)=>done?'✓':'—'
     <HiddenRuleView v-else-if="page==='hiddenrule'" @back="page='brain'" />
     <NbackView v-else-if="page==='nback'" @back="page='brain'" />
     <TowerView v-else-if="page==='tower'" @back="page='brain'" />
-    <TrainingView v-else-if="page==='training'" @back="page='home'" />
+    <TrainingView v-else-if="page==='training'" :day="day" @back="page=trainingBack" />
+    <template v-else-if="page==='training-hub'"><TrainingPanel @open="trainingBack='training-hub';page='training'" /><button class="ship-button" @click="page='campaign'">К кампании</button></template>
     <template v-else>
       <p class="ship-status" role="status">{{ game.view.offline ? 'Нет сети' : game.view.pending ? 'Ожидает отправки ('+game.view.pending+')' : game.view.busy ? 'Синхронизация…' : game.view.blocked ? 'Сохранение недоступно' : 'Синхронизировано' }}</p>
       <template v-if="game.view.state">
         <CurrencyBar :balances="game.view.state.balances" />
+        <NeurosyncBadge :bonus="neuroBonus" />
         <ShipPanel :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" />
       </template>
       <section class="ship-placeholder ship-home-card">
@@ -96,7 +107,7 @@ const mark=(done:boolean)=>done?'✓':'—'
         <button class="ship-button" :disabled="!game.view.state" @click="page='crew'">Открыть экипаж</button>
       </section>
       <section class="ship-placeholder ship-home-card"><h2>Кампания</h2><button class="ship-button" :disabled="!game.view.state" @click="page='campaign'">Открыть кампанию</button></section>
-      <TrainingPanel @open="page='training'" />
+      <TrainingPanel @open="trainingBack='home';page='training'" />
       <section class="ship-placeholder ship-home-card">
         <h2>Тренажёры</h2>
         <button class="ship-button" :disabled="!game.view.state||game.view.blocked" @click="page='brain'">Открыть тренажёры</button>

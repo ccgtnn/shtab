@@ -2,19 +2,20 @@ import { expect, it, vi } from 'vitest'
 import { afkStatus,economyConfig,createInitialState, type Command, type SaveState, type WireSaveState } from '../meta'
 import { VersionConflict, ClaimRejected, Offline, type GameFeed, type ServerSnapshot, type CacheRecord, type CommitPayload } from '../infra'
 import { GameSync, type SyncView } from './sync'
+import { replay } from './replay'
 import { decodeState, decodeCache } from './save-codec'
 const now=86_400_000, today='1970-01-02', yesterday='1970-01-01'
 const blank=(day:string)=>({day,sleep_logged:false,bed_before_target:false,workout_done:false,workout_is_pr:false,habits_done:0,habits_total:0,habits_points_done:0,habits_points_total:0,main_task_done:false})
 const feed:GameFeed={server_now_ms:now,today:{...blank(today),main_task_done:true},yesterday:blank(yesterday)}
 const claim:Command={type:'CLAIM_SHTAB_DAY',day:today,feedDay:feed.today,serverToday:today,claimed:[]}
 const initial=createInitialState(42,0)
-const snapshot=(version=1,state=initial):ServerSnapshot<SaveState>=>({version,schemaVersion:7,state,claims:[]})
+const snapshot=(version=1,state=initial):ServerSnapshot<SaveState>=>({version,schemaVersion:8,state,claims:[]})
 function harness() {
   let cached:CacheRecord<SaveState,Command,WireSaveState>|null=null, current=snapshot(), view!:SyncView, id=0
   const load=vi.fn(async()=>current)
   const write=vi.fn(async(payload:CommitPayload<WireSaveState>,_key:string,_at:string)=>{
     void _key; void _at
-    current={version:payload.expected_version+1,schemaVersion:7,state:decodeState(payload.state,payload.schema_version),claims:payload.claims.map(c=>({key:c.key,ratio:c.ratio??null}))}
+    current={version:payload.expected_version+1,schemaVersion:8,state:decodeState(payload.state,payload.schema_version),claims:payload.claims.map(c=>({key:c.key,ratio:c.ratio??null}))}
     return current.version
   })
   const cache={load:()=>cached,save:(record:CacheRecord<SaveState,Command,WireSaveState>)=>{cached=JSON.parse(JSON.stringify(record)) as CacheRecord<SaveState,Command,WireSaveState>}}
@@ -87,9 +88,10 @@ it('offline before any send keeps the command, later sync sends it',async()=>{
   expect(h.view.pending).toBe(0)
 })
 
-it('retries an old v1 uncertain attempt without changing its wire payload, then commits v7',async()=>{
+it('retries an old v1 uncertain attempt without changing its wire payload, then commits v8',async()=>{
   const h=harness()
-  const {brain,training,zoneCounts,heroes,squad,shards,lastHeroResetDay,summonPity,wishlist,starterSummonUsed,summonRng,lastSummon,campaign,campaignRng,freeSummons,lastBattle,...rest}=initial
+  const {brain,training,zoneCounts,heroes,squad,shards,lastHeroResetDay,summonPity,wishlist,starterSummonUsed,summonRng,lastSummon,campaign,campaignRng,freeSummons,lastBattle,neurosync,...rest}=initial
+  void neurosync
   void campaign;void campaignRng;void freeSummons;void lastBattle
   void summonPity;void wishlist;void starterSummonUsed;void summonRng;void lastSummon
   void heroes;void squad;void shards;void lastHeroResetDay
@@ -99,11 +101,11 @@ it('retries an old v1 uncertain attempt without changing its wire payload, then 
   h.cache.save(decodeCache({snapshot:{version:1,schemaVersion:1,state:old,claims:[]},initial:old,pendingCommands:[{command:{type:'COLLECT_AFK'},nowMs:now}],attempt}))
   const s=h.make();s.hydrate();await s.sync()
   expect(h.write.mock.calls[0]).toEqual([attempt.payload,attempt.key,attempt.eventAt])
-  expect(h.view.state?.schemaVersion).toBe(7)
+  expect(h.view.state?.schemaVersion).toBe(8)
   expect(h.view.pending).toBe(0)
   expect(s.dispatch({type:'RECORD_PRACTICE',day:today,game:'stroop',round:{difficulty:10,q:1,passedAntiAfk:true,durationMs:1000,interrupted:false}})).toBe(true)
   await s.sync()
-  expect(h.write.mock.calls[1]?.[0].schema_version).toBe(7)
+  expect(h.write.mock.calls[1]?.[0].schema_version).toBe(8)
   expect(h.write.mock.calls[1]?.[0].sessions).toHaveLength(1)
 })
 
@@ -175,4 +177,21 @@ it('restarts uncertain battle result without rolling or rewarding again',async()
   expect(h.write.mock.calls[1]).toEqual(h.write.mock.calls[0])
   expect(h.view.state?.balances).toEqual(optimistic.balances)
   expect(restored.dispatch(command)).toBe(false)
+})
+
+it('preserves the bonus for queued battle after midnight, even with an earlier unrelated action',()=>{
+  const state=createInitialState(42,0)
+  state.neurosync={day:today,bestQ:.8}
+  state.heroes.seira={level:35,stars:1,breakthroughs:[10,20,30],invested:{credits:0,heroXp:0,essence:0}}
+  state.squad=['seira',null,null,null,null]
+  const nextDay='1970-01-03'
+  const record=decodeCache({snapshot:snapshot(1,state),initial:state,pendingCommands:[
+    {command:{type:'COLLECT_AFK'},nowMs:now,currentDay:today},
+    {command:{type:'battle-resolve',chapter:1,stage:1,seed:state.campaignRng},nowMs:now,currentDay:today}
+  ],attempt:null})
+  const offline=replay(record,null)
+  const online=replay(record,{server_now_ms:now+86400000,today:blank(nextDay),yesterday:blank(today)})
+  expect(online.state.lastBattle?.neuroSync).toBeCloseTo(1.12)
+  expect(online.state.lastBattle).toEqual(offline.state.lastBattle)
+  expect(online.kept.map(p=>p.currentDay)).toEqual([today,today])
 })

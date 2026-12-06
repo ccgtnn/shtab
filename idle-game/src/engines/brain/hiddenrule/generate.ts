@@ -25,7 +25,7 @@ export function hiddenGenerate(seed:number,rank:number,difficulty:number):Hidden
   })
   const plans:HiddenPlan[]=[]
   let cycle=shuffle(rules)
-  for(let stage=0;stage<=HIDDEN_TURNS;stage++){
+  for(let stage=0;stage<=Math.floor((HIDDEN_TURNS-1)/4);stage++){
     const previous=plans.at(-1)?.rule
     let rule:HiddenRule
     if(rank>=3)rule=pick(rules.filter(r=>r!==previous))

@@ -10,7 +10,7 @@
 | Сетки и дисциплина | modules/trackers/useTrackerDashboard.ts, TrackersView.vue, components/TrackerGrid.vue; api/tracker-dashboard.ts | trackers.test.ts, api/tracker-dashboard.test.ts |
 | Обзор и графики | modules/overview/useOverview.ts, useOverviewCharts.ts, нужный компонент; api/overview.ts | overview.test.ts, overviewCharts.test.ts, overviewRender.test.ts |
 | Тренировки | modules/gym/useGym.ts, нужный Gym*.vue; api/gym.ts, gym.models.ts | gym.test.ts, api/gym.test.ts, SQL gym / gym_volume |
-| Офлайн | api/writes.ts, shared/storage/queue.ts, drafts.ts, app/views/SettingsView.vue | api/writes.test.ts, shared/storage/storage.test.ts, app/stores/session.test.ts |
+| Офлайн | api/writes.ts (очередь), api/write-handlers.ts (доменные обработчики), shared/storage/queue.ts, drafts.ts, app/views/SettingsView.vue | api/writes.test.ts, shared/storage/storage.test.ts, app/stores/session.test.ts |
 | Импорт | modules/history/ImportHistoryView.vue, forms.ts; api/history.ts | history.test.ts, api/history.test.ts, SQL import_history |
 | Авторизация | app/stores/session.ts, app/auth-navigation.ts, api/auth.ts | session.test.ts, auth-navigation.test.ts, api/auth.test.ts |
 | AI-доступы | modules/ai-access/, api/ai-access.ts; SQL-MAP | AiAccessView.test.ts, ConsentView.test.ts, api/ai-access.test.ts |

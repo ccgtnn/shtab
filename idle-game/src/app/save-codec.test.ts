@@ -51,3 +51,12 @@ it('accepts legacy pending feed without inventing tracker weights and preserves 
   expect(decodeCache(raw).pendingCommands[0]?.command).toEqual(cmd)
   expect(decodeCache(raw).attempt).toEqual(attempt)
 })
+
+it('preserves absent and present session rank in an uncertain write payload',()=>{
+  const legacy={id:'00000000-0000-4000-8000-000000000011',day:'1970-01-01',game:'stroop',difficulty:10,q:.5,duration_ms:1000}
+  const ranked={...legacy,id:'00000000-0000-4000-8000-000000000012',rank:3}
+  const attempt={key:'00000000-0000-4000-8000-000000000013',eventAt:'1970-01-01T00:00:00.000Z',count:1,payload:{expected_version:1,schema_version:4,state:current,claims:[],sessions:[legacy,ranked]}}
+  const raw={snapshot:{version:1,schemaVersion:4,state:current,claims:[]},initial:current,pendingCommands:[{command:{type:'COLLECT_AFK'},nowMs:0}],attempt}
+  expect(decodeCache(raw).attempt).toEqual(attempt)
+  expect(Object.hasOwn(decodeCache(raw).attempt!.payload.sessions[0]!,'rank')).toBe(false)
+})

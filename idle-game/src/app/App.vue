@@ -16,8 +16,9 @@ const MemoryView=defineAsyncComponent(()=>import('./brain/MemoryView.vue'))
 const HiddenRuleView=defineAsyncComponent(()=>import('./brain/HiddenRuleView.vue'))
 const NbackView=defineAsyncComponent(()=>import('./brain/NbackView.vue'))
 const TowerView=defineAsyncComponent(()=>import('./brain/TowerView.vue'))
+const ProfileView=defineAsyncComponent(()=>import('./profile/ProfileRoute.vue'))
 const TrainingView=defineAsyncComponent(()=>import('./training/TrainingView.vue'))
-const page=ref<'home'|'brain'|'stroop'|'memory'|'hiddenrule'|'nback'|'tower'|'training'>('home')
+const page=ref<'home'|'brain'|'stroop'|'memory'|'hiddenrule'|'nback'|'tower'|'training'|'profile'>('home')
 watch(()=>game.auth, auth=>{if(auth!=='signed-in')page.value='home'})
 let timer: ReturnType<typeof globalThis.setInterval>
 const sync=()=>{void game.sync()}
@@ -47,13 +48,14 @@ const mark=(done:boolean)=>done?'✓':'—'
       <a class="ship-button" href="/shtab/">Открыть Штаб</a>
     </section>
     <template v-else-if="page==='brain'">
-      <section class="ship-placeholder"><h2>Тренажёры</h2><p class="ship-small">Тренажёр внимания и памяти, не тест IQ</p></section>
+      <section class="ship-placeholder"><h2>Тренажёры</h2><p class="ship-small">Тренажёр внимания и памяти, не тест IQ</p><button class="ship-button" :disabled="!game.view.state" @click="page='profile'">Профиль</button></section>
       <button v-for="id in availableGames" :key="id" class="ship-button trainer-list-item" :disabled="!game.view.state||game.view.blocked" @click="page=id">
         <img :src="gameIcons[id]" width="48" height="48" decoding="async" alt="">
         <span><strong>{{ gameNames[id] }}</strong><span class="ship-small trainer-rank"><img :src="rankIcon(game.view.state?.brain[id]?.rank ?? 1)" width="24" height="24" alt=""> {{ rankLabel(game.view.state?.brain[id]?.rank ?? 1) }} · ранг {{ game.view.state?.brain[id]?.rank ?? 1 }} · сложность {{ game.view.state?.brain[id]?.difficulty ?? 10 }}</span></span>
       </button>
       <div class="ship-actions"><button class="ship-button" @click="page='home'">Назад</button></div>
     </template>
+    <ProfileView v-else-if="page==='profile'" @back="page='brain'" />
     <StroopView v-else-if="page==='stroop'" @back="page='brain'" />
     <MemoryView v-else-if="page==='memory'" @back="page='brain'" />
     <HiddenRuleView v-else-if="page==='hiddenrule'" @back="page='brain'" />

@@ -14,7 +14,7 @@ export const feedSchema = z.object({ server_now_ms: uint, today: feedDaySchema, 
 export type GameFeed = z.infer<typeof feedSchema>
 export const claimedSchema = z.object({ key: z.string(), ratio: ratio.nullish() })
 export const claimSchema = z.object({ key: z.string(), day: daySchema, ratio: ratio.optional() })
-export const sessionSchema = z.object({ id: z.string().uuid(), day: daySchema, game: z.string(), difficulty: z.number().int().min(1).max(100), q: ratio, duration_ms: uint.positive().max(2147483647) })
+export const sessionSchema = z.object({ id: z.string().uuid(), day: daySchema, game: z.string(), rank: z.number().int().min(1).max(5).nullish(), difficulty: z.number().int().min(1).max(100), q: ratio, duration_ms: uint.positive().max(2147483647) })
 export type ClaimedRecord = z.infer<typeof claimedSchema>
 export type ClaimRecord = z.infer<typeof claimSchema>
 export type SessionRecord = z.infer<typeof sessionSchema>
@@ -33,3 +33,11 @@ export class ClaimRejected extends Error { constructor() { super('ClaimRejected'
 export class Offline extends Error { constructor() { super('Offline') } }
 export class SessionChanged extends Error { constructor() { super('SessionChanged') } }
 export class FutureSchema extends Error { constructor() { super('FUTURE_SCHEMA') } }
+
+export const profileSchema = z.object({
+  today:daySchema,
+  days:z.array(z.object({day:daySchema,game:z.string(),sessions:uint.positive(),best_level:uint.min(1).max(500),avg_q:ratio})),
+  totals:z.array(z.object({game:z.string(),total_sessions:uint.positive(),recent_avg_q:ratio})),
+  active_days:z.array(daySchema),
+})
+export type GameProfile = z.infer<typeof profileSchema>

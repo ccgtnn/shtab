@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref, shallowRef } from 'vue'
-import { createFeedAdapter,createSaveAdapter,LocalCacheAdapter,readSession,onSessionChange,systemClock,eventAt,randomKey,randomSeed,Offline } from '../infra'
+import { createFeedAdapter,createSaveAdapter,LocalCacheAdapter,readSession,onSessionChange,systemClock,eventAt,randomKey,randomSeed,Offline,loadGameProfile } from '../infra'
 import { type Command, type SaveState, type WireSaveState } from '../meta'
 import { decodeCache, decodeState } from './save-codec'
 import { GameSync, type SyncView } from './sync'
@@ -66,6 +66,14 @@ export const useGameStore = defineStore('cognitive-ship',()=>{
     for (const day of [feed.yesterday,feed.today]) c.dispatch({type:'CLAIM_SHTAB_DAY',day:day.day,feedDay:day,serverToday:feed.today.day,claimed:[]})
     await c.sync()
   }
+  async function profile() {
+    const userId=owner, c=controller
+    if(!userId||!c)return null
+    try {
+      const result=await loadGameProfile(userId)
+      return controller===c&&owner===userId?result:null
+    } catch { return null }
+  }
   function stop() { generation++; unsubscribe?.(); unsubscribe=undefined; reset() }
-  return { view,auth,serverOffsetMs,start,sync,dispatch,claim,stop }
+  return { view,auth,serverOffsetMs,start,sync,dispatch,claim,profile,stop }
 })

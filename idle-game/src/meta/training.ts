@@ -6,7 +6,7 @@ import { availableGames,trainingZones,type TrainingRound,type TrainingSlot,type 
 import { recordPractice,validPractice } from './practice'
 export type { TrainingRound,ActiveTraining,TrainingSlot,TrainingZone,TrainingStart,TrainingRecord } from './training-types'
 export { availableGames,trainingZones } from './training-types'
-export interface GameSession { id:string; day:GameDay; game:string; difficulty:number; q:number; duration_ms:number }
+export interface GameSession { id:string; day:GameDay; game:string; rank?:number; difficulty:number; q:number; duration_ms:number }
 export function sessionId(state:SaveState){
   const seed=state.sessionSeed.toString(16).padStart(8,'0'),counter=(++state.sessionCounter).toString(16).padStart(12,'0')
   return seed+'-0000-4000-8000-'+counter

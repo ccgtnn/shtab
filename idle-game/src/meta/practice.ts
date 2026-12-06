@@ -24,5 +24,5 @@ export function recordPractice(state:SaveState, day:GameDay, game:string, round:
   const prior=state.brain[game]??initialProgress()
   state.brain[game]=advanceProgress(prior,round,maxRank(game))
   state.rng.puzzles=next(state.rng.puzzles).nextState
-  return [{id:sessionId(state),day,game,difficulty:round.difficulty,q:round.q,duration_ms:round.durationMs}]
+  return [{id:sessionId(state),day,game,...(round.rank===undefined?{}:{rank:round.rank}),difficulty:round.difficulty,q:round.q,duration_ms:round.durationMs}]
 }

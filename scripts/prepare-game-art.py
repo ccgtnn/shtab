@@ -11,7 +11,7 @@ ART = PUBLIC / "art"
 RESAMPLE = Image.Resampling.LANCZOS
 
 
-def currency(name, destination=ART):
+def currency(name, destination=ART, size=128):
     destination.mkdir(parents=True, exist_ok=True)
     rgb = Image.open(SOURCE / f"{name}.jpg").convert("RGB")
     r, g, b = rgb.split()
@@ -28,7 +28,7 @@ def currency(name, destination=ART):
     pad = round(edge * .04)
     canvas = Image.new("RGBA", (edge + 2 * pad,) * 2)
     canvas.paste(image, ((canvas.width - image.width) // 2, (canvas.height - image.height) // 2))
-    canvas.resize((128, 128), RESAMPLE).save(destination / f"{name}.webp", "WEBP", quality=90, method=6)
+    canvas.resize((size, size), RESAMPLE).save(destination / f"{name}.webp", "WEBP", quality=90, method=6)
 
 
 def ships():
@@ -69,7 +69,12 @@ if __name__ == "__main__":
     parser.add_argument("--new-art-only", action="store_true")
     parser.add_argument("--games-only", action="store_true")
     parser.add_argument("--ranks-only", action="store_true")
+    parser.add_argument("--profile-art-only", action="store_true")
     args = parser.parse_args()
+    if args.profile_art_only:
+        for name in ("training-complete", "rules-robot"):
+            currency(name, size=512)
+        raise SystemExit(0)
     if args.ranks_only:
         for rank in range(1, 6):
             currency(f"rank-{rank}")
@@ -88,6 +93,8 @@ if __name__ == "__main__":
             currency(name)
         ships()
         new_art()
+        for name in ("training-complete", "rules-robot"):
+            currency(name, size=512)
         for rank in range(1, 6):
             currency(f"rank-{rank}")
         for game in ("stroop", "memory", "hiddenrule", "nback", "tower"):

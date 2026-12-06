@@ -80,3 +80,12 @@ it('Stroop uses shared progression through ranks two to five without rewards',()
     expect(s.brain.stroop).toMatchObject(rank<5?{rank:rank+1,difficulty:40,highStreak:0}:{rank:5,difficulty:100,highStreak:0})
   }
 })
+
+it('records the rank of the completed session, not the newly promoted rank',()=>{
+  const state=createInitialState(42,0)
+  state.brain.memory={rank:2,difficulty:95,lastBand:null,highStreak:2}
+  const result=applyCommand(state,{...cmd,game:'memory',round:{...cmd.round,rank:2,difficulty:95,q:1}},0)
+  if(!result.ok)throw Error(result.error)
+  expect(result.value.sessions[0]).toMatchObject({rank:2,difficulty:95})
+  expect(result.value.state.brain.memory?.rank).toBe(3)
+})

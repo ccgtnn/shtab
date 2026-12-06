@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { getGameClient, authorization } from './client'
-import { feedSchema, claimedSchema, uint, VersionConflict, ClaimRejected, Offline, SessionChanged, type FeedAdapter, type SaveAdapter } from './contracts'
+import { profileSchema, feedSchema, claimedSchema, uint, VersionConflict, ClaimRejected, Offline, SessionChanged, type FeedAdapter, type SaveAdapter } from './contracts'
 export function rpcError(error: { code?: string; message?: string }, status?: number): Error {
   if (error.code === 'P0409') return new VersionConflict()
   if ((error.code === '23505' && error.message === 'game_claim_already_used')
@@ -39,4 +39,11 @@ export function createSaveAdapter<T,W=T>(userId: string, decode: (data: unknown,
       return z.object({ version: uint.positive() }).parse(data).version
     },
   }
+}
+
+export async function loadGameProfile(userId:string,days=30) {
+  const token=await authorization(userId)
+  const {data,error,status}=await getGameClient().rpc('game_profile',{p_days:days}).setHeader('Authorization',token)
+  if(error)throw rpcError(error,status)
+  return profileSchema.parse(data)
 }

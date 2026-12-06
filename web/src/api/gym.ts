@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { getClient } from './client'
-import { BackendPendingError, ConnectionError, PermanentWriteError } from './today'
+import { BackendPendingError, ConnectionError, PermanentWriteError, writeAuthorization } from './today'
 import type { Database } from './database.types'
 import type { WriteOperation } from './today.models'
 const numeric = z.number().finite()
@@ -40,12 +40,11 @@ export const gymRepository = {
     check(error); return summary.parse(data)
   },
   async execute(op: WriteOperation) {
-    const session = await getClient().auth.getSession()
-    if (session.error || session.data.session?.user.id !== op.userId) throw new ConnectionError()
+    const authorization = await writeAuthorization(op.userId)
     type Args = Database['public']['Functions']['gym_write']['Args']
     // Generated PostgreSQL argument types omit SQL NULL; catalog writes require NULL date.
     const args = { p_date: op.date || null, p_kind: op.kind, p_payload: op.body, p_idempotency_key: op.id, p_event_at: op.eventAt }
-    const { data, error } = await getClient().rpc('gym_write', args as Args)
+    const { data, error } = await getClient().rpc('gym_write', args as Args).setHeader('Authorization', authorization)
     check(error); return gymSnapshotSchema.parse(data)
   },
 }

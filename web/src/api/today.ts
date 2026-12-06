@@ -23,17 +23,26 @@ export class ConnectionError extends Error {
   }
 }
 export class PermanentWriteError extends Error {}
+// Bind a queued write to the verified session, not the client's mutable current session.
+// An expired/revoked token fails recoverably; never substitute another user's token.
+export async function writeAuthorization(userId: string): Promise<string> {
+  const { data, error } = await getClient().auth.getSession()
+  if (error || data.session?.user.id !== userId || !data.session.access_token) throw new ConnectionError()
+  return `Bearer ${data.session.access_token}`
+}
 type RpcName = 'today_snapshot' | 'today_write' | 'ratings_compare' | 'tracker_write'
+type RpcResult = { data: unknown; error: { code?: string; message?: string } | null }
 interface RpcTransport {
   rpc(
     name: RpcName,
     args: Record<string, JsonValue | undefined>,
-  ): PromiseLike<{ data: unknown; error: { code?: string; message?: string } | null }>
+  ): PromiseLike<RpcResult> & { setHeader(name: string, value: string): PromiseLike<RpcResult> }
 }
 // RPC transport stays inside api; runtime responses are checked before reaching modules.
-async function rpc(name: RpcName, args: Record<string, JsonValue | undefined>): Promise<unknown> {
+async function rpc(name: RpcName, args: Record<string, JsonValue | undefined>, authorization?: string): Promise<unknown> {
   const transport = getClient() as unknown as RpcTransport
-  const { data, error } = await transport.rpc(name, args)
+  const request = transport.rpc(name, args)
+  const { data, error } = await (authorization ? request.setHeader('Authorization', authorization) : request)
   checkError(error)
   return data
 }
@@ -203,14 +212,15 @@ export const todayRepository = {
     return (data ?? []).map((task) => ({ ...mapTask(task), date: nullableStr(task.date) }))
   },
   async execute(op: WriteOperation) {
-    if (op.module === 'tracker-v1a') return rpc('tracker_write', { p_payload: op.body })
+    const authorization = await writeAuthorization(op.userId)
+    if (op.module === 'tracker-v1a') return rpc('tracker_write', { p_payload: op.body }, authorization)
     return rpc('today_write', {
       p_date: op.date,
       p_kind: op.kind,
       p_payload: op.body,
       p_idempotency_key: op.id,
       p_event_at: op.eventAt,
-    })
+    }, authorization)
   },
   async trackers(): Promise<Tracker[]> {
     const { data, error } = await getClient()

@@ -26,6 +26,7 @@ const candidates=computed(()=>selected.value===null?[]:Object.keys(props.state.h
   return hero&&positionFor(hero)===(selected.value!<2?'front':'back')&&(!props.state.squad.includes(id)||props.state.squad[selected.value!]===id)?[hero]:[]
 }))
 const missing=ref<string[]>([])
+watch(stage,()=>{void nextTick(()=>center(stages.value))})
 function center(root:HTMLElement|null){
   root?.querySelector<HTMLElement>('[aria-current="true"]')?.scrollIntoView?.({block:'nearest',inline:'center',behavior:'instant'})
 }

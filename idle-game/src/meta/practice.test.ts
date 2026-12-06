@@ -1,13 +1,13 @@
 import { expect,it } from 'vitest'
-import { applyCommand,createInitialState,initialCrew,initialSummon,migrateEnvelope,zeroAmounts,advanceProgress,type Command,type SaveStateV1,type SaveStateV2 } from './index'
+import { applyCommand,createInitialState,initialCrew,initialSummon,initialCampaign,migrateEnvelope,zeroAmounts,advanceProgress,type Command,type SaveStateV1,type SaveStateV2 } from './index'
 const initial=createInitialState(42,0)
 const cmd={type:'RECORD_PRACTICE',day:'1970-01-01',game:'stroop',round:{difficulty:10,q:.88,passedAntiAfk:true,durationMs:1000,interrupted:false}} satisfies Command
 it('migrates a complete v1 save preserving every existing field',()=>{
-  const {brain,training,zoneCounts,heroes,squad,shards,lastHeroResetDay,summonPity,wishlist,starterSummonUsed,summonRng,lastSummon,...rest}=initial
-  void brain;void training;void zoneCounts;void heroes;void squad;void shards;void lastHeroResetDay;void summonPity;void wishlist;void starterSummonUsed;void summonRng;void lastSummon
+  const {brain,training,zoneCounts,heroes,squad,shards,lastHeroResetDay,summonPity,wishlist,starterSummonUsed,summonRng,lastSummon,campaign,campaignRng,freeSummons,lastBattle,...rest}=initial
+  void brain;void training;void zoneCounts;void heroes;void squad;void shards;void lastHeroResetDay;void summonPity;void wishlist;void starterSummonUsed;void summonRng;void lastSummon;void campaign;void campaignRng;void freeSummons;void lastBattle
   const old:SaveStateV1={...rest,schemaVersion:1,balances:{credits:123,heroXp:45,essence:6,crystals:7},bag:['credits','essence'],localClaims:{'sleep:1970-01-01':1}}
   const result=migrateEnvelope({schemaVersion:1,savedAtMs:12,data:old})
-  expect(result).toEqual({ok:true,value:{schemaVersion:6,savedAtMs:12,data:{...old,schemaVersion:6,brain:initial.brain,training:null,zoneCounts:{},...initialCrew(),...initialSummon(old.sessionSeed)}}})
+  expect(result).toEqual({ok:true,value:{schemaVersion:7,savedAtMs:12,data:{...old,schemaVersion:7,brain:initial.brain,training:null,zoneCounts:{},...initialCrew(),...initialSummon(old.sessionSeed),...initialCampaign(old.sessionSeed)}}})
 })
 it('records sessions without rewards; advances only puzzles RNG and staircase history',()=>{
   const a=applyCommand(initial,cmd,0)
@@ -30,10 +30,10 @@ it('interrupted round neither creates a session nor changes state',()=>{
 })
 
 it('migrates real v2 brain records without resetting difficulty or lastBand',()=>{
-  const {brain,training,zoneCounts,heroes,squad,shards,lastHeroResetDay,summonPity,wishlist,starterSummonUsed,summonRng,lastSummon,...rest}=initial
-  void brain;void training;void zoneCounts;void heroes;void squad;void shards;void lastHeroResetDay;void summonPity;void wishlist;void starterSummonUsed;void summonRng;void lastSummon
+  const {brain,training,zoneCounts,heroes,squad,shards,lastHeroResetDay,summonPity,wishlist,starterSummonUsed,summonRng,lastSummon,campaign,campaignRng,freeSummons,lastBattle,...rest}=initial
+  void brain;void training;void zoneCounts;void heroes;void squad;void shards;void lastHeroResetDay;void summonPity;void wishlist;void starterSummonUsed;void summonRng;void lastSummon;void campaign;void campaignRng;void freeSummons;void lastBattle
   const old:SaveStateV2={...rest,schemaVersion:2,brain:{stroop:{difficulty:97,lastBand:'excellent'}}}
-  expect(migrateEnvelope({schemaVersion:2,savedAtMs:0,data:old})).toEqual({ok:true,value:{schemaVersion:6,savedAtMs:0,data:{...old,schemaVersion:6,training:null,zoneCounts:{},...initialCrew(),...initialSummon(old.sessionSeed),brain:{...initial.brain,stroop:{rank:1,difficulty:97,lastBand:'excellent',highStreak:0}}}}})
+  expect(migrateEnvelope({schemaVersion:2,savedAtMs:0,data:old})).toEqual({ok:true,value:{schemaVersion:7,savedAtMs:0,data:{...old,schemaVersion:7,training:null,zoneCounts:{},...initialCrew(),...initialSummon(old.sessionSeed),...initialCampaign(old.sessionSeed),brain:{...initial.brain,stroop:{rank:1,difficulty:97,lastBand:'excellent',highStreak:0}}}}})
 })
 it('promotes memory after three qualifying sessions and resets difficulty to 40',()=>{
   const state=createInitialState(42,0)

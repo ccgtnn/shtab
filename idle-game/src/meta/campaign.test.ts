@@ -1,0 +1,116 @@
+import { expect,it } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { cwd } from 'node:process'
+import { applyCommand,createInitialState,globalStage,enemyCount,enemyTeam,teamPower,teamFaction,chapterLocation,locations,campaignAfkMultiplier,campaignReward,afkRate,economyConfig,replayCampaignBattle,zeroAmounts,type SaveState,type Command } from './index'
+import type { Squad } from '../core'
+const run=(s:SaveState,cmd:Command,now=0)=>{
+  const r=applyCommand(s,cmd,now)
+  if(!r.ok)throw Error(r.error)
+  return r.value
+}
+const strong=()=>{
+  let s=createInitialState(42,0)
+  for(const id of ['seira','gretta','lyra','mia','selena']){
+    const r=applyCommand(s,{type:'dev-grant-hero',id},0,economyConfig,undefined,true)
+    if(!r.ok)throw Error(r.error)
+    s=r.value.state
+    s.heroes[id]!.level=100;s.heroes[id]!.stars=5
+  }
+  return run(s,{type:'squad-set',slots:['seira','gretta','lyra','mia','selena']}).state
+}
+const fight=(s:SaveState,chapter=s.campaign.chapter,stage=s.campaign.stage,now=0)=>run(s,{type:'battle-resolve',chapter,stage,seed:s.campaignRng},now)
+it('uses the exact designer location and boss table',()=>{
+  const spec=readFileSync(resolve(cwd(),'idle-game/docs/v02-crew-campaign.md'),'utf8')
+  const rows=spec.split('\n').filter(x=>/^\| \d+ \| [a-z-]+ \|/.test(x)).map(x=>x.split('|').slice(1,-1).map(c=>c.trim()))
+  expect(locations.map(l=>[l.id,l.name,l.story,l.bossName])).toEqual(rows.map(r=>r.slice(1)))
+})
+it('stages are deterministic, level follows g and early lineup sizes are correct',()=>{
+  expect(globalStage(10,20)).toBe(200)
+  expect([1,2,3,4,5,20].map(s=>enemyCount(1,s))).toEqual([1,2,3,4,5,5])
+  expect(enemyCount(2,1)).toBe(5)
+  expect(enemyTeam(10,20).every(u=>u.level===101)).toBe(true)
+  const team=enemyTeam(2,7)
+  expect(team).toEqual(enemyTeam(2,7))
+  expect(team.map(u=>u.position)).toEqual(['front','front','back','back','back'])
+  expect(new Set(team.map(u=>u.heroId)).size).toBe(5)
+})
+it('boosts one enemy at each boss stage, chapter boss gets approved name and cyclic ult',()=>{
+  for(const stage of [5,10,15])expect(enemyTeam(2,stage).map(u=>u.scale)).toEqual([1.3,1,1,1,1])
+  const team=enemyTeam(1,20)
+  expect(team[0]).toMatchObject({scale:1.6,bossName:'Капитан рейдеров',bossId:'aurora-harbor',ultimateHeroId:'lyra'})
+  expect(enemyTeam(2,20)[0]?.ultimateHeroId).toBe('seira')
+  expect(enemyTeam(1,19).every(u=>u.scale===1)).toBe(true)
+})
+it('repeats location after act I and scales endless enemies',()=>{
+  expect(chapterLocation(11)).toMatchObject({id:'aurora-harbor',name:'Пристань Авроры — Эхо Разлома',loop:1,hue:35})
+  expect(chapterLocation(20).id).toBe('rift-heart')
+  expect(chapterLocation(21).hue).toBe(70)
+  expect(enemyTeam(11,1)[0]?.scale).toBeCloseTo(1.03)
+  expect(enemyTeam(12,20)[1]?.scale).toBeCloseTo(1.03**40)
+  expect(teamPower(enemyTeam(12,20))).toBeGreaterThan(teamPower(enemyTeam(10,20)))
+})
+it('squad validation rejects unowned, duplicate and wrong row',()=>{
+  const s=strong()
+  for(const slots of [['lyra',null,null,null,null],['seira','seira',null,null,null],['echo',null,null,null,null],[null,null,'gretta',null,null]] as Squad[])expect(applyCommand(s,{type:'squad-set',slots},0).ok).toBe(false)
+  expect(run(s,{type:'squad-set',slots:[null,null,'lyra','mia',null]}).state.squad).toEqual([null,null,'lyra','mia',null])
+})
+it('first clear pays once, same RNG is rejected, replay has no reward and result is reproducible',()=>{
+  const s=strong(),r=fight(s)
+  expect(r.state.lastBattle?.winner).toBe('A')
+  expect(r.state.campaign).toEqual({chapter:1,stage:2})
+  expect(r.reward).toEqual(campaignReward(1,1))
+  expect(r.state.balances.crystals).toBe(10)
+  expect(r.state.campaignRng).not.toBe(s.campaignRng)
+  expect(r.state.rng).toEqual(s.rng)
+  expect(replayCampaignBattle(r.state.lastBattle!).winner).toBe('A')
+  expect(fight(JSON.parse(JSON.stringify(s)) as SaveState)).toEqual(r)
+  expect(applyCommand(r.state,{type:'battle-resolve',chapter:1,stage:1,seed:s.campaignRng},0).ok).toBe(false)
+  const repeat=fight(r.state,1,1)
+  expect(repeat.reward).toEqual(zeroAmounts())
+  expect(repeat.state.balances).toEqual(r.state.balances)
+  expect(repeat.state.campaign).toEqual(r.state.campaign)
+  expect(s.campaign.stage).toBe(1)
+})
+it('chapter boss advances chapter and awards one free pull which consumes the ticket not crystals',()=>{
+  const s=strong();s.campaign={chapter:1,stage:20}
+  const r=fight(s)
+  expect(r.state.lastBattle?.winner).toBe('A')
+  expect(r.state.campaign).toEqual({chapter:2,stage:1})
+  expect(r.state.maxReachedChapter).toBe(2)
+  expect(r.state.freeSummons).toBe(1)
+  expect(r.reward).toEqual({credits:240,heroXp:160,essence:0,crystals:50})
+  expect(campaignReward(2,5).credits).toBeCloseTo(128.4)
+  const repeat=fight(r.state,1,20)
+  expect(repeat.state.freeSummons).toBe(1)
+  const free=run(repeat.state,{type:'summon-free'}).state
+  expect(free.freeSummons).toBe(0)
+  expect(free.balances.crystals).toBe(50)
+  expect(free.lastSummon).toHaveLength(1)
+  expect(applyCommand(free,{type:'summon-free'},0).ok).toBe(false)
+})
+it('AFK bonus starts at zero, caps at +300%, settles old rate before advancement',()=>{
+  expect(campaignAfkMultiplier({chapter:1,stage:1})).toBe(1)
+  expect(campaignAfkMultiplier({chapter:1,stage:2})).toBeCloseTo(1.03)
+  expect(campaignAfkMultiplier({chapter:6,stage:1})).toBe(4)
+  expect(campaignAfkMultiplier({chapter:20,stage:1})).toBe(4)
+  const s=strong(),r=fight(s,1,1,3600000)
+  expect(r.state.afkBank).toBeCloseTo(afkRate(s,economyConfig)/24)
+  expect(afkRate(r.state,economyConfig)).toBeCloseTo(afkRate(s,economyConfig)*1.03)
+})
+it('rejects locked stage, insufficient roster and defeat has no rewards',()=>{
+  const s=strong()
+  expect(applyCommand(s,{type:'battle-resolve',chapter:1,stage:2,seed:s.campaignRng},0).ok).toBe(false)
+  const empty=createInitialState(1,0)
+  expect(applyCommand(empty,{type:'battle-resolve',chapter:1,stage:1,seed:empty.campaignRng},0).ok).toBe(false)
+  s.campaign={chapter:10,stage:20};s.maxReachedChapter=10
+  for(const h of Object.values(s.heroes)){h.level=1;h.stars=1}
+  const r=fight(s)
+  expect(r.state.lastBattle?.winner).not.toBe('A')
+  expect(r.reward).toEqual(zeroAmounts());expect(r.state.campaign).toEqual(s.campaign)
+})
+it('power includes faction multiplier once',()=>{
+  const units=enemyTeam(2,5)
+  const raw=units.reduce((n,u)=>n+u.stats.hp/10+u.stats.attack*2+u.stats.defense*1.5,0)
+  expect(teamPower(units)).toBe(Math.round(raw*(1+teamFaction(units))))
+})

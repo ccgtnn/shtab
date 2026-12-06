@@ -85,12 +85,14 @@ export function applyCampaignAction(draft:SaveState,cmd:CampaignAction,nowMs:num
   if(!validStage(cmd.chapter,cmd.stage)||cmd.seed!==draft.campaignRng||!validSquad(draft,draft.squad,config))return null
   const g=globalStage(cmd.chapter,cmd.stage),current=globalStage(draft.campaign.chapter,draft.campaign.stage)
   if(g>current)return null
+  if(!Number.isFinite(config.campaign.endlessGrowth**Math.max(0,g-200)))return null
   const teamA=playerTeam(draft,config),teamB=enemyTeam(cmd.chapter,cmd.stage,config)
   if(teamA.length<enemyCount(cmd.chapter,cmd.stage))return null
   const draw=next(draft.campaignRng),seed=Math.floor(draw.value*4294967296)
   const result=replayCampaignBattle({seed,teamA,teamB},config)
   const firstClear=g===current&&result.winner==='A'
   const reward=firstClear?campaignReward(cmd.chapter,cmd.stage,config):zeroAmounts()
+  if(Object.values(reward).some(n=>!Number.isFinite(n)||n>Number.MAX_SAFE_INTEGER))return null
   const freeSummons=firstClear&&cmd.stage===20?1:0
   if(firstClear){
     // Accrued AFK is settled under the old rate before advancing.

@@ -28,7 +28,7 @@ export type Command =
   | { type: 'UPGRADE_COMPARTMENT'; id: CompartmentId }
 export type CommandError = SummonError | HeroError | 'INVALID_DAY' | 'INVALID_COMMAND' | 'INVALID_TIME' | 'INSUFFICIENT_RESOURCES' | 'MAX_LEVEL'
 export interface CommandResult { state: SaveState; claims: Claim[]; sessions: GameSession[]; reward: Amounts }
-export function applyCommand(state: SaveState, cmd: Command, nowMs: number, config: EconomyConfig = economyConfig, currentDay?: GameDay, allowDevHeroGrant = false): Result<CommandResult, CommandError> {
+export function applyCommand(state: SaveState, cmd: Command, nowMs: number, config: EconomyConfig = economyConfig, currentDay?: GameDay, allowDevHeroGrant = false, neurosyncDay?:GameDay): Result<CommandResult, CommandError> {
   if (!Number.isSafeInteger(nowMs) || nowMs < 0) return err('INVALID_TIME')
   // Legacy uncommitted batch commands cannot establish a start zone. In-flight
   // wire requests remain unchanged in the cache and can still be acknowledged.
@@ -40,6 +40,7 @@ export function applyCommand(state: SaveState, cmd: Command, nowMs: number, conf
   }
   if (cmd.type === 'UPGRADE_COMPARTMENT' && !compartmentIds.includes(cmd.id)) return err('INVALID_COMMAND')
   const today=currentDay??(cmd.type==='CLAIM_SHTAB_DAY'||cmd.type==='TRAINING_ROUND'?cmd.serverToday:cmd.type==='START_TRAINING'?cmd.day:undefined)??gameDayKeyFallback(nowMs)
+  const bonusDay=neurosyncDay??today
   const noOp=()=>{
     const draft=cloneState(state);pruneClaimHistory(draft,today)
     return ok({state:draft,claims:[],sessions:[],reward:zeroAmounts()})
@@ -51,7 +52,7 @@ export function applyCommand(state: SaveState, cmd: Command, nowMs: number, conf
   }
   const draft = cloneState(state)
   observeClock(draft, nowMs, config)
-  resetNeurosync(draft,today)
+  resetNeurosync(draft,bonusDay)
   let reward = zeroAmounts(), claims: Claim[] = [], sessions: GameSession[] = []
   switch (cmd.type) {
     case 'RECORD_PRACTICE':
@@ -61,7 +62,7 @@ export function applyCommand(state: SaveState, cmd: Command, nowMs: number, conf
       if(!beginTraining(draft,cmd,config))return err('INVALID_COMMAND')
       break
     case 'TRAINING_ROUND': {
-      const result=recordTrainingRound(draft,cmd,cmd.serverToday??gameDayKeyFallback(nowMs),config,today)
+      const result=recordTrainingRound(draft,cmd,cmd.serverToday??gameDayKeyFallback(nowMs),config,bonusDay)
       if(!result)return err('INVALID_COMMAND')
       if(cmd.round.interrupted)return noOp()
       reward=result.reward;claims=result.claims;sessions=result.sessions

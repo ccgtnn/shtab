@@ -2,6 +2,7 @@ import { expect, it, vi } from 'vitest'
 import { afkStatus,economyConfig,createInitialState, type Command, type SaveState, type WireSaveState } from '../meta'
 import { VersionConflict, ClaimRejected, Offline, type GameFeed, type ServerSnapshot, type CacheRecord, type CommitPayload } from '../infra'
 import { GameSync, type SyncView } from './sync'
+import { replay } from './replay'
 import { decodeState, decodeCache } from './save-codec'
 const now=86_400_000, today='1970-01-02', yesterday='1970-01-01'
 const blank=(day:string)=>({day,sleep_logged:false,bed_before_target:false,workout_done:false,workout_is_pr:false,habits_done:0,habits_total:0,habits_points_done:0,habits_points_total:0,main_task_done:false})
@@ -176,4 +177,21 @@ it('restarts uncertain battle result without rolling or rewarding again',async()
   expect(h.write.mock.calls[1]).toEqual(h.write.mock.calls[0])
   expect(h.view.state?.balances).toEqual(optimistic.balances)
   expect(restored.dispatch(command)).toBe(false)
+})
+
+it('preserves the bonus for queued battle after midnight, even with an earlier unrelated action',()=>{
+  const state=createInitialState(42,0)
+  state.neurosync={day:today,bestQ:.8}
+  state.heroes.seira={level:35,stars:1,breakthroughs:[10,20,30],invested:{credits:0,heroXp:0,essence:0}}
+  state.squad=['seira',null,null,null,null]
+  const nextDay='1970-01-03'
+  const record=decodeCache({snapshot:snapshot(1,state),initial:state,pendingCommands:[
+    {command:{type:'COLLECT_AFK'},nowMs:now,currentDay:today},
+    {command:{type:'battle-resolve',chapter:1,stage:1,seed:state.campaignRng},nowMs:now,currentDay:today}
+  ],attempt:null})
+  const offline=replay(record,null)
+  const online=replay(record,{server_now_ms:now+86400000,today:blank(nextDay),yesterday:blank(today)})
+  expect(online.state.lastBattle?.neuroSync).toBeCloseTo(1.12)
+  expect(online.state.lastBattle).toEqual(offline.state.lastBattle)
+  expect(online.kept.map(p=>p.currentDay)).toEqual([today,today])
 })

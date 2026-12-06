@@ -4,14 +4,15 @@ import { gymRepository, GymConflictError } from './gym'
 import { ConnectionError, PermanentWriteError } from './today'
 import type { WriteOperation } from './today.models'
 vi.mock('./client', () => ({ getClient: vi.fn() }))
-const rpc = vi.fn(), getSession = vi.fn()
+const rpc = vi.fn(), getSession = vi.fn(), setHeader = vi.fn()
 const snapshot = { today: '2026-12-02', date: '2026-12-02', version: 0, exercises: [], catalog: [] }
 const op = (): WriteOperation => ({ id: crypto.randomUUID(), userId: 'gym-user', date: '2026-12-02', eventAt: '2026-12-02T12:00:00Z', module: 'gym-v1', kind: 'save_workout', body: { expected_version: 0, exercises: [] } })
 beforeEach(() => {
   vi.resetAllMocks()
   vi.mocked(getClient).mockReturnValue({ rpc, auth: { getSession } } as unknown as ReturnType<typeof getClient>)
-  getSession.mockResolvedValue({ data: { session: { user: { id: 'gym-user' } } }, error: null })
+  getSession.mockResolvedValue({ data: { session: { user: { id: 'gym-user' }, access_token: 'fictional-gym-token' } }, error: null })
   rpc.mockResolvedValue({ data: snapshot, error: null })
+  setHeader.mockResolvedValue({ data: snapshot, error: null })
 })
 it('uses typed read RPCs and validates JSON responses', async () => {
   rpc.mockResolvedValueOnce({ data: { ...snapshot, exercises: [{ exercise_id: 'test', kind: 'weighted', weight_kg: 12.34, reps: [8] }] }, error: null })
@@ -22,10 +23,12 @@ it('uses typed read RPCs and validates JSON responses', async () => {
   await expect(gymRepository.load()).rejects.toThrow()
 })
 it('passes the exact fixed payload, key, date and event time and NULL for catalog', async () => {
+  rpc.mockReturnValue({ setHeader })
   const write = op(); await gymRepository.execute(write)
   expect(rpc).toHaveBeenLastCalledWith('gym_write', { p_date: write.date, p_kind: write.kind, p_payload: write.body, p_idempotency_key: write.id, p_event_at: write.eventAt })
   await gymRepository.execute({ ...write, date: '', kind: 'rename_exercise' })
   expect(rpc).toHaveBeenLastCalledWith('gym_write', expect.objectContaining({ p_date: null }))
+  expect(setHeader.mock.calls).toEqual([['Authorization', 'Bearer fictional-gym-token'], ['Authorization', 'Bearer fictional-gym-token']])
 })
 it('does not send queued records under another account', async () => {
   getSession.mockResolvedValue({ data: { session: { user: { id: 'other-user' } } }, error: null })
@@ -33,9 +36,10 @@ it('does not send queued records under another account', async () => {
   expect(rpc).not.toHaveBeenCalled()
 })
 it('distinguishes version conflict from invalid values', async () => {
-  rpc.mockResolvedValue({ data: null, error: { code: '23514', details: 'gym_version_conflict' } })
+  rpc.mockReturnValue({ setHeader })
+  setHeader.mockResolvedValue({ data: null, error: { code: '23514', details: 'gym_version_conflict' } })
   await expect(gymRepository.execute(op())).rejects.toBeInstanceOf(GymConflictError)
-  rpc.mockResolvedValue({ data: null, error: { code: '22023' } })
+  setHeader.mockResolvedValue({ data: null, error: { code: '22023' } })
   await expect(gymRepository.execute(op())).rejects.toBeInstanceOf(PermanentWriteError)
 })
 it('uses SQL progress and current logical month with no client date calculation', async () => {

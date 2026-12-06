@@ -7,7 +7,8 @@ import ShipPanel from './ship/ShipPanel.vue'
 import TrainingPanel from './training/TrainingPanel.vue'
 import { gameIcons } from './brain/game-icons'
 import { availableGames } from '../meta'
-import { gameNames } from './training/labels'
+import { gameNames, rankLabel } from './training/labels'
+import { rankIcon } from './brain/rank-icons'
 const { needRefresh, updateServiceWorker } = useRegisterSW()
 const game=useGameStore()
 const StroopView=defineAsyncComponent(()=>import('./brain/StroopView.vue'))
@@ -49,7 +50,7 @@ const mark=(done:boolean)=>done?'✓':'—'
       <section class="ship-placeholder"><h2>Тренажёры</h2><p class="ship-small">Тренажёр внимания и памяти, не тест IQ</p></section>
       <button v-for="id in availableGames" :key="id" class="ship-button trainer-list-item" :disabled="!game.view.state||game.view.blocked" @click="page=id">
         <img :src="gameIcons[id]" width="48" height="48" decoding="async" alt="">
-        <span><strong>{{ gameNames[id] }}</strong><span class="ship-small">Ранг {{ game.view.state?.brain[id]?.rank ?? 1 }} · сложность {{ game.view.state?.brain[id]?.difficulty ?? 10 }}</span></span>
+        <span><strong>{{ gameNames[id] }}</strong><span class="ship-small trainer-rank"><img :src="rankIcon(game.view.state?.brain[id]?.rank ?? 1)" width="24" height="24" alt=""> {{ rankLabel(game.view.state?.brain[id]?.rank ?? 1) }} · ранг {{ game.view.state?.brain[id]?.rank ?? 1 }} · сложность {{ game.view.state?.brain[id]?.difficulty ?? 10 }}</span></span>
       </button>
       <div class="ship-actions"><button class="ship-button" @click="page='home'">Назад</button></div>
     </template>

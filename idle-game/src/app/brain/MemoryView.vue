@@ -6,6 +6,7 @@ import { initialProgress,practiceSeed, type PracticeRound } from '../../meta'
 import { systemClock } from '../../infra'
 import { useGameStore } from '../store'
 import BrainRules from './BrainRules.vue'
+import RankCelebration from './RankCelebration.vue'
 import MemoryFace from './MemoryFace.vue'
 const props=defineProps<{submitRound?:(round:PracticeRound)=>Promise<boolean>}>()
 const emit=defineEmits<{back:[]}>(),game=useGameStore()
@@ -119,7 +120,7 @@ onBeforeUnmount(()=>{generation++;stop();document.removeEventListener('visibilit
     <template v-else-if="result">
       <section class="ship-placeholder">
         <h3>Результат</h3>
-        <p v-if="after.rank>before.rank" role="status">Поздравляем! Новый ранг: {{ rankName(after.rank) }}</p>
+        <RankCelebration v-if="after.rank>before.rank" :rank="after.rank" :mode-name="rankName(after.rank)" />
         <dl class="ship-feed">
           <dt>Найдено</dt><dd>{{ result.stats.found }}/{{ result.stats.total }}</dd>
           <dt>Ошибки памяти</dt><dd>{{ result.stats.memoryErrors }}</dd>

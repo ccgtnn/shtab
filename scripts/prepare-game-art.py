@@ -68,7 +68,12 @@ if __name__ == "__main__":
     parser.add_argument("--icons-only", action="store_true")
     parser.add_argument("--new-art-only", action="store_true")
     parser.add_argument("--games-only", action="store_true")
+    parser.add_argument("--ranks-only", action="store_true")
     args = parser.parse_args()
+    if args.ranks_only:
+        for rank in range(1, 6):
+            currency(f"rank-{rank}")
+        raise SystemExit(0)
     if args.games_only:
         for game in ("stroop", "memory", "hiddenrule", "nback", "tower"):
             currency("game-" + game, ROOT / "src/assets/games")
@@ -83,6 +88,8 @@ if __name__ == "__main__":
             currency(name)
         ships()
         new_art()
+        for rank in range(1, 6):
+            currency(f"rank-{rank}")
         for game in ("stroop", "memory", "hiddenrule", "nback", "tower"):
             currency("game-" + game, ROOT / "src/assets/games")
     if not args.new_art_only:

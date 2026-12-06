@@ -6,6 +6,7 @@ import { initialProgress,practiceSeed,type PracticeRound } from '../../meta'
 import { systemClock } from '../../infra'
 import { useGameStore } from '../store'
 import BrainRules from './BrainRules.vue'
+import RankCelebration from './RankCelebration.vue'
 import MemoryFace from './MemoryFace.vue'
 import './hiddenrule.css'
 const props=defineProps<{submitRound?:(round:PracticeRound)=>Promise<boolean>}>()
@@ -109,7 +110,7 @@ onBeforeUnmount(()=>{generation++;stop();document.removeEventListener('visibilit
     <template v-else-if="phase==='result'&&result">
       <section class="ship-placeholder">
         <h3>Результат</h3>
-        <p v-if="after.rank>before.rank" role="status">Поздравляем! Новый ранг: {{ rankName(after.rank) }}</p>
+        <RankCelebration v-if="after.rank>before.rank" :rank="after.rank" :mode-name="rankName(after.rank)" />
         <dl class="ship-feed">
           <dt>Точность</dt><dd>{{ Math.round(result.stats.accuracy*100) }}%</dd>
           <dt>Смены правила пойманы</dt><dd>{{ result.stats.caught }}/{{ result.stats.shifts }}</dd>

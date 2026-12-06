@@ -50,3 +50,18 @@ it('promotes memory after three qualifying sessions and resets difficulty to 40'
   expect(advanceProgress({...progress,rank:5,difficulty:99},{...round,rank:5,q:1},5)).toMatchObject({rank:5,difficulty:100,highStreak:0})
   expect(advanceProgress(progress,round,1).rank).toBe(1)
 })
+
+it('accepts N-Back on existing v3 saves without a progress entry and promotes via the shared mechanism',()=>{
+  const s=createInitialState(42,0)
+  delete s.brain.nback
+  const practice={...cmd,game:'nback',round:{...cmd.round,rank:1,q:1}}
+  const a=applyCommand(s,practice,0)
+  if(!a.ok)throw Error(a.error)
+  expect(a.value.state.brain.nback).toEqual({rank:1,difficulty:15,lastBand:'excellent',highStreak:0})
+  expect(a.value.sessions[0]?.game).toBe('nback')
+  expect(a.value.reward).toEqual(zeroAmounts())
+  const high={...a.value.state,brain:{...a.value.state.brain,nback:{rank:1,difficulty:95,lastBand:'excellent' as const,highStreak:2}}}
+  const b=applyCommand(high,{...practice,round:{...practice.round,difficulty:95}},1)
+  if(!b.ok)throw Error(b.error)
+  expect(b.value.state.brain.nback).toEqual({rank:2,difficulty:40,lastBand:null,highStreak:0})
+})

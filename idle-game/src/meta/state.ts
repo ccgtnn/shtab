@@ -1,4 +1,4 @@
-import { createRngStates, type RngStates, type GameDay, type HeroProgress, type Squad } from '../core'
+import { createRngStates, next, type HeroGrantOutcome, type RngStates, type GameDay, type HeroProgress, type Squad } from '../core'
 import type { ActiveTraining } from './training-types'
 import type { DifficultyBand } from '../engines'
 import { economyConfig, zeroAmounts, type Amounts, type CurrencyA } from './economy/config'
@@ -36,14 +36,21 @@ export interface SaveStateV1 {
 export interface SaveStateV2 extends Omit<SaveStateV1, 'schemaVersion'> { schemaVersion: 2; brain: Record<string, BrainProgressV2> }
 export interface SaveStateV3 extends Omit<SaveStateV1, 'schemaVersion'> { schemaVersion: 3; brain: BrainState }
 export interface SaveStateV4 extends Omit<SaveStateV3,'schemaVersion'> { schemaVersion:4; training:ActiveTraining|null; zoneCounts:Record<string,number> }
-export interface SaveState extends Omit<SaveStateV4,'schemaVersion'> {
+export interface SaveStateV5 extends Omit<SaveStateV4,'schemaVersion'> {
   schemaVersion:5; heroes:Record<string,HeroProgress>; squad:Squad; shards:number; lastHeroResetDay:GameDay|null
 }
 export const initialCrew = ():Pick<SaveState,'heroes'|'squad'|'shards'|'lastHeroResetDay'> => ({heroes:{},squad:[null,null,null,null,null],shards:0,lastHeroResetDay:null})
-export type WireSaveState = SaveStateV1 | SaveStateV2 | SaveStateV3 | SaveStateV4 | SaveState
+export interface SaveState extends Omit<SaveStateV5,'schemaVersion'> {
+  schemaVersion:6; summonPity:number; wishlist:string[]; starterSummonUsed:boolean; summonRng:number; lastSummon:HeroGrantOutcome[]
+}
+// Mix a dedicated stream from the original session seed; old streams stay intact.
+export const initialSummon = (seed:number):Pick<SaveState,'summonPity'|'wishlist'|'starterSummonUsed'|'summonRng'|'lastSummon'> => ({
+  summonPity:0,wishlist:[],starterSummonUsed:false,summonRng:Math.floor(next((seed^0x9e3779b9)>>>0).value*4294967296),lastSummon:[]
+})
+export type WireSaveState = SaveStateV1 | SaveStateV2 | SaveStateV3 | SaveStateV4 | SaveStateV5 | SaveState
 export function createInitialState(seed: number, nowMs: number): SaveState {
   return {
-    schemaVersion: 5, ...initialCrew(), training:null, zoneCounts:{}, brain: initialBrain(), configVersion: economyConfig.configVersion,
+    schemaVersion: 6, ...initialCrew(), ...initialSummon(seed), training:null, zoneCounts:{}, brain: initialBrain(), configVersion: economyConfig.configVersion,
     balances: zeroAmounts(), pendingFractions: zeroAmounts(), rng: createRngStates(seed), bag: [],
     compartments: { bridge: 1, synchronizer: 1, reactor: 1, armory: 1, cabins: 1, storage: 1, engines: 1 },
     afkBank: 0, afkLastSettledAtMs: nowMs, lastSeenNowMs: nowMs, clockRollback: false,
@@ -54,7 +61,7 @@ export function createInitialState(seed: number, nowMs: number): SaveState {
 }
 export function cloneState(state: SaveState): SaveState {
   return {
-    ...state, heroes:Object.fromEntries(Object.entries(state.heroes).map(([id,h])=>[id,{...h,breakthroughs:[...h.breakthroughs],invested:{...h.invested}}])), squad:[...state.squad], zoneCounts:{...state.zoneCounts}, training:state.training?{...state.training,games:[...state.training.games],rounds:state.training.rounds.map(r=>({...r})),reward:state.training.reward?{...state.training.reward}:null}:null, brain: Object.fromEntries(Object.entries(state.brain).map(([key,value])=>[key,{...value}])), balances: { ...state.balances }, pendingFractions: { ...state.pendingFractions },
+    ...state, wishlist:[...state.wishlist], lastSummon:state.lastSummon.map(r=>({...r})), heroes:Object.fromEntries(Object.entries(state.heroes).map(([id,h])=>[id,{...h,breakthroughs:[...h.breakthroughs],invested:{...h.invested}}])), squad:[...state.squad], zoneCounts:{...state.zoneCounts}, training:state.training?{...state.training,games:[...state.training.games],rounds:state.training.rounds.map(r=>({...r})),reward:state.training.reward?{...state.training.reward}:null}:null, brain: Object.fromEntries(Object.entries(state.brain).map(([key,value])=>[key,{...value}])), balances: { ...state.balances }, pendingFractions: { ...state.pendingFractions },
     rng: { ...state.rng }, bag: [...state.bag], compartments: { ...state.compartments },
     streaks: { barbell: [...state.streaks.barbell], sleep: [...state.streaks.sleep], bedtime: [...state.streaks.bedtime], habits: [...state.streaks.habits] },
     trainingCounts: { ...state.trainingCounts }, localClaims: { ...state.localClaims },

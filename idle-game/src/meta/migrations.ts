@@ -1,6 +1,6 @@
 import { err, ok, type Result, type SaveEnvelope } from '../core'
-import { initialBrain, initialCrew } from './state'
-export const CURRENT_SCHEMA = 5
+import { initialBrain, initialCrew, initialSummon } from './state'
+export const CURRENT_SCHEMA = 6
 export type Migration = (data: unknown) => unknown
 export type MigrationRegistry = Readonly<Record<number, Migration>>
 export type MigrationError = 'FUTURE_SCHEMA' | 'INVALID_SCHEMA' | 'MISSING_MIGRATION' | 'MIGRATION_FAILED'
@@ -21,6 +21,10 @@ export const migrations: MigrationRegistry = {
   4: data => {
     if (!data || typeof data!=='object' || !('schemaVersion' in data) || data.schemaVersion!==4) throw Error('Invalid v4 state')
     return {...data,schemaVersion:5,...initialCrew()}
+  },
+  5: data => {
+    if (!data || typeof data!=='object' || !('schemaVersion' in data) || data.schemaVersion!==5 || !('sessionSeed' in data) || typeof data.sessionSeed!=='number') throw Error('Invalid v5 state')
+    return {...data,schemaVersion:6,...initialSummon(data.sessionSeed)}
   },
 }
 // Registry key = source version, every step advances exactly one version.

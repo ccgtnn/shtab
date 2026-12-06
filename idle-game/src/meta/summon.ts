@@ -1,0 +1,95 @@
+import { next, type HeroIdentity, type Rarity, type HeroGrantOutcome } from '../core'
+import { economyConfig, type EconomyConfig } from './economy/config'
+import { grant, heroDefinition } from './heroes'
+import type { SaveState } from './state'
+
+export type SummonAction =
+  | {type:'summon-1'|'summon-10'|'summon-starter'}
+  | {type:'wishlist-set';ids:string[]}
+  | {type:'shard-buy';id:string}
+export type SummonError = 'INVALID_COMMAND'|'INSUFFICIENT_RESOURCES'|'STARTER_USED'
+export interface SummonCursor { rng:number; pity:number }
+export const baseRarity=(roll:number,config:EconomyConfig=economyConfig):Rarity=>{
+  const {R,SR}=config.summon.chances
+  return roll<R?'R':roll<R+SR?'SR':'SSR'
+}
+export function drawSummon(cursor:SummonCursor,wishlist:readonly string[],config:EconomyConfig=economyConfig) {
+  let rng=cursor.rng
+  const roll=()=>{const draw=next(rng);rng=draw.nextState;return draw.value}
+  const rarity=cursor.pity>=config.summon.pityLimit-1?'SSR':baseRarity(roll(),config)
+  const pool=config.heroes.catalog.filter(h=>h.rarity===rarity)
+  const wishes=rarity==='SSR'?pool.filter(h=>wishlist.includes(h.id)):[]
+  const wishlistSelected=wishes.length>0&&roll()<config.summon.wishlistChance
+  const candidates=wishlistSelected?wishes:pool
+  const hero=candidates[Math.floor(roll()*candidates.length)]
+  if(!hero)throw Error('Empty summon rarity pool')
+  return {hero,wishlistSelected,cursor:{rng,pity:rarity==='SSR'?0:cursor.pity+1}}
+}
+export function validWishlist(ids:readonly string[],config:EconomyConfig=economyConfig) {
+  return ids.length<=config.summon.wishlistLimit&&new Set(ids).size===ids.length&&ids.every(id=>config.heroes.catalog.some(h=>h.id===id&&h.rarity==='SSR'))
+}
+// Preserve first appearances; replace the latest redundant copies. Prefer the
+// same rarity when possible. The first SSR (including a pity hit) is never lost.
+export function repairStarter(draws:readonly HeroIdentity[],config:EconomyConfig=economyConfig):HeroIdentity[] {
+  const result=[...draws],catalog=config.heroes.catalog
+  const unique=()=>new Set(result.map(h=>h.id))
+  const replace=(requireRare:boolean)=>{
+    const seen=unique()
+    for(let i=result.length-1;i>=0;i--){
+      const old=result[i]!
+      if(!result.slice(0,i).some(h=>h.id===old.id))continue
+      const available=catalog.filter(h=>!seen.has(h.id)&&(!requireRare||h.rarity!=='R'))
+      const candidate=available.find(h=>h.rarity===old.rarity)??available[0]
+      if(candidate){result[i]=candidate;return true}
+    }
+    return false
+  }
+  if(!result.some(h=>h.rarity!=='R')&&!replace(true))throw Error('Cannot guarantee starter rarity')
+  while(unique().size<config.summon.starterUnique)if(!replace(false))throw Error('Cannot guarantee starter diversity')
+  return result
+}
+// Mutates only the private applyCommand draft; nothing is committed on error.
+export function applySummonAction(draft:SaveState,cmd:SummonAction,config:EconomyConfig):SummonError|undefined {
+  const c=config.summon
+  if(cmd.type==='wishlist-set'){
+    if(!validWishlist(cmd.ids,config))return 'INVALID_COMMAND'
+    draft.wishlist=[...cmd.ids]
+    return
+  }
+  if(cmd.type==='shard-buy'){
+    if(!draft.wishlist.includes(cmd.id)||!validWishlist(draft.wishlist,config))return 'INVALID_COMMAND'
+    if(draft.shards<c.shardCost)return 'INSUFFICIENT_RESOURCES'
+    const def=heroDefinition(cmd.id,config)
+    if(!def)return 'INVALID_COMMAND'
+    draft.shards-=c.shardCost
+    const result=grant(draft,def,config)
+    if(!result.ok)return 'INVALID_COMMAND'
+    return
+  }
+  const starter=cmd.type==='summon-starter',count=cmd.type==='summon-1'?1:c.batchSize
+  if(starter&&draft.starterSummonUsed)return 'STARTER_USED'
+  const cost=starter?0:count===1?c.singleCost:c.batchCost
+  if(draft.balances.crystals<cost)return 'INSUFFICIENT_RESOURCES'
+  let cursor={rng:draft.summonRng,pity:draft.summonPity}
+  const draws:HeroIdentity[]=[]
+  for(let i=0;i<count;i++){
+    const drawn=drawSummon(cursor,draft.wishlist,config)
+    cursor=drawn.cursor;draws.push(drawn.hero)
+  }
+  const final=starter?repairStarter(draws,config):draws
+  let pity=draft.summonPity
+  const outcomes:HeroGrantOutcome[]=[]
+  for(const h of final){
+    const def=heroDefinition(h.id,config)
+    if(!def)return 'INVALID_COMMAND'
+    const granted=grant(draft,def,config)
+    if(!granted.ok)return 'INVALID_COMMAND'
+    outcomes.push({id:h.id,kind:granted.value})
+    pity=h.rarity==='SSR'?0:pity+1
+  }
+  draft.balances.crystals-=cost
+  draft.summonRng=cursor.rng
+  draft.summonPity=pity
+  draft.lastSummon=outcomes
+  if(starter)draft.starterSummonUsed=true
+}

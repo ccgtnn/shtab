@@ -1,4 +1,4 @@
-import { dayOrdinal, type Faction, type HeroDef, type HeroStats, type HeroProgress, type HeroInvestment, type GameDay } from '../core'
+import { dayOrdinal, ok, err, type Result, type HeroGrantKind, type Faction, type HeroDef, type HeroStats, type HeroProgress, type HeroInvestment, type GameDay } from '../core'
 import { economyConfig, hourlyRate, type EconomyConfig } from './economy/config'
 import type { SaveState } from './state'
 export type HeroAction = { type:'hero-level-up'|'hero-breakthrough'|'hero-reset'|'dev-grant-hero'; id:string }
@@ -53,18 +53,23 @@ const spend = (state:SaveState,hero:HeroProgress,cost:HeroInvestment) => {
   for(const k of keys){state.balances[k]-=cost[k];hero.invested[k]+=cost[k]}
   return true
 }
-// Only called on the private command draft. Future summon can reuse this rule.
-function grant(state:SaveState,def:HeroDef,config:EconomyConfig):HeroError|undefined {
+// Only called on the private command draft by hero and summon commands.
+export function grant(state:SaveState,def:HeroDef,config:EconomyConfig):Result<HeroGrantKind,HeroError> {
   const h=Object.hasOwn(state.heroes,def.id)?state.heroes[def.id]:undefined
-  if(!h)state.heroes[def.id]=initialHero(config.heroes.initialStars)
-  else if(h.stars<config.heroes.rarityCap[def.rarity])h.stars++
-  else if(Number.isSafeInteger(state.shards+config.heroes.shardsPerDuplicate))state.shards+=config.heroes.shardsPerDuplicate
-  else return 'INVALID_COMMAND'
+  if(!h){state.heroes[def.id]=initialHero(config.heroes.initialStars);return ok('new')}
+  if(h.stars<config.heroes.rarityCap[def.rarity]){h.stars++;return ok('star')}
+  if(!Number.isSafeInteger(state.shards+config.heroes.shardsPerDuplicate))return err('INVALID_COMMAND')
+  state.shards+=config.heroes.shardsPerDuplicate
+  return ok('shard')
 }
 export function applyHeroAction(draft:SaveState,cmd:HeroAction,today:GameDay,config:EconomyConfig,allowDevGrant=false):HeroError|undefined {
   const def=heroDefinition(cmd.id,config)
   if(!def)return 'INVALID_COMMAND'
-  if(cmd.type==='dev-grant-hero')return allowDevGrant?grant(draft,def,config):'INVALID_COMMAND'
+  if(cmd.type==='dev-grant-hero'){
+    if(!allowDevGrant)return 'INVALID_COMMAND'
+    const granted=grant(draft,def,config)
+    return granted.ok?undefined:granted.error
+  }
   const hero=Object.hasOwn(draft.heroes,cmd.id)?draft.heroes[cmd.id]:undefined
   if(!hero)return 'INVALID_COMMAND'
   if(cmd.type==='hero-level-up'){

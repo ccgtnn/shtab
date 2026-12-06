@@ -32,6 +32,7 @@ export const economyConfig = {
     levelHours:1,breakthroughHours:5,costGrowth:1.04,shardsPerDuplicate:1,
     factionBonus:{minCount:3,bonus:.10,fullCount:5,fullBonus:.20},
   },
+  summon:{singleCost:150,batchCost:1350,batchSize:10,chances:{R:.655,SR:.30,SSR:.045},pityLimit:30,wishlistLimit:2,wishlistChance:.75,starterUnique:5,shardCost:30},
   rollbackToleranceMs: 60_000,
 }
 export type EconomyConfig = typeof economyConfig

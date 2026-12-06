@@ -11,3 +11,6 @@ export interface HeroProgress {
   level:number; stars:number; breakthroughs:number[]; invested:HeroInvestment
 }
 export type Squad = [string|null,string|null,string|null,string|null,string|null]
+
+export type HeroGrantKind = 'new'|'star'|'shard'
+export interface HeroGrantOutcome { id:string; kind:HeroGrantKind }

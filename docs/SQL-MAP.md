@@ -23,6 +23,8 @@
 - M17: [20261202190000_gym_volume.sql](../supabase/migrations/20261202190000_gym_volume.sql)
 - M18: [20261206090000_tracker_intervals.sql](../supabase/migrations/20261206090000_tracker_intervals.sql)
 
+- M19: [20261206100000_today_task_dispatch.sql](../supabase/migrations/20261206100000_today_task_dispatch.sql)
+
 ## Публичные функции
 
 Строки указывают на начало определения. Последующие изменения — изменения определения или прав после этой точки, включая динамические патчи; общие изменения таблиц/RLS см. отдельно в миграциях. Тесты — стартовые точки, не гарантия полного покрытия, имена относительно supabase/tests/<имя>.test.sql.
@@ -38,7 +40,7 @@
 | `today_rings` | M03:18 | M12, M14 | today, today_review, overview |
 | `ratings_compare` | M02:52 | M09, M12, M14 | today |
 | `today_snapshot` | M02:69 | M09, M12, M14 | today, today_review, tracker_other, ai_read_chain |
-| `today_write` | M11:56 | M18 | today, today_review, confirmed_audit, tracker_overview |
+| `today_write` | M19:57 | — | today, today_review, confirmed_audit, tracker_overview |
 | `tracker_write` | M02:207 | M08 (definer), M09, M18 | today, v2_audit, ai_access |
 | `history_site_edit` | M05:3 | — | import_history |
 | `import_history` | M11:159 | — | import_history, confirmed_audit |
@@ -81,9 +83,11 @@
 | `private.ai_cleanup` | M15:115 |
 | `private.gym_kind_fixed` | M16:39 |
 
+| `private.today_write_tasks` | M19:4 |
+
 ## Зависимости
 
-- Сегодня: today_snapshot → trackers_due / today_rings → shtab_tracker_due → shtab_scheduled для старых режимов; today_write также проверяет shtab_tracker_due и возвращает снимок.
+- Сегодня: today_snapshot → trackers_due / today_rings → shtab_tracker_due → shtab_scheduled для старых режимов; today_write также проверяет shtab_tracker_due, ведёт receipts, делегирует задачи в private.today_write_tasks и возвращает снимок.
 - Трекеры: tracker_write сохраняет настройки; tracker_grid → shtab_tracker_due; tracker_stats и discipline_score используют grid. M18 динамически меняет четыре существующие RPC.
 - Обзор: overview_days, overview_stats, weight_overview; sleep_score для сна, today_snapshot для деталей дня.
 - Тренировки: gym_write (receipts, версии), gym_snapshot, gym_progress, gym_summary, gym_overview_days, gym_volume; проверка конкурентных записей scripts/check-gym-concurrency.mjs.

@@ -130,5 +130,10 @@ select ok(c.relrowsecurity and exists(select 1 from pg_policy p
  c.relname||' has an additional restrictive site-only SELECT gate')
 from pg_class c where c.relnamespace='public'::regnamespace and c.relname in
  ('settings','days','sleep','trackers','tracker_entries','actions','tasks','gym_exercises','gym_workouts','gym_workout_exercises','gym_sets');
+-- The extracted write helper must not become another callable RPC.
+select ok(not has_function_privilege('authenticated','private.today_write_tasks(date,text,jsonb,uuid,timestamptz)','EXECUTE'), 'task helper not executable by authenticated');
+select ok(not has_function_privilege('anon','private.today_write_tasks(date,text,jsonb,uuid,timestamptz)','EXECUTE'), 'task helper not executable by anon');
+select ok(not has_function_privilege('service_role','private.today_write_tasks(date,text,jsonb,uuid,timestamptz)','EXECUTE'), 'task helper not executable by service role');
+select ok((select not prosecdef and proowner='postgres'::regrole and proconfig @> array['search_path=""'] from pg_proc where oid='private.today_write_tasks(date,text,jsonb,uuid,timestamptz)'::regprocedure), 'task helper stays postgres-owned invoker with empty search path');
 select * from finish();
 rollback;

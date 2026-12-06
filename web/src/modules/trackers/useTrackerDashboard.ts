@@ -2,6 +2,7 @@ import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vu
 import { authRepository, trackerDashboardRepository, todayRepository, writeService, type Discipline, type JsonValue, type Tracker, type TrackerCell, type TrackerStats, type TodaySnapshot } from '@/api'
 import { gridRange } from './trackerDashboardPresentation'
 import { shiftIsoDate as dateShift } from '@/shared'
+const fullRefreshMs = 5 * 60_000
 export function useTrackerDashboard() {
   const userId = ref(''), today = ref(''), period = ref<7 | 30>(7), loading = ref(true), error = ref(''), pending = ref(false), busy = ref(false)
   const discipline = shallowRef<Discipline | null>(null), trackers = shallowRef<TrackerStats[]>([]), metadata = shallowRef<Tracker[]>([]), current = shallowRef<TodaySnapshot | null>(null)
@@ -9,6 +10,7 @@ export function useTrackerDashboard() {
   const range = computed(() => today.value ? gridRange(today.value) : null)
   let generation = 0, disposed = false, interval: ReturnType<typeof globalThis.setInterval> | undefined
   let gridEpoch = 0, clockGeneration = 0
+  let lastFullRefresh = 0, clockRunning = false
   const gridRequests = new Map<string, number>()
   function invalidateGrids() { gridEpoch++; gridRequests.clear(); grids.value.clear(); gridErrors.value.clear() }
   async function loadGrid(tracker: string) {
@@ -38,19 +40,24 @@ export function useTrackerDashboard() {
     finally { if (!disposed && id === generation) loading.value = false }
   }
   async function initialize() {
+    const id = ++clockGeneration
+    const valid = () => !disposed && id === clockGeneration
     loading.value = true
     try {
       const session = await authRepository.session()
-      if (disposed) return
+      if (!valid()) return
       if (!session) { error.value = 'Войдите заново, чтобы открыть трекеры.'; loading.value = false; return }
       userId.value = session.userId
-      const queue = await writeService.flush(session.userId); pending.value = queue.pending
+      const queue = await writeService.flush(session.userId)
+      if (!valid()) return
+      pending.value = queue.pending
       const [snapshot, all] = await Promise.all([todayRepository.load(), todayRepository.trackers()])
-      if (disposed) return
+      if (!valid()) return
       current.value = snapshot; today.value = snapshot.today; metadata.value = all
       await refresh()
-      if (queue.errors.size && !disposed) error.value = 'Часть отметок отклонена. Проверьте «Ещё → Неотправленные записи».'
-    } catch (cause) { if (!disposed) { error.value = cause instanceof Error ? cause.message : 'Не удалось загрузить трекеры.'; loading.value = false } }
+      if (valid() && !error.value) lastFullRefresh = Date.now()
+      if (queue.errors.size && valid()) error.value = 'Часть отметок отклонена. Проверьте «Ещё → Неотправленные записи».'
+    } catch (cause) { if (valid()) { error.value = cause instanceof Error ? cause.message : 'Не удалось загрузить трекеры.'; loading.value = false } }
   }
   const locked = (tracker: string, date: string) => date === today.value && current.value?.trackers.some(t => t.id === tracker && t.group === 'pills' && !t.available) === true
   async function write(tracker: TrackerStats, cell: TrackerCell, value: boolean | number | null) {
@@ -76,18 +83,27 @@ export function useTrackerDashboard() {
   }
   async function reconnect() { if (busy.value) return; clockGeneration++; generation++; invalidateGrids(); await initialize() }
   async function updateClock() {
-    if (busy.value || globalThis.document.visibilityState !== 'visible') return
+    if (disposed || !userId.value || loading.value || busy.value || clockRunning || globalThis.document.visibilityState !== 'visible') return
     const id = ++clockGeneration
+    const valid = () => !disposed && !busy.value && id === clockGeneration
+    clockRunning = true
     try {
-      const [snapshot, all] = await Promise.all([todayRepository.load(), todayRepository.trackers()])
-      if (disposed || busy.value || id !== clockGeneration) return
-      current.value = snapshot; metadata.value = all
+      // Keep the SQL-controlled medication unlock times current every minute.
+      const snapshot = await todayRepository.load()
+      if (!valid()) return
       const changedDay = today.value !== snapshot.today
+      const full = changedDay || Date.now() - lastFullRefresh >= fullRefreshMs
+      if (!full) { current.value = snapshot; return }
+      const all = await todayRepository.trackers()
+      if (!valid()) return
+      current.value = snapshot; metadata.value = all
       today.value = snapshot.today
       if (changedDay) invalidateGrids()
       else { gridEpoch++; gridRequests.clear() }
       await refresh(true)
+      if (valid() && !error.value) lastFullRefresh = Date.now()
     } catch { /* Keep loaded data; explicit Retry reports connection errors. */ }
+    finally { clockRunning = false }
   }
   watch(period, () => { void refresh() })
   onMounted(() => { void initialize(); globalThis.addEventListener('online', reconnect); interval = globalThis.setInterval(() => { void updateClock() }, 60000) })

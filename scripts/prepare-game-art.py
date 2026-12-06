@@ -44,6 +44,11 @@ def new_art():
         currency(name)
 
 
+def cognitive_profile_art():
+    for name, size in (("profile-icon", 128), ("index-ring", 512), ("streak-flame", 128)):
+        currency(name, size=size)
+
+
 def save_icon(image, name):
     # Visual comparison at native size: the two 512px icons show gradient
     # banding after quantization. Keep their RGB data, as requested.
@@ -72,6 +77,7 @@ if __name__ == "__main__":
     parser.add_argument("--profile-art-only", action="store_true")
     args = parser.parse_args()
     if args.profile_art_only:
+        cognitive_profile_art()
         for name in ("training-complete", "rules-robot"):
             currency(name, size=512)
         raise SystemExit(0)
@@ -95,6 +101,7 @@ if __name__ == "__main__":
         new_art()
         for name in ("training-complete", "rules-robot"):
             currency(name, size=512)
+        cognitive_profile_art()
         for rank in range(1, 6):
             currency(f"rank-{rank}")
         for game in ("stroop", "memory", "hiddenrule", "nback", "tower"):

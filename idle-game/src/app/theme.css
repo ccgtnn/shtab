@@ -141,3 +141,6 @@ h1 { margin: 0; font-size: 1.25rem; }
 .brain-rule-text { display:flex; align-items:center; gap:12px; text-align:left; }
 .brain-rule-text img,.training-complete-art { flex:none; object-fit:contain; }
 .training-complete-art { justify-self:center; max-width:100%; height:auto; }
+
+.profile-button { gap:8px; }
+.profile-button img { flex:none; object-fit:contain; }

@@ -20,3 +20,17 @@ it('keeps local progress and hides unavailable charts and stats',()=>{
   expect(view.text()).toContain('график появится при подключении')
   view.unmount()
 })
+
+it('renders decorative index ring and streak flame with base-relative art paths',()=>{
+  const view=mount(ProfileView,{props:{state,history}})
+  for (const [selector,name,size] of [['.profile-index-ring img','index-ring','180'],['.profile-streak img','streak-flame','24']] as const) {
+    const img=view.get(selector)
+    expect(img.attributes('src')).toBe(`${import.meta.env.BASE_URL}art/${name}.webp`)
+    expect(img.attributes('alt')).toBe('')
+    expect(img.attributes('width')).toBe(size)
+    expect(img.attributes('height')).toBe(size)
+  }
+  expect(view.get('.profile-index-ring .profile-index').text()).toBe('2')
+  expect(view.get('.profile-streak').text()).toContain('Серия дней: 1')
+  view.unmount()
+})

@@ -140,7 +140,11 @@ function pillPeriod(time: string | null) {
         @change="vm.taskCommand"
         @edit="sheets?.openTask($event)"
         @reorder="vm.write('reorder', { ids: $event })"
-      />
+      >
+        <template #footer>
+          <button v-if="vm.snapshot.inbox.length" type="button" class="inbox-link" @click="sheets?.openInbox()">Куча ({{ vm.snapshot.inbox.length }})</button>
+        </template>
+      </TaskList>
       <ActionsPanel
         :actions="vm.snapshot.actions"
         :end="vm.snapshot.actionAxisEnd"
@@ -177,7 +181,6 @@ function pillPeriod(time: string | null) {
       <div class="quick-actions">
         <Button tone="blue" @click="sheets?.openAction()">+ действие</Button
         ><Button tone="blue" @click="sheets?.openTaskMenu()">+ дело</Button>
-        <Button v-if="vm.snapshot.inbox.length" tone="blue" @click="sheets?.openInbox()">Куча ({{ vm.snapshot.inbox.length }})</Button>
       </div>
     </template>
     <template v-else

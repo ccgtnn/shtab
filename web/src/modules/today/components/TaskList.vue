@@ -152,5 +152,6 @@ onBeforeUnmount(() => cleanup?.())
         </div>
       </div>
     </div>
+    <slot name="footer" />
   </Card>
 </template>

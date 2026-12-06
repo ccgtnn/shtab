@@ -101,3 +101,16 @@ it('retries an old v1 uncertain attempt without changing its wire payload, then 
   expect(h.write.mock.calls[1]?.[0].schema_version).toBe(4)
   expect(h.write.mock.calls[1]?.[0].sessions).toHaveLength(1)
 })
+
+it('rebases a pre-weighting pending claim against the new weighted feed',async()=>{
+  const h=harness()
+  const legacy={...blank(today),habits_done:1,habits_total:3,main_task_done:true}
+  const {habits_points_done,habits_points_total,...feedDay}=legacy
+  void habits_points_done;void habits_points_total
+  h.cache.save(decodeCache({snapshot:snapshot(),initial,pendingCommands:[{command:{type:'CLAIM_SHTAB_DAY',day:today,feedDay,serverToday:today,claimed:[]},nowMs:now}],attempt:null}))
+  const s=h.make();s.hydrate()
+  expect(h.view.pending).toBe(1)
+  await s.sync()
+  expect(h.view.pending).toBe(0)
+  expect(h.write.mock.calls[0]?.[0].claims).toEqual([{key:'main-task:'+today,day:today}])
+})

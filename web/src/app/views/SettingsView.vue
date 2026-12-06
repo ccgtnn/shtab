@@ -47,7 +47,7 @@ async function logout() {
           <span>Тема</span><Chip>{{ settings.theme === 'dark' ? 'Тёмная' : settings.theme }}</Chip>
         </div>
         <RouterLink to="/more/gym">Упражнения</RouterLink>
-        <RouterLink to="/money">Деньги</RouterLink>
+        <RouterLink to="/more/money">Счета и долги</RouterLink>
         <RouterLink to="/more/trackers">Настройки трекеров</RouterLink
         ><RouterLink to="/more/import-history">Импорт истории</RouterLink
         ><RouterLink to="/more/ai-access">Доступы ИИ</RouterLink

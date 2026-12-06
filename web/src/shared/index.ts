@@ -32,3 +32,6 @@ export { default as BlockBoundary } from './ui/BlockBoundary.vue'
 export { leaveForOAuth } from './oauth/navigation'
 
 export { useChartWindow } from './charts/useChartWindow'
+
+export { formatKopecks, parseKopecks } from './money'
+export { default as Icon } from './ui/Icon.vue'

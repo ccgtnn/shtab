@@ -69,7 +69,7 @@ it('AFK preview matches actual credited integers with fractions, upgrades and ro
   state.pendingFractions={credits:.8,heroXp:.7,essence:.9,crystals:.1}
   state.balances={credits:100,heroXp:200,essence:300,crystals:400}
   state.lastSeenNowMs=120000
-  const original=structuredClone(state)
+  const original=JSON.parse(JSON.stringify(state))
   for(const now of [0,1234567,3600000,86400000]){
     const preview=afkPreview(state,now),result=applyCommand(state,{type:'COLLECT_AFK'},now)
     if(!result.ok)throw Error(result.error)
@@ -85,7 +85,7 @@ it('currency changes show signed deltas for 600 ms and not on initial mount',asy
     expect(w.findAll('.currency-delta')).toHaveLength(0)
     await w.setProps({balances:{...balances,credits:27,heroXp:18,essence:3}})
     expect(w.findAll('.currency-delta').map(x=>x.text())).toEqual(['+27','+18','+3'])
-    vi.advanceTimersByTime(600);await flushPromises()
+    vi.advanceTimersByTime(600);await w.vm.$nextTick()
     expect(w.findAll('.currency-delta')).toHaveLength(0)
   }finally{w.unmount();vi.useRealTimers()}
 })

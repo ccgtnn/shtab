@@ -44,3 +44,14 @@ it('uses supplied corrected day rather than raw clock date',()=>{
   const result=run(s,{type:'COLLECT_AFK'},'1970-01-11')
   expect(result.state.localClaims).toEqual({});expect(result.state.zoneCounts).toEqual({})
 })
+
+it('finishing a training no longer prunes zone counts aged two through seven days',()=>{
+  let s=createInitialState(42,now)
+  for(const day of ['1970-01-02','1970-01-03','1970-01-08'])s.zoneCounts[day+':morning']=1
+  s=run(s,{type:'START_TRAINING',id:'a',day:today,attempt:1,correctedNowMs:now+3*3600000}).state
+  for(let index=0;index<4;index++){
+    const game=s.training!.games[index]!
+    s=run(s,{type:'TRAINING_ROUND',id:'a',index,game,serverToday:today,round:{difficulty:10,q:1,passedAntiAfk:true,durationMs:1000,interrupted:false}}).state
+  }
+  expect(s.zoneCounts).toEqual({'1970-01-03:morning':1,'1970-01-08:morning':1,[today+':morning']:1})
+})

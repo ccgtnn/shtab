@@ -1,0 +1,15 @@
+:root { --brain-orange:#ffae62; --brain-purple:#c3a0ff; }
+.brain-orange { background:var(--brain-orange); }
+.brain-purple { background:var(--brain-purple); }
+.stroop-six-buttons { grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+.stroop-six-buttons button { min-width:0; padding:4px; font-size:clamp(.66rem,2.7vw,.85rem); overflow-wrap:anywhere; }
+.stroop-frame { border:3px solid var(--ship-text); padding:6px; border-radius:6px; max-width:100%; }
+.stroop-frame.dashed { border-style:dashed; }
+.stroop-legend { display:flex; justify-content:center; gap:8px; flex-wrap:wrap; }
+.stroop-legend span { padding:3px 7px; border:2px solid var(--ship-text); border-radius:4px; }
+.stroop-legend .stroop-legend-dashed { border-style:dashed; }
+.stroop-field { min-height:30dvh; padding:4px; }
+.stroop-field .brain-word { font-size:clamp(1.15rem,5vw,2rem); overflow-wrap:anywhere; }
+.stroop-word-hidden { visibility:hidden; }
+.stroop-new-rule { color:var(--ship-accent); }
+.stroop-count-buttons button { background:var(--ship-card); color:var(--ship-text); }

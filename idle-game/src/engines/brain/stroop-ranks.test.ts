@@ -45,7 +45,9 @@ it('rank five counts red words, not ink; applies both multipliers and caps q',()
   expect(count).toBe(r.stimuli.filter(s=>s.word==='red').length)
   const events=input(r,625),atMs=24*4000
   const wrong=r.countOptions!.find(n=>n!==count)!
-  expect(stroopEngine.result(r,[...events,{type:'count',value:count,atMs}])).toMatchObject({q:.84,passedAntiAfk:true,stats:{redCount:count,countAnswer:count}})
+  const correct=stroopEngine.result(r,[...events,{type:'count',value:count,atMs}])
+  expect(correct.q).toBeCloseTo(.84)
+  expect(correct).toMatchObject({passedAntiAfk:true,stats:{redCount:count,countAnswer:count}})
   expect(stroopEngine.result(r,[...events,{type:'count',value:wrong,atMs}]).q).toBeCloseTo(.64)
   expect(stroopEngine.result(r,[...input(r),{type:'count',value:count,atMs}]).q).toBe(1)
   expect(stroopEngine.result(r,events).passedAntiAfk).toBe(false)

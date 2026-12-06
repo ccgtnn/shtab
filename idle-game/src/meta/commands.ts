@@ -99,7 +99,7 @@ export function applyCommand(state: SaveState, cmd: Command, nowMs: number, conf
     case 'squad-set':
     case 'battle-start':
     case 'battle-resolve': {
-      const result=applyCampaignAction(draft,cmd,nowMs,config,today)
+      const result=applyCampaignAction(draft,cmd,nowMs,config,bonusDay)
       if(!result)return err('INVALID_COMMAND')
       reward=result;break
     }

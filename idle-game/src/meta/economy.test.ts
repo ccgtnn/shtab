@@ -1,0 +1,103 @@
+import { expect, it } from 'vitest'
+import { DAY_MS } from '../core'
+import { applyCommand, createInitialState, economyConfig as config, migrateEnvelope, upgradeCost, type Command, type SaveState, type FeedDay, type TrainingRound } from './index'
+import { drawSlot, creditReward } from './economy/rewards'
+import { zeroAmounts } from './economy/config'
+const now = 0, day = '1970-01-01'
+const initial = () => createInitialState(42, now)
+const rounds: TrainingRound[] = ['a','b','c','d'].map(game => ({ game, difficulty: 10, q: 1, passedAntiAfk: true, durationMs: 1000 }))
+const feed: FeedDay = { day, sleep_logged: true, bed_before_target: true, workout_done: true, workout_is_pr: true, habits_done: 1, habits_total: 3, main_task_done: true }
+function run(s: SaveState, cmd: Command, ms = now) {
+  const result = applyCommand(s, cmd, ms, config)
+  if (!result.ok) throw new Error(result.error)
+  return result.value
+}
+it('bag has exactly 5/4/3 slots and touches only bag RNG', () => {
+  const s = initial(), rng = { ...s.rng }
+  const slots = Array.from({ length: 12 }, () => drawSlot(s, config))
+  expect(slots.filter(x => x === 'credits')).toHaveLength(5)
+  expect(slots.filter(x => x === 'heroXp')).toHaveLength(4)
+  expect(slots.filter(x => x === 'essence')).toHaveLength(3)
+  expect(s.bag).toEqual([])
+  expect(s.rng).toEqual({ ...rng, bag: s.rng.bag })
+  expect(s.rng.bag).not.toBe(rng.bag)
+})
+it('accumulates fractions for all four currencies', () => {
+  const s = initial()
+  for (let i = 0; i < 10; i++) creditReward(s, { credits: .1, heroXp: .1, essence: .1, crystals: .1 })
+  expect(s.balances).toEqual({ credits: 1, heroXp: 1, essence: 1, crystals: 1 })
+  expect(s.pendingFractions).toEqual(zeroAmounts())
+})
+it('training rewards 100%, 30%, then 2% with one daily claim and distinct session ids', () => {
+  const s = initial(), cmd = { type: 'COMPLETE_TRAINING', day, rounds } as const
+  const a = run(s, cmd), b = run(a.state, cmd), c = run(b.state, cmd)
+  expect(a.reward).toEqual({ credits: 1680, heroXp: 1120, essence: 168, crystals: 150 })
+  expect(b.reward.crystals).toBe(45)
+  expect(c.reward.crystals).toBe(3)
+  expect(a.claims).toEqual([{ key: 'daily-training:' + day, day }])
+  expect(b.claims).toEqual([]); expect(c.claims).toEqual([])
+  expect(new Set([...a.sessions, ...b.sessions, ...c.sessions].map(s => s.id)).size).toBe(12)
+  expect(s).toEqual(initial())
+})
+it('applies anti-AFK and quality separately, rejects a wholly failed training', () => {
+  const partial = rounds.map((r,i) => ({ ...r, q: .5, passedAntiAfk: i !== 0 }))
+  expect(run(initial(), { type: 'COMPLETE_TRAINING', day, rounds: partial }).reward.crystals).toBeCloseTo(150 * .75 * .875)
+  expect(applyCommand(initial(), { type: 'COMPLETE_TRAINING', day, rounds: partial.map(r => ({...r, passedAntiAfk:false})) }, now)).toEqual({ok:false,error:'INVALID_COMMAND'})
+})
+it('floors habits ratio and pays top-up once using the same currency and multiplier', () => {
+  const first = run(initial(), { type: 'CLAIM_SHTAB_DAY', day, feedDay: feed, claimed: [], serverToday: day })
+  expect(first.claims.find(c => c.key.startsWith('habits:'))?.ratio).toBe(.3333)
+  const next = run(first.state, { type: 'CLAIM_SHTAB_DAY', day, feedDay: { ...feed, habits_done: 2 }, claimed: first.claims, serverToday: day })
+  expect(next.claims).toEqual([{key:'habits:'+day,day,ratio:.6666}])
+  expect(next.state.rng.bag).toBe(first.state.rng.bag)
+  expect(next.state.habitSlots).toEqual(first.state.habitSlots)
+  expect(next.reward.crystals).toBeCloseTo(10 * .3333 * 1.02)
+  const repeat = run(next.state, { type:'CLAIM_SHTAB_DAY',day,feedDay:{...feed,habits_done:2},claimed:[],serverToday:day })
+  expect(repeat.claims).toEqual([])
+  expect(repeat.reward).toEqual(zeroAmounts())
+})
+it('zero scheduled habits splits the budget between sleep and bedtime, no habits claim', () => {
+  const f = {...feed, workout_done:false,workout_is_pr:false,main_task_done:false,habits_done:0,habits_total:0}
+  const a = run(initial(),{type:'CLAIM_SHTAB_DAY',day,feedDay:f,claimed:[],serverToday:day})
+  expect(a.claims.map(c=>c.key)).toEqual(['sleep:'+day,'bedtime:'+day])
+  expect(a.reward.crystals).toBeCloseTo(30*1.02)
+})
+it('server day validation ignores local fallback; rejects older day without mutation', () => {
+  const s=initial()
+  expect(applyCommand(s,{type:'CLAIM_SHTAB_DAY',day,feedDay:feed,claimed:[],serverToday:'1970-01-03'},now)).toEqual({ok:false,error:'INVALID_DAY'})
+  expect(run(s,{type:'CLAIM_SHTAB_DAY',day,feedDay:feed,claimed:[],serverToday:'1970-01-02'}).claims.length).toBeGreaterThan(0)
+  expect(s).toEqual(initial())
+})
+it('AFK caps by storage and settles at old rate before engines/storage upgrade', () => {
+  const s=initial(); s.balances.credits=100000
+  const a=run(s,{type:'UPGRADE_COMPARTMENT',id:'engines'},DAY_MS/2)
+  expect(a.state.afkBank).toBe(2)
+  const b=run(a.state,{type:'UPGRADE_COMPARTMENT',id:'storage'},DAY_MS)
+  expect(b.state.afkBank).toBeCloseTo(2 + 1/34)
+  const collected=run(b.state,{type:'COLLECT_AFK'},DAY_MS)
+  expect(collected.reward.credits).toBeCloseTo((2+1/34)*120)
+  expect(collected.state.afkBank).toBe(0)
+  expect(run(initial(),{type:'COLLECT_AFK'},DAY_MS*3).reward.credits).toBe(240)
+})
+it('clock rollback skips interval and never double counts, errors leave input unchanged', () => {
+  const s=initial(), a=run(s,{type:'COLLECT_AFK'},DAY_MS)
+  const b=run(a.state,{type:'COLLECT_AFK'},DAY_MS-120000)
+  expect(b.reward).toEqual(zeroAmounts()); expect(b.state.clockRollback).toBe(true)
+  expect(run(b.state,{type:'COLLECT_AFK'},DAY_MS).reward).toEqual(zeroAmounts())
+  expect(applyCommand(s,{type:'UPGRADE_COMPARTMENT',id:'engines'},DAY_MS)).toEqual({ok:false,error:'INSUFFICIENT_RESOURCES'})
+  expect(s).toEqual(initial())
+})
+it('upgrade price is integer and essence due entering level 5; cap 35', () => {
+  const s=initial()
+  expect(upgradeCost(s,'bridge',config)).toEqual({credits:400,essence:0})
+  s.compartments.bridge=4
+  expect(upgradeCost(s,'bridge',config)?.essence).toBe(80)
+  s.compartments.bridge=35
+  expect(applyCommand(s,{type:'UPGRADE_COMPARTMENT',id:'bridge'},now)).toEqual({ok:false,error:'MAX_LEVEL'})
+})
+it('chains synthetic migrations and rejects future or missing versions', () => {
+  const envelope={schemaVersion:1,savedAtMs:0,data:1}
+  expect(migrateEnvelope(envelope,3,{1:d=>Number(d)+1,2:d=>Number(d)*3})).toEqual({ok:true,value:{schemaVersion:3,savedAtMs:0,data:6}})
+  expect(migrateEnvelope({...envelope,schemaVersion:2})).toEqual({ok:false,error:'FUTURE_SCHEMA'})
+  expect(migrateEnvelope(envelope,2)).toEqual({ok:false,error:'MISSING_MIGRATION'})
+})

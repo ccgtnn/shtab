@@ -5,6 +5,7 @@ import { allReward, creditReward } from './economy/rewards'
 import { beginTraining,recordTrainingRound,type TrainingRound,type GameSession,type TrainingStart,type TrainingRecord } from './training'
 import { shtabReward, validFeed } from './shtab'
 import { observeClock, settleAfk, upgradeCost } from './ship'
+import { pruneClaimHistory } from './claim-history'
 
 import { recordPractice, validPractice, type PracticeRound } from './practice'
 
@@ -17,7 +18,7 @@ export type Command =
   | { type: 'UPGRADE_COMPARTMENT'; id: CompartmentId }
 export type CommandError = 'INVALID_DAY' | 'INVALID_COMMAND' | 'INVALID_TIME' | 'INSUFFICIENT_RESOURCES' | 'MAX_LEVEL'
 export interface CommandResult { state: SaveState; claims: Claim[]; sessions: GameSession[]; reward: Amounts }
-export function applyCommand(state: SaveState, cmd: Command, nowMs: number, config: EconomyConfig = economyConfig): Result<CommandResult, CommandError> {
+export function applyCommand(state: SaveState, cmd: Command, nowMs: number, config: EconomyConfig = economyConfig, currentDay?: GameDay): Result<CommandResult, CommandError> {
   if (!Number.isSafeInteger(nowMs) || nowMs < 0) return err('INVALID_TIME')
   // Legacy uncommitted batch commands cannot establish a start zone. In-flight
   // wire requests remain unchanged in the cache and can still be acknowledged.
@@ -28,10 +29,15 @@ export function applyCommand(state: SaveState, cmd: Command, nowMs: number, conf
     if (!validFeed(cmd.feedDay) || cmd.claimed.some(c => c.ratio != null && (!Number.isFinite(c.ratio) || c.ratio < 0 || c.ratio > 1))) return err('INVALID_COMMAND')
   }
   if (cmd.type === 'UPGRADE_COMPARTMENT' && !compartmentIds.includes(cmd.id)) return err('INVALID_COMMAND')
+  const today=currentDay??(cmd.type==='CLAIM_SHTAB_DAY'||cmd.type==='TRAINING_ROUND'?cmd.serverToday:cmd.type==='START_TRAINING'?cmd.day:undefined)??gameDayKeyFallback(nowMs)
+  const noOp=()=>{
+    const draft=cloneState(state);pruneClaimHistory(draft,today)
+    return ok({state:draft,claims:[],sessions:[],reward:zeroAmounts()})
+  }
   if (cmd.type === 'RECORD_PRACTICE') {
     if (!Number.isFinite(dayOrdinal(cmd.day))) return err('INVALID_DAY')
     if (!validPractice(cmd.game,cmd.round)) return err('INVALID_COMMAND')
-    if (cmd.round.interrupted) return ok({state,claims:[],sessions:[],reward:zeroAmounts()})
+    if (cmd.round.interrupted) return noOp()
   }
   const draft = cloneState(state)
   observeClock(draft, nowMs, config)
@@ -46,7 +52,7 @@ export function applyCommand(state: SaveState, cmd: Command, nowMs: number, conf
     case 'TRAINING_ROUND': {
       const result=recordTrainingRound(draft,cmd,cmd.serverToday??gameDayKeyFallback(nowMs),config)
       if(!result)return err('INVALID_COMMAND')
-      if(cmd.round.interrupted)return ok({state,claims:[],sessions:[],reward:zeroAmounts()})
+      if(cmd.round.interrupted)return noOp()
       reward=result.reward;claims=result.claims;sessions=result.sessions
       break
     }
@@ -72,5 +78,6 @@ export function applyCommand(state: SaveState, cmd: Command, nowMs: number, conf
     default: return err('INVALID_COMMAND')
   }
   creditReward(draft, reward)
+  pruneClaimHistory(draft,today)
   return ok({ state: draft, claims, sessions, reward })
 }

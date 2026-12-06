@@ -79,8 +79,6 @@ export function recordTrainingRound(state:SaveState,cmd:TrainingRecord,nowDay:Ga
       if(key&&quality>0){claims.push({key,day:t.day});state.localClaims[key]=1}
     }
     t.reward={...reward}
-    // Only the current and previous logical days are needed.
-    for(const k of Object.keys(state.zoneCounts))if(dayOrdinal(nowDay)-dayOrdinal(k.slice(0,10))>1)delete state.zoneCounts[k]
   }
   return {reward,claims,sessions}
 }

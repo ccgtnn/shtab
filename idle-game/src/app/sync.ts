@@ -3,6 +3,7 @@ import { applyCommand, createInitialState, CURRENT_SCHEMA, type Command, type Sa
 import { ClaimRejected, VersionConflict, Offline, FutureSchema, SessionChanged, type FeedAdapter, type SaveAdapter, type LocalCache, type GameFeed } from '../infra'
 import { mergeClaims, replay, type GameRecord } from './replay'
 import { decodeState } from './save-codec'
+import { trainingClock } from './training/clock'
 export interface SyncDeps {
   clock: Clock; seed: () => number; key: () => string; eventAt: (ms:number)=>string
   feed: FeedAdapter; save: SaveAdapter<SaveState,WireSaveState>; cache: LocalCache<SaveState,Command,WireSaveState>
@@ -16,6 +17,7 @@ export class GameSync {
   private view: SyncView = {state:null,feed:null,pending:0,busy:false,offline:false,notice:'',blocked:false,sessionLost:false}
   private running: Promise<void> | null = null
   private stopped = false
+  private serverOffsetMs=0
   constructor(private deps: SyncDeps, private publish: (view: SyncView)=>void) {}
   private update(patch: Partial<SyncView>) {
     this.view = {...this.view,...patch}
@@ -52,12 +54,13 @@ export class GameSync {
   dispatch(command: Command): boolean {
     if (this.stopped || this.view.busy || this.view.blocked || !this.record || !this.view.state) return false
     const nowMs = this.deps.clock.nowMs()
-    const result = applyCommand(this.view.state,command,nowMs)
+    const currentDay=trainingClock(nowMs,this.serverOffsetMs,this.view.feed).day
+    const result = applyCommand(this.view.state,command,nowMs,undefined,currentDay)
     if (!result.ok) { this.update({notice:'Действие недоступно: '+result.error}); return false }
     if (command.type === 'CLAIM_SHTAB_DAY' && !result.value.claims.length) return false
     if ((command.type === 'RECORD_PRACTICE'||command.type==='TRAINING_ROUND') && command.round.interrupted) return false
     try {
-      this.persist({...this.record,pendingCommands:[...this.record.pendingCommands,{command,nowMs}]})
+      this.persist({...this.record,pendingCommands:[...this.record.pendingCommands,{command,nowMs,currentDay}]})
       return true
     } catch { this.update({notice:'Не удалось записать действие на устройство.'}); return false }
   }
@@ -75,6 +78,7 @@ export class GameSync {
     if (this.stopped) return
     const feed = await this.deps.feed.load()
     if (this.stopped) return
+    this.serverOffsetMs=feed.server_now_ms-this.deps.clock.nowMs()
     const initial = this.record?.initial ?? createInitialState(this.deps.seed(),this.deps.clock.nowMs())
     const record: GameRecord = {snapshot:{...snapshot,schemaVersion:snapshot.state?CURRENT_SCHEMA:null},initial,pendingCommands:this.record?.pendingCommands ?? [],attempt:null}
     const result = replay(record,feed)

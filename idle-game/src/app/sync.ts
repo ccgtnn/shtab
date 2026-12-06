@@ -1,5 +1,5 @@
 import type { Clock } from '../core'
-import { applyCommand, createInitialState, CURRENT_SCHEMA, type Command, type SaveState, type WireSaveState } from '../meta'
+import { afkStatus, economyConfig, applyCommand, createInitialState, CURRENT_SCHEMA, type Command, type SaveState, type WireSaveState } from '../meta'
 import { ClaimRejected, VersionConflict, Offline, FutureSchema, SessionChanged, type FeedAdapter, type SaveAdapter, type LocalCache, type GameFeed } from '../infra'
 import { mergeClaims, replay, type GameRecord } from './replay'
 import { decodeState } from './save-codec'
@@ -97,7 +97,7 @@ export class GameSync {
       }
       const base = this.record!
       this.persist({...base,attempt:{key:this.deps.key(),eventAt:this.deps.eventAt(this.deps.clock.nowMs()),count,
-        payload:{expected_version:base.snapshot.version,schema_version:CURRENT_SCHEMA,state:result.state,claims:result.claims,sessions:result.sessions}}})
+        payload:{expected_version:base.snapshot.version,schema_version:CURRENT_SCHEMA,state:result.state,claims:result.claims,sessions:result.sessions,status:afkStatus(result.state,economyConfig)}}})
     }
     const attempt = this.record!.attempt!
     const version = await this.deps.save.write(attempt.payload,attempt.key,attempt.eventAt)

@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import { createInitialState, type Command, type SaveState, type WireSaveState } from '../meta'
+import { afkStatus,economyConfig,createInitialState, type Command, type SaveState, type WireSaveState } from '../meta'
 import { VersionConflict, ClaimRejected, Offline, type GameFeed, type ServerSnapshot, type CacheRecord, type CommitPayload } from '../infra'
 import { GameSync, type SyncView } from './sync'
 import { decodeState, decodeCache } from './save-codec'
@@ -67,6 +67,8 @@ it('persists an offline queue and retries the same payload/key/eventAt after res
   expect(h.cache.load()?.pendingCommands).toHaveLength(1)
   const attempt=h.cache.load()?.attempt
   expect(attempt?.key).toBeTruthy()
+  expect(attempt?.payload.status).toEqual(afkStatus(h.view.state!,economyConfig))
+  expect(decodeCache(JSON.parse(JSON.stringify(h.cache.load()))).attempt).toEqual(attempt)
   s.dispose()
   const restored=h.make();restored.hydrate()
   expect(h.view.pending).toBe(1)
@@ -113,4 +115,13 @@ it('rebases a pre-weighting pending claim against the new weighted feed',async()
   await s.sync()
   expect(h.view.pending).toBe(0)
   expect(h.write.mock.calls[0]?.[0].claims).toEqual([{key:'main-task:'+today,day:today}])
+})
+
+it('includes AFK status after collection and after rebase',async()=>{
+  const h=harness(),s=h.make();await s.sync()
+  expect(s.dispatch({type:'COLLECT_AFK'})).toBe(true)
+  h.write.mockImplementationOnce(async()=>{h.setCurrent(snapshot(2));throw new VersionConflict()})
+  await s.sync()
+  expect(h.write.mock.calls[1]?.[0].status).toEqual({afk_settled_at_ms:now,afk_full_at_ms:now+12*3600000})
+  expect(h.cache.load()?.attempt).toBeNull()
 })

@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { migrateEnvelope, CURRENT_SCHEMA, type SaveState, type Command, type WireSaveState } from '../meta'
-import { FutureSchema, uint, ratio, daySchema, cachedFeedDaySchema, claimSchema, claimedSchema, sessionSchema, type CacheRecord } from '../infra'
+import { afkStatusSchema, FutureSchema, uint, ratio, daySchema, cachedFeedDaySchema, claimSchema, claimedSchema, sessionSchema, type CacheRecord } from '../infra'
 const currencyA = z.enum(['credits','heroXp','essence'])
 const amounts = <T extends z.ZodType>(value: T) => z.object({ credits:value, heroXp:value, essence:value, crystals:value })
 const level = z.number().int().min(1).max(35)
@@ -47,7 +47,7 @@ const cacheSchema = z.object({
   initial:wireSchema,
   pendingCommands:z.array(z.object({command:commandSchema,nowMs:uint,currentDay:daySchema.optional()})),
   attempt:z.object({key:z.string().uuid(),eventAt:z.string().datetime(),count:uint.positive(),payload:z.object({
-    expected_version:uint,schema_version:z.union([z.literal(1),z.literal(2),z.literal(3),z.literal(4)]),state:wireSchema,claims:z.array(claimSchema),sessions:z.array(sessionSchema),
+    status:afkStatusSchema.optional(),expected_version:uint,schema_version:z.union([z.literal(1),z.literal(2),z.literal(3),z.literal(4)]),state:wireSchema,claims:z.array(claimSchema),sessions:z.array(sessionSchema),
   })}).nullable(),
 })
 function checkFuture(raw: unknown) {

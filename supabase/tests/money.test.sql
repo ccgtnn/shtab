@@ -50,6 +50,9 @@ select is((select count(*) from public.money_transactions where kind='adjustment
 select is(pg_temp.s()->>'expense_total','1000','adjustments excluded from expense');
 select is(pg_temp.s()->>'income_total','4000','adjustments excluded from income');
 select is(pg_temp.balance('10000000-0000-4000-8000-000000000003'),'2000','investment fallback ledger');
+select lives_ok($select pg_temp.w('reconcile','{"account_id":"10000000-0000-4000-8000-000000000003","actual_balance":"2400"}',gen_random_uuid(),'2025-01-09')$,'first investment reconciliation');
+select is(pg_temp.balance('10000000-0000-4000-8000-000000000003'),'2400','first reconciliation creates valuation');
+select is((select count(*) from public.money_transactions),6::bigint,'first investment reconcile creates no transaction');
 select lives_ok($$select pg_temp.w('valuation_set','{"account_id":"10000000-0000-4000-8000-000000000003","value":"3000"}')$$,'investment valuation');
 select lives_ok($$select pg_temp.w('valuation_set','{"account_id":"10000000-0000-4000-8000-000000000003","value":"2500"}',gen_random_uuid(),'2025-01-09')$$,'older valuation');
 select is(pg_temp.balance('10000000-0000-4000-8000-000000000003'),'3000','latest valuation wins');
@@ -57,6 +60,9 @@ select is(pg_temp.s()->>'total_balance','15800','total uses investment valuation
 select lives_ok($$select pg_temp.w('reconcile','{"account_id":"10000000-0000-4000-8000-000000000003","actual_balance":"3100"}')$$,'valued investment reconciliation');
 select is(pg_temp.balance('10000000-0000-4000-8000-000000000003'),'3100','valuation refreshed');
 select is((select count(*) from public.money_valuations),2::bigint,'same day valuation upsert');
+select is((select value from public.money_valuations where account_id='10000000-0000-4000-8000-000000000003' and date='2025-01-10'),3100::bigint,'reconciled value stored for date');
+select is((select count(*) from public.money_transactions),6::bigint,'investment reconcile creates no transaction');
+select is((select x->>'ledger_balance' from jsonb_array_elements(pg_temp.s()->'accounts') x where x->>'id'='10000000-0000-4000-8000-000000000003'),'2000','valuation leaves ledger unchanged');
 select throws_ok($$select pg_temp.w('valuation_set','{"account_id":"10000000-0000-4000-8000-000000000001","value":"1"}')$$,'22023','Account not found or not investment','card cannot be valued');
 -- CHECK constraints and composite FK; pgTAP checks SQLSTATE, not implementation-specific text.
 select throws_ok($$select pg_temp.tx(gen_random_uuid(),'expense',1,'10000000-0000-4000-8000-000000000001')$$,'23514',null,'expense needs category');
@@ -77,6 +83,8 @@ select lives_ok($$select pg_temp.w('account_archive','{"id":"10000000-0000-4000-
 select is(pg_temp.balance('10000000-0000-4000-8000-000000000002'),'3000','archive retains balance');
 select is(public.money_snapshot('2025-02-01')->>'expense_total','0','other month has no expense');
 select is(public.money_snapshot('2025-02-01')->>'total_balance','15900','balance independent of selected month');
+select lives_ok($select pg_temp.w('tx_update',jsonb_build_object('id','40000000-0000-4000-8000-000000000001','kind','expense','amount','1000','account_id','10000000-0000-4000-8000-000000000001','category_id','20000000-0000-4000-8000-000000000001','note',repeat('я',500)))$,'500 character note accepted');
+select throws_ok($select pg_temp.tx(gen_random_uuid(),'expense',1,'10000000-0000-4000-8000-000000000001',jsonb_build_object('category_id','20000000-0000-4000-8000-000000000001','note',repeat('я',501)))$,'23514',null,'501 character note rejected');
 -- Second user sees no data from first, neither direct SELECT nor definer reads.
 select set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',true);
 select set_config('request.jwt.claims','{"sub":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","role":"authenticated"}',true);

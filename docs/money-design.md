@@ -21,7 +21,7 @@
 - tx_delete: id; мягкое удаление.
 - debt_create / debt_update: id,name,initial_amount. Переплата запрещена, уменьшение начального долга ниже выплаченного тоже.
 - valuation_set: account_id,value, upsert активного снимка на p_date.
-- reconcile: account_id,actual_balance,note?. Сравнивает баланс на p_date, создаёт adjustment на абсолютную разницу с in/out. При нуле — только receipt. Если инвестиция уже имеет снимок, ненулевая сверка также ставит снимок на p_date.
+- reconcile: account_id,actual_balance,note?. Для investment — только upsert снимка стоимости на p_date (включая первый снимок и нулевую разницу), без adjustment. Для остальных счетов сравнивает баланс на p_date, создаёт adjustment на абсолютную разницу с in/out; при нуле — только receipt.
 - Общая очередь будет подключена в PR 2; в SQL receipts с domain-separated hash, совпавший повтор возвращает свежий snapshot, несовпавший — ошибка. Все записи и создание дефолтов сериализованы по владельцу.
 
 ## Чтение money_snapshot(p_month)

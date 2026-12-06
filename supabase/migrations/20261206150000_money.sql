@@ -32,7 +32,7 @@ create table public.money_transactions (
  date date not null check(isfinite(date)),
  kind text not null check(kind in ('expense','income','transfer','debt_payment','adjustment')),
  amount bigint not null check(amount>0), account_id uuid not null, to_account_id uuid, category_id uuid, debt_id uuid,
- direction text, note text,
+ direction text, note text check(char_length(note)<=500),
  category_direction text generated always as (case when kind in ('expense','income') then kind else null end) stored,
  created_at timestamptz not null default now(), updated_at timestamptz not null default now(), deleted_at timestamptz,
  foreign key(user_id,account_id) references public.money_accounts(user_id,id),
@@ -184,7 +184,7 @@ create function public.money_write(p_date date,p_kind text,p_payload jsonb,p_ide
 returns jsonb language plpgsql volatile security definer set search_path='' as $$
 declare c record; receipt uuid; h text; saved text; v_id uuid; v_event timestamptz;
  v_account uuid; v_to uuid; v_category uuid; v_debt uuid; v_kind text; v_direction text; v_amount bigint;
- v_balance numeric; v_delta numeric; v_valuation date; v_actual bigint; v_archived boolean;
+ v_balance numeric; v_delta numeric; v_account_kind text; v_actual bigint; v_archived boolean;
 begin
  if public.request_client_id() is not null then
   raise exception 'AI connections are read-only' using errcode='42501';
@@ -267,25 +267,27 @@ begin
   if not found then raise exception 'Debt not found' using errcode='22023'; end if;
  elsif p_kind in ('valuation_set','reconcile') then
   v_account:=(p_payload->>'account_id')::uuid;
-  if not exists(select 1 from public.money_accounts a where a.user_id=c.user_id and a.id=v_account and a.deleted_at is null
-   and (p_kind='reconcile' or a.kind='investment')) then raise exception 'Account not found or not investment' using errcode='22023'; end if;
+  select a.kind into v_account_kind from public.money_accounts a
+  where a.user_id=c.user_id and a.id=v_account and a.deleted_at is null;
+  if not found or (p_kind='valuation_set' and v_account_kind<>'investment') then
+   raise exception 'Account not found or not investment' using errcode='22023';
+  end if;
   if p_kind='valuation_set' then
    v_actual:=(p_payload->>'value')::bigint;
-   insert into public.money_valuations(user_id,account_id,date,value) values(c.user_id,v_account,p_date,v_actual)
-   on conflict(user_id,account_id,date) where deleted_at is null do update set value=excluded.value;
   else
    v_actual:=(p_payload->>'actual_balance')::bigint;
    if v_actual is null then raise exception 'Actual balance required' using errcode='22023'; end if;
-   select b.balance,b.valuation_date into strict v_balance,v_valuation from private.money_balances(c.user_id,p_date) b where b.account_id=v_account;
+  end if;
+  if v_account_kind='investment' then
+   -- Market valuation is not a cash flow, including the first valuation.
+   insert into public.money_valuations(user_id,account_id,date,value) values(c.user_id,v_account,p_date,v_actual)
+   on conflict(user_id,account_id,date) where deleted_at is null do update set value=excluded.value;
+  else
+   select b.balance into strict v_balance from private.money_balances(c.user_id,p_date) b where b.account_id=v_account;
    v_delta:=v_actual-v_balance;
    if v_delta<>0 then
     insert into public.money_transactions(user_id,date,kind,amount,account_id,direction,note)
     values(c.user_id,p_date,'adjustment',abs(v_delta)::bigint,v_account,case when v_delta>0 then 'in' else 'out' end,p_payload->>'note');
-    -- A valued investment must also refresh its mark; otherwise the adjustment would be invisible.
-    if v_valuation is not null then
-     insert into public.money_valuations(user_id,account_id,date,value) values(c.user_id,v_account,p_date,v_actual)
-     on conflict(user_id,account_id,date) where deleted_at is null do update set value=excluded.value;
-    end if;
    end if;
   end if;
  end if;

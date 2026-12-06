@@ -346,6 +346,241 @@ export type Database = {
         }
         Relationships: []
       }
+      money_accounts: {
+        Row: {
+          archived_at: string | null
+          created_at: string
+          deleted_at: string | null
+          id: string
+          kind: string
+          name: string
+          opening_balance: number
+          sort_order: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          archived_at?: string | null
+          created_at?: string
+          deleted_at?: string | null
+          id?: string
+          kind: string
+          name: string
+          opening_balance?: number
+          sort_order?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          archived_at?: string | null
+          created_at?: string
+          deleted_at?: string | null
+          id?: string
+          kind?: string
+          name?: string
+          opening_balance?: number
+          sort_order?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      money_categories: {
+        Row: {
+          archived_at: string | null
+          created_at: string
+          deleted_at: string | null
+          direction: string
+          id: string
+          name: string
+          sort_order: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          archived_at?: string | null
+          created_at?: string
+          deleted_at?: string | null
+          direction: string
+          id?: string
+          name: string
+          sort_order?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          archived_at?: string | null
+          created_at?: string
+          deleted_at?: string | null
+          direction?: string
+          id?: string
+          name?: string
+          sort_order?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      money_debts: {
+        Row: {
+          closed_at: string | null
+          created_at: string
+          deleted_at: string | null
+          id: string
+          initial_amount: number
+          name: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          closed_at?: string | null
+          created_at?: string
+          deleted_at?: string | null
+          id?: string
+          initial_amount: number
+          name: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          closed_at?: string | null
+          created_at?: string
+          deleted_at?: string | null
+          id?: string
+          initial_amount?: number
+          name?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      money_transactions: {
+        Row: {
+          account_id: string
+          amount: number
+          category_direction: string | null
+          category_id: string | null
+          created_at: string
+          date: string
+          debt_id: string | null
+          deleted_at: string | null
+          direction: string | null
+          id: string
+          kind: string
+          note: string | null
+          to_account_id: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          account_id: string
+          amount: number
+          category_direction?: string | null
+          category_id?: string | null
+          created_at?: string
+          date: string
+          debt_id?: string | null
+          deleted_at?: string | null
+          direction?: string | null
+          id?: string
+          kind: string
+          note?: string | null
+          to_account_id?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          account_id?: string
+          amount?: number
+          category_direction?: string | null
+          category_id?: string | null
+          created_at?: string
+          date?: string
+          debt_id?: string | null
+          deleted_at?: string | null
+          direction?: string | null
+          id?: string
+          kind?: string
+          note?: string | null
+          to_account_id?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "money_transactions_user_id_account_id_fkey"
+            columns: ["user_id", "account_id"]
+            isOneToOne: false
+            referencedRelation: "money_accounts"
+            referencedColumns: ["user_id", "id"]
+          },
+          {
+            foreignKeyName: "money_transactions_user_id_category_id_category_direction_fkey"
+            columns: ["user_id", "category_id", "category_direction"]
+            isOneToOne: false
+            referencedRelation: "money_categories"
+            referencedColumns: ["user_id", "id", "direction"]
+          },
+          {
+            foreignKeyName: "money_transactions_user_id_debt_id_fkey"
+            columns: ["user_id", "debt_id"]
+            isOneToOne: false
+            referencedRelation: "money_debts"
+            referencedColumns: ["user_id", "id"]
+          },
+          {
+            foreignKeyName: "money_transactions_user_id_to_account_id_fkey"
+            columns: ["user_id", "to_account_id"]
+            isOneToOne: false
+            referencedRelation: "money_accounts"
+            referencedColumns: ["user_id", "id"]
+          },
+        ]
+      }
+      money_valuations: {
+        Row: {
+          account_id: string
+          account_kind: string | null
+          created_at: string
+          date: string
+          deleted_at: string | null
+          id: string
+          updated_at: string
+          user_id: string
+          value: number
+        }
+        Insert: {
+          account_id: string
+          account_kind?: string | null
+          created_at?: string
+          date: string
+          deleted_at?: string | null
+          id?: string
+          updated_at?: string
+          user_id: string
+          value: number
+        }
+        Update: {
+          account_id?: string
+          account_kind?: string | null
+          created_at?: string
+          date?: string
+          deleted_at?: string | null
+          id?: string
+          updated_at?: string
+          user_id?: string
+          value?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "money_valuations_user_id_account_id_account_kind_fkey"
+            columns: ["user_id", "account_id", "account_kind"]
+            isOneToOne: false
+            referencedRelation: "money_accounts"
+            referencedColumns: ["user_id", "id", "kind"]
+          },
+        ]
+      }
       operation_receipts: {
         Row: {
           created_at: string
@@ -709,6 +944,17 @@ export type Database = {
       logical_date: {
         Args: { boundary_hour?: number; ts: string; tz: string }
         Returns: string
+      }
+      money_snapshot: { Args: { p_month?: string }; Returns: Json }
+      money_write: {
+        Args: {
+          p_date: string
+          p_event_at: string
+          p_idempotency_key: string
+          p_kind: string
+          p_payload: Json
+        }
+        Returns: Json
       }
       overview_days: {
         Args: { p_from: string; p_to: string }

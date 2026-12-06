@@ -1,4 +1,5 @@
 import { createRngStates, type RngStates, type GameDay } from '../core'
+import type { ActiveTraining } from './training-types'
 import type { DifficultyBand } from '../engines'
 import { economyConfig, zeroAmounts, type Amounts, type CurrencyA } from './economy/config'
 export const compartmentIds = ['bridge', 'synchronizer', 'reactor', 'armory', 'cabins', 'storage', 'engines'] as const
@@ -31,11 +32,12 @@ export interface SaveStateV1 {
   sessionSeed: number; sessionCounter: number
 }
 export interface SaveStateV2 extends Omit<SaveStateV1, 'schemaVersion'> { schemaVersion: 2; brain: Record<string, BrainProgressV2> }
-export interface SaveState extends Omit<SaveStateV1, 'schemaVersion'> { schemaVersion: 3; brain: BrainState }
-export type WireSaveState = SaveStateV1 | SaveStateV2 | SaveState
+export interface SaveStateV3 extends Omit<SaveStateV1, 'schemaVersion'> { schemaVersion: 3; brain: BrainState }
+export interface SaveState extends Omit<SaveStateV3,'schemaVersion'> { schemaVersion:4; training:ActiveTraining|null; zoneCounts:Record<string,number> }
+export type WireSaveState = SaveStateV1 | SaveStateV2 | SaveStateV3 | SaveState
 export function createInitialState(seed: number, nowMs: number): SaveState {
   return {
-    schemaVersion: 3, brain: initialBrain(), configVersion: economyConfig.configVersion,
+    schemaVersion: 4, training:null, zoneCounts:{}, brain: initialBrain(), configVersion: economyConfig.configVersion,
     balances: zeroAmounts(), pendingFractions: zeroAmounts(), rng: createRngStates(seed), bag: [],
     compartments: { bridge: 1, synchronizer: 1, reactor: 1, armory: 1, cabins: 1, storage: 1, engines: 1 },
     afkBank: 0, afkLastSettledAtMs: nowMs, lastSeenNowMs: nowMs, clockRollback: false,
@@ -46,7 +48,7 @@ export function createInitialState(seed: number, nowMs: number): SaveState {
 }
 export function cloneState(state: SaveState): SaveState {
   return {
-    ...state, brain: Object.fromEntries(Object.entries(state.brain).map(([key,value])=>[key,{...value}])), balances: { ...state.balances }, pendingFractions: { ...state.pendingFractions },
+    ...state, zoneCounts:{...state.zoneCounts}, training:state.training?{...state.training,games:[...state.training.games],rounds:state.training.rounds.map(r=>({...r})),reward:state.training.reward?{...state.training.reward}:null}:null, brain: Object.fromEntries(Object.entries(state.brain).map(([key,value])=>[key,{...value}])), balances: { ...state.balances }, pendingFractions: { ...state.pendingFractions },
     rng: { ...state.rng }, bag: [...state.bag], compartments: { ...state.compartments },
     streaks: { barbell: [...state.streaks.barbell], sleep: [...state.streaks.sleep], bedtime: [...state.streaks.bedtime], habits: [...state.streaks.habits] },
     trainingCounts: { ...state.trainingCounts }, localClaims: { ...state.localClaims },

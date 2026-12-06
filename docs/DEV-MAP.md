@@ -23,6 +23,7 @@
 | Cognitive Ship синхронизация | idle-game/src/infra/index.ts, idle-game/src/app/sync.ts, replay.ts, save-codec.ts, store.ts | infra/cache.test.ts, app/sync.test.ts, App.test.ts |
 | Cognitive Ship тренажёры | idle-game/src/engines/brain/, meta/practice.ts, app/brain/ (StroopView, MemoryView, NbackView, BrainRules), app/save-codec.ts | stroop.test.ts, memory.test.ts, nback.test.ts, practice.test.ts, save-codec.test.ts |
 | Cognitive Ship корабль и арт | idle-game/src/app/ship/, idle-game/art-src/, idle-game/public/art/, scripts/prepare-game-art.py, idle-game/vite.config.ts | ship.test.ts, scripts/check-game-build.mjs |
+| Cognitive Ship тренировка дня | idle-game/src/meta/training.ts, training-types.ts, app/training/, app/brain/ | training.test.ts, simulation.test.ts, save-codec.test.ts |
 | Cognitive Ship SQL | SQL-MAP M22, supabase/migrations/20261206171000_game_core.sql | SQL game_core / ai_security_catalog |
 | CI и деплой | .github/workflows/ci.yml, migrate.yml; конкретный scripts/ | соответствующий *.test.mjs |
 

@@ -41,7 +41,7 @@ from pg_proc p join pg_namespace n on n.oid=p.pronamespace
 where n.nspname='public' and p.proname in ('today_write','tracker_write','import_history','gym_write','money_write','money_snapshot','game_write','ai_connection_create','ai_connection_revoke');
 select is((select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace
   where n.nspname='public' and p.prosecdef and has_function_privilege('authenticated',p.oid,'execute')
-    and p.proname not in ('today_write','tracker_write','import_history','gym_write','money_write','money_snapshot','game_write','game_load','game_feed',
+    and p.proname not in ('today_write','tracker_write','import_history','gym_write','money_write','money_snapshot','game_write','game_load','game_feed','game_status',
       'request_client_id','ai_access_active','ai_connection_create','ai_connection_revoke',
       'ai_get_overview','ai_get_day','ai_get_trackers','ai_get_sleep','ai_get_weight')),
   0::bigint,'no unclassified data-returning definer bypasses the audited surface');
@@ -69,6 +69,7 @@ create temp table classified_functions(signature text primary key,kind text not 
 insert into classified_functions values
  ('public.game_feed()','site-read'),
  ('public.game_load()','site-read'),
+ ('public.game_status()','site-read'),
  ('public.game_write(jsonb,uuid,timestamp with time zone)','site-write'),
  ('public.money_write(date,text,jsonb,uuid,timestamp with time zone)','site-write'),
  ('public.money_snapshot(date)','site-write'), -- first read seeds categories
@@ -155,6 +156,8 @@ select ok(p.prosecdef and p.proowner='postgres'::regrole and p.proconfig @> arra
  and has_function_privilege('authenticated',p.oid,'execute')
  and not has_function_privilege('anon',p.oid,'execute') and not has_function_privilege('service_role',p.oid,'execute')
  and position('public.request_client_id() is not null' in p.prosrc)>0,p.proname||' is site-only game definer')
-from pg_proc p where p.pronamespace='public'::regnamespace and p.proname in ('game_feed','game_load','game_write');
+from pg_proc p where p.pronamespace='public'::regnamespace and p.proname in ('game_feed','game_load','game_write','game_status');
+select ok(not has_function_privilege(r,'private.game_zones(date,timestamp with time zone)','execute'),r||' cannot call private game zones')
+from unnest(array['authenticated','anon','service_role']) r;
 select * from finish();
 rollback;

@@ -31,6 +31,7 @@
 
 - M22: [20261206171000_game_core.sql](../supabase/migrations/20261206171000_game_core.sql)
 - M23: [20261206202300_game_weighted_habits.sql](../supabase/migrations/20261206202300_game_weighted_habits.sql)
+- M24: [20261206203700_game_status.sql](../supabase/migrations/20261206203700_game_status.sql)
 
 ## Публичные функции
 
@@ -82,7 +83,8 @@
 
 | `game_feed` | M22:111 | — | game_core, ai_security_catalog |
 | `game_load` | M22:126 | — | game_core, ai_security_catalog |
-| `game_write` | M23:59 | M22 | game_core, game_weighted_habits, ai_security_catalog |
+| `game_write` | M24:17 | M22, M23 | game_core, game_weighted_habits, game_status, ai_security_catalog |
+| `game_status` | M24:127 | — | game_status, ai_security_catalog |
 
 ## Private helpers
 
@@ -104,6 +106,7 @@
 | `private.money_balances` | M21:100 |
 
 | `private.game_day` | M23:3 |
+| `private.game_zones` | M24:115 |
 
 ## Зависимости
 
@@ -111,7 +114,7 @@
 - Трекеры: tracker_write сохраняет настройки; tracker_grid → shtab_tracker_due; tracker_stats и discipline_score используют grid. M18 динамически меняет четыре существующие RPC.
 - Обзор: overview_days, overview_stats, weight_overview; sleep_score для оценки сна, overview_sleep для пакетных сегментов и сна в today_snapshot, today_snapshot для деталей дня.
 - Тренировки: gym_write (receipts, версии), gym_snapshot, gym_progress, gym_summary, gym_overview_days, gym_volume; проверка конкурентных записей scripts/check-gym-concurrency.mjs.
-- Деньги: money_write → receipts, owner lock, money_snapshot; money_snapshot → private.money_defaults / money_balances. Только сайт, без MCP.
+- Деньги: money_write → receipts, owner lock, money_snapshot; money_snapshot → private.money_defaults / money_balances. game_status → game_saves.status, private.game_zones, private.game_day, game_claims; только сайт, без MCP.
 - Cognitive Ship: game_feed → shtab_clock, private.game_day → logical_date, shtab_tracker_due, sleep/gym/trackers/tasks (только минимальная проекция). game_load → saves/claims; game_write → receipts, owner lock, версия, game_feed для habits (сумма impact, M23; прежние ratios сохраняются), game_*; P0409 — конфликт, повтор возвращает исходную версию. Только сайт, без MCP.
 - AI: M09 вводит guards; M12 преобразует read RPC и вводит приватную квоту; M13 создаёт пять ai_get_*; M14 закрывает прямой OAuth доступ; M15 меняет квоту, аудит и cleanup. ai_security_catalog.test.sql — закрытый перечень функций. Не обходить ACL/квоту.
 

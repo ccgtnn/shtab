@@ -1,51 +1,44 @@
 <script setup lang="ts">
-import { computed,nextTick,onMounted,onBeforeUnmount,ref,shallowRef } from 'vue'
-import { gameDayKeyFallback,towerMove,type TowerState } from '../../core'
+import { computed,nextTick,ref,shallowRef } from 'vue'
+import {towerMove,type TowerState } from '../../core'
 import { towerEngine,projectTower,towerRankNames,TOWER_PREVIEW_MS,type TowerRound,type TowerEvent,type TowerProjection,type TowerStats,type BrainResult } from '../../engines'
-import { initialProgress,practiceSeed,type PracticeRound } from '../../meta'
-import { systemClock } from '../../infra'
-import { useGameStore } from '../store'
+import { practiceSeed, type PracticeRound } from '../../meta'
+import { useTrainerSession } from './useTrainerSession'
 import BrainRules from './BrainRules.vue'
 import RankCelebration from './RankCelebration.vue'
 import TowerBoard from './TowerBoard.vue'
 import './tower.css'
 const props=defineProps<{submitRound?:(round:PracticeRound)=>Promise<boolean>}>()
-const emit=defineEmits<{back:[]}>(),game=useGameStore()
-const progress=computed(()=>game.view.state?.brain.tower??initialProgress())
-const phase=ref<'rules'|'playing'|'result'|'interrupted'>('rules')
+const emit=defineEmits<{back:[];complete:[round:PracticeRound]}>()
 const round=shallowRef<TowerRound|null>(null),projection=shallowRef<TowerProjection|null>(null),result=shallowRef<BrainResult<TowerStats>|null>(null)
 const task=computed(()=>round.value?.tasks[projection.value?.index??0])
 const selected=ref<number|null>(null),preview=ref(false),peekVisible=ref(false),between=ref(false),ready=ref(false)
-const before=ref(initialProgress()),after=ref(initialProgress()),saving=ref(false),saveError=ref(false)
 const rankName=(rank:number)=>towerRankNames[rank-1]??towerRankNames[0]
 const rule=computed(()=>progress.value.rank===5?'На половине задач найди минимальное число ходов в уме, на остальных запомни цель за 4 секунды.':progress.value.rank===4?'Запомни цель за 4 секунды. Подсмотр снижает качество задачи на 30%.':'Переноси верхний шар с одного штыря на другой, чтобы получить цель. Учитывай вместимость штырей.')
 const example:TowerState=[['red','blue'],['yellow'],[]]
-let events:TowerEvent[]=[],day='',generation=0
-let timer:ReturnType<typeof globalThis.setTimeout>|undefined
-const now=()=>globalThis.performance.now()
-function stop(){if(timer!==undefined)globalThis.clearTimeout(timer);timer=undefined;ready.value=false;preview.value=false;peekVisible.value=false}
-function interrupt(){if(phase.value==='playing'){generation++;stop();phase.value='interrupted'}}
-function visibility(){if(document.visibilityState==='hidden')interrupt()}
+let events:TowerEvent[]=[]
+const session=useTrainerSession('tower',()=>props.submitRound,round=>emit('complete',round),['playing'],()=>{ready.value=false;preview.value=false;peekVisible.value=false})
+const {phase,progress,before,after,saving,saveError,now}=session
+function stop(){session.clearTimers();ready.value=false;preview.value=false;peekVisible.value=false}
 function start(){
-  const state=game.view.state
-  if(!state||game.view.blocked||saving.value)return
-  stop();generation++;events=[];result.value=null;saveError.value=false
-  before.value={...progress.value};after.value={...before.value}
+  const state=session.begin()
+  if(!state)return
+  events=[];result.value=null
   round.value=towerEngine.generate(practiceSeed(state),before.value.rank,before.value.difficulty)
   projection.value=projectTower(round.value,events)
-  day=game.view.feed?.today.day??gameDayKeyFallback(systemClock.nowMs())
+  session.captureDay()
   phase.value='playing'
-  if(document.visibilityState==='hidden'){interrupt();return}
+  if(session.interruptIfHidden())return
   void present()
 }
 async function present(){
-  const p=projection.value,t=task.value,r=round.value,token=generation
+  const p=projection.value,t=task.value,r=round.value,token=session.generation
   if(!p||!t||!r||phase.value!=='playing'||p.startedAt!==null)return
   stop();between.value=false;selected.value=null;preview.value=t.mode==='memory'
   await nextTick()
-  if(token!==generation||phase.value!=='playing')return
+  if(token!==session.generation||phase.value!=='playing')return
   events.push({type:'start',index:p.index,atMs:now()});projection.value=projectTower(r,events)
-  if(preview.value)timer=globalThis.setTimeout(()=>{if(token===generation){preview.value=false;ready.value=true}},TOWER_PREVIEW_MS)
+  if(preview.value)session.timeout('main',()=>{if(token===session.generation){preview.value=false;ready.value=true}},TOWER_PREVIEW_MS)
   else ready.value=true
 }
 function append(event:TowerEvent){
@@ -67,26 +60,20 @@ function peek(){
   append({type:'peek',index:p.index,atMs:now()})
   if(!projection.value?.peeked)return
   peekVisible.value=true
-  if(timer!==undefined)globalThis.clearTimeout(timer)
-  const token=generation
-  timer=globalThis.setTimeout(()=>{if(token===generation)peekVisible.value=false},TOWER_PREVIEW_MS)
+  session.clearTimer('main')
+  const token=session.generation
+  session.timeout('main',()=>{if(token===session.generation)peekVisible.value=false},TOWER_PREVIEW_MS)
 }
 function guess(value:number){
   if(projection.value)append({type:'guess',index:projection.value.index,value,atMs:now()})
 }
 async function next(){
-  const r=round.value,p=projection.value,token=generation
+  const r=round.value,p=projection.value,token=session.generation
   if(!r||!p||!between.value)return
   if(!p.ended){void present();return}
-  result.value=towerEngine.result(r,events);phase.value='result';saving.value=true;between.value=false
-  const out=result.value
-  const practice:PracticeRound={rank:r.rank,difficulty:r.difficulty,q:out.q,passedAntiAfk:out.passedAntiAfk,durationMs:Math.max(1,Math.round(out.stats.durationMs)),interrupted:false}
-  const saved=await (props.submitRound?props.submitRound(practice):game.dispatch({type:'RECORD_PRACTICE',day,game:'tower',round:practice}))
-  if(token!==generation)return
-  after.value={...progress.value};saveError.value=!saved;saving.value=false
+  result.value=towerEngine.result(r,events);between.value=false
+  await session.finish(token,r,result.value,result.value.stats.durationMs)
 }
-onMounted(()=>document.addEventListener('visibilitychange',visibility))
-onBeforeUnmount(()=>{generation++;stop();document.removeEventListener('visibilitychange',visibility)})
 </script>
 <template>
   <section class="brain-field tower-field" aria-label="Башня">

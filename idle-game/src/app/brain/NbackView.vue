@@ -1,22 +1,17 @@
 <script setup lang="ts">
-import { computed,nextTick,onMounted,onBeforeUnmount,ref,shallowRef } from 'vue'
-import { gameDayKeyFallback } from '../../core'
+import { computed,nextTick,ref,shallowRef } from 'vue'
 import { nbackEngine,nbackDistance,nbackActiveChannels,nbackRankNames,nbackLetters,nbackColors,type NbackChannel,type NbackEvent,type NbackRound,type NbackStats,type BrainResult } from '../../engines'
-import { initialProgress,practiceSeed, type PracticeRound } from '../../meta'
-import { systemClock } from '../../infra'
-import { useGameStore } from '../store'
+import { practiceSeed, type PracticeRound } from '../../meta'
+import { useTrainerSession } from './useTrainerSession'
 import BrainRules from './BrainRules.vue'
 import RankCelebration from './RankCelebration.vue'
 import { useNbackSpeech } from './nback-speech'
 import './nback.css'
 const props=defineProps<{submitRound?:(round:PracticeRound)=>Promise<boolean>}>()
-const emit=defineEmits<{back:[]}>(),game=useGameStore()
+const emit=defineEmits<{back:[];complete:[round:PracticeRound]}>()
 const {available:speechAvailable,enabled:speechEnabled,speak,cancel}=useNbackSpeech()
-const progress=computed(()=>game.view.state?.brain.nback??initialProgress())
-const phase=ref<'rules'|'playing'|'interrupted'|'result'>('rules')
 const round=shallowRef<NbackRound|null>(null),index=ref(0),shown=ref(false),pressed=ref<NbackChannel[]>([])
 const result=shallowRef<BrainResult<NbackStats>|null>(null)
-const before=ref(initialProgress()),after=ref(initialProgress()),saving=ref(false),saveError=ref(false)
 const labels:Record<NbackChannel,string>={position:'Место',letter:'Буква',color:'Цвет'}
 const reminder:Record<NbackChannel,string>={position:'позиция',letter:'буква',color:'цвет'}
 const colorNames=['синий','оранжевый','бирюзовый','розовый','жёлтый','фиолетовый']
@@ -24,43 +19,33 @@ const rankName=(rank:number)=>nbackRankNames[rank-1]??nbackRankNames[0]
 const rulesN=computed(()=>nbackDistance(progress.value.rank,progress.value.difficulty))
 const rulesChannels=computed(()=>nbackActiveChannels(progress.value.rank))
 const stimulus=computed(()=>shown.value?round.value?.stimuli[index.value]:undefined)
-const now=()=>globalThis.performance.now()
-let events:NbackEvent[]=[],day='',generation=0,onset=0,started=0,ready=false
-let stepTimer:ReturnType<typeof globalThis.setTimeout>|undefined,hideTimer:ReturnType<typeof globalThis.setTimeout>|undefined
-function stop(){
-  if(stepTimer!==undefined)globalThis.clearTimeout(stepTimer)
-  if(hideTimer!==undefined)globalThis.clearTimeout(hideTimer)
-  stepTimer=undefined;hideTimer=undefined;ready=false;shown.value=false;cancel()
-}
-function interrupt(){
-  if(phase.value!=='playing')return
-  generation++;stop();phase.value='interrupted'
-}
-function visibility(){if(document.visibilityState==='hidden')interrupt()}
+let events:NbackEvent[]=[],onset=0,ready=false
+const session=useTrainerSession('nback',()=>props.submitRound,round=>emit('complete',round),['playing'],()=>{ready=false;shown.value=false;cancel()})
+const {phase,progress,before,after,saving,saveError,now}=session
+function stop(){session.clearTimers();ready=false;shown.value=false;cancel()}
 function start(){
-  const state=game.view.state
-  if(!state||game.view.blocked||saving.value)return
-  stop();generation++;events=[];result.value=null;saveError.value=false
-  before.value={...progress.value};after.value={...before.value}
+  const state=session.begin()
+  if(!state)return
+  events=[];result.value=null
   round.value=nbackEngine.generate(practiceSeed(state),before.value.rank,before.value.difficulty)
-  day=game.view.feed?.today.day??gameDayKeyFallback(systemClock.nowMs())
+  session.captureDay()
   index.value=0;phase.value='playing'
-  if(document.visibilityState==='hidden'){interrupt();return}
-  void present(generation)
+  if(session.interruptIfHidden())return
+  void present(session.generation)
 }
 async function present(token:number){
   const current=round.value
-  if(!current||token!==generation||phase.value!=='playing')return
+  if(!current||token!==session.generation||phase.value!=='playing')return
   ready=false;pressed.value=[];shown.value=true
   await nextTick()
-  if(token!==generation||phase.value!=='playing')return
-  onset=now();if(index.value===0)started=onset
+  if(token!==session.generation||phase.value!=='playing')return
+  onset=now();if(index.value===0)session.startClock(onset)
   events.push({type:'stimulus',index:index.value,atMs:onset})
   ready=true
   if(current.channels.includes('letter'))speak(nbackLetters[current.stimuli[index.value]!.letter]!)
-  hideTimer=globalThis.setTimeout(()=>{if(token===generation)shown.value=false},current.showMs)
-  stepTimer=globalThis.setTimeout(()=>{
-    if(token!==generation||phase.value!=='playing')return
+  session.timeout('hide',()=>{if(token===session.generation)shown.value=false},current.showMs)
+  session.timeout('step',()=>{
+    if(token!==session.generation||phase.value!=='playing')return
     ready=false;shown.value=false
     if(index.value+1>=current.stimuli.length){void finish(token);return}
     index.value++;void present(token)
@@ -76,16 +61,10 @@ function answer(channel:NbackChannel){
 }
 async function finish(token:number){
   const current=round.value
-  if(!current||token!==generation||phase.value!=='playing')return
-  stop();result.value=nbackEngine.result(current,events);phase.value='result';saving.value=true
-  const out=result.value
-  const practice:PracticeRound={rank:current.rank,difficulty:current.difficulty,q:out.q,passedAntiAfk:out.passedAntiAfk,durationMs:Math.max(1,Math.round(now()-started)),interrupted:false}
-  const saved=await (props.submitRound?props.submitRound(practice):game.dispatch({type:'RECORD_PRACTICE',day,game:'nback',round:practice}))
-  if(token!==generation)return
-  saveError.value=!saved;after.value={...progress.value};saving.value=false
+  if(!current||token!==session.generation||phase.value!=='playing')return
+  stop();result.value=nbackEngine.result(current,events)
+  await session.finish(token,current,result.value)
 }
-onMounted(()=>document.addEventListener('visibilitychange',visibility))
-onBeforeUnmount(()=>{generation++;stop();document.removeEventListener('visibilitychange',visibility)})
 </script>
 <template>
   <section class="brain-field nback-field" aria-label="N-Back">

@@ -40,9 +40,11 @@ def ships():
 
 
 def save_icon(image, name):
-    # Adaptive 256-color palette, lossless PNG compression of the indexed image.
-    image.quantize(colors=256, method=Image.Quantize.MEDIANCUT).save(
-        PUBLIC / f"{name}.png", optimize=True, compress_level=9)
+    # Visual comparison at native size: the two 512px icons show gradient
+    # banding after quantization. Keep their RGB data, as requested.
+    if name not in ("icon-512", "icon-maskable-512"):
+        image = image.quantize(colors=256, method=Image.Quantize.MEDIANCUT)
+    image.save(PUBLIC / f"{name}.png", optimize=True, compress_level=9)
 
 
 def icons():

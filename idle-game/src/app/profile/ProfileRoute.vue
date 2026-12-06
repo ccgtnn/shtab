@@ -7,7 +7,7 @@ const game=useGameStore()
 defineEmits<{back:[]}>()
 const history=shallowRef<ProfileHistory|null>(null)
 let request=0
-watch(()=>[game.auth,game.view.offline,game.view.feed,game.view.pending] as const,async ([auth,offline])=>{
+watch([()=>game.auth,()=>game.view.offline,()=>game.view.feed,()=>game.view.pending] as const,async ([auth,offline])=>{
   const id=++request
   history.value=null
   if(auth!=='signed-in'||offline)return

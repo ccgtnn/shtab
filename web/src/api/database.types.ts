@@ -274,6 +274,7 @@ export type Database = {
           game: string
           id: string
           q: number
+          rank: number | null
           user_id: string
         }
         Insert: {
@@ -284,6 +285,7 @@ export type Database = {
           game: string
           id: string
           q: number
+          rank?: number | null
           user_id: string
         }
         Update: {
@@ -294,6 +296,7 @@ export type Database = {
           game?: string
           id?: string
           q?: number
+          rank?: number | null
           user_id?: string
         }
         Relationships: []
@@ -1010,6 +1013,7 @@ export type Database = {
       discipline_score: { Args: { p_days: number }; Returns: Json }
       game_feed: { Args: never; Returns: Json }
       game_load: { Args: never; Returns: Json }
+      game_profile: { Args: { p_days?: number }; Returns: Json }
       game_status: { Args: never; Returns: Json }
       game_write: {
         Args: { p_event_at: string; p_idempotency_key: string; p_payload: Json }

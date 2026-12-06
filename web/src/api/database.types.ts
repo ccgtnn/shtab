@@ -599,6 +599,7 @@ export type Database = {
           grp: string
           id: string
           impact: number
+          interval_days: number | null
           kind: string
           name: string
           schedule_days: number[] | null
@@ -618,6 +619,7 @@ export type Database = {
           grp: string
           id?: string
           impact?: number
+          interval_days?: number | null
           kind: string
           name: string
           schedule_days?: number[] | null
@@ -637,6 +639,7 @@ export type Database = {
           grp?: string
           id?: string
           impact?: number
+          interval_days?: number | null
           kind?: string
           name?: string
           schedule_days?: number[] | null
@@ -758,6 +761,10 @@ export type Database = {
           p_starts: string
           p_type: string
         }
+        Returns: boolean
+      }
+      shtab_tracker_due: {
+        Args: { p_date: string; p_tracker: string }
         Returns: boolean
       }
       sleep_score: {

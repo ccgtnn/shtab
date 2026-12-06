@@ -7,7 +7,8 @@ export interface Tracker {
   kind: TrackerKind
   group: TrackerGroup
   impact: number
-  scheduleType: 'daily' | 'weekdays' | 'weekly'
+  scheduleType: 'daily' | 'weekdays' | 'weekly' | 'interval' | 'after_done'
+  intervalDays?: number | null
   scheduleDays: number[]
   unlockAt?: string | null
   time: string | null

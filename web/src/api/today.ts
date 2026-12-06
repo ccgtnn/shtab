@@ -72,7 +72,7 @@ export function mapTracker(value: unknown): Tracker {
   if (
     !['check', 'number', 'scale'].includes(kind) ||
     !['pills', 'habits', 'body', 'symptoms', 'other'].includes(group) ||
-    !['daily', 'weekdays', 'weekly'].includes(scheduleType)
+    !['daily', 'weekdays', 'weekly', 'interval', 'after_done'].includes(scheduleType)
   )
     throw new Error('Неверный тип трекера.')
   return {
@@ -82,6 +82,7 @@ export function mapTracker(value: unknown): Tracker {
     group: group as Tracker['group'],
     impact: num(t.impact),
     scheduleType: scheduleType as Tracker['scheduleType'],
+    intervalDays: nullableNum(t.interval_days),
     scheduleDays: t.schedule_days == null ? [] : array(t.schedule_days).map(num),
     time: nullableStr(t.time_of_day),
     unlockAt: nullableStr(t.unlock_at),

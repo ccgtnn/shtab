@@ -19,12 +19,12 @@ export function useToday(requestedDate?: () => string | undefined) {
     saving = ref(0),
     pending = ref(false),
     expanded = ref(true)
-  const healthDraft = useHealthDraft(snapshot, userId, (...args)=>write(...args), pending)
+  const healthDraft = useHealthDraft(snapshot, userId, (...args):Promise<boolean>=>write(...args), pending)
   const health = healthDraft.health
-  const tasks = useTodayTasks({ snapshot, selectedDate, pending, write:(...args)=>write(...args) })
+  const tasks = useTodayTasks({ snapshot, selectedDate, pending, write:(...args):Promise<boolean>=>write(...args) })
   const entryOverrides = reactive(new Map<string, { bool?: boolean; number?: number }>())
   let interval: ReturnType<typeof globalThis.setInterval> | undefined, disposed = false
-  const {operation,write,submit}=useTodayWrites({userId,selectedDate,saving,error,pending,isDisposed:()=>disposed,refreshAfterWrite:()=>day.refreshAfterWrite()})
+  const {operation,write,submit}=useTodayWrites({userId,selectedDate,saving,error,pending,isDisposed:()=>disposed,refreshAfterWrite:():Promise<void>=>day.refreshAfterWrite()})
   const {inbox,inboxUndo,removeInbox,undoInboxRemoval,reconcile}=useTodayInbox({snapshot,selectedDate,userId,pending,error,isDisposed:()=>disposed,operation,submit})
   const day=useTodayDay({snapshot,selectedDate,userId,error,backendPending,loading,expanded,healthDraft,tasks,reconcileInbox:reconcile,clearEntries:()=>entryOverrides.clear(),requestedDate})
   const {gameStatus,comparison,period,load,selectDate,navigate}=day

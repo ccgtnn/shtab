@@ -1,11 +1,10 @@
 import { expect, it } from 'vitest'
 import { DAY_MS } from '../core'
-import { applyCommand, createInitialState, economyConfig as config, migrateEnvelope, upgradeCost, type Command, type SaveState, type FeedDay, type TrainingRound } from './index'
+import { applyCommand, createInitialState, economyConfig as config, migrateEnvelope, upgradeCost, type Command, type SaveState, type FeedDay } from './index'
 import { drawSlot, creditReward, bagReward, allReward } from './economy/rewards'
 import { currenciesA, hourlyRate, zeroAmounts, type Amounts } from './economy/config'
 const now = 0, day = '1970-01-01'
 const initial = () => createInitialState(42, now)
-const rounds: TrainingRound[] = ['a','b','c','d'].map(game => ({ game, difficulty: 10, q: 1, passedAntiAfk: true, durationMs: 1000 }))
 const feed: FeedDay = { day, sleep_logged: true, bed_before_target: true, workout_done: true, workout_is_pr: true, habits_done: 1, habits_total: 3, main_task_done: true }
 function run(s: SaveState, cmd: Command, ms = now) {
   const result = applyCommand(s, cmd, ms, config)
@@ -39,22 +38,6 @@ it('accumulates fractions for all four currencies', () => {
   for (let i = 0; i < 10; i++) creditReward(s, { credits: .1, heroXp: .1, essence: .1, crystals: .1 })
   expect(s.balances).toEqual({ credits: 1, heroXp: 1, essence: 1, crystals: 1 })
   expect(s.pendingFractions).toEqual(zeroAmounts())
-})
-it('training rewards 100%, 30%, then 2% with one daily claim and distinct session ids', () => {
-  const s = initial(), cmd = { type: 'COMPLETE_TRAINING', day, rounds } as const
-  const a = run(s, cmd), b = run(a.state, cmd), c = run(b.state, cmd)
-  expect(a.reward).toEqual({ credits: 1680, heroXp: 1120, essence: 168, crystals: 150 })
-  expect(b.reward.crystals).toBe(45)
-  expect(c.reward.crystals).toBe(3)
-  expect(a.claims).toEqual([{ key: 'daily-training:' + day, day }])
-  expect(b.claims).toEqual([]); expect(c.claims).toEqual([])
-  expect(new Set([...a.sessions, ...b.sessions, ...c.sessions].map(s => s.id)).size).toBe(12)
-  expect(s).toEqual(initial())
-})
-it('applies anti-AFK and quality separately, rejects a wholly failed training', () => {
-  const partial = rounds.map((r,i) => ({ ...r, q: .5, passedAntiAfk: i !== 0 }))
-  expect(run(initial(), { type: 'COMPLETE_TRAINING', day, rounds: partial }).reward.crystals).toBeCloseTo(150 * .75 * .875)
-  expect(applyCommand(initial(), { type: 'COMPLETE_TRAINING', day, rounds: partial.map(r => ({...r, passedAntiAfk:false})) }, now)).toEqual({ok:false,error:'INVALID_COMMAND'})
 })
 it('floors habits ratio and pays top-up once using the same currency and multiplier', () => {
   const first = run(initial(), { type: 'CLAIM_SHTAB_DAY', day, feedDay: feed, claimed: [], serverToday: day })
@@ -112,6 +95,6 @@ it('upgrade price is integer and essence due entering level 5; cap 35', () => {
 it('chains synthetic migrations and rejects future or missing versions', () => {
   const envelope={schemaVersion:1,savedAtMs:0,data:1}
   expect(migrateEnvelope(envelope,3,{1:d=>Number(d)+1,2:d=>Number(d)*3})).toEqual({ok:true,value:{schemaVersion:3,savedAtMs:0,data:6}})
-  expect(migrateEnvelope({...envelope,schemaVersion:4})).toEqual({ok:false,error:'FUTURE_SCHEMA'})
+  expect(migrateEnvelope({...envelope,schemaVersion:5})).toEqual({ok:false,error:'FUTURE_SCHEMA'})
   expect(migrateEnvelope(envelope,2,{})).toEqual({ok:false,error:'MISSING_MIGRATION'})
 })

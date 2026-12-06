@@ -2,10 +2,11 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import { gameDayKeyFallback } from '../../core'
 import { stroopEngine, stroopColors, type StroopRound, type StroopEvent, type StroopColor, type StroopStats } from '../../engines'
-import { practiceSeed } from '../../meta'
+import { practiceSeed, type PracticeRound } from '../../meta'
 import { systemClock } from '../../infra'
 import { useGameStore } from '../store'
 import BrainRules from './BrainRules.vue'
+const props=defineProps<{submitRound?:(round:PracticeRound)=>Promise<boolean>}>()
 const emit=defineEmits<{back:[]}>(),game=useGameStore()
 const labels:Record<StroopColor,string>={red:'КРАСНЫЙ',blue:'СИНИЙ',green:'ЗЕЛЁНЫЙ',yellow:'ЖЁЛТЫЙ'}
 const phase=ref<'rules'|'countdown'|'playing'|'result'|'interrupted'>('rules'), countdown=ref(3)
@@ -66,7 +67,8 @@ async function finish(token:number){
   const result=stroopEngine.result(current,events)
   outcome.value=result;phase.value='result';saving.value=true
   const durationMs=Math.max(1,Math.round(globalThis.performance.now()-started))
-  const saved=await game.dispatch({type:'RECORD_PRACTICE',day,game:'stroop',round:{rank:1,difficulty:current.difficulty,q:result.q,passedAntiAfk:result.passedAntiAfk,durationMs,interrupted:false}})
+  const practice:PracticeRound={rank:1,difficulty:current.difficulty,q:result.q,passedAntiAfk:result.passedAntiAfk,durationMs,interrupted:false}
+  const saved=await (props.submitRound?props.submitRound(practice):game.dispatch({type:'RECORD_PRACTICE',day,game:'stroop',round:practice}))
   if(token!==generation)return
   saveError.value=!saved;after.value=game.view.state?.brain.stroop?.difficulty??before.value;saving.value=false
 }

@@ -7,12 +7,13 @@ import { GameSync, type SyncView } from './sync'
 
 export const useGameStore = defineStore('cognitive-ship',()=>{
   const view = shallowRef<SyncView>({state:null,feed:null,pending:0,busy:false,offline:false,notice:'',blocked:false,sessionLost:false})
+  const serverOffsetMs=ref(0)
   const auth = ref<'loading'|'signed-out'|'signed-in'|'error'>('loading')
   let controller: GameSync | null = null, owner: string | null = null
   let unsubscribe: (()=>void) | undefined
   let generation=0
   function reset() {
-    controller?.dispose(); controller=null; owner=null
+    controller?.dispose(); controller=null; owner=null;serverOffsetMs.value=0
     view.value={state:null,feed:null,pending:0,busy:false,offline:false,notice:'',blocked:false,sessionLost:false}
   }
   async function connect(userId: string | null) {
@@ -23,6 +24,7 @@ export const useGameStore = defineStore('cognitive-ship',()=>{
     const cache = new LocalCacheAdapter<SaveState,Command,WireSaveState>(localStorage,userId,decodeCache)
     controller = new GameSync({clock:systemClock,seed:randomSeed,key:randomKey,eventAt,
       feed:createFeedAdapter(userId),save:createSaveAdapter<SaveState,WireSaveState>(userId,decodeState),cache},next=>{
+      if(next.feed&&next.feed!==view.value.feed)serverOffsetMs.value=next.feed.server_now_ms-systemClock.nowMs()
       view.value=next
       if (next.sessionLost) { reset(); auth.value='signed-out' }
     })
@@ -65,5 +67,5 @@ export const useGameStore = defineStore('cognitive-ship',()=>{
     await c.sync()
   }
   function stop() { generation++; unsubscribe?.(); unsubscribe=undefined; reset() }
-  return { view,auth,start,sync,dispatch,claim,stop }
+  return { view,auth,serverOffsetMs,start,sync,dispatch,claim,stop }
 })

@@ -2,13 +2,14 @@ import { dayOrdinal, gameDayKeyFallback, ok, err, type GameDay, type Result } fr
 import { cloneState, compartmentIds, type SaveState, type CompartmentId, type FeedDay, type Claimed, type Claim } from './state'
 import { economyConfig, zeroAmounts, type Amounts, type EconomyConfig } from './economy/config'
 import { allReward, creditReward } from './economy/rewards'
-import { trainingReward, validRounds, type TrainingRound, type GameSession } from './training'
+import { beginTraining,recordTrainingRound,type TrainingRound,type GameSession,type TrainingStart,type TrainingRecord } from './training'
 import { shtabReward, validFeed } from './shtab'
 import { observeClock, settleAfk, upgradeCost } from './ship'
 
 import { recordPractice, validPractice, type PracticeRound } from './practice'
 
 export type Command =
+  | TrainingStart | TrainingRecord
   | { type: 'RECORD_PRACTICE'; day: GameDay; game: string; round: PracticeRound }
   | { type: 'COMPLETE_TRAINING'; day: GameDay; rounds: TrainingRound[]; serverToday?: GameDay }
   | { type: 'CLAIM_SHTAB_DAY'; day: GameDay; feedDay: FeedDay; claimed: Claimed[]; serverToday: GameDay }
@@ -18,10 +19,9 @@ export type CommandError = 'INVALID_DAY' | 'INVALID_COMMAND' | 'INVALID_TIME' | 
 export interface CommandResult { state: SaveState; claims: Claim[]; sessions: GameSession[]; reward: Amounts }
 export function applyCommand(state: SaveState, cmd: Command, nowMs: number, config: EconomyConfig = economyConfig): Result<CommandResult, CommandError> {
   if (!Number.isSafeInteger(nowMs) || nowMs < 0) return err('INVALID_TIME')
-  if (cmd.type === 'COMPLETE_TRAINING') {
-    if (!Number.isFinite(dayOrdinal(cmd.day)) || cmd.day !== (cmd.serverToday ?? gameDayKeyFallback(nowMs))) return err('INVALID_DAY')
-    if (!validRounds(cmd.rounds)) return err('INVALID_COMMAND')
-  }
+  // Legacy uncommitted batch commands cannot establish a start zone. In-flight
+  // wire requests remain unchanged in the cache and can still be acknowledged.
+  if (cmd.type === 'COMPLETE_TRAINING') return err('INVALID_COMMAND')
   if (cmd.type === 'CLAIM_SHTAB_DAY') {
     const delta = dayOrdinal(cmd.serverToday) - dayOrdinal(cmd.day)
     if ((delta !== 0 && delta !== 1) || cmd.day !== cmd.feedDay.day) return err('INVALID_DAY')
@@ -40,9 +40,14 @@ export function applyCommand(state: SaveState, cmd: Command, nowMs: number, conf
     case 'RECORD_PRACTICE':
       sessions = recordPractice(draft,cmd.day,cmd.game,cmd.round)
       break
-    case 'COMPLETE_TRAINING': {
-      const result = trainingReward(draft, cmd.day, cmd.rounds, config)
-      reward = result.reward; claims = result.claims; sessions = result.sessions
+    case 'START_TRAINING':
+      if(!beginTraining(draft,cmd,config))return err('INVALID_COMMAND')
+      break
+    case 'TRAINING_ROUND': {
+      const result=recordTrainingRound(draft,cmd,cmd.serverToday??gameDayKeyFallback(nowMs),config)
+      if(!result)return err('INVALID_COMMAND')
+      if(cmd.round.interrupted)return ok({state,claims:[],sessions:[],reward:zeroAmounts()})
+      reward=result.reward;claims=result.claims;sessions=result.sessions
       break
     }
     case 'CLAIM_SHTAB_DAY': {

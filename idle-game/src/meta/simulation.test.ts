@@ -1,11 +1,10 @@
 import { expect, it } from 'vitest'
 import { DAY_MS, gameDayKeyFallback } from '../core'
-import { applyCommand, compartmentIds, createInitialState, economyConfig, type Command, type TrainingRound } from './index'
+import { applyCommand, compartmentIds, createInitialState, economyConfig, trainingAttempt,trainingZone,type Command } from './index'
 import { currenciesA } from './economy/config'
-function simulate(seed: number) {
+function simulate(seed: number,zones:number,attempts:number) {
   let state = createInitialState(seed, 0)
   const totals = { training: 0, shtab: 0, afk: 0 }
-  const rounds: TrainingRound[] = ['a','b','c','d'].map(game => ({game,difficulty:10,q:.8,passedAntiAfk:true,durationMs:1000}))
   function step(cmd: Command, now: number, source?: keyof typeof totals) {
     const result = applyCommand(state, cmd, now, economyConfig)
     if (!result.ok) throw new Error(result.error)
@@ -13,8 +12,17 @@ function simulate(seed: number) {
     if (source) totals[source] += currenciesA.reduce((sum, currency) => sum + result.value.reward[currency], 0)
   }
   for (let n=0;n<28;n++) {
-    const now=(n+1)*DAY_MS, day=gameDayKeyFallback(now), weekday=n%7
-    step({type:'COMPLETE_TRAINING',day,rounds,serverToday:day},now,'training')
+    const base=(n+1)*DAY_MS,day=gameDayKeyFallback(base),weekday=n%7
+    const hours=zones===1?[8]:zones===2?[8,20]:[8,14,20]
+    for(const h of hours)for(let a=0;a<attempts;a++){
+      const now=base+(h-5)*3600000,id=day+'-'+h+'-'+a
+      step({type:'START_TRAINING',id,day,correctedNowMs:now,attempt:trainingAttempt(state,day,trainingZone(now))},now)
+      for(let index=0;index<4;index++){
+        const game=state.training!.games[index]!,p=state.brain[game]!
+        step({type:'TRAINING_ROUND',id,index,game,serverToday:day,round:{rank:p.rank,difficulty:p.difficulty,q:.8,passedAntiAfk:true,durationMs:1000,interrupted:false}},now,'training')
+      }
+    }
+    const now=base+17*3600000
     step({type:'CLAIM_SHTAB_DAY',day,serverToday:day,claimed:[],feedDay:{
       day, workout_done:n%2===0,workout_is_pr:n%14===0,sleep_logged:weekday<5,
       bed_before_target:weekday<5,habits_done:7,habits_total:10,main_task_done:weekday<5,
@@ -37,9 +45,11 @@ function simulate(seed: number) {
   })
 }
 it('28-day economy simulation is deterministic and meets every income share target', () => {
-  const rows=simulate(42)
-  console.table(rows)
-  expect(rows).toEqual(simulate(42))
+  const scenarios=[{name:'1 zone',zones:1,attempts:1},{name:'2 zones',zones:2,attempts:1},{name:'3 zones',zones:3,attempts:1},{name:'3 zones × 2',zones:3,attempts:2}]
+  const results=scenarios.map(s=>({scenario:s.name,rows:simulate(42,s.zones,s.attempts)}))
+  console.table(results.map(s=>({scenario:s.scenario,...Object.fromEntries(s.rows.map(r=>[r.source,r.percent]))})))
+  const rows=results[1]!.rows
+  expect(rows).toEqual(simulate(42,2,1))
   expect(rows.reduce((sum,r)=>sum+r.percent,0)).toBeCloseTo(100,1)
   expect(rows.every(r=>r.income>0)).toBe(true)
   for (const row of rows) expect(row.within, row.source + ': ' + row.percent + '% outside ' + row.target + '%').toBe(true)

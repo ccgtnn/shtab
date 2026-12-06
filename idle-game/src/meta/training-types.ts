@@ -1,0 +1,14 @@
+import type { GameDay } from '../core'
+import type { Amounts } from './economy/config'
+import type { PracticeRound } from './practice'
+export const trainingZones=['morning','day','evening'] as const
+export type TrainingZone=typeof trainingZones[number]
+export type TrainingSlot=TrainingZone|'free'
+export const availableGames=['stroop','memory','nback'] as const
+export interface TrainingRound extends Omit<PracticeRound,'interrupted'> { game:string }
+export interface ActiveTraining {
+  id:string; day:GameDay; zone:TrainingSlot; attempt:number; games:string[]; rounds:TrainingRound[]
+  reward:Amounts|null
+}
+export interface TrainingStart { type:'START_TRAINING'; id:string; day:GameDay; correctedNowMs:number; attempt:number }
+export interface TrainingRecord { type:'TRAINING_ROUND'; id:string; index:number; game:string; round:PracticeRound; serverToday?:GameDay; claimed?:{key:string;ratio?:number|null}[] }

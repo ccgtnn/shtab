@@ -142,7 +142,7 @@ function pillPeriod(time: string | null) {
         @reorder="vm.write('reorder', { ids: $event })"
       >
         <template #footer>
-          <button v-if="vm.snapshot.inbox.length" type="button" class="inbox-link" @click="sheets?.openInbox()">Куча ({{ vm.snapshot.inbox.length }})</button>
+          <button v-if="vm.inbox.length" type="button" class="inbox-link" @click="sheets?.openInbox()">Куча ({{ vm.inbox.length }})</button>
         </template>
       </TaskList>
       <ActionsPanel

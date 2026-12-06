@@ -29,6 +29,10 @@ export function useToday(requestedDate?: () => string | undefined) {
   const health = healthDraft.health
   const tasks = useTodayTasks({ snapshot, selectedDate, pending, write })
   const entryOverrides = reactive(new Map<string, { bool?: boolean; number?: number }>())
+  const inboxRemovals = reactive(new Map<string, 'undo' | 'sending' | 'queued'>())
+  const inboxTimers = new Map<string, ReturnType<typeof globalThis.setTimeout>>()
+  const inbox = computed(() => (snapshot.value?.inbox ?? []).filter(task => !inboxRemovals.has(task.id)))
+  const inboxUndo = computed(() => (snapshot.value?.inbox ?? []).filter(task => inboxRemovals.get(task.id) === 'undo'))
   let generation = 0,
     compareGeneration = 0,
     interval: ReturnType<typeof globalThis.setInterval> | undefined,
@@ -72,6 +76,9 @@ export function useToday(requestedDate?: () => string | undefined) {
       if (disposed || id !== generation) return
       if (data.date > data.today) return await load(undefined, initial)
       snapshot.value = data
+      for (const [id, state] of inboxRemovals) {
+        if (state === 'queued' && (!pending.value || !data.inbox.some(task => task.id === id))) inboxRemovals.delete(id)
+      }
       tasks.hydrate(active)
       selectedDate.value = data.date
       backendPending.value = false
@@ -97,15 +104,8 @@ export function useToday(requestedDate?: () => string | undefined) {
     refreshTail = refresh
     return refresh
   }
-  async function write(
-    kind: string,
-    body: Record<string, JsonValue | undefined>,
-    date = selectedDate.value,
-  ): Promise<boolean> {
-    if (disposed || !date || !userId.value) return false
-    saving.value++
-    error.value = ''
-    const op: WriteOperation = {
+  function operation(kind: string, body: Record<string, JsonValue | undefined>, date: string): WriteOperation {
+    return {
       id: crypto.randomUUID(),
       userId: userId.value,
       date,
@@ -114,6 +114,18 @@ export function useToday(requestedDate?: () => string | undefined) {
       eventAt: new Date().toISOString(),
       module: 'today-v1a',
     }
+  }
+  async function write(
+    kind: string,
+    body: Record<string, JsonValue | undefined>,
+    date = selectedDate.value,
+  ): Promise<boolean> {
+    if (disposed || !date || !userId.value) return false
+    return submit(operation(kind, body, date))
+  }
+  async function submit(op: WriteOperation): Promise<boolean> {
+    saving.value++
+    error.value = ''
     try {
       const result = await writeService.submit(op)
       if (disposed) return !result.pending
@@ -126,6 +138,33 @@ export function useToday(requestedDate?: () => string | undefined) {
     } finally {
       saving.value--
     }
+  }
+  function removeInbox(id: string) {
+    if (disposed || !selectedDate.value || !userId.value || !inbox.value.some(task => task.id === id)) return
+    const op = operation('task_delete', { id }, selectedDate.value)
+    inboxRemovals.set(id, 'undo')
+    inboxTimers.set(id, globalThis.setTimeout(async () => {
+      inboxTimers.delete(id)
+      inboxRemovals.set(id, 'sending')
+      // Closing the sheet does not cancel the timer. After route exit, check
+      // the original account again before handing the operation to the queue.
+      if (disposed) {
+        try {
+          if ((await authRepository.session())?.userId === op.userId) await submit(op)
+        } catch { /* No active view or verified session. */ }
+        return
+      }
+      const saved = await submit(op)
+      if (!saved && pending.value && !error.value) inboxRemovals.set(id, 'queued')
+      else inboxRemovals.delete(id)
+    }, 4000))
+  }
+  function undoInboxRemoval(id: string) {
+    const timer = inboxTimers.get(id)
+    if (timer === undefined) return
+    globalThis.clearTimeout(timer)
+    inboxTimers.delete(id)
+    inboxRemovals.delete(id)
   }
   async function saveHealth() {
     if (healthDraft.saving.value) return
@@ -248,6 +287,10 @@ export function useToday(requestedDate?: () => string | undefined) {
     rememberHealth: healthDraft.remember,
     rememberSymptom: healthDraft.rememberSymptom,
     entryOverrides,
+    inbox,
+    inboxUndo,
+    removeInbox,
+    undoInboxRemoval,
     displayTasks: tasks.displayTasks,
     activeTimer: tasks.activeTimer,
     timersReady: tasks.timersReady,

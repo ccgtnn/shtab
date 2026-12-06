@@ -158,12 +158,6 @@ async function moveFromInbox(id: string) {
     if (await vm.write('task_today', { id }) && sheet.value === 'inbox') sheet.value = null
   } finally { submitting.value = false }
 }
-async function removeFromInbox(id: string) {
-  if (submitting.value) return
-  submitting.value = true
-  try { await vm.write('task_delete', { id }) }
-  finally { submitting.value = false }
-}
 
 defineExpose({ openTask, openAction, openNumber, openInbox, openWellbeing: () => { sheet.value = 'wellbeing' }, openTaskMenu: () => { sheet.value = 'task-menu' } })
 </script>
@@ -172,12 +166,12 @@ defineExpose({ openTask, openAction, openNumber, openInbox, openWellbeing: () =>
     <div class="stack task-add-menu">
       <button type="button" @click="openTask()">Новое дело на сегодня</button>
       <button type="button" @click="openTask(undefined, 'inbox')">Новое дело в кучу</button>
-      <button v-if="vm.snapshot?.inbox.length" type="button" @click="openInbox">Из кучи</button>
+      <button v-if="vm.inbox.length" type="button" @click="openInbox">Из кучи</button>
     </div>
   </Sheet>
   <TaskSheet :model-value="task" :open="sheet === 'task'" :original-plan="task.editing ? (vm.snapshot?.tasks.find(t => t.id === task.id)?.planMin ?? 0) : null" :error="formError || vm.error" :submitting="submitting" @close="sheet = null" @save="saveTask" />
   <ActionSheet :model-value="action" :open="sheet === 'action'" :existing="vm.snapshot?.actions.some(a => a.id === action.id) ?? false" :error="formError || vm.error" :submitting="submitting" @close="sheet = null" @save="saveAction" @remove="vm.write('action_delete', { id: action.id }).then(ok => { if (ok) sheet = null })" />
   <NumberSheet v-model="numeric.value" :tracker="numeric.tracker" :open="sheet === 'number'" :error="formError || vm.error" :submitting="submitting" @close="sheet = null" @save="saveNumber" />
   <WellbeingSheet :open="sheet === 'wellbeing'" :wellbeing="vm.health.wellbeing" :mean="vm.comparison?.wellbeing ?? null" :note="vm.health.note" :symptoms="symptoms" :draft="vm.symptomDraft" @note="vm.health.note = $event; vm.rememberHealth('day', 'wellbeing_note')" @symptom="vm.rememberSymptom" @close="sheet = null" />
-  <InboxSheet :open="sheet === 'inbox'" :items="vm.snapshot?.inbox ?? []" :submitting="submitting" :error="vm.error" :pending="vm.pending" @close="sheet = null" @select="moveFromInbox" @remove="removeFromInbox" />
+  <InboxSheet :open="sheet === 'inbox'" :items="vm.inbox" :undoable="vm.inboxUndo" :submitting="submitting" :error="vm.error" :pending="vm.pending" @close="sheet = null" @select="moveFromInbox" @remove="vm.removeInbox" @undo="vm.undoInboxRemoval" />
 </template>

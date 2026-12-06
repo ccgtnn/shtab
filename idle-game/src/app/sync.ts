@@ -55,7 +55,7 @@ export class GameSync {
     const result = applyCommand(this.view.state,command,nowMs)
     if (!result.ok) { this.update({notice:'Действие недоступно: '+result.error}); return false }
     if (command.type === 'CLAIM_SHTAB_DAY' && !result.value.claims.length) return false
-    if (command.type === 'RECORD_PRACTICE' && command.round.interrupted) return false
+    if ((command.type === 'RECORD_PRACTICE'||command.type==='TRAINING_ROUND') && command.round.interrupted) return false
     try {
       this.persist({...this.record,pendingCommands:[...this.record.pendingCommands,{command,nowMs}]})
       return true

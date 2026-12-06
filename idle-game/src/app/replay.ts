@@ -19,9 +19,10 @@ export function replay(record: GameRecord, feed: GameFeed | null, count = record
       if (!fresh) { dropped++; continue }
       command = {...command,feedDay:fresh,serverToday:feed?.today.day ?? command.serverToday,claimed:mergeClaims(known,[])}
     }
+    if(command.type==='TRAINING_ROUND')command={...command,serverToday:feed?.today.day??command.serverToday,claimed:mergeClaims(known,[])}
     const result = applyCommand(state,command,pending.nowMs)
     if (!result.ok) { dropped++; continue }
-    if (command.type === 'RECORD_PRACTICE' && command.round.interrupted) continue
+    if ((command.type === 'RECORD_PRACTICE'||command.type==='TRAINING_ROUND') && command.round.interrupted) continue
     // A claim already fully acknowledged by the server needs no second commit.
     if (command.type === 'CLAIM_SHTAB_DAY' && !result.value.claims.length) continue
     state = result.value.state

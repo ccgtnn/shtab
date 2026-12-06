@@ -20,8 +20,11 @@ const stateV1Schema = z.object({
 const brainProgressV2 = z.object({difficulty:z.number().int().min(1).max(100),lastBand:z.enum(['excellent','good','steady','low','poor']).nullable()})
 const brainProgress = brainProgressV2.extend({rank:z.number().int().min(1).max(5),highStreak:uint.max(2)})
 const stateV2Schema = stateV1Schema.extend({schemaVersion:z.literal(2),brain:z.record(z.string(),brainProgressV2)})
-const stateSchema = stateV1Schema.extend({schemaVersion:z.literal(3),brain:z.record(z.string(),brainProgress)})
-const wireSchema = z.union([stateV1Schema,stateV2Schema,stateSchema])
+const stateV3Schema = stateV1Schema.extend({schemaVersion:z.literal(3),brain:z.record(z.string(),brainProgress)})
+const round = z.object({ game:z.string(),difficulty:uint.positive().max(100),q:ratio,passedAntiAfk:z.boolean(),durationMs:uint.positive(),rank:uint.positive().max(5).optional() })
+const trainingSchema=z.object({id:z.string().min(1),day:daySchema,zone:z.enum(['morning','day','evening','free']),attempt:uint.positive(),games:z.array(z.string()).length(4),rounds:z.array(round).max(4),reward:amounts(z.number().nonnegative()).nullable()})
+const stateSchema=stateV3Schema.extend({schemaVersion:z.literal(4),training:trainingSchema.nullable(),zoneCounts:z.record(z.string(),uint)})
+const wireSchema = z.union([stateV1Schema,stateV2Schema,stateV3Schema,stateSchema])
 export function decodeState(data: unknown, version: number): SaveState {
   if (version > CURRENT_SCHEMA) throw new FutureSchema()
   const validated = wireSchema.parse(data)
@@ -30,8 +33,9 @@ export function decodeState(data: unknown, version: number): SaveState {
   if (!migrated.ok) throw new Error(migrated.error)
   return stateSchema.parse(migrated.value.data)
 }
-const round = z.object({ game:z.string(),difficulty:uint.positive().max(100),q:ratio,passedAntiAfk:z.boolean(),durationMs:uint.positive() })
 const commandSchema = z.discriminatedUnion('type', [
+  z.object({type:z.literal('START_TRAINING'),id:z.string().min(1),day:daySchema,correctedNowMs:uint,attempt:uint.positive()}),
+  z.object({type:z.literal('TRAINING_ROUND'),id:z.string().min(1),index:uint.max(3),game:z.string(),round:round.omit({game:true}).extend({interrupted:z.boolean()}),serverToday:daySchema.optional(),claimed:z.array(claimedSchema).optional()}),
   z.object({type:z.literal('RECORD_PRACTICE'),day:daySchema,game:z.string(),round:round.omit({game:true}).extend({interrupted:z.boolean(),rank:uint.positive().max(5).optional()})}),
   z.object({ type:z.literal('COMPLETE_TRAINING'),day:daySchema,serverToday:daySchema.optional(),rounds:z.array(round).length(4) }),
   z.object({ type:z.literal('CLAIM_SHTAB_DAY'),day:daySchema,feedDay:feedDaySchema,claimed:z.array(claimedSchema),serverToday:daySchema }),
@@ -43,7 +47,7 @@ const cacheSchema = z.object({
   initial:wireSchema,
   pendingCommands:z.array(z.object({command:commandSchema,nowMs:uint})),
   attempt:z.object({key:z.string().uuid(),eventAt:z.string().datetime(),count:uint.positive(),payload:z.object({
-    expected_version:uint,schema_version:z.union([z.literal(1),z.literal(2),z.literal(3)]),state:wireSchema,claims:z.array(claimSchema),sessions:z.array(sessionSchema),
+    expected_version:uint,schema_version:z.union([z.literal(1),z.literal(2),z.literal(3),z.literal(4)]),state:wireSchema,claims:z.array(claimSchema),sessions:z.array(sessionSchema),
   })}).nullable(),
 })
 function checkFuture(raw: unknown) {

@@ -7,6 +7,7 @@ import { trainingClock } from './clock'
 import { gameNames,zoneNames } from './labels'
 import TrainingRewards from './TrainingRewards.vue'
 import './training.css'
+const completeArt=import.meta.env.BASE_URL+'art/training-complete.webp'
 const emit=defineEmits<{back:[]}>(),game=useGameStore()
 const games={stroop:defineAsyncComponent(()=>import('../brain/StroopView.vue')),memory:defineAsyncComponent(()=>import('../brain/MemoryView.vue')),hiddenrule:defineAsyncComponent(()=>import('../brain/HiddenRuleView.vue')),nback:defineAsyncComponent(()=>import('../brain/NbackView.vue')),tower:defineAsyncComponent(()=>import('../brain/TowerView.vue'))}
 const training=computed(()=>game.view.state?.training)
@@ -30,6 +31,7 @@ async function submit(round:PracticeRound){
       <component :is="component" :key="training.id+':'+index" :submit-round="submit" @back="emit('back')"/>
     </template>
     <section v-else-if="index===total" class="ship-placeholder ship-home-card">
+      <img class="training-complete-art" :src="completeArt" width="200" height="200" alt="">
       <h2>Тренировка завершена!</h2>
       <p>{{ zoneNames[training.zone] }} · заход {{ training.attempt }}</p>
       <dl class="ship-feed">

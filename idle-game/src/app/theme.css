@@ -137,3 +137,7 @@ h1 { margin: 0; font-size: 1.25rem; }
 .rank-celebration img { animation:rank-appear 350ms ease-out both; }
 @keyframes rank-appear { from { opacity:0; transform:scale(.6); } to { opacity:1; transform:scale(1); } }
 @media (prefers-reduced-motion:reduce) { .rank-celebration img { animation:none; } }
+
+.brain-rule-text { display:flex; align-items:center; gap:12px; text-align:left; }
+.brain-rule-text img,.training-complete-art { flex:none; object-fit:contain; }
+.training-complete-art { justify-self:center; max-width:100%; height:auto; }

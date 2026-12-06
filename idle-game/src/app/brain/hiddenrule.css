@@ -1,0 +1,11 @@
+.hidden-field { gap:calc(var(--ship-space)/2); }
+.hidden-field h2,.hidden-field p { margin:0; }
+.hidden-references { display:grid; grid-template-columns:repeat(var(--hidden-columns),minmax(var(--brain-tap),1fr)); gap:4px; justify-content:center; }
+.hidden-reference { min-width:var(--brain-tap); min-height:var(--brain-tap); aspect-ratio:1; border:1px solid var(--ship-accent); border-radius:var(--ship-radius); padding:2px; background:var(--ship-card); touch-action:none; }
+.hidden-reference:disabled { opacity:1; }
+.hidden-current { flex:1; display:grid; place-content:center; justify-items:center; gap:8px; min-height:30dvh; }
+.hidden-current .memory-face { width:128px; height:152px; background:var(--ship-card); border-radius:var(--ship-radius); }
+.hidden-feedback { min-height:2.5rem; font-size:2rem; font-weight:bold; }
+.hidden-feedback.right { color:var(--brain-green); }
+.hidden-feedback.wrong { color:var(--brain-red); }
+@media (max-width:370px) { .hidden-references { grid-template-columns:repeat(3,minmax(var(--brain-tap),1fr)); } }

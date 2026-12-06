@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed,ref,onMounted,onBeforeUnmount } from 'vue'
-import { economyConfig,trainingZone,trainingHour,trainingAttempt,trainingScale,trainingZones,trainingPreview,type TrainingZone } from '../../meta'
+import { dailyGames,economyConfig,trainingZone,trainingHour,trainingAttempt,trainingScale,trainingZones,trainingPreview,type TrainingZone } from '../../meta'
 import { randomKey,systemClock } from '../../infra'
 import { useGameStore } from '../store'
 import { trainingClock } from './clock'
@@ -32,7 +32,7 @@ async function open(){
   try{
     const time=trainingClock(systemClock.nowMs(),game.serverOffsetMs,game.view.feed)
     const id=randomKey(),slot=trainingZone(time.correctedNowMs)
-    const saved=await game.dispatch({type:'START_TRAINING',id,...time,attempt:trainingAttempt(game.view.state,time.day,slot)})
+    const saved=await game.dispatch({type:'START_TRAINING',id,...time,games:dailyGames(time.day),attempt:trainingAttempt(game.view.state,time.day,slot)})
     if(saved&&game.view.state?.training?.id===id)emit('open')
   }finally{starting.value=false}
 }

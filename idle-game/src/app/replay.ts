@@ -1,4 +1,4 @@
-import { applyCommand, type SaveState, type Command, type Claim, type Claimed, type GameSession, type WireSaveState } from '../meta'
+import { applyCommand,dailyGames, type SaveState, type Command, type Claim, type Claimed, type GameSession, type WireSaveState } from '../meta'
 import type { CacheRecord, GameFeed, Pending } from '../infra'
 export type GameRecord = CacheRecord<SaveState,Command,WireSaveState>
 export function mergeClaims(base: Claimed[], added: Claim[]): Claimed[] {
@@ -19,6 +19,7 @@ export function replay(record: GameRecord, feed: GameFeed | null, count = record
       if (!fresh) { dropped++; continue }
       command = {...command,feedDay:fresh,serverToday:feed?.today.day ?? command.serverToday,claimed:mergeClaims(known,[])}
     }
+    if(command.type==='START_TRAINING'&&!command.games)command={...command,games:dailyGames(command.day,['stroop','memory','nback'])}
     if(command.type==='TRAINING_ROUND')command={...command,serverToday:feed?.today.day??command.serverToday,claimed:mergeClaims(known,[])}
     const currentDay=feed?.today.day??pending.currentDay
     const result = applyCommand(state,command,pending.nowMs,undefined,currentDay)

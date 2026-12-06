@@ -34,7 +34,7 @@ export function decodeState(data: unknown, version: number): SaveState {
   return stateSchema.parse(migrated.value.data)
 }
 const commandSchema = z.discriminatedUnion('type', [
-  z.object({type:z.literal('START_TRAINING'),id:z.string().min(1),day:daySchema,correctedNowMs:uint,attempt:uint.positive()}),
+  z.object({type:z.literal('START_TRAINING'),id:z.string().min(1),day:daySchema,correctedNowMs:uint,attempt:uint.positive(),games:z.array(z.string()).length(4).optional()}),
   z.object({type:z.literal('TRAINING_ROUND'),id:z.string().min(1),index:uint.max(3),game:z.string(),round:round.omit({game:true}).extend({interrupted:z.boolean()}),serverToday:daySchema.optional(),claimed:z.array(claimedSchema).optional()}),
   z.object({type:z.literal('RECORD_PRACTICE'),day:daySchema,game:z.string(),round:round.omit({game:true}).extend({interrupted:z.boolean(),rank:uint.positive().max(5).optional()})}),
   z.object({ type:z.literal('COMPLETE_TRAINING'),day:daySchema,serverToday:daySchema.optional(),rounds:z.array(round).length(4) }),

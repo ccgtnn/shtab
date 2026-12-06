@@ -1,0 +1,23 @@
+name: One-off Cognitive Ship icon optimization
+on:
+  push:
+    branches: [chore/idle-game-icons-polish-once]
+permissions:
+  contents: write
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install Pillow==12.0.0
+      - run: python scripts/prepare-game-art.py --icons-only
+      - name: Commit optimized icons
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add idle-game/public/*.png
+          git commit -m "chore(game): optimize PWA icons"
+          git push origin HEAD:refs/heads/chore/idle-game-icons-polish-once

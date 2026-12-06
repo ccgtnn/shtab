@@ -42,7 +42,7 @@ async function submit(round:PracticeRound){
           <dt>{{ i+1 }}. {{ gameNames[round.game] }}</dt><dd>q {{ Math.round(round.q*100) }}%</dd>
         </template>
       </dl>
-      <p class="training-neurosync-result">Нейросинхрон отряда: +{{ Math.round(neuroBonus*100) }}% до конца дня<span v-if="!training.neurosyncImproved"> · без изменений</span></p>
+      <p class="training-neurosync-result">Нейросинхрон отряда: +{{ Number((neuroBonus*100).toFixed(1)) }}% до конца дня<span v-if="!training.neurosyncImproved"> · без изменений</span></p>
       <h3>Награда</h3>
       <TrainingRewards v-if="training.reward" :reward="training.reward"/>
       <p class="ship-small">Дробные остатки сохраняются до следующего начисления.</p>

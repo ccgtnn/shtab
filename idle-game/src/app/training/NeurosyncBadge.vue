@@ -4,7 +4,7 @@ import { artUrl } from '../ship/layout'
 import './neurosync.css'
 const props=defineProps<{bonus:number;link?:boolean}>()
 defineEmits<{open:[]}>()
-const label=computed(()=>props.bonus>0?'Нейросинхрон +'+Math.round(props.bonus*100)+'%':'Нейросинхрон 0% — пройди тренировку')
+const label=computed(()=>props.bonus>0?'Нейросинхрон +'+Number((props.bonus*100).toFixed(1))+'%':'Нейросинхрон 0% — пройди тренировку')
 </script>
 <template>
   <component :is="link?'button':'span'" :type="link?'button':undefined" class="neurosync-badge" :class="{inactive:bonus===0}" @click="link&&$emit('open')">

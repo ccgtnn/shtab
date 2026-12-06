@@ -72,7 +72,7 @@ const pct=(n:number,d:number)=>Math.min(100,Math.max(0,d?n/d*100:0))
           <span v-if="visuals[u.id]?.flash==='ult'&&!done" :key="'ult-'+visuals[u.id]?.floatKey" class="ult-flash">УЛЬТА</span>
         </div>
         <small>{{ name(u) }}</small>
-        <div class="battle-hp-row"><img v-if="!row.enemy&&receipt.neuroSync>1" class="battle-neurosync" :src="artUrl('training-complete')" :alt="'Нейросинхрон +'+Math.round((receipt.neuroSync-1)*100)+'%'">
+        <div class="battle-hp-row"><img v-if="!row.enemy&&receipt.neuroSync>1" class="battle-neurosync" :src="artUrl('training-complete')" :alt="'Нейросинхрон +'+Number(((receipt.neuroSync-1)*100).toFixed(1))+'%'">
         <div class="battle-bar hp" role="meter" aria-label="HP" :aria-valuenow="Math.round(visuals[u.id]?.hp??0)" :aria-valuemax="Math.round(visuals[u.id]?.maxHp??1)" aria-valuemin="0"><span :style="{width:pct(visuals[u.id]?.hp??0,visuals[u.id]?.maxHp??1)+'%'}"></span></div></div>
         <div class="battle-bar shield" aria-label="Щит"><span :style="{width:pct(visuals[u.id]?.shield??0,visuals[u.id]?.maxHp??1)+'%'}"></span></div>
         <div class="battle-bar energy" aria-label="Энергия"><span :style="{width:pct(visuals[u.id]?.energy??0,100)+'%'}"></span></div>

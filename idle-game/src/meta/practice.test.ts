@@ -65,3 +65,18 @@ it('accepts N-Back on existing v3 saves without a progress entry and promotes vi
   if(!b.ok)throw Error(b.error)
   expect(b.value.state.brain.nback).toEqual({rank:2,difficulty:40,lastBand:null,highStreak:0})
 })
+
+it('Stroop uses shared progression through ranks two to five without rewards',()=>{
+  let s=createInitialState(42,0)
+  for(let rank=1;rank<=5;rank++){
+    s.brain.stroop={rank,difficulty:90,lastBand:null,highStreak:0}
+    for(let i=0;i<3;i++){
+      const difficulty=s.brain.stroop!.difficulty
+      const a=applyCommand(s,{...cmd,round:{...cmd.round,rank,difficulty,q:1}},i)
+      if(!a.ok)throw Error(a.error)
+      expect(a.value.reward).toEqual(zeroAmounts())
+      s=a.value.state
+    }
+    expect(s.brain.stroop).toMatchObject(rank<5?{rank:rank+1,difficulty:40,highStreak:0}:{rank:5,difficulty:100,highStreak:0})
+  }
+})

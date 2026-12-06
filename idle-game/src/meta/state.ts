@@ -1,0 +1,46 @@
+import { createRngStates, type RngStates, type GameDay } from '../core'
+import { economyConfig, zeroAmounts, type Amounts, type CurrencyA } from './economy/config'
+export const compartmentIds = ['bridge', 'synchronizer', 'reactor', 'armory', 'cabins', 'storage', 'engines'] as const
+export type CompartmentId = typeof compartmentIds[number]
+export type StreakKind = 'barbell' | 'sleep' | 'bedtime' | 'habits'
+export type Claim = { key: string; day: GameDay; ratio?: number }
+export type Claimed = { key: string; ratio?: number | null }
+export interface FeedDay {
+  day: GameDay; sleep_logged: boolean; bed_before_target: boolean; workout_done: boolean
+  workout_is_pr: boolean; habits_done: number; habits_total: number; main_task_done: boolean
+}
+export interface SaveState {
+  schemaVersion: 1; configVersion: number
+  balances: Amounts; pendingFractions: Amounts
+  rng: RngStates; bag: CurrencyA[]
+  compartments: Record<CompartmentId, number>
+  // Bank is denominated in equivalent base reward hours per A currency.
+  afkBank: number; afkLastSettledAtMs: number; lastSeenNowMs: number; clockRollback: boolean
+  streaks: Record<StreakKind, GameDay[]>
+  trainingCounts: Record<GameDay, number>
+  localClaims: Record<string, number>
+  habitSlots: Record<GameDay, CurrencyA>
+  habitMultipliers: Record<GameDay, number>
+  maxReachedChapter: number
+  sessionSeed: number; sessionCounter: number
+}
+export function createInitialState(seed: number, nowMs: number): SaveState {
+  return {
+    schemaVersion: 1, configVersion: economyConfig.configVersion,
+    balances: zeroAmounts(), pendingFractions: zeroAmounts(), rng: createRngStates(seed), bag: [],
+    compartments: { bridge: 1, synchronizer: 1, reactor: 1, armory: 1, cabins: 1, storage: 1, engines: 1 },
+    afkBank: 0, afkLastSettledAtMs: nowMs, lastSeenNowMs: nowMs, clockRollback: false,
+    streaks: { barbell: [], sleep: [], bedtime: [], habits: [] },
+    trainingCounts: {}, localClaims: {}, habitSlots: {}, habitMultipliers: {},
+    maxReachedChapter: 1, sessionSeed: seed >>> 0, sessionCounter: 0,
+  }
+}
+export function cloneState(state: SaveState): SaveState {
+  return {
+    ...state, balances: { ...state.balances }, pendingFractions: { ...state.pendingFractions },
+    rng: { ...state.rng }, bag: [...state.bag], compartments: { ...state.compartments },
+    streaks: { barbell: [...state.streaks.barbell], sleep: [...state.streaks.sleep], bedtime: [...state.streaks.bedtime], habits: [...state.streaks.habits] },
+    trainingCounts: { ...state.trainingCounts }, localClaims: { ...state.localClaims },
+    habitSlots: { ...state.habitSlots }, habitMultipliers: { ...state.habitMultipliers },
+  }
+}

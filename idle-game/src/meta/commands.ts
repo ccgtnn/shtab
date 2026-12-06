@@ -1,0 +1,60 @@
+import { dayOrdinal, gameDayKeyFallback, ok, err, type GameDay, type Result } from '../core'
+import { cloneState, compartmentIds, type SaveState, type CompartmentId, type FeedDay, type Claimed, type Claim } from './state'
+import { economyConfig, zeroAmounts, type Amounts, type EconomyConfig } from './economy/config'
+import { allReward, creditReward } from './economy/rewards'
+import { trainingReward, validRounds, type TrainingRound, type GameSession } from './training'
+import { shtabReward, validFeed } from './shtab'
+import { observeClock, settleAfk, upgradeCost } from './ship'
+
+export type Command =
+  | { type: 'COMPLETE_TRAINING'; day: GameDay; rounds: TrainingRound[]; serverToday?: GameDay }
+  | { type: 'CLAIM_SHTAB_DAY'; day: GameDay; feedDay: FeedDay; claimed: Claimed[]; serverToday: GameDay }
+  | { type: 'COLLECT_AFK' }
+  | { type: 'UPGRADE_COMPARTMENT'; id: CompartmentId }
+export type CommandError = 'INVALID_DAY' | 'INVALID_COMMAND' | 'INVALID_TIME' | 'INSUFFICIENT_RESOURCES' | 'MAX_LEVEL'
+export interface CommandResult { state: SaveState; claims: Claim[]; sessions: GameSession[]; reward: Amounts }
+export function applyCommand(state: SaveState, cmd: Command, nowMs: number, config: EconomyConfig = economyConfig): Result<CommandResult, CommandError> {
+  if (!Number.isSafeInteger(nowMs) || nowMs < 0) return err('INVALID_TIME')
+  if (cmd.type === 'COMPLETE_TRAINING') {
+    if (!Number.isFinite(dayOrdinal(cmd.day)) || cmd.day !== (cmd.serverToday ?? gameDayKeyFallback(nowMs))) return err('INVALID_DAY')
+    if (!validRounds(cmd.rounds)) return err('INVALID_COMMAND')
+  }
+  if (cmd.type === 'CLAIM_SHTAB_DAY') {
+    const delta = dayOrdinal(cmd.serverToday) - dayOrdinal(cmd.day)
+    if ((delta !== 0 && delta !== 1) || cmd.day !== cmd.feedDay.day) return err('INVALID_DAY')
+    if (!validFeed(cmd.feedDay) || cmd.claimed.some(c => c.ratio != null && (!Number.isFinite(c.ratio) || c.ratio < 0 || c.ratio > 1))) return err('INVALID_COMMAND')
+  }
+  if (cmd.type === 'UPGRADE_COMPARTMENT' && !compartmentIds.includes(cmd.id)) return err('INVALID_COMMAND')
+  const draft = cloneState(state)
+  observeClock(draft, nowMs, config)
+  let reward = zeroAmounts(), claims: Claim[] = [], sessions: GameSession[] = []
+  switch (cmd.type) {
+    case 'COMPLETE_TRAINING': {
+      const result = trainingReward(draft, cmd.day, cmd.rounds, config)
+      reward = result.reward; claims = result.claims; sessions = result.sessions
+      break
+    }
+    case 'CLAIM_SHTAB_DAY': {
+      const result = shtabReward(draft, cmd.feedDay, cmd.claimed, config)
+      reward = result.reward; claims = result.claims
+      break
+    }
+    case 'COLLECT_AFK':
+      settleAfk(draft, nowMs, config)
+      reward = allReward(draft, draft.afkBank, config)
+      draft.afkBank = 0
+      break
+    case 'UPGRADE_COMPARTMENT': {
+      const cost = upgradeCost(draft, cmd.id, config)
+      if (!cost) return err('MAX_LEVEL')
+      if (draft.balances.credits < cost.credits || draft.balances.essence < cost.essence) return err('INSUFFICIENT_RESOURCES')
+      if (cmd.id === 'engines' || cmd.id === 'storage') settleAfk(draft, nowMs, config)
+      draft.balances.credits -= cost.credits; draft.balances.essence -= cost.essence
+      draft.compartments[cmd.id]++
+      break
+    }
+    default: return err('INVALID_COMMAND')
+  }
+  creditReward(draft, reward)
+  return ok({ state: draft, claims, sessions, reward })
+}

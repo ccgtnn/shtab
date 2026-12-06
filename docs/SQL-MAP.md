@@ -32,6 +32,7 @@
 - M22: [20261206171000_game_core.sql](../supabase/migrations/20261206171000_game_core.sql)
 - M23: [20261206202300_game_weighted_habits.sql](../supabase/migrations/20261206202300_game_weighted_habits.sql)
 - M24: [20261206203700_game_status.sql](../supabase/migrations/20261206203700_game_status.sql)
+- M25: [20261206224000_game_profile.sql](../supabase/migrations/20261206224000_game_profile.sql)
 
 ## Публичные функции
 
@@ -83,8 +84,9 @@
 
 | `game_feed` | M22:111 | — | game_core, ai_security_catalog |
 | `game_load` | M22:126 | — | game_core, ai_security_catalog |
-| `game_write` | M24:17 | M22, M23 | game_core, game_weighted_habits, game_status, ai_security_catalog |
+| `game_write` | M25:4 | M22, M23, M24 | game_core, game_weighted_habits, game_status, ai_security_catalog |
 | `game_status` | M24:127 | — | game_status, ai_security_catalog |
+| `game_profile` | M25:111 | — | game_profile, ai_security_catalog |
 
 ## Private helpers
 

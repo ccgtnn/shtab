@@ -112,6 +112,6 @@ it('upgrade price is integer and essence due entering level 5; cap 35', () => {
 it('chains synthetic migrations and rejects future or missing versions', () => {
   const envelope={schemaVersion:1,savedAtMs:0,data:1}
   expect(migrateEnvelope(envelope,3,{1:d=>Number(d)+1,2:d=>Number(d)*3})).toEqual({ok:true,value:{schemaVersion:3,savedAtMs:0,data:6}})
-  expect(migrateEnvelope({...envelope,schemaVersion:2})).toEqual({ok:false,error:'FUTURE_SCHEMA'})
-  expect(migrateEnvelope(envelope,2)).toEqual({ok:false,error:'MISSING_MIGRATION'})
+  expect(migrateEnvelope({...envelope,schemaVersion:3})).toEqual({ok:false,error:'FUTURE_SCHEMA'})
+  expect(migrateEnvelope(envelope,2,{})).toEqual({ok:false,error:'MISSING_MIGRATION'})
 })

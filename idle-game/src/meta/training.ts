@@ -11,7 +11,7 @@ export function validRounds(rounds: TrainingRound[]): boolean {
       && Number.isInteger(r.durationMs) && r.durationMs > 0 && r.durationMs <= 2147483647)
     && rounds.some(r => r.passedAntiAfk)
 }
-function sessionId(state: SaveState) {
+export function sessionId(state: SaveState) {
   const seed = state.sessionSeed.toString(16).padStart(8, '0')
   const counter = (++state.sessionCounter).toString(16).padStart(12, '0')
   return seed + '-0000-4000-8000-' + counter

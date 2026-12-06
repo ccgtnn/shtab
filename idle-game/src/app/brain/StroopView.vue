@@ -77,7 +77,7 @@ onBeforeUnmount(()=>{generation++;clear();document.removeEventListener('visibili
 </script>
 <template>
   <section class="brain-field" aria-label="Тест Струпа">
-    <BrainRules v-if="phase==='rules'" title="Тест Струпа" :rank="1" rank-name="Классика" rule="Жми цвет букв, а не слово" @start="start()" @back="emit('back')">
+    <BrainRules v-if="phase==='rules'" game="stroop" title="Тест Струпа" :rank="1" rank-name="Классика" rule="Жми цвет букв, а не слово" @start="start()" @back="emit('back')">
       <strong class="brain-word" style="color:var(--brain-blue)">КРАСНЫЙ</strong><p>Ответ: синий</p>
     </BrainRules>
     <h2 v-else>Тест Струпа · {{ before }}</h2>

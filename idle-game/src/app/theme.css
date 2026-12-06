@@ -126,3 +126,8 @@ h1 { margin: 0; font-size: 1.25rem; }
 .currency-delta.negative { color:var(--ship-text); }
 @keyframes currency-rise { 0% { opacity:1; transform:translateY(0); } 65% { opacity:1; } 100% { opacity:0; transform:translateY(-16px); } }
 @media (prefers-reduced-motion:reduce) { .currency-delta { display:none; animation:none; } }
+
+.trainer-list-item { justify-content:flex-start; gap:12px; min-height:64px; padding:8px 12px; text-align:left; }
+.trainer-list-item img,.brain-rule-icon { flex:none; object-fit:contain; }
+.trainer-list-item>span { display:grid; gap:2px; }
+.brain-rule-icon { align-self:center; }

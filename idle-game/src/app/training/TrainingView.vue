@@ -8,14 +8,15 @@ import { gameNames,zoneNames } from './labels'
 import TrainingRewards from './TrainingRewards.vue'
 import './training.css'
 const emit=defineEmits<{back:[]}>(),game=useGameStore()
-const games={stroop:defineAsyncComponent(()=>import('../brain/StroopView.vue')),memory:defineAsyncComponent(()=>import('../brain/MemoryView.vue')),hiddenrule:defineAsyncComponent(()=>import('../brain/HiddenRuleView.vue')),nback:defineAsyncComponent(()=>import('../brain/NbackView.vue'))}
+const games={stroop:defineAsyncComponent(()=>import('../brain/StroopView.vue')),memory:defineAsyncComponent(()=>import('../brain/MemoryView.vue')),hiddenrule:defineAsyncComponent(()=>import('../brain/HiddenRuleView.vue')),nback:defineAsyncComponent(()=>import('../brain/NbackView.vue')),tower:defineAsyncComponent(()=>import('../brain/TowerView.vue'))}
 const training=computed(()=>game.view.state?.training)
+const total=computed(()=>training.value?.games.length??5)
 const index=computed(()=>training.value?.rounds.length??0)
 const current=computed(()=>training.value?.games[index.value])
 const component=computed(()=>current.value&&Object.hasOwn(games,current.value)?games[current.value as keyof typeof games]:null)
 async function submit(round:PracticeRound){
   const t=training.value,g=current.value,i=index.value
-  if(!t||!g||i>=4)return false
+  if(!t||!g||i>=t.games.length)return false
   const {day}=trainingClock(systemClock.nowMs(),game.serverOffsetMs,game.view.feed)
   const saved=await game.dispatch({type:'TRAINING_ROUND',id:t.id,index:i,game:g,round,serverToday:day})
   return saved&&game.view.state?.training?.id===t.id&&(game.view.state.training.rounds.length>i)
@@ -23,12 +24,12 @@ async function submit(round:PracticeRound){
 </script>
 <template>
   <section v-if="training" class="training-view">
-    <template v-if="index<4&&component">
-      <div class="training-heading"><strong>Раунд {{ index+1 }} из 4</strong><span>{{ zoneNames[training.zone] }} · заход {{ training.attempt }}</span></div>
-      <div class="training-progress"><span v-for="i in 4" :key="i" :class="{done:i<=index,current:i===index+1}"/></div>
+    <template v-if="index<total&&component">
+      <div class="training-heading"><strong>Раунд {{ index+1 }} из {{ total }}</strong><span>{{ zoneNames[training.zone] }} · заход {{ training.attempt }}</span></div>
+      <div class="training-progress" :style="{gridTemplateColumns:'repeat('+total+',1fr)'}"><span v-for="i in total" :key="i" :class="{done:i<=index,current:i===index+1}"/></div>
       <component :is="component" :key="training.id+':'+index" :submit-round="submit" @back="emit('back')"/>
     </template>
-    <section v-else-if="index===4" class="ship-placeholder ship-home-card">
+    <section v-else-if="index===total" class="ship-placeholder ship-home-card">
       <h2>Тренировка завершена!</h2>
       <p>{{ zoneNames[training.zone] }} · заход {{ training.attempt }}</p>
       <dl class="ship-feed">

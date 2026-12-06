@@ -83,7 +83,7 @@ onBeforeUnmount(()=>{generation++;stop();document.removeEventListener('visibilit
 </script>
 <template>
   <section class="brain-field hidden-field" aria-label="Скрытое правило">
-    <BrainRules v-if="phase==='rules'" title="Скрытое правило" :rank="progress.rank" :rank-name="rankName(progress.rank)" :rule="rule" @start="start()" @back="emit('back')">
+    <BrainRules v-if="phase==='rules'" game="hiddenrule" title="Скрытое правило" :rank="progress.rank" :rank-name="rankName(progress.rank)" :rule="rule" @start="start()" @back="emit('back')">
       <div class="memory-example"><MemoryFace :face="example" uid="hidden-example-1"/><MemoryFace :face="exampleOther" uid="hidden-example-2"/></div>
       <p>Например, эти карты совпадают по цвету.</p>
       <p class="ship-small">Признаки: цвет, форма, количество{{ progress.rank>1?', узор':'' }}. {{ progress.rank>=4?'Иногда ответ не сопровождается подсказкой.':'' }}</p>

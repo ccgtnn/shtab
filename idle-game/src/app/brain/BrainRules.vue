@@ -1,9 +1,11 @@
 <script setup lang="ts">
-defineProps<{title:string;rank:number;rankName:string;rule:string}>()
+import { gameIcons,type GameIconId } from './game-icons'
+defineProps<{title:string;game:GameIconId;rank:number;rankName:string;rule:string}>()
 defineEmits<{start:[];back:[]}>()
 </script>
 <template>
   <section class="ship-placeholder brain-rules">
+    <img class="brain-rule-icon" :src="gameIcons[game]" width="96" height="96" decoding="async" alt="">
     <h2>{{ title }}</h2>
     <p>Ранг {{ rank }} · {{ rankName }}</p>
     <p>{{ rule }}</p>

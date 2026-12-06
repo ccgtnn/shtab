@@ -86,7 +86,7 @@ onBeforeUnmount(()=>{generation++;stop();document.removeEventListener('visibilit
 </script>
 <template>
   <section class="brain-field memory-field" aria-label="Мемори">
-    <BrainRules v-if="phase==='rules'" title="Мемори" :rank="rank" :rank-name="rankName(rank)" :rule="rule!" @start="start()" @back="emit('back')">
+    <BrainRules v-if="phase==='rules'" game="memory" title="Мемори" :rank="rank" :rank-name="rankName(rank)" :rule="rule!" @start="start()" @back="emit('back')">
       <div class="memory-example">
         <MemoryFace :face="example" uid="example-1"/>
         <MemoryFace :face="rank===2?exampleOther:example" uid="example-2"/>

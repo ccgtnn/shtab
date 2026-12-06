@@ -8,6 +8,9 @@
   --ship-radius: .75rem;
   --ship-max-width: 430px;
   --ship-tap: 48px;
+  --currency-icon:24px; --ship-light-duration:600ms;
+  --ship-overlay:rgba(0,0,0,.72); --ship-badge-bg:rgba(17,23,34,.85);
+  --ship-sheet-z:20;
   --brain-tap: 64px;
   --brain-red: #ff777e;
   --brain-blue: #75baff;
@@ -45,9 +48,6 @@ h1 { margin: 0; font-size: 1.25rem; }
   border: 0; border-radius: var(--ship-radius); background: var(--ship-bg); color: var(--ship-accent);
   font: inherit; cursor: pointer;
 }
-.ship-balances { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--ship-space); }
-.ship-balances > div { background:var(--ship-card); border-radius:var(--ship-radius); padding:var(--ship-space); display:grid; }
-.ship-balances strong { font-size:1.25rem; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
 .ship-feed { display:grid; grid-template-columns:1fr auto; gap:calc(var(--ship-space)/2); text-align:left; }
 .ship-feed dd { margin:0; color:var(--ship-accent); }
 .ship-actions { margin-top:auto; display:grid; gap:calc(var(--ship-space)/2); }
@@ -82,3 +82,32 @@ h1 { margin: 0; font-size: 1.25rem; }
 .memory-example { display:flex; gap:var(--memory-gap); }
 .memory-example .memory-face { width:80px; height:95px; background:var(--ship-card); border-radius:var(--ship-radius); }
 .memory-swap-move { transition:transform var(--memory-flip); }
+
+.currency-bar { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px; }
+.currency-value { display:flex; align-items:center; justify-content:center; gap:2px; min-width:0; min-height:var(--ship-tap); padding:2px; border:0; border-radius:var(--ship-radius); background:var(--ship-card); color:var(--ship-text); font:inherit; font-size:.85rem; }
+.currency-value strong { min-width:0; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+.currency-icon { flex:none; display:inline-block; width:var(--currency-icon); height:var(--currency-icon); vertical-align:middle; object-fit:contain; }
+.currency-hint { grid-column:1/-1; margin:0; background:var(--ship-card); padding:var(--ship-space); border-radius:var(--ship-radius); }
+.ship-panel { width:100%; display:grid; gap:calc(var(--ship-space)/2); }
+.ship-art { position:relative; width:100%; margin-inline:auto; max-width:var(--ship-max-width); }
+.ship-base { display:block; width:100%; height:auto; }
+.ship-lit { position:absolute; inset:0; width:100%; height:100%; opacity:0; pointer-events:none; transition:opacity var(--ship-light-duration) ease; }
+.ship-lit.lit { opacity:1; }
+.ship-band { position:absolute; transform:translateY(-50%); min-height:var(--ship-tap); border:0; background:transparent; display:flex; align-items:center; justify-content:flex-end; padding:0; cursor:pointer; color:var(--ship-text); font:inherit; }
+.ship-band span { background:var(--ship-badge-bg); padding:3px 7px; border-radius:var(--ship-radius); font-size:.75rem; }
+.ship-band:focus-visible { outline:2px solid var(--ship-accent); }
+.afk-panel,.ship-home-card { text-align:left; display:grid; gap:calc(var(--ship-space)/2); }
+.afk-panel { background:var(--ship-card); padding:calc(var(--ship-space)/2); border-radius:var(--ship-radius); }
+.afk-row { display:flex; align-items:center; justify-content:space-between; gap:calc(var(--ship-space)/2); font-size:.85rem; }
+.afk-row button { background:var(--ship-bg); }
+.afk-progress { width:100%; height:8px; accent-color:var(--ship-accent); }
+.ship-home-card h2 { margin:0; font-size:1.1rem; }
+.ship-home-card .ship-button { background:var(--ship-bg); }
+.compartment-backdrop { position:fixed; inset:0; z-index:var(--ship-sheet-z); background:var(--ship-overlay); display:flex; align-items:flex-end; justify-content:center; }
+.compartment-sheet { width:100%; max-width:var(--ship-max-width); max-height:85dvh; overflow:auto; display:grid; gap:calc(var(--ship-space)/2); padding:var(--ship-space); padding-bottom:max(var(--ship-space),env(safe-area-inset-bottom)); background:var(--ship-card); border-radius:var(--ship-radius) var(--ship-radius) 0 0; }
+.compartment-sheet p,.compartment-sheet h2 { margin:0; }
+.compartment-heading { display:flex; align-items:center; justify-content:space-between; gap:var(--ship-space); }
+.compartment-sheet .ship-button { background:var(--ship-bg); }
+.compartment-price { display:flex; flex-wrap:wrap; gap:var(--ship-space); }
+.compartment-price span { display:inline-flex; align-items:center; gap:4px; }
+@media (prefers-reduced-motion:reduce) { .ship-lit { transition:none; } }

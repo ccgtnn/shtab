@@ -1,0 +1,41 @@
+<script setup lang="ts">
+import { computed,onMounted,ref } from 'vue'
+import { afkRate,storageHours,upgradeCost,economyConfig,type SaveState,type CompartmentId } from '../../meta'
+import { shipBands } from './layout'
+import CurrencyIcon from './CurrencyIcon.vue'
+const props=defineProps<{state:SaveState;id:CompartmentId;busy:boolean}>()
+const emit=defineEmits<{close:[];upgrade:[id:CompartmentId]}>()
+const title=computed(()=>shipBands.find(b=>b.id===props.id)?.label)
+const cost=computed(()=>upgradeCost(props.state,props.id,economyConfig))
+const shortfall=computed(()=>cost.value?[
+  ...(props.state.balances.credits<cost.value.credits?['кредиты: '+(cost.value.credits-props.state.balances.credits)]:[]),
+  ...(props.state.balances.essence<cost.value.essence?['эссенция: '+(cost.value.essence-props.state.balances.essence)]:[]),
+]:[])
+const effect=computed(()=>props.id==='engines'?'AFK: '+afkRate(props.state,economyConfig).toLocaleString('ru-RU',{maximumFractionDigits:2})+' ч за сутки':
+  props.id==='storage'?'Вмещает '+storageHours(props.state,economyConfig).toLocaleString('ru-RU',{maximumFractionDigits:2})+' ч':'Эффект появится в следующих версиях')
+const closeButton=ref<HTMLButtonElement|null>(null)
+onMounted(()=>closeButton.value?.focus())
+function upgrade(){if(cost.value&&!props.busy&&!shortfall.value.length)emit('upgrade',props.id)}
+</script>
+<template>
+  <div class="compartment-backdrop" @click.self="emit('close')" @keydown.esc="emit('close')">
+    <section class="compartment-sheet" role="dialog" aria-modal="true" aria-labelledby="compartment-title">
+      <div class="compartment-heading">
+        <h2 id="compartment-title">{{ title }}</h2>
+        <button ref="closeButton" type="button" class="ship-button" aria-label="Закрыть" @click="emit('close')">×</button>
+      </div>
+      <p>Уровень {{ state.compartments[id] }}/{{ economyConfig.ship.maxLevel }}</p>
+      <p>{{ effect }}</p>
+      <template v-if="cost">
+        <p>Цена следующего уровня</p>
+        <div class="compartment-price">
+          <span><CurrencyIcon currency="credits" />{{ cost.credits }} <span class="ship-small">кредитов</span></span>
+          <span v-if="cost.essence"><CurrencyIcon currency="essence" />{{ cost.essence }} <span class="ship-small">эссенции</span></span>
+        </div>
+        <p v-if="shortfall.length" class="ship-warning">Не хватает: {{ shortfall.join(', ') }}</p>
+        <button type="button" class="ship-button" :disabled="busy||shortfall.length>0" @click="upgrade">Улучшить</button>
+      </template>
+      <p v-else>Максимальный уровень</p>
+    </section>
+  </div>
+</template>

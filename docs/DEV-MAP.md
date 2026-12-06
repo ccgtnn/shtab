@@ -10,7 +10,7 @@
 | Сетки и дисциплина | modules/trackers/useTrackerDashboard.ts, TrackersView.vue, components/TrackerGrid.vue; api/tracker-dashboard.ts | trackers.test.ts, api/tracker-dashboard.test.ts |
 | Обзор и графики | modules/overview/useOverview.ts, useOverviewCharts.ts, нужный компонент; api/overview.ts | overview.test.ts, overviewCharts.test.ts, overviewRender.test.ts |
 | Тренировки | modules/gym/useGym.ts, workoutForm.ts (валидация/сериализация), нужный Gym*.vue; api/gym.ts, gym.models.ts | gym.test.ts (экран/каталог), gym.drafts.test.ts, gym.charts.test.ts, testing/harness.ts, workoutForm.test.ts, api/gym.test.ts, SQL gym / gym_volume |
-| Деньги V4a | modules/money/MoneyView.vue, MoneySettingsView.vue, useMoney.ts; api/money.ts, money.models.ts; shared/money.ts; docs/money-design.md, SQL-MAP (M21) | money.test.ts (экран), shared/money.test.ts, api/money.test.ts, SQL money / ai_security_catalog |
+| Деньги V4a | modules/money/MoneyView.vue, MoneySettingsView.vue, OperationSheet.vue, ReconcileSheet.vue, useMoney.ts; api/money.ts, money.models.ts; shared/money.ts; docs/money-design.md, SQL-MAP (M21) | money.test.ts (экран), shared/money.test.ts, api/money.test.ts, SQL money / ai_security_catalog |
 | Офлайн | api/writes.ts (очередь), api/write-handlers.ts (доменные обработчики), shared/storage/queue.ts, drafts.ts, app/views/SettingsView.vue | api/writes.test.ts, shared/storage/storage.test.ts, app/stores/session.test.ts |
 | Импорт | modules/history/ImportHistoryView.vue, forms.ts; api/history.ts | history.test.ts, api/history.test.ts, SQL import_history |
 | Авторизация | app/stores/session.ts, app/auth-navigation.ts, api/auth.ts | session.test.ts, auth-navigation.test.ts, api/auth.test.ts |

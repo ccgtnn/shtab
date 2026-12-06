@@ -1,6 +1,6 @@
 import { mount, flushPromises } from '@vue/test-utils'
 import { it, expect, vi, afterEach } from 'vitest'
-import { authRepository, todayRepository, writeService } from '@/api'
+import { authRepository, todayRepository, writeService, moneyRepository, type MoneySnapshot } from '@/api'
 import { snapshot } from './testing/fixtures'
 import { draftsFor } from '@/shared'
 import TodayView from './TodayView.vue'
@@ -9,6 +9,7 @@ vi.mock('@/api', async (original) => {
   const actual = await original<typeof import('@/api')>()
   return {
     ...actual,
+    moneyRepository: { load: vi.fn() },
     authRepository: { session: vi.fn() },
     todayRepository: {
       load: vi.fn(),
@@ -104,7 +105,7 @@ it('shows all daily pills with server availability and unlock captions, and adds
   ).toHaveLength(2)
   expect(w.get('.tasks-panel').text()).toBe('Дела на сегодняПока дел нет')
   expect(w.find('.inbox-link').exists()).toBe(false)
-  expect(w.findAll('.quick-actions button').map(button => button.text())).toEqual(['+ действие', '+ дело'])
+  expect(w.findAll('.quick-actions button').map(button => button.text())).toEqual(['+ действие', '+ дело', '+ трата'])
   await w.findAll('.quick-actions button')[1]?.trigger('click')
   expect(w.findAll('.task-add-menu button').map((b) => b.text())).toEqual([
     'Новое дело на сегодня',
@@ -232,7 +233,7 @@ it('shows the inbox count and plan, deletes after four seconds, and moves the re
   const w = mount(TodayView, viewOptions)
   try {
     await flushPromises()
-    expect(w.findAll('.quick-actions button').map(button => button.text())).toEqual(['+ действие', '+ дело'])
+    expect(w.findAll('.quick-actions button').map(button => button.text())).toEqual(['+ действие', '+ дело', '+ трата'])
     expect(w.get('.tasks-panel .inbox-link').text()).toBe('Куча (2)')
     await w.get('.tasks-panel .inbox-link').trigger('click')
     expect(w.get('[data-test-sheet] h2').text()).toBe('Куча · 2')
@@ -256,7 +257,7 @@ it('shows the inbox count and plan, deletes after four seconds, and moves the re
     expect(writeService.submit).toHaveBeenNthCalledWith(2, expect.objectContaining({
       module: 'today-v1a', date: data.date, kind: 'task_today', body: { id: 'inbox-b' },
     }))
-    expect(w.findAll('.quick-actions button').map(button => button.text())).toEqual(['+ действие', '+ дело'])
+    expect(w.findAll('.quick-actions button').map(button => button.text())).toEqual(['+ действие', '+ дело', '+ трата'])
     expect(w.find('.tasks-panel .inbox-link').exists()).toBe(false)
     expect(w.find('[data-test-sheet]').exists()).toBe(false)
   } finally { w.unmount() }
@@ -280,5 +281,25 @@ it('undoes removal without queuing task_delete', async () => {
     expect(w.get('[data-test-sheet] h2').text()).toBe('Куча · 1')
     await vi.advanceTimersByTimeAsync(4000)
     expect(writeService.submit).not.toHaveBeenCalled()
+  } finally { w.unmount() }
+})
+
+it('opens the shared operation sheet from Today with expense selected', async () => {
+  mockToday(snapshot())
+  const money: MoneySnapshot = {
+    today: '2025-01-08', month: '2025-01-01', currency: 'RUB',
+    accounts: [{ id: 'fictional-card', name: 'Пример', kind: 'card', sort_order: 0, archived_at: null, opening_balance: '0', balance: '0', ledger_balance: '0', valuation_date: null }],
+    categories: [], total_balance: '0', expense_total: '0', income_total: '0', debt_remaining: '0',
+    expenses_by_category: [], debts: [], transactions: [], recent_expense_categories: [],
+  }
+  vi.mocked(moneyRepository.load).mockResolvedValue(money)
+  const w = mount(TodayView, viewOptions)
+  try {
+    await flushPromises()
+    expect(moneyRepository.load).not.toHaveBeenCalled()
+    await w.findAll('.quick-actions button').find(b => b.text() === '+ трата')!.trigger('click')
+    await flushPromises()
+    expect(w.get('.money-operation-form [aria-pressed="true"]').text()).toBe('Расход')
+    expect((w.get('[data-test="operation-account"]').element as HTMLSelectElement).value).toBe('fictional-card')
   } finally { w.unmount() }
 })

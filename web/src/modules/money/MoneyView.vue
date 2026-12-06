@@ -3,6 +3,9 @@ import { computed, reactive, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { Button, Card, Sheet, Icon, formatKopecks } from '@/shared'
 import { useMoney } from './useMoney'
+import type { MoneyTransaction } from '@/api'
+import OperationSheet from './OperationSheet.vue'
+import ReconcileSheet from './ReconcileSheet.vue'
 import AccountForm from './AccountForm.vue'
 import { accountKinds, dayLabel, monthLabel, shiftMonth, shareWidth, transactionAccount, transactionAmount, transactionLabel } from './presentation'
 const vm = reactive(useMoney())
@@ -13,10 +16,14 @@ watch(() => vm.snapshot, data => {
 const debt = computed(() => vm.snapshot?.debts.find(d => d.id === selectedDebt.value))
 const expenses = computed(() => [...(vm.snapshot?.expenses_by_category ?? [])].sort((a, b) => BigInt(a.amount) > BigInt(b.amount) ? -1 : BigInt(a.amount) < BigInt(b.amount) ? 1 : 0))
 const busy = computed(() => vm.loading || vm.saving)
+const operationOpen = ref(false), editing = ref<MoneyTransaction | null>(null), accountId = ref<string | null>(null)
+const reconcileAccount = computed(() => vm.snapshot?.accounts.find(a => a.id === accountId.value))
+function openOperation(tx: MoneyTransaction | null = null) { editing.value = tx; operationOpen.value = true }
+function removeOperation(id: string) { vm.removeTransaction(id); operationOpen.value = false }
 </script>
 <template>
   <div class="stack money-page">
-    <h1>Деньги</h1>
+    <div class="panel-heading"><h1>Деньги</h1><Button v-if="vm.snapshot?.accounts.some(a => !a.archived_at) && !setup" tone="blue" :disabled="busy" @click="openOperation()">+ операция</Button></div>
     <p v-if="vm.error" role="alert" class="error">{{ vm.error }} <button class="text-button" :disabled="busy" @click="vm.refresh">Повторить</button></p>
     <p v-if="vm.pending" class="offline-notice" role="status">Записи ожидают отправки. Остатки — по последним данным сервера.</p>
     <p v-if="vm.notice" class="muted" role="status">{{ vm.notice }}</p>
@@ -43,11 +50,11 @@ const busy = computed(() => vm.loading || vm.saving)
         </div>
         <Card>
           <div class="panel-heading"><h2>Счета</h2><RouterLink to="/more/money">Настроить</RouterLink></div>
-          <div v-for="account in vm.snapshot.accounts" :key="account.id" class="money-row">
+          <button v-for="account in vm.snapshot.accounts" :key="account.id" type="button" class="money-row money-clickable" :disabled="busy" @click="accountId = account.id">
             <span class="money-icon"><Icon :name="account.kind" /></span>
             <span class="money-description">{{ account.name }}<small class="muted">{{ accountKinds[account.kind] }}<template v-if="account.archived_at"> · архив</template><template v-if="account.kind === 'investment'"> · {{ account.valuation_date ? 'оценка на ' + dayLabel(account.valuation_date) : 'расчётный остаток' }}</template></small></span>
             <strong>{{ formatKopecks(account.balance) }}</strong>
-          </div>
+          </button>
         </Card>
         <Card title="Расходы по категориям">
           <p v-if="!expenses.length" class="muted">Расходов за месяц нет.</p>
@@ -57,11 +64,12 @@ const busy = computed(() => vm.loading || vm.saving)
           </div>
         </Card>
         <Card title="Операции месяца">
-          <p v-if="!vm.snapshot.transactions.length" class="muted">Операций за месяц нет.</p>
-          <div v-for="tx in vm.snapshot.transactions.slice(0, 30)" :key="tx.id" class="money-row">
+          <p v-if="!vm.transactions.length" class="muted">Операций за месяц нет.</p>
+          <button v-for="tx in vm.transactions.slice(0, 30)" :key="tx.id" type="button" class="money-row money-clickable" :disabled="busy" @click="openOperation(tx)">
             <span class="money-description">{{ transactionLabel(tx, vm.snapshot) }}<small class="muted">{{ dayLabel(tx.date) }} · {{ transactionAccount(tx, vm.snapshot) }}</small><small v-if="tx.note" class="muted">{{ tx.note }}</small></span>
             <strong :class="'money-' + tx.kind">{{ transactionAmount(tx) }}</strong>
-          </div>
+          </button>
+          <div v-for="id in vm.undoIds" :key="id" class="row" role="status"><span class="muted">Удалено ·</span><button type="button" class="text-button" @click="vm.undoRemoval(id)">Отменить</button></div>
         </Card>
         <Card v-if="vm.snapshot.debts.length" title="Долги">
           <button v-for="item in vm.snapshot.debts" :key="item.id" class="money-row money-debt" type="button" @click="selectedDebt = item.id">
@@ -70,6 +78,8 @@ const busy = computed(() => vm.loading || vm.saving)
           </button>
         </Card>
       </template>
+      <OperationSheet v-if="operationOpen" :open="true" :snapshot="vm.snapshot" :transaction="editing" :busy="busy" :error="vm.error" :save="vm.write" @close="operationOpen = false" @remove="removeOperation" />
+      <ReconcileSheet v-if="reconcileAccount" :account="reconcileAccount" :busy="busy" :error="vm.error" :save="vm.write" @close="accountId = null" />
       <Sheet :open="!!debt" :title="debt?.name ?? 'Долг'" @close="selectedDebt = null">
         <template v-if="debt">
           <p>Осталось {{ formatKopecks(debt.remaining) }}</p>

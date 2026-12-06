@@ -1,0 +1,108 @@
+import type { BattleEvent,BattleRules,BattleUnitInput,Effect,Modifier,Side } from '../../core'
+
+export interface Status {
+  key:string; sourceId:string; kind:'buff'|'debuff'|'control'|'dot'|'summon'|'shield'; modifier?:Modifier|'stun'
+  amount:number; stacks:number; expires:number; nextTick?:number; interval?:number; lowHpBonus?:number; speedBonus?:number
+}
+export interface Unit extends BattleUnitInput {
+  side:Side; maxHp:number; hp:number; energy:number; clock:number; attacks:number; statuses:Status[]; cooldowns:Map<number,number>
+}
+export interface Context {
+  target?:Unit; attacker?:Unit; damage?:number; cause?:string; deadStatuses?:readonly Status[]; gained?:Status
+}
+export interface Runtime {
+  units:Unit[]; tMs:number; rules:BattleRules; events:BattleEvent[]; roll:()=>number
+  trigger:(unit:Unit,trigger:import('../../core').Trigger,context:Context)=>void
+  effect:(unit:Unit,effect:Effect,context:Context)=>void
+}
+export const living=(r:Runtime,side:Side)=>r.units.filter(u=>u.side===side&&u.hp>0)
+export const enemy=(side:Side):Side=>side==='A'?'B':'A'
+export const pick=<T>(r:Runtime,items:readonly T[]):T|undefined=>items.length?items[Math.floor(r.roll()*items.length)]:undefined
+export const shieldTotal=(u:Unit)=>u.statuses.filter(s=>s.kind==='shield').reduce((n,s)=>n+s.amount,0)
+export function emit(r:Runtime,type:BattleEvent['type'],source?:Unit,target?:Unit,extra:Partial<BattleEvent>={}){
+  r.events.push({tMs:r.tMs,type,...(source?{sourceId:source.id}:{}),...(target?{targetId:target.id,hp:target.hp,maxHp:target.maxHp,energy:target.energy,shield:shieldTotal(target)}:{}),...extra})
+}
+export const stunned=(u:Unit)=>u.statuses.some(s=>s.modifier==='stun')
+export const modifier=(u:Unit,key:Modifier)=>u.statuses.filter(s=>s.modifier===key).reduce((n,s)=>n+s.amount*s.stacks,0)
+export const attack=(u:Unit)=>u.stats.attack*Math.max(0,1+modifier(u,'attack'))
+export const defense=(u:Unit)=>u.stats.defense*Math.max(0,1+modifier(u,'defense'))
+export const speed=(u:Unit)=>u.stats.attackSpeed*Math.max(0,1+modifier(u,'attackSpeed')+u.statuses.filter(s=>s.kind==='summon').reduce((n,s)=>n+(s.speedBonus??0),0))
+export function energy(r:Runtime,source:Unit,target:Unit,amount:number){
+  if(target.hp<=0||stunned(target))return
+  const before=target.energy
+  target.energy=Math.max(0,Math.min(r.rules.maxEnergy,before+amount))
+  if(target.energy!==before)emit(r,'energy',source,target,{amount:target.energy-before})
+}
+export function remove(r:Runtime,u:Unit,status:Status){
+  const i=u.statuses.indexOf(status);if(i<0)return
+  u.statuses.splice(i,1)
+  emit(r,'status-remove',r.units.find(s=>s.id===status.sourceId),u,{status:status.key,stacks:status.stacks})
+  if(status.kind==='shield')emit(r,'shield',undefined,u,{amount:-status.amount})
+}
+export function add(r:Runtime,source:Unit,target:Unit,status:Status,maxStacks=1,notify=true){
+  if(target.hp<=0)return
+  const old=target.statuses.find(s=>s.key===status.key&&s.sourceId===status.sourceId&&s.kind===status.kind)
+  if(old){
+    status.stacks=Math.min(maxStacks,old.stacks+status.stacks)
+    if(old.nextTick!==undefined)status.nextTick=old.nextTick
+    target.statuses.splice(target.statuses.indexOf(old),1,status)
+  }else{
+    status.stacks=Math.min(maxStacks,status.stacks)
+    target.statuses.push(status)
+  }
+  if(status.modifier==='stun')target.clock=0
+  emit(r,'status-add',source,target,{status:status.key,amount:status.amount,stacks:status.stacks,expiresAtMs:status.expires<Infinity?status.expires:undefined})
+  if(notify&&status.kind==='buff')for(const e of living(r,enemy(target.side)))r.trigger(e,'onEnemyBuffGained',{target,gained:status})
+}
+export function heal(r:Runtime,source:Unit,target:Unit,amount:number){
+  if(target.hp<=0)return
+  const gain=Math.max(0,Math.min(target.maxHp-target.hp,amount))
+  target.hp+=gain
+  if(gain>0)emit(r,'heal',source,target,{amount:gain})
+}
+export const mitigatedDamage=(atk:number,def:number,k:number)=>atk<=0?0:atk*k/(k+def/atk)
+function weakest(r:Runtime,allies:Unit[]){
+  const minimum=Math.min(...allies.map(u=>u.hp/u.maxHp))
+  return pick(r,allies.filter(u=>u.hp/u.maxHp===minimum))
+}
+export function damage(r:Runtime,source:Unit,target:Unit,amount:number,cause:string,allowRedirect=true,allowReflect=true){
+  if(target.hp<=0||amount<=0)return
+  // Redirect before shield/HP, once per hit. Strongest available guard wins.
+  if(allowRedirect){
+    const guards=living(r,target.side).filter(u=>u!==target&&modifier(u,'redirect')>0&&
+      weakest(r,living(r,target.side).filter(a=>a!==u))===target)
+    const best=Math.max(0,...guards.map(u=>Math.max(...u.statuses.filter(s=>s.modifier==='redirect').map(s=>s.amount))))
+    const guard=best>0?pick(r,guards.filter(u=>u.statuses.some(s=>s.modifier==='redirect'&&s.amount===best))):undefined
+    if(guard){const part=amount*Math.min(1,best);damage(r,source,guard,part,'redirect',false,false);amount-=part}
+  }
+  const modified=amount*Math.max(0,1+modifier(target,'damageTaken'))
+  let remaining=modified
+  for(const s of [...target.statuses]){
+    if(s.kind!=='shield'||remaining<=0)continue
+    const absorbed=Math.min(s.amount,remaining)
+    s.amount-=absorbed;remaining-=absorbed
+    emit(r,'shield',source,target,{amount:-absorbed,status:s.key})
+    if(s.amount<=0)remove(r,target,s)
+  }
+  const hpLoss=Math.min(target.hp,remaining)
+  target.hp-=hpLoss
+  emit(r,'damage',source,target,{amount:hpLoss,cause})
+  if(hpLoss>0){
+    energy(r,source,target,hpLoss/target.maxHp*100*r.rules.damageEnergyPerPercent)
+    if(source.hp>0&&cause!=='reflect'&&cause!=='redirect'){
+      const steal=source.statuses.filter(s=>s.modifier==='lifesteal').reduce((n,s)=>n+s.amount+(s.lowHpBonus??0)*Math.max(0,1-2*source.hp/source.maxHp),0)
+      if(steal>0)heal(r,source,source,hpLoss*steal)
+    }
+  }
+  if(target.hp===0){
+    const deadStatuses=[...target.statuses]
+    emit(r,'death',source,target)
+    for(const s of [...target.statuses])remove(r,target,s)
+    if(source.hp>0)r.trigger(source,'onTargetDeath',{target,damage:hpLoss,cause,deadStatuses})
+  }else if(hpLoss>0)r.trigger(target,'onHitTaken',{target,attacker:source,damage:hpLoss,cause})
+  if(hpLoss>0)for(const ally of living(r,target.side))if(ally!==target)r.trigger(ally,'onAllyDamaged',{target,attacker:source,damage:hpLoss,cause})
+  if(allowReflect&&source.hp>0&&source.position==='front'&&cause!=='reflect'&&cause!=='redirect'){
+    const reflected=modifier(target,'reflect')*hpLoss
+    if(reflected>0)damage(r,target,source,reflected,'reflect',false,false)
+  }
+}

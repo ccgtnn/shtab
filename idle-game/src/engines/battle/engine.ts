@@ -1,0 +1,96 @@
+import { calculateFactionBonus,defaultBattleRules,next,starValue,type BattleResult,type BattleRules,type BattleTeam,type Side,type Trigger,type Winner } from '../../core'
+import { executeEffect,targets } from './effects'
+import { attack,damage,defense,emit,energy,living,mitigatedDamage,modifier,remove,speed,stunned,type Context,type Runtime,type Unit } from './runtime'
+
+function init(team:BattleTeam,side:Side,rules:BattleRules):Unit[]{
+  if(team.units.length<1||team.units.length>5)throw Error('Battle team must contain 1–5 units')
+  const factor=(1+calculateFactionBonus(team.units.map(u=>u.faction),rules.faction))*(team.neuroSync??1)
+  if(!Number.isFinite(factor)||factor<=0)throw Error('Invalid team multiplier')
+  return team.units.map(input=>{
+    if(!Object.values(input.stats).every(n=>Number.isFinite(n)&&n>=0)||input.stats.hp<=0)throw Error('Invalid unit stats')
+    const stats={hp:input.stats.hp*factor,attack:input.stats.attack*factor,defense:input.stats.defense*factor,attackSpeed:input.stats.attackSpeed*factor}
+    return {...input,side,stats,maxHp:stats.hp,hp:stats.hp,energy:Math.min(rules.maxEnergy,Math.max(0,input.energy??0)),clock:0,attacks:0,statuses:[],cooldowns:new Map()}
+  })
+}
+function trigger(r:Runtime,u:Unit,kind:Trigger,ctx:Context){
+  if(u.hp<=0)return
+  for(const [i,p] of u.skills.passive.entries()){
+    if(p.trigger!==kind||(p.cause&&p.cause!==ctx.cause))continue
+    if(kind==='onAttack'&&u.attacks%(p.every??1)!==0)continue
+    if(kind==='onTick'&&(r.tMs===0||r.tMs%starValue(p.intervalMs??r.rules.tickMs,u.stars)!==0))continue
+    const cooldown=starValue(p.cooldownMs??0,u.stars)
+    if((u.cooldowns.get(i)??0)>r.tMs)continue
+    if(cooldown>0)u.cooldowns.set(i,r.tMs+cooldown)
+    for(const e of p.effects)r.effect(u,e,kind==='onTargetDeath'?{...ctx,cause:'death-trigger'}:ctx)
+  }
+}
+function tickStatuses(r:Runtime,u:Unit){
+  for(const s of [...u.statuses]){
+    if(u.hp<=0)break
+    if(s.kind==='dot'&&s.nextTick!==undefined&&s.nextTick<=r.tMs&&s.nextTick<=s.expires){
+      const source=r.units.find(x=>x.id===s.sourceId)
+      if(source)damage(r,source,u,mitigatedDamage(attack(source),defense(u),r.rules.damageK)*s.amount*s.stacks,'dot')
+      s.nextTick+=s.interval??1000
+    }
+    if(s.expires<=r.tMs)remove(r,u,s)
+  }
+}
+function act(r:Runtime,u:Unit){
+  if(u.hp<=0)return
+  if(stunned(u)){u.clock=0;return}
+  u.clock+=speed(u)*r.rules.tickMs/1000
+  while(u.clock>=1-1e-9&&u.hp>0&&!stunned(u)){
+    const target=targets(r,u,'frontEnemy',{})[0]
+    if(!target)return
+    u.clock=Math.max(0,u.clock-1)
+    if(u.energy>=r.rules.maxEnergy&&u.skills.ult.length){
+      u.energy=0;emit(r,'energy',u,u,{amount:-r.rules.maxEnergy})
+      emit(r,'ult',u,target)
+      for(const e of u.skills.ult)r.effect(u,e,{target,cause:'ult'})
+    }else{
+      u.attacks++
+      const missed=modifier(u,'miss')>0&&r.roll()<Math.min(1,modifier(u,'miss'))
+      emit(r,'attack',u,target,{missed})
+      if(!missed){
+        damage(r,u,target,mitigatedDamage(attack(u),defense(target),r.rules.damageK),'attack')
+        if(target.hp>0)r.trigger(u,'onAttack',{target,cause:'attack'})
+      }
+      energy(r,u,u,r.rules.attackEnergy)
+      for(const s of u.statuses.filter(s=>s.kind==='summon')){
+        const victim=target.hp>0?target:targets(r,u,'frontEnemy',{})[0]
+        if(victim&&u.hp>0)damage(r,u,victim,mitigatedDamage(attack(u),defense(victim),r.rules.damageK)*s.amount,'summon')
+      }
+    }
+  }
+}
+function winner(r:Runtime):Winner|undefined{
+  const a=living(r,'A').length,b=living(r,'B').length
+  return !a&&!b?'timeout':!a?'B':!b?'A':undefined
+}
+/** Pure deterministic battle. IDs must be globally unique; team objects are read-only. */
+export function simulateBattle(teamA:BattleTeam,teamB:BattleTeam,seed:number,rules:BattleRules=defaultBattleRules):BattleResult{
+  const units=[...init(teamA,'A',rules),...init(teamB,'B',rules)]
+  if(new Set(units.map(u=>u.id)).size!==units.length)throw Error('Duplicate battle unit ID')
+  let rng=seed>>>0
+  const r:Runtime={units,tMs:0,rules,events:[],roll:()=>{const n=next(rng);rng=n.nextState;return n.value},trigger:(u,k,c)=>trigger(r,u,k,c),effect:(u,e,c)=>executeEffect(r,u,e,c)}
+  // Log initial state so UI can reproduce scaled max HP and initial energy.
+  for(const u of units)emit(r,'energy',u,u,{amount:0})
+  for(const u of units)r.trigger(u,'always',{})
+  let result:Winner|undefined
+  for(r.tMs=rules.tickMs;r.tMs<=rules.limitMs;r.tMs+=rules.tickMs){
+    const order=units.filter(u=>u.hp>0)
+    // Seeded Fisher–Yates avoids systematic A-first advantage on simultaneous ticks.
+    for(let i=order.length-1;i>0;i--){const j=Math.floor(r.roll()*(i+1));[order[i],order[j]]=[order[j]!,order[i]!]}
+    for(const u of order)tickStatuses(r,u)
+    result=winner(r);if(result)break
+    for(const u of order){
+      if(u.hp>0&&!stunned(u))r.trigger(u,'onTick',{})
+      act(r,u)
+      result=winner(r);if(result)break
+    }
+    if(result)break
+  }
+  r.tMs=Math.min(r.tMs,rules.limitMs)
+  result??='timeout';emit(r,'end',undefined,undefined,{winner:result})
+  return {winner:result,events:r.events,durationMs:r.tMs}
+}

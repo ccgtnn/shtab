@@ -49,7 +49,7 @@ async function open(){
         <img :src="artUrl('zone-'+z)" width="48" height="48" decoding="async" alt="">
       </span>
     </div>
-    <p v-if="zone==='free'&&!active">Наград до утра нет, отдыхай 🌙</p>
+    <p v-if="zone==='free'&&!active">Наград до утра нет. Свободная тренировка может улучшить Нейросинхрон.</p>
     <template v-else>
       <p>{{ zoneNames[rewardZone] }} · {{ attempt===1?'Первый заход':attempt===2?'Второй заход':'Заход '+attempt }}: {{ percent }}%</p>
       <p class="ship-small">Максимальная награда</p>

@@ -1,16 +1,19 @@
 <script setup lang="ts">
 import { computed,defineAsyncComponent } from 'vue'
-import type { PracticeRound } from '../../meta'
+import { neurosyncBonus,type PracticeRound } from '../../meta'
+import type { GameDay } from '../../core'
 import { systemClock } from '../../infra'
 import { useGameStore } from '../store'
 import { trainingClock } from './clock'
 import { gameNames,zoneNames } from './labels'
 import TrainingRewards from './TrainingRewards.vue'
 import './training.css'
+const props=defineProps<{day:GameDay}>()
 const completeArt=import.meta.env.BASE_URL+'art/training-complete.webp'
 const emit=defineEmits<{back:[]}>(),game=useGameStore()
 const games={stroop:defineAsyncComponent(()=>import('../brain/StroopView.vue')),memory:defineAsyncComponent(()=>import('../brain/MemoryView.vue')),hiddenrule:defineAsyncComponent(()=>import('../brain/HiddenRuleView.vue')),nback:defineAsyncComponent(()=>import('../brain/NbackView.vue')),tower:defineAsyncComponent(()=>import('../brain/TowerView.vue'))}
 const training=computed(()=>game.view.state?.training)
+const neuroBonus=computed(()=>game.view.state?neurosyncBonus(game.view.state,props.day):0)
 const total=computed(()=>training.value?.games.length??5)
 const index=computed(()=>training.value?.rounds.length??0)
 const current=computed(()=>training.value?.games[index.value])
@@ -39,6 +42,7 @@ async function submit(round:PracticeRound){
           <dt>{{ i+1 }}. {{ gameNames[round.game] }}</dt><dd>q {{ Math.round(round.q*100) }}%</dd>
         </template>
       </dl>
+      <p class="training-neurosync-result">Нейросинхрон отряда: +{{ Math.round(neuroBonus*100) }}% до конца дня<span v-if="!training.neurosyncImproved"> · без изменений</span></p>
       <h3>Награда</h3>
       <TrainingRewards v-if="training.reward" :reward="training.reward"/>
       <p class="ship-small">Дробные остатки сохраняются до следующего начисления.</p>

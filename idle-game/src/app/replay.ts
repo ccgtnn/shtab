@@ -24,9 +24,9 @@ export function replay(record: GameRecord, feed: GameFeed | null, count = record
     if(command.type==='TRAINING_ROUND')command={...command,serverToday:feed?.today.day??command.serverToday,claimed:mergeClaims(known,[])}
     // A queued training completion or battle belongs to its original logical day,
     // not the day on which the network becomes available again.
+    const originalDay=pending.currentDay??(pending.command.type==='TRAINING_ROUND'?pending.command.serverToday:undefined)??gameDayKeyFallback(pending.nowMs)
     const currentDay=command.type==='TRAINING_ROUND'||command.type==='battle-start'||command.type==='battle-resolve'
-      ?pending.currentDay??(command.type==='TRAINING_ROUND'?pending.command.type==='TRAINING_ROUND'?pending.command.serverToday:undefined:undefined)??gameDayKeyFallback(pending.nowMs)
-      :feed?.today.day??pending.currentDay
+      ?originalDay:feed?.today.day??pending.currentDay
     const result = applyCommand(state,command,pending.nowMs,undefined,currentDay)
     if (!result.ok) { dropped++; continue }
     if ((command.type === 'RECORD_PRACTICE'||command.type==='TRAINING_ROUND') && command.round.interrupted) continue

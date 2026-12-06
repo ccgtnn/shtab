@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed,nextTick,onMounted,ref,watch } from 'vue'
-import { chapterLocation,enemyTeam,enemyCount,playerTeam,teamPower,teamFaction,heroDefinition,positionFor,campaignReward,type SaveState,type Command } from '../../meta'
-import type { Squad } from '../../core'
+import { chapterLocation,enemyTeam,enemyCount,playerTeam,teamPower,teamFaction,heroDefinition,positionFor,campaignReward,neurosyncBonus,economyConfig,type SaveState,type Command } from '../../meta'
+import type { Squad,GameDay } from '../../core'
 import { artUrl } from '../ship/layout'
+import NeurosyncBadge from '../training/NeurosyncBadge.vue'
 import BattlePortrait from './BattlePortrait.vue'
 import './campaign.css'
-const props=defineProps<{state:SaveState;busy:boolean;dispatch:(command:Command)=>Promise<boolean>;notice?:string}>()
-const emit=defineEmits<{back:[];summon:[];battle:[]}>()
+const props=defineProps<{state:SaveState;day:GameDay;busy:boolean;dispatch:(command:Command)=>Promise<boolean>;notice?:string}>()
+const emit=defineEmits<{back:[];summon:[];battle:[];training:[]}>()
 const chapter=ref(props.state.campaign.chapter),stage=ref(props.state.campaign.stage)
 const selected=ref<number|null>(null),working=ref(false),error=ref('')
 const carousel=ref<HTMLElement|null>(null),stages=ref<HTMLElement|null>(null)
@@ -16,6 +17,7 @@ const unlocked=(n:number,m:number)=>n<props.state.campaign.chapter||(n===props.s
 const cleared=(n:number,m:number)=>n<props.state.campaign.chapter||(n===props.state.campaign.chapter&&m<props.state.campaign.stage)
 const enemies=computed(()=>enemyTeam(chapter.value,stage.value))
 const players=computed(()=>playerTeam(props.state))
+const neuroBonus=computed(()=>neurosyncBonus(props.state,props.day))
 const bonus=computed(()=>teamFaction(players.value))
 const bonusFaction=computed(()=>bonus.value?players.value.map(u=>heroDefinition(u.heroId)?.faction).find(f=>f&&players.value.filter(u=>heroDefinition(u.heroId)?.faction===f).length>=3):undefined)
 const required=computed(()=>enemyCount(chapter.value,stage.value))
@@ -76,9 +78,9 @@ async function fight(){
       <p>{{ index===0?'Передний ряд':'Задний ряд' }}</p>
       <div class="squad-row"><button v-for="i in row" :key="i" class="squad-slot" :disabled="busy||working" :aria-label="'Слот '+(i+1)" @click="selected=i"><img v-if="state.squad[i]" :src="portrait(state.squad[i]!)" :alt="heroDefinition(state.squad[i]!)?.name"><span v-else>+</span></button></div>
     </template>
-    <p>Сила отряда {{ teamPower(players).toLocaleString('ru-RU') }}</p>
+    <p>Сила отряда {{ teamPower(players,economyConfig,1+neuroBonus).toLocaleString('ru-RU') }}</p>
     <p class="faction-bonus"><img v-if="bonusFaction" :src="artUrl('faction-'+bonusFaction)" width="28" height="28" alt="">Бонус фракции: +{{ Math.round(bonus*100) }}%</p>
-    <p class="ship-small">Нейросинхрон: +0% (PR 5)</p>
+    <NeurosyncBadge :bonus="neuroBonus" link @open="$emit('training')" />
     <p v-if="players.length<required">Нужно героинь: {{ required }}. <button class="ship-button" @click="$emit('summon')">Призовите героинь</button></p>
     <p v-if="cleared(chapter,stage)">Повторный бой — без наград.</p>
     <p v-else-if="unlocked(chapter,stage)" class="ship-small">Награда: {{ Math.floor(reward.credits) }} кредитов · {{ Math.floor(reward.heroXp) }} опыта · {{ reward.crystals }} кристаллов<span v-if="stage===20"> · 1 призыв</span></p>

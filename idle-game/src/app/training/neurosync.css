@@ -1,0 +1,7 @@
+.neurosync-badge{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:6px 10px;border:1px solid #648eb1;border-radius:10px;background:#172b40;color:#b6e1ff;font:inherit;font-size:.875rem}
+.neurosync-badge.inactive{color:#a1a9b4;border-color:#495365;background:#202633}
+.neurosync-badge img,.battle-neurosync{flex:none;object-fit:contain}
+.neurosync-badge.inactive img{filter:grayscale(1);opacity:.7}
+.battle-hp-row{display:flex;align-items:center;gap:3px}
+.battle-hp-row .battle-bar{flex:1}
+.battle-neurosync{width:16px;height:16px}

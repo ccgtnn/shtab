@@ -11,8 +11,8 @@ from pg_class c join pg_namespace n on n.oid=c.relnamespace
 where n.nspname='public' and c.relkind in ('r','p')
   and exists(select 1 from pg_attribute a where a.attrelid=c.oid and a.attname='user_id' and not a.attisdropped);
 select is((select count(*) from pg_tables where schemaname='public'
-  and tablename in ('settings','days','sleep','trackers','tracker_entries','actions','tasks','operation_receipts','ai_connections','ai_audit','gym_exercises','gym_workouts','gym_workout_exercises','gym_sets','money_accounts','money_categories','money_transactions','money_debts','money_valuations')),
-  19::bigint,'all nineteen current user tables audited');
+  and tablename in ('settings','days','sleep','trackers','tracker_entries','actions','tasks','operation_receipts','ai_connections','ai_audit','gym_exercises','gym_workouts','gym_workout_exercises','gym_sets','money_accounts','money_categories','money_transactions','money_debts','money_valuations','game_saves','game_claims','game_sessions')),
+  22::bigint,'all twenty-two current user tables audited');
 
 select ok(p.prosecdef and p.proconfig @> array['search_path=""'],p.proname||' is a definer with empty search_path')
 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
@@ -32,16 +32,16 @@ select ok(not has_table_privilege('authenticated','public.ai_connections','delet
 select is((select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace
   where n.nspname='public' and has_function_privilege('authenticated',p.oid,'execute')
     and p.provolatile='v' and p.prorettype<>'trigger'::regtype
-    and p.proname not in ('today_write','tracker_write','import_history','gym_write','money_write','money_snapshot','ai_connection_create','ai_connection_revoke',
+    and p.proname not in ('today_write','tracker_write','import_history','gym_write','money_write','money_snapshot','game_write','ai_connection_create','ai_connection_revoke',
       'ai_get_overview','ai_get_day','ai_get_trackers','ai_get_sleep','ai_get_weight')),
   0::bigint,'no other callable volatile/write RPC escaped the audit');
 select ok(position('public.request_client_id() is not null' in p.prosrc)>0
   and position('AI connections are read-only' in p.prosrc)>0,p.proname||' has an explicit OAuth write guard')
 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
-where n.nspname='public' and p.proname in ('today_write','tracker_write','import_history','gym_write','money_write','money_snapshot','ai_connection_create','ai_connection_revoke');
+where n.nspname='public' and p.proname in ('today_write','tracker_write','import_history','gym_write','money_write','money_snapshot','game_write','ai_connection_create','ai_connection_revoke');
 select is((select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace
   where n.nspname='public' and p.prosecdef and has_function_privilege('authenticated',p.oid,'execute')
-    and p.proname not in ('today_write','tracker_write','import_history','gym_write','money_write','money_snapshot',
+    and p.proname not in ('today_write','tracker_write','import_history','gym_write','money_write','money_snapshot','game_write','game_load','game_feed',
       'request_client_id','ai_access_active','ai_connection_create','ai_connection_revoke',
       'ai_get_overview','ai_get_day','ai_get_trackers','ai_get_sleep','ai_get_weight')),
   0::bigint,'no unclassified data-returning definer bypasses the audited surface');
@@ -67,6 +67,9 @@ from pg_proc p where p.pronamespace='public'::regnamespace and p.proname in
 -- helpers and overloads; user_id presence and volatility are not classifiers.
 create temp table classified_functions(signature text primary key,kind text not null);
 insert into classified_functions values
+ ('public.game_feed()','site-read'),
+ ('public.game_load()','site-read'),
+ ('public.game_write(jsonb,uuid,timestamp with time zone)','site-write'),
  ('public.money_write(date,text,jsonb,uuid,timestamp with time zone)','site-write'),
  ('public.money_snapshot(date)','site-write'), -- first read seeds categories
  ('public.gym_write(date,text,jsonb,uuid,timestamp with time zone)','site-write'),
@@ -114,7 +117,7 @@ select is((select count(*) from classified_functions where to_regprocedure(signa
  0::bigint,'every classified signature exists');
 select is((select count(*) from pg_class c where c.relnamespace='public'::regnamespace
  and c.relkind in ('r','p','f') and c.relname not in
- ('settings','days','sleep','trackers','tracker_entries','actions','tasks','operation_receipts','ai_connections','ai_audit','gym_exercises','gym_workouts','gym_workout_exercises','gym_sets','money_accounts','money_categories','money_transactions','money_debts','money_valuations')),
+ ('settings','days','sleep','trackers','tracker_entries','actions','tasks','operation_receipts','ai_connections','ai_audit','gym_exercises','gym_workouts','gym_workout_exercises','gym_sets','money_accounts','money_categories','money_transactions','money_debts','money_valuations','game_saves','game_claims','game_sessions')),
  0::bigint,'no unclassified public table, including tables without user_id');
 select is((select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace
  where n.nspname in ('public','graphql_public') and c.relkind in ('v','m','f')),
@@ -132,7 +135,7 @@ select ok(c.relrowsecurity and exists(select 1 from pg_policy p
  and pg_get_expr(p.polqual,p.polrelid) like '%request_client_id()%IS NULL%'),
  c.relname||' has an additional restrictive site-only SELECT gate')
 from pg_class c where c.relnamespace='public'::regnamespace and c.relname in
- ('settings','days','sleep','trackers','tracker_entries','actions','tasks','gym_exercises','gym_workouts','gym_workout_exercises','gym_sets','money_accounts','money_categories','money_transactions','money_debts','money_valuations');
+ ('settings','days','sleep','trackers','tracker_entries','actions','tasks','gym_exercises','gym_workouts','gym_workout_exercises','gym_sets','money_accounts','money_categories','money_transactions','money_debts','money_valuations','game_saves','game_claims','game_sessions');
 -- The extracted write helper must not become another callable RPC.
 select ok(not has_function_privilege('authenticated','private.today_write_tasks(date,text,jsonb,uuid,timestamptz)','EXECUTE'), 'task helper not executable by authenticated');
 select ok(not has_function_privilege('anon','private.today_write_tasks(date,text,jsonb,uuid,timestamptz)','EXECUTE'), 'task helper not executable by anon');
@@ -145,5 +148,13 @@ select ok(p.prosecdef and p.proowner='postgres'::regrole and p.proconfig @> arra
  and p.provolatile='v' and has_function_privilege('authenticated',p.oid,'execute')
  and not has_function_privilege('anon',p.oid,'execute') and not has_function_privilege('service_role',p.oid,'execute'),p.proname||' is site-only money definer')
 from pg_proc p where p.pronamespace='public'::regnamespace and p.proname in ('money_snapshot','money_write');
+select ok(not has_function_privilege(r,'private.game_day(date,text,integer,time without time zone)','execute'),r||' cannot call private game projection')
+from unnest(array['authenticated','anon','service_role']) r;
+select ok(p.prosecdef and p.proowner='postgres'::regrole and p.proconfig @> array['search_path=""']
+ and p.provolatile=case when p.proname='game_write' then 'v'::"char" else 's'::"char" end
+ and has_function_privilege('authenticated',p.oid,'execute')
+ and not has_function_privilege('anon',p.oid,'execute') and not has_function_privilege('service_role',p.oid,'execute')
+ and position('public.request_client_id() is not null' in p.prosrc)>0,p.proname||' is site-only game definer')
+from pg_proc p where p.pronamespace='public'::regnamespace and p.proname in ('game_feed','game_load','game_write');
 select * from finish();
 rollback;

@@ -2,6 +2,8 @@
 import { onMounted, onBeforeUnmount, defineAsyncComponent, ref, watch } from 'vue'
 import { useRegisterSW } from 'virtual:pwa-register/vue'
 import { useGameStore } from './store'
+import CurrencyBar from './ship/CurrencyBar.vue'
+import ShipPanel from './ship/ShipPanel.vue'
 const { needRefresh, updateServiceWorker } = useRegisterSW()
 const game=useGameStore()
 const StroopView=defineAsyncComponent(()=>import('./brain/StroopView.vue'))
@@ -45,13 +47,11 @@ const mark=(done:boolean)=>done?'✓':'—'
     <MemoryView v-else-if="page==='memory'" @back="page='brain'" />
     <template v-else>
       <p class="ship-status" role="status">{{ game.view.offline ? 'Нет сети' : game.view.pending ? 'Ожидает отправки ('+game.view.pending+')' : game.view.busy ? 'Синхронизация…' : game.view.blocked ? 'Сохранение недоступно' : 'Синхронизировано' }}</p>
-      <section v-if="game.view.state" class="ship-balances">
-        <div><span>Кредиты</span><strong>{{ game.view.state.balances.credits }}</strong></div>
-        <div><span>Опыт</span><strong>{{ game.view.state.balances.heroXp }}</strong></div>
-        <div><span>Эссенция</span><strong>{{ game.view.state.balances.essence }}</strong></div>
-        <div><span>Кристаллы</span><strong>{{ game.view.state.balances.crystals }}</strong></div>
-      </section>
-      <section class="ship-placeholder">
+      <template v-if="game.view.state">
+        <CurrencyBar :balances="game.view.state.balances" />
+        <ShipPanel :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" />
+      </template>
+      <section class="ship-placeholder ship-home-card">
         <h2>Сегодня из Штаба</h2>
         <dl v-if="game.view.feed" class="ship-feed">
           <dt>Сон</dt><dd>{{ mark(game.view.feed.today.sleep_logged) }}</dd>
@@ -62,14 +62,14 @@ const mark=(done:boolean)=>done?'✓':'—'
           <dt>Дело дня</dt><dd>{{ mark(game.view.feed.today.main_task_done) }}</dd>
         </dl>
         <p v-else>Сводка пока недоступна.</p>
+        <button class="ship-button" :disabled="game.view.busy||game.view.blocked||!game.view.state||!game.view.feed" @click="game.claim()">Забрать</button>
+      </section>
+      <section class="ship-placeholder ship-home-card">
+        <h2>Тренажёры</h2>
+        <button class="ship-button" :disabled="!game.view.state||game.view.blocked" @click="page='brain'">Открыть тренажёры</button>
       </section>
       <p v-if="game.view.state?.clockRollback" class="ship-warning">Обнаружен откат часов. Доход за интервал не начислен.</p>
       <p v-if="game.view.notice" class="ship-warning" role="status">{{ game.view.notice }}</p>
-      <div class="ship-actions">
-        <button class="ship-button" :disabled="!game.view.state||game.view.blocked" @click="page='brain'">Тренажёры</button>
-        <button class="ship-button" :disabled="game.view.busy||game.view.blocked||!game.view.state||!game.view.feed" @click="game.claim()">Забрать</button>
-        <button class="ship-button" :disabled="game.view.busy||game.view.blocked||!game.view.state" @click="game.dispatch({type:'COLLECT_AFK'})">Собрать AFK</button>
-      </div>
     </template>
     <aside v-if="needRefresh" class="ship-update" role="status">
       <p>Доступно обновление</p>

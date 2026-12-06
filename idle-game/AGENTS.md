@@ -23,3 +23,4 @@
 - app/sync: только applyCommand для экономики; перед отправкой сохранять точный payload, key и eventAt; неизвестный исход не ребейзить до повторного подтверждения. При FUTURE_SCHEMA не писать кэш.
 - Brain: engines/brain чистые, ввод с performance.now в app; hidden прерывает раунд. Практика не даёт наград. Старый in-flight payload сохраняет исходную схему до подтверждения.
 - Brain: три квалифицирующие сессии подряд повышают ранг до лимита игры; d=40, highStreak=0. Струп пока rank 1, Мемори rank 1..5.
+- Art: исходники art-src/ не входят в сборку; scripts/prepare-game-art.py запускается разово, результаты public/art/ и PWA PNG коммитятся. Геометрия ship-on/off одинакова; полосы отсеков только в app/ship/layout.ts.

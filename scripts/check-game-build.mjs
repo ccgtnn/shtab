@@ -22,5 +22,12 @@ assert.equal(manifest.display, 'standalone')
 assert.equal(JSON.parse(webManifest).id, '/shtab/')
 assert.ok(webSW.includes('idle-game'), 'Shtab SW must exclude game navigation')
 for (const icon of manifest.icons) await readFile(new URL('idle-game/' + icon.src, root))
-await readFile(new URL('idle-game/sw.js', root))
+const gameSW = await read('idle-game/sw.js')
+for (const path of ['art/ship-on.webp','art/ship-off.webp','art/cur-credits.webp','art/cur-xp.webp','art/cur-crystals.webp','art/cur-essence.webp','apple-touch-icon.png', ...manifest.icons.map(icon => icon.src)]) {
+  await readFile(new URL('idle-game/' + path, root))
+  assert.ok(gameSW.includes(path), path + ' must be precached')
+}
+assert.ok(manifest.icons.some(icon => icon.src === 'icon-maskable-512.png' && icon.purpose === 'maskable'))
+assert.ok(!gameSW.includes('art-src/'))
+await assert.rejects(readFile(new URL('idle-game/art-src/ship-on.jpg', root)), { code: 'ENOENT' })
 process.stdout.write('Both Pages applications, game manifest, CSP and SW checks passed\n')

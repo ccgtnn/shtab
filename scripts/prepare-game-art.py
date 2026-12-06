@@ -1,0 +1,60 @@
+"""One-off art conversion. Run from any cwd: python scripts/prepare-game-art.py."""
+from pathlib import Path
+from PIL import Image, ImageChops, ImageOps
+
+ROOT = Path(__file__).resolve().parents[1] / "idle-game"
+SOURCE = ROOT / "art-src"
+PUBLIC = ROOT / "public"
+ART = PUBLIC / "art"
+RESAMPLE = Image.Resampling.LANCZOS
+
+
+def currency(name):
+    rgb = Image.open(SOURCE / f"{name}.jpg").convert("RGB")
+    r, g, b = rgb.split()
+    rb = ImageChops.lighter(r, b)
+    key = ImageChops.subtract(g, rb)
+    alpha = key.point([round(255 * max(0, min(1, 1 - (k - 60) / 80))) for k in range(256)])
+    # min(G, max(R,B)) removes spill only where the green key is positive.
+    image = Image.merge("RGBA", (r, ImageChops.darker(g, rb), b, alpha))
+    bounds = alpha.getbbox()
+    if bounds is None:
+        raise ValueError(f"No foreground: {name}")
+    image = image.crop(bounds)
+    edge = max(image.size)
+    pad = round(edge * .04)
+    canvas = Image.new("RGBA", (edge + 2 * pad,) * 2)
+    canvas.paste(image, ((canvas.width - image.width) // 2, (canvas.height - image.height) // 2))
+    canvas.resize((128, 128), RESAMPLE).save(ART / f"{name}.webp", "WEBP", quality=90, method=6)
+
+
+def ships():
+    images = [Image.open(SOURCE / f"ship-{mode}.jpg").convert("RGB") for mode in ("on", "off")]
+    if images[0].size != images[1].size:
+        raise ValueError("Ship source geometry differs; refusing separate cropping.")
+    width, height = images[0].size
+    size = (1080, round(height * 1080 / width))
+    for mode, image in zip(("on", "off"), images):
+        image.resize(size, RESAMPLE).save(ART / f"ship-{mode}.webp", "WEBP", quality=82, method=6)
+
+
+def icons():
+    source = Image.open(SOURCE / "app-icon.jpg").convert("RGB")
+    for size, name in ((192, "icon-192"), (512, "icon-512"), (180, "apple-touch-icon")):
+        ImageOps.fit(source, (size, size), RESAMPLE).save(PUBLIC / f"{name}.png", optimize=True)
+    size = 512
+    inset = round(size * .1)
+    maskable = Image.new("RGB", (size, size), "#111722")
+    maskable.paste(ImageOps.fit(source, (size - 2 * inset,) * 2, RESAMPLE), (inset, inset))
+    maskable.save(PUBLIC / "icon-maskable-512.png", optimize=True)
+
+
+if __name__ == "__main__":
+    ART.mkdir(parents=True, exist_ok=True)
+    for name in ("cur-credits", "cur-xp", "cur-crystals", "cur-essence"):
+        currency(name)
+    ships()
+    icons()
+    for path in sorted([*ART.glob("*.webp"), *PUBLIC.glob("*.png")]):
+        with Image.open(path) as image:
+            print(f"{path.relative_to(ROOT)}: {image.width}x{image.height}, {path.stat().st_size} bytes, {image.mode}")

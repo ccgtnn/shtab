@@ -1,7 +1,8 @@
 import { next } from '../../../core'
 import { clampDifficulty } from '../staircase'
 import { colors,shapes,patterns,similarity,type CardFace,type MemoryCard,type MemoryRound } from './types'
-export const cardFaces:readonly CardFace[]=shapes.flatMap(shape=>colors.flatMap(color=>patterns.flatMap(pattern=>([1,2,3] as const).map(count=>({shape,color,pattern,count})))))
+import { generateCardFaces,memoryCounts } from '../card-faces'
+export const cardFaces:readonly CardFace[]=generateCardFaces(shapes,colors,patterns,memoryCounts)
 export function memoryGenerate(seed:number,rank:number,difficulty:number):MemoryRound {
   if(!Number.isInteger(rank)||rank<1||rank>5)throw Error('Invalid memory rank')
   const d=clampDifficulty(difficulty), t=(d-1)/99

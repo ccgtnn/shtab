@@ -1,6 +1,6 @@
 import type { BrainGameEngine } from '../contracts'
 import { hiddenGenerate } from './generate'
-import { HIDDEN_TURNS,matchingReferences,type HiddenRound,type HiddenEvent,type HiddenProjection,type HiddenStats } from './types'
+import { HIDDEN_TURNS,matchingReference,type HiddenRound,type HiddenEvent,type HiddenProjection,type HiddenStats } from './types'
 export function projectHiddenRule(round:HiddenRound,events:readonly HiddenEvent[]):HiddenProjection{
   let stage=0,streak=0,index=0,onset:number|null=null,last=-Infinity,probe=false,awaitCatch=false,feedback:boolean|null=null
   let correct=0,errors=0,perseverativeErrors=0,ruleShiftProbes=0,answered=0,caught=0
@@ -21,8 +21,8 @@ export function projectHiddenRule(round:HiddenRound,events:readonly HiddenEvent[
     const selected=rt<round.limitMs?event.reference:null
     if(selected!==null){answered++;taps.add(selected);reactions.push(rt)}
     const current=plan(),card=face(),old=round.plans[stage-1]?.rule
-    const hit=selected!==null&&matchingReferences(round.references,card,current.rule).includes(selected)
-    const oldHit=!hit&&selected!==null&&old!==undefined&&matchingReferences(round.references,card,old).includes(selected)
+    const hit=selected!==null&&matchingReference(round.references,card,current.rule)===selected
+    const oldHit=!hit&&selected!==null&&old!==undefined&&matchingReference(round.references,card,old)===selected
     feedback=round.feedback[index]?(hit?true:false):null
     if(hit){
       correct++;streak++

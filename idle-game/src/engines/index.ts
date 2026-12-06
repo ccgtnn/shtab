@@ -1,4 +1,5 @@
 export * from './brain/contracts'
+export { generateCardFaces,allPatterns,allCounts,type ProceduralFace } from './brain/card-faces'
 export * from './brain/staircase'
 export * from './brain/stroop'
 export * from './brain/memory/types'

@@ -1,8 +1,7 @@
 import type { BrainRound } from '../contracts'
-export const shapes=['circle','square','triangle','diamond','star','hexagon','cross','drop'] as const
-export const patterns=['solid','outline','stripe','dots'] as const
-export const colors=['blue','orange','teal','pink','yellow','purple'] as const
-export interface CardFace { shape:typeof shapes[number]; color:typeof colors[number]; pattern:typeof patterns[number]; count:1|2|3 }
+import type { ProceduralFace,memoryPatterns,memoryCounts } from '../card-faces'
+export { shapes,colors,memoryPatterns as patterns } from '../card-faces'
+export type CardFace=ProceduralFace<typeof memoryPatterns[number],typeof memoryCounts[number]>
 export interface MemoryCard { id:number; group:number; face:CardFace }
 export interface MemoryRound extends BrainRound {
   columns:number; rows:number; cards:MemoryCard[]; groupSize:2|3; limitMs:number; previewMs:number; maxErrors:number|null; swapSeed:number

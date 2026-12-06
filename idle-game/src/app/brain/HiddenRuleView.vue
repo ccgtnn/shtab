@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed,nextTick,onMounted,onBeforeUnmount,ref,shallowRef } from 'vue'
 import { gameDayKeyFallback } from '../../core'
-import { hiddenEngine,projectHiddenRule,hiddenRankNames,HIDDEN_TURNS,type HiddenRound,type HiddenEvent,type HiddenProjection,type HiddenStats,type BrainResult,type CardFace } from '../../engines'
+import { hiddenEngine,projectHiddenRule,hiddenRankNames,HIDDEN_TURNS,type HiddenRound,type HiddenEvent,type HiddenProjection,type HiddenStats,type BrainResult,type ProceduralFace } from '../../engines'
 import { initialProgress,practiceSeed,type PracticeRound } from '../../meta'
 import { systemClock } from '../../infra'
 import { useGameStore } from '../store'
@@ -15,11 +15,11 @@ const phase=ref<'rules'|'playing'|'result'|'interrupted'>('rules')
 const round=shallowRef<HiddenRound|null>(null),projection=shallowRef<HiddenProjection|null>(null)
 const result=shallowRef<BrainResult<HiddenStats>|null>(null)
 const before=ref(initialProgress()),after=ref(initialProgress()),saving=ref(false),saveError=ref(false)
-const shownCard=shallowRef<CardFace|null>(null),feedback=ref<boolean|null>(null),step=ref(0),ready=ref(false)
+const shownCard=shallowRef<ProceduralFace|null>(null),feedback=ref<boolean|null>(null),step=ref(0),ready=ref(false)
 const rule='Найди, по какому признаку подходят карты. Правило иногда меняется — заметь это.'
 const rankName=(n:number)=>hiddenRankNames[n-1]??hiddenRankNames[0]
-const example:CardFace={shape:'star',color:'blue',pattern:'solid',count:2}
-const exampleOther:CardFace={shape:'square',color:'blue',pattern:'outline',count:1}
+const example:ProceduralFace={shape:'star',color:'blue',pattern:'solid',count:2}
+const exampleOther:ProceduralFace={shape:'square',color:'blue',pattern:'outline',count:1}
 let events:HiddenEvent[]=[],generation=0,onset=0,started=0,day=''
 let timer:ReturnType<typeof globalThis.setTimeout>|undefined
 const now=()=>globalThis.performance.now()

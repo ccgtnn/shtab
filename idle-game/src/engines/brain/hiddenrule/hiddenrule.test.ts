@@ -1,5 +1,5 @@
 import { expect,it } from 'vitest'
-import { hiddenGenerate,hiddenResult,projectHiddenRule,matchingReferences,type HiddenRound,type HiddenEvent } from '../../index'
+import { hiddenGenerate,hiddenResult,projectHiddenRule,matchingReferences,hiddenRules,type HiddenRound,type HiddenEvent } from '../../index'
 function step(r:HiddenRound,events:HiddenEvent[],choice:'right'|'old'|'wrong'|'timeout'|number='right'){
   const p=projectHiddenRule(r,events),atMs=p.index*7000
   const matches=matchingReferences(r.references,p.card!,p.rule)
@@ -77,4 +77,26 @@ it('a timeout immediately after shift is still an error; duplicate taps ignored'
   step(r,events,'timeout')
   expect(projectHiddenRule(r,events).stats).toMatchObject({errors:1,ruleShiftProbes:0})
   expect(hiddenResult(r,[...events,events.at(-1)!])).toEqual(hiddenResult(r,events))
+})
+
+it('all 100 seeds per rank have unique references and exactly one answer for every feature of every card',()=>{
+  let checked=0
+  for(let seed=0;seed<100;seed++)for(let rank=1;rank<=5;rank++){
+    const r=hiddenGenerate(seed,rank,1+seed%100),size=r.references.length
+    for(const rule of hiddenRules){
+      expect(new Set(r.references.map(ref=>ref[rule])).size).toBe(size)
+    }
+    expect([...r.references.map(ref=>ref.count)].sort((a,b)=>a-b)).toEqual(Array.from({length:size},(_,i)=>i+1))
+    for(const plan of r.plans)for(const card of [...plan.cards,...plan.probes]){
+      for(const rule of hiddenRules){
+        if(matchingReferences(r.references,card,rule).length!==1)throw Error('Non-unique feature: '+seed+'/'+rank+'/'+rule)
+        checked++
+      }
+    }
+  }
+  expect(checked).toBe(100*5*9*72*4)
+})
+it('higher difficulty increases the number of distinct reference indices per ordinary card',()=>{
+  const degree=(r:HiddenRound)=>r.plans.flatMap(p=>p.cards.map(card=>new Set(r.rules.map(rule=>matchingReferences(r.references,card,rule)[0])).size)).reduce((a,b)=>a+b,0)
+  for(let rank=1;rank<=5;rank++)expect(degree(hiddenGenerate(15,rank,100))).toBeGreaterThan(degree(hiddenGenerate(15,rank,1)))
 })

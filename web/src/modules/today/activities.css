@@ -113,23 +113,61 @@
   min-height: 46px;
 }
 .inbox-choice {
-  background: var(--bg);
-  color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  padding: var(--space-3);
-  text-align: left;
-  display: grid;
-  gap: var(--space-3);
-  overflow-wrap: anywhere;
-}
-.inbox-actions {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+  align-items: center;
+  gap: var(--space-1);
+  min-height: calc(var(--space-8) + var(--space-3));
+  font-size: var(--text-sm);
+  border-bottom: calc(var(--space-1) / 4) solid var(--border);
 }
-.inbox-actions > button {
+.inbox-choice:last-of-type {
+  border-bottom: 0;
+}
+.inbox-title {
   flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.inbox-plan {
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-size: var(--text-sm);
+}
+.inbox-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: calc(var(--space-8) + var(--space-2));
+  height: calc(var(--space-8) + var(--space-2));
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: var(--text-lg);
+}
+.inbox-icon svg {
+  width: var(--text-lg);
+  height: var(--text-lg);
+}
+.inbox-delete {
+  color: color-mix(in srgb, var(--red), var(--muted));
+}
+.inbox-undo {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  margin-top: var(--space-2);
+}
+.inbox-undo button {
+  min-height: calc(var(--space-8) + var(--space-2));
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--blue);
 }
 @media (min-width: 600px) {
   .today-page {

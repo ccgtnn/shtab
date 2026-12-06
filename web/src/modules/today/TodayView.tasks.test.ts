@@ -157,7 +157,7 @@ it('switches dates from the calendar without saving sleep and offers existing in
     'Из кучи',
   ])
   await w.findAll('.task-add-menu button')[2]?.trigger('click')
-  await w.findAll('.inbox-choice button').find(button => button.text() === 'На сегодня')!.trigger('click')
+  await w.get('[aria-label="На сегодня: Дело из кучи А"]').trigger('click')
   await flushPromises()
   expect(vi.mocked(writeService.submit).mock.calls[0]?.[0]).toMatchObject({
     kind: 'task_today',
@@ -217,7 +217,8 @@ it.each(['2025-01-08', '2025-01-07'])(
   },
 )
 
-it('shows the inbox count and plan, deletes through the queue, and moves the remaining item', async () => {
+it('shows the inbox count and plan, deletes after four seconds, and moves the remaining item', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   const data = snapshot()
   data.inbox = ['a', 'b'].map((id, index) => ({
     id: `inbox-${id}`, title: `Дело ${id}`, main: false, doneAt: null,
@@ -234,17 +235,23 @@ it('shows the inbox count and plan, deletes through the queue, and moves the rem
     expect(w.findAll('.quick-actions button').map(button => button.text())).toEqual(['+ действие', '+ дело'])
     expect(w.get('.tasks-panel .inbox-link').text()).toBe('Куча (2)')
     await w.get('.tasks-panel .inbox-link').trigger('click')
-    expect(w.get('[data-test-sheet] h2').text()).toBe('Из кучи')
+    expect(w.get('[data-test-sheet] h2').text()).toBe('Куча · 2')
     expect(w.findAll('.inbox-choice')[0]?.text()).toContain('30 мин')
     expect(w.findAll('.inbox-choice')[1]?.text()).not.toContain('мин')
-    await w.findAll('.inbox-choice')[0]!.findAll('button').find(button => button.text() === 'Удалить')!.trigger('click')
-    await flushPromises()
+    await w.get('[aria-label="Удалить: Дело a"]').trigger('click')
+    expect(w.findAll('.inbox-choice')).toHaveLength(1)
+    expect(w.get('[data-test-sheet] h2').text()).toBe('Куча · 1')
+    expect(w.get('.inbox-undo').text()).toContain('Удалено ·Отменить')
+    await vi.advanceTimersByTimeAsync(3999)
+    expect(writeService.submit).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1); await flushPromises()
     expect(writeService.submit).toHaveBeenNthCalledWith(1, expect.objectContaining({
       module: 'today-v1a', date: data.date, kind: 'task_delete', body: { id: 'inbox-a' },
     }))
     expect(w.get('.tasks-panel .inbox-link').text()).toBe('Куча (1)')
     expect(w.findAll('.inbox-choice')).toHaveLength(1)
-    await w.get('.inbox-choice').findAll('button').find(button => button.text() === 'На сегодня')!.trigger('click')
+    expect(w.find('.inbox-undo').exists()).toBe(false)
+    await w.get('[aria-label="На сегодня: Дело b"]').trigger('click')
     await flushPromises()
     expect(writeService.submit).toHaveBeenNthCalledWith(2, expect.objectContaining({
       module: 'today-v1a', date: data.date, kind: 'task_today', body: { id: 'inbox-b' },
@@ -252,5 +259,26 @@ it('shows the inbox count and plan, deletes through the queue, and moves the rem
     expect(w.findAll('.quick-actions button').map(button => button.text())).toEqual(['+ действие', '+ дело'])
     expect(w.find('.tasks-panel .inbox-link').exists()).toBe(false)
     expect(w.find('[data-test-sheet]').exists()).toBe(false)
+  } finally { w.unmount() }
+})
+
+it('undoes removal without queuing task_delete', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  const data = snapshot()
+  data.inbox = [{ id: 'inbox-a', title: 'Дело А', main: false, doneAt: null, timerStartedAt: null, planMin: 50, factMin: null }]
+  mockToday(data)
+  const w = mount(TodayView, viewOptions)
+  try {
+    await flushPromises()
+    await w.get('.inbox-link').trigger('click')
+    await w.get('[aria-label="Удалить: Дело А"]').trigger('click')
+    expect(w.findAll('.inbox-choice')).toHaveLength(0)
+    expect(w.get('[data-test-sheet] h2').text()).toBe('Куча · 0')
+    await vi.advanceTimersByTimeAsync(2000)
+    await w.get('[aria-label="Отменить удаление: Дело А"]').trigger('click')
+    expect(w.findAll('.inbox-choice')).toHaveLength(1)
+    expect(w.get('[data-test-sheet] h2').text()).toBe('Куча · 1')
+    await vi.advanceTimersByTimeAsync(4000)
+    expect(writeService.submit).not.toHaveBeenCalled()
   } finally { w.unmount() }
 })

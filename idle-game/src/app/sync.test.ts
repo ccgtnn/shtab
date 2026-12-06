@@ -1,0 +1,85 @@
+import { expect, it, vi } from 'vitest'
+import { createInitialState, type Command, type SaveState } from '../meta'
+import { VersionConflict, ClaimRejected, Offline, type GameFeed, type ServerSnapshot, type CacheRecord, type CommitPayload } from '../infra'
+import { GameSync, type SyncView } from './sync'
+const now=86_400_000, today='1970-01-02', yesterday='1970-01-01'
+const blank=(day:string)=>({day,sleep_logged:false,bed_before_target:false,workout_done:false,workout_is_pr:false,habits_done:0,habits_total:0,main_task_done:false})
+const feed:GameFeed={server_now_ms:now,today:{...blank(today),main_task_done:true},yesterday:blank(yesterday)}
+const claim:Command={type:'CLAIM_SHTAB_DAY',day:today,feedDay:feed.today,serverToday:today,claimed:[]}
+const initial=createInitialState(42,0)
+const snapshot=(version=1,state=initial):ServerSnapshot<SaveState>=>({version,schemaVersion:1,state,claims:[]})
+function harness() {
+  let cached:CacheRecord<SaveState,Command>|null=null, current=snapshot(), view!:SyncView, id=0
+  const load=vi.fn(async()=>current)
+  const write=vi.fn(async(payload:CommitPayload<SaveState>,_key:string,_at:string)=>{
+    void _key; void _at
+    current={version:payload.expected_version+1,schemaVersion:1,state:payload.state,claims:payload.claims.map(c=>({key:c.key,ratio:c.ratio??null}))}
+    return current.version
+  })
+  const cache={load:()=>cached,save:(record:CacheRecord<SaveState,Command>)=>{cached=JSON.parse(JSON.stringify(record)) as CacheRecord<SaveState,Command>}}
+  const deps={clock:{nowMs:()=>now},seed:()=>42,key:()=>String(++id),eventAt:()=> '1970-01-02T00:00:00.000Z',
+    feed:{load:vi.fn(async()=>feed)},save:{load,write},cache}
+  const make=()=>new GameSync(deps,v=>{view=v})
+  return {make,load,write,cache,get view(){return view},setCurrent:(s:ServerSnapshot<SaveState>)=>{current=s}}
+}
+it('rebases commands once after VersionConflict',async()=>{
+  const h=harness(), s=h.make();s.hydrate();await s.sync()
+  expect(s.dispatch({type:'COLLECT_AFK'})).toBe(true)
+  h.write.mockImplementationOnce(async()=>{
+    h.setCurrent(snapshot(2,{...initial,balances:{...initial.balances,credits:100}}))
+    throw new VersionConflict()
+  })
+  await s.sync()
+  expect(h.write).toHaveBeenCalledTimes(2)
+  expect(h.write.mock.calls[1]?.[0].expected_version).toBe(2)
+  expect(h.view.state?.balances.credits).toBe(340)
+  expect(h.view.pending).toBe(0)
+})
+it('replays a rejected claim against the already issued server claim',async()=>{
+  const h=harness(),s=h.make();await s.sync();s.dispatch(claim)
+  h.write.mockImplementationOnce(async()=>{
+    h.setCurrent({...snapshot(2),claims:[{key:'main-task:'+today,ratio:null}]})
+    throw new ClaimRejected()
+  })
+  await s.sync()
+  expect(h.write).toHaveBeenCalledTimes(1)
+  expect(h.view.pending).toBe(0)
+  expect(h.view.state?.balances.credits).toBe(0)
+})
+it('isolates a repeatedly rejected claim without dropping the adjacent AFK command',async()=>{
+  const h=harness(),s=h.make();await s.sync();s.dispatch(claim);s.dispatch({type:'COLLECT_AFK'})
+  h.write.mockImplementationOnce(async()=>{throw new ClaimRejected()})
+    .mockImplementationOnce(async()=>{throw new ClaimRejected()})
+    .mockImplementationOnce(async()=>{throw new ClaimRejected()})
+  await s.sync()
+  expect(h.write).toHaveBeenCalledTimes(4)
+  expect(h.write.mock.calls[3]?.[0].claims).toEqual([])
+  expect(h.view.pending).toBe(0)
+  expect(h.view.state?.balances.credits).toBe(240)
+  expect(h.view.notice).toContain('отклонена')
+})
+it('persists an offline queue and retries the same payload/key/eventAt after restart',async()=>{
+  const h=harness(),s=h.make();await s.sync();s.dispatch(claim)
+  h.write.mockRejectedValueOnce(new Offline())
+  await s.sync()
+  expect(h.view.offline).toBe(true)
+  expect(h.cache.load()?.pendingCommands).toHaveLength(1)
+  const attempt=h.cache.load()?.attempt
+  expect(attempt?.key).toBeTruthy()
+  s.dispose()
+  const restored=h.make();restored.hydrate()
+  expect(h.view.pending).toBe(1)
+  await restored.sync()
+  expect(h.write.mock.calls[1]).toEqual(h.write.mock.calls[0])
+  expect(h.view.pending).toBe(0)
+  expect(h.cache.load()?.attempt).toBeNull()
+})
+it('offline before any send keeps the command, later sync sends it',async()=>{
+  const h=harness(),s=h.make();await s.sync();s.dispatch({type:'COLLECT_AFK'})
+  h.load.mockRejectedValueOnce(new Offline());await s.sync()
+  expect(h.cache.load()?.pendingCommands).toHaveLength(1)
+  expect(h.write).not.toHaveBeenCalled()
+  await s.sync()
+  expect(h.write).toHaveBeenCalledTimes(1)
+  expect(h.view.pending).toBe(0)
+})

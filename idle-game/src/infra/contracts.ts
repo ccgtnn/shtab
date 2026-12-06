@@ -1,0 +1,29 @@
+import { z } from 'zod'
+export const daySchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
+export const uint = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)
+export const ratio = z.number().min(0).max(1)
+export const feedDaySchema = z.object({
+  day: daySchema, sleep_logged: z.boolean(), bed_before_target: z.boolean(),
+  workout_done: z.boolean(), workout_is_pr: z.boolean(), habits_done: uint, habits_total: uint, main_task_done: z.boolean(),
+}).refine(d => d.habits_done <= d.habits_total)
+export const feedSchema = z.object({ server_now_ms: uint, today: feedDaySchema, yesterday: feedDaySchema })
+export type GameFeed = z.infer<typeof feedSchema>
+export const claimedSchema = z.object({ key: z.string(), ratio: ratio.nullish() })
+export const claimSchema = z.object({ key: z.string(), day: daySchema, ratio: ratio.optional() })
+export const sessionSchema = z.object({ id: z.string().uuid(), day: daySchema, game: z.string(), difficulty: z.number().int().min(1).max(100), q: ratio, duration_ms: uint.positive().max(2147483647) })
+export type ClaimedRecord = z.infer<typeof claimedSchema>
+export type ClaimRecord = z.infer<typeof claimSchema>
+export type SessionRecord = z.infer<typeof sessionSchema>
+export interface ServerSnapshot<T> { version: number; schemaVersion: number | null; state: T | null; claims: ClaimedRecord[] }
+export interface CommitPayload<T> { expected_version: number; schema_version: number; state: T; claims: ClaimRecord[]; sessions: SessionRecord[] }
+export interface Attempt<T> { key: string; eventAt: string; count: number; payload: CommitPayload<T> }
+export interface Pending<C> { command: C; nowMs: number }
+export interface CacheRecord<T,C> { snapshot: ServerSnapshot<T>; initial: T; pendingCommands: Pending<C>[]; attempt: Attempt<T> | null }
+export interface FeedAdapter { load(): Promise<GameFeed> }
+export interface SaveAdapter<T> { load(): Promise<ServerSnapshot<T>>; write(payload: CommitPayload<T>, key: string, eventAt: string): Promise<number> }
+export interface LocalCache<T,C> { load(): CacheRecord<T,C> | null; save(record: CacheRecord<T,C>): void }
+export class VersionConflict extends Error { constructor() { super('VersionConflict') } }
+export class ClaimRejected extends Error { constructor() { super('ClaimRejected') } }
+export class Offline extends Error { constructor() { super('Offline') } }
+export class SessionChanged extends Error { constructor() { super('SessionChanged') } }
+export class FutureSchema extends Error { constructor() { super('FUTURE_SCHEMA') } }

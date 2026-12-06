@@ -20,6 +20,7 @@
 | Общий UI | shared/ui/ нужный компонент, theme.css | соседние *.test.ts |
 | Cognitive Ship RPG (изолированная игра) | idle-game/AGENTS.md, idle-game/src/app/, core/, engines/, infra/, meta/; idle-game/vite.config.ts, vitest.config.ts | idle-game/src/app/App.test.ts, scripts/check-game-architecture.mjs, scripts/check-game-build.mjs |
 | Cognitive Ship экономика | idle-game/src/core/index.ts, idle-game/src/meta/index.ts, economy/config.ts, commands.ts | core.test.ts, economy.test.ts, simulation.test.ts |
+| Cognitive Ship синхронизация | idle-game/src/infra/index.ts, idle-game/src/app/sync.ts, replay.ts, save-codec.ts, store.ts | infra/cache.test.ts, app/sync.test.ts, App.test.ts |
 | Cognitive Ship SQL | SQL-MAP M22, supabase/migrations/20261206171000_game_core.sql | SQL game_core / ai_security_catalog |
 | CI и деплой | .github/workflows/ci.yml, migrate.yml; конкретный scripts/ | соответствующий *.test.mjs |
 

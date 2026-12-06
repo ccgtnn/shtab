@@ -25,8 +25,8 @@ body { margin: 0; min-height: 100dvh; overscroll-behavior: none; }
     max(var(--ship-space), env(safe-area-inset-right))
     max(var(--ship-space), env(safe-area-inset-bottom))
     max(var(--ship-space), env(safe-area-inset-left));
-  display: grid;
-  align-content: center;
+  display: flex;
+  flex-direction: column;
   gap: var(--ship-space);
 }
 .ship-placeholder, .ship-update { background: var(--ship-card); border-radius: var(--ship-radius); padding: var(--ship-space); text-align: center; }
@@ -36,3 +36,14 @@ h1 { margin: 0; font-size: 1.25rem; }
   border: 0; border-radius: var(--ship-radius); background: var(--ship-bg); color: var(--ship-accent);
   font: inherit; cursor: pointer;
 }
+.ship-balances { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--ship-space); }
+.ship-balances > div { background:var(--ship-card); border-radius:var(--ship-radius); padding:var(--ship-space); display:grid; }
+.ship-balances strong { font-size:1.25rem; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.ship-feed { display:grid; grid-template-columns:1fr auto; gap:calc(var(--ship-space)/2); text-align:left; }
+.ship-feed dd { margin:0; color:var(--ship-accent); }
+.ship-actions { margin-top:auto; display:grid; gap:calc(var(--ship-space)/2); }
+.ship-button { display:flex; align-items:center; justify-content:center; min-height:var(--ship-tap); min-width:var(--ship-tap); padding:0 var(--ship-space); border:0; border-radius:var(--ship-radius); background:var(--ship-card); color:var(--ship-accent); font:inherit; text-decoration:none; cursor:pointer; }
+.ship-button:disabled { opacity:.5; cursor:default; }
+.ship-status,.ship-warning { margin:0; }
+.ship-warning { color:var(--ship-accent); }
+.ship-update { margin-top:auto; }

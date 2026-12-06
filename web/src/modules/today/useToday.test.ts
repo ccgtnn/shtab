@@ -110,7 +110,7 @@ it('keeps replay errors visible after loading the latest server snapshot', async
   )
   await flushPromises()
   expect(vm.snapshot.value).not.toBeNull()
-  expect(vm.error.value).toContain('Черновики сохранены')
+  expect(vm.error.value).toContain('Ещё → Неотправленные записи')
   w.unmount()
 })
 

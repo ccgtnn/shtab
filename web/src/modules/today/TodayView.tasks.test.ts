@@ -103,6 +103,7 @@ it('shows all daily pills with server availability and unlock captions, and adds
     w.findAll('.pill-switch input').filter((input) => input.attributes('disabled') !== undefined),
   ).toHaveLength(2)
   expect(w.get('.tasks-panel').text()).toBe('Дела на сегодняПока дел нет')
+  expect(w.find('.inbox-link').exists()).toBe(false)
   expect(w.findAll('.quick-actions button').map(button => button.text())).toEqual(['+ действие', '+ дело'])
   await w.findAll('.quick-actions button')[1]?.trigger('click')
   expect(w.findAll('.task-add-menu button').map((b) => b.text())).toEqual([
@@ -230,7 +231,9 @@ it('shows the inbox count and plan, deletes through the queue, and moves the rem
   const w = mount(TodayView, viewOptions)
   try {
     await flushPromises()
-    await w.findAll('.quick-actions button').find(button => button.text() === 'Куча (2)')!.trigger('click')
+    expect(w.findAll('.quick-actions button').map(button => button.text())).toEqual(['+ действие', '+ дело'])
+    expect(w.get('.tasks-panel .inbox-link').text()).toBe('Куча (2)')
+    await w.get('.tasks-panel .inbox-link').trigger('click')
     expect(w.get('[data-test-sheet] h2').text()).toBe('Из кучи')
     expect(w.findAll('.inbox-choice')[0]?.text()).toContain('30 мин')
     expect(w.findAll('.inbox-choice')[1]?.text()).not.toContain('мин')
@@ -239,7 +242,7 @@ it('shows the inbox count and plan, deletes through the queue, and moves the rem
     expect(writeService.submit).toHaveBeenNthCalledWith(1, expect.objectContaining({
       module: 'today-v1a', date: data.date, kind: 'task_delete', body: { id: 'inbox-a' },
     }))
-    expect(w.findAll('.quick-actions button').map(button => button.text())).toContain('Куча (1)')
+    expect(w.get('.tasks-panel .inbox-link').text()).toBe('Куча (1)')
     expect(w.findAll('.inbox-choice')).toHaveLength(1)
     await w.get('.inbox-choice').findAll('button').find(button => button.text() === 'На сегодня')!.trigger('click')
     await flushPromises()
@@ -247,6 +250,7 @@ it('shows the inbox count and plan, deletes through the queue, and moves the rem
       module: 'today-v1a', date: data.date, kind: 'task_today', body: { id: 'inbox-b' },
     }))
     expect(w.findAll('.quick-actions button').map(button => button.text())).toEqual(['+ действие', '+ дело'])
+    expect(w.find('.tasks-panel .inbox-link').exists()).toBe(false)
     expect(w.find('[data-test-sheet]').exists()).toBe(false)
   } finally { w.unmount() }
 })

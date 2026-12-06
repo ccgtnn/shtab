@@ -111,3 +111,16 @@
 .task-popover button.error {
   color: var(--red);
 }
+
+.tasks-panel .inbox-link {
+  display: block;
+  min-height: 44px;
+  margin-top: var(--space-2);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--blue);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}

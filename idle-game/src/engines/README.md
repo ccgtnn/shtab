@@ -1,8 +1,10 @@
 # engines
 
-Чистые игровые движки. Импортируют только core через index.ts.
-brain/contracts.ts — общий контракт generate(seed, difficulty), result(round, timestamped events).
-brain/staircase.ts — полосы q и адаптивная лестница без часов.
-brain/stroop.ts — 24 стимула, детерминированные чернила, лимит, медиана верных RT и anti-AFK.
-Движки не запускают таймеры; app передаёт монотонные timestamp из performance.now().
-Входные события не мутируются. Прерванный раунд не записывается.
+Чистые движки, импортируют только core через index.ts.
+brain/contracts.ts: generate(seed, rank, difficulty), result(round, timestamped events).
+brain/staircase.ts: полосы q и лестница; ранг хранится в meta.
+brain/stroop.ts: 24 стимула, лимит, медиана верных RT.
+brain/memory: процедурные признаки, уникальные группы, replay событий, детерминированные swap.
+Мемори: ошибка памяти только если все карты хода были видны раньше; знаменатель — все такие ходы, включая верные.
+Anti-AFK: найдено ≥ половины групп и в среднем ≥ один завершённый ход за 10 с. Вспышка: 12→4 допустимых промахов; просмотр до старта таймера.
+Движки не запускают таймеры; app передаёт timestamp из performance.now().

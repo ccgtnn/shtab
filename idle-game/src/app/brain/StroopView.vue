@@ -5,9 +5,10 @@ import { stroopEngine, stroopColors, type StroopRound, type StroopEvent, type St
 import { practiceSeed } from '../../meta'
 import { systemClock } from '../../infra'
 import { useGameStore } from '../store'
+import BrainRules from './BrainRules.vue'
 const emit=defineEmits<{back:[]}>(),game=useGameStore()
 const labels:Record<StroopColor,string>={red:'КРАСНЫЙ',blue:'СИНИЙ',green:'ЗЕЛЁНЫЙ',yellow:'ЖЁЛТЫЙ'}
-const phase=ref<'countdown'|'playing'|'result'|'interrupted'>('countdown'), countdown=ref(3)
+const phase=ref<'rules'|'countdown'|'playing'|'result'|'interrupted'>('rules'), countdown=ref(3)
 const round=shallowRef<StroopRound|null>(null), index=ref(0), before=ref(10), after=ref(10)
 const outcome=shallowRef<{q:number;passedAntiAfk:boolean;stats:StroopStats}|null>(null)
 const saving=ref(false),saveError=ref(false)
@@ -25,7 +26,7 @@ function start(){
   if(!state||game.view.blocked||saving.value)return
   generation++;clear();events=[];outcome.value=null;saveError.value=false
   before.value=state.brain.stroop?.difficulty??10;after.value=before.value
-  round.value=stroopEngine.generate(practiceSeed(state),before.value)
+  round.value=stroopEngine.generate(practiceSeed(state),1,before.value)
   day=game.view.feed?.today.day??gameDayKeyFallback(systemClock.nowMs())
   index.value=0;countdown.value=3;phase.value='countdown'
   if(document.visibilityState==='hidden'){interrupt();return}
@@ -65,18 +66,21 @@ async function finish(token:number){
   const result=stroopEngine.result(current,events)
   outcome.value=result;phase.value='result';saving.value=true
   const durationMs=Math.max(1,Math.round(globalThis.performance.now()-started))
-  const saved=await game.dispatch({type:'RECORD_PRACTICE',day,game:'stroop',round:{difficulty:current.difficulty,q:result.q,passedAntiAfk:result.passedAntiAfk,durationMs,interrupted:false}})
+  const saved=await game.dispatch({type:'RECORD_PRACTICE',day,game:'stroop',round:{rank:1,difficulty:current.difficulty,q:result.q,passedAntiAfk:result.passedAntiAfk,durationMs,interrupted:false}})
   if(token!==generation)return
   saveError.value=!saved;after.value=game.view.state?.brain.stroop?.difficulty??before.value;saving.value=false
 }
-onMounted(()=>{document.addEventListener('visibilitychange',visibility);start()})
+onMounted(()=>{document.addEventListener('visibilitychange',visibility)})
 onBeforeUnmount(()=>{generation++;clear();document.removeEventListener('visibilitychange',visibility)})
 </script>
 <template>
   <section class="brain-field" aria-label="Тест Струпа">
-    <h2>Тест Струпа · {{ before }}</h2>
+    <BrainRules v-if="phase==='rules'" title="Тест Струпа" :rank="1" rank-name="Классика" rule="Жми цвет букв, а не слово" @start="start()" @back="emit('back')">
+      <strong class="brain-word" style="color:var(--brain-blue)">КРАСНЫЙ</strong><p>Ответ: синий</p>
+    </BrainRules>
+    <h2 v-else>Тест Струпа · {{ before }}</h2>
+    <p v-if="phase==='countdown'||phase==='playing'" class="ship-small brain-reminder">Жми цвет букв, а не слово</p>
     <template v-if="phase==='countdown'">
-      <p>Выбирайте цвет чернил, а не значение слова.</p>
       <div class="brain-center"><strong class="brain-word">{{ countdown }}</strong></div>
     </template>
     <template v-else-if="phase==='playing'&&stimulus">
@@ -88,23 +92,24 @@ onBeforeUnmount(()=>{generation++;clear();document.removeEventListener('visibili
     </template>
     <template v-else-if="phase==='interrupted'">
       <div class="brain-center"><h3>Раунд прерван</h3></div>
-      <button class="ship-button" @click="start()">Ещё раз</button>
+      <button class="ship-button" @click="phase='rules'">Ещё раз</button>
       <button class="ship-button" @click="emit('back')">Назад</button>
     </template>
-    <template v-else-if="outcome">
+    <template v-else-if="phase==='result'&&outcome">
       <section class="ship-placeholder">
         <h3>Результат</h3>
         <dl class="ship-feed">
           <dt>Точность</dt><dd>{{ Math.round(outcome.stats.accuracy*100) }}%</dd>
           <dt>Медианная реакция</dt><dd>{{ outcome.stats.medianRT===null?'—':Math.round(outcome.stats.medianRT)+' мс' }}</dd>
           <dt>q</dt><dd>{{ Math.round(outcome.q*100) }}%</dd>
+          <dt>Ранг</dt><dd>1 → 1</dd>
           <dt>Сложность</dt><dd>{{ before }} → {{ saving?'…':after }}</dd>
         </dl>
         <p v-if="!outcome.passedAntiAfk">Не пройдена проверка участия.</p>
         <p v-if="saveError" role="alert">Не удалось сохранить раунд.</p>
       </section>
       <div class="ship-actions">
-        <button class="ship-button" :disabled="saving" @click="start()">Ещё раз</button>
+        <button class="ship-button" :disabled="saving" @click="phase='rules'">Ещё раз</button>
         <button class="ship-button" :disabled="saving" @click="emit('back')">Назад</button>
       </div>
     </template>

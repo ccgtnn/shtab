@@ -17,9 +17,11 @@ const stateV1Schema = z.object({
   habitSlots:z.record(z.string(),currencyA), habitMultipliers:z.record(z.string(),z.number().min(1)),
   maxReachedChapter:uint.positive(), sessionSeed:word, sessionCounter:uint,
 })
-const brainProgress = z.object({difficulty:level,lastBand:z.enum(['excellent','good','steady','low','poor']).nullable()})
-const stateSchema = stateV1Schema.extend({schemaVersion:z.literal(2),brain:z.record(z.string(),brainProgress)})
-const wireSchema = z.union([stateV1Schema,stateSchema])
+const brainProgressV2 = z.object({difficulty:z.number().int().min(1).max(100),lastBand:z.enum(['excellent','good','steady','low','poor']).nullable()})
+const brainProgress = brainProgressV2.extend({rank:z.number().int().min(1).max(5),highStreak:uint.max(2)})
+const stateV2Schema = stateV1Schema.extend({schemaVersion:z.literal(2),brain:z.record(z.string(),brainProgressV2)})
+const stateSchema = stateV1Schema.extend({schemaVersion:z.literal(3),brain:z.record(z.string(),brainProgress)})
+const wireSchema = z.union([stateV1Schema,stateV2Schema,stateSchema])
 export function decodeState(data: unknown, version: number): SaveState {
   if (version > CURRENT_SCHEMA) throw new FutureSchema()
   const validated = wireSchema.parse(data)
@@ -30,7 +32,7 @@ export function decodeState(data: unknown, version: number): SaveState {
 }
 const round = z.object({ game:z.string(),difficulty:uint.positive().max(100),q:ratio,passedAntiAfk:z.boolean(),durationMs:uint.positive() })
 const commandSchema = z.discriminatedUnion('type', [
-  z.object({type:z.literal('RECORD_PRACTICE'),day:daySchema,game:z.string(),round:round.omit({game:true}).extend({interrupted:z.boolean()})}),
+  z.object({type:z.literal('RECORD_PRACTICE'),day:daySchema,game:z.string(),round:round.omit({game:true}).extend({interrupted:z.boolean(),rank:uint.positive().max(5).optional()})}),
   z.object({ type:z.literal('COMPLETE_TRAINING'),day:daySchema,serverToday:daySchema.optional(),rounds:z.array(round).length(4) }),
   z.object({ type:z.literal('CLAIM_SHTAB_DAY'),day:daySchema,feedDay:feedDaySchema,claimed:z.array(claimedSchema),serverToday:daySchema }),
   z.object({ type:z.literal('COLLECT_AFK') }),
@@ -41,7 +43,7 @@ const cacheSchema = z.object({
   initial:wireSchema,
   pendingCommands:z.array(z.object({command:commandSchema,nowMs:uint})),
   attempt:z.object({key:z.string().uuid(),eventAt:z.string().datetime(),count:uint.positive(),payload:z.object({
-    expected_version:uint,schema_version:z.union([z.literal(1),z.literal(2)]),state:wireSchema,claims:z.array(claimSchema),sessions:z.array(sessionSchema),
+    expected_version:uint,schema_version:z.union([z.literal(1),z.literal(2),z.literal(3)]),state:wireSchema,claims:z.array(claimSchema),sessions:z.array(sessionSchema),
   })}).nullable(),
 })
 function checkFuture(raw: unknown) {

@@ -1,13 +1,18 @@
 import { err, ok, type Result, type SaveEnvelope } from '../core'
 import { initialBrain } from './state'
-export const CURRENT_SCHEMA = 2
+export const CURRENT_SCHEMA = 3
 export type Migration = (data: unknown) => unknown
 export type MigrationRegistry = Readonly<Record<number, Migration>>
 export type MigrationError = 'FUTURE_SCHEMA' | 'INVALID_SCHEMA' | 'MISSING_MIGRATION' | 'MIGRATION_FAILED'
 export const migrations: MigrationRegistry = {
   1: data => {
     if (!data || typeof data !== 'object' || !('schemaVersion' in data) || data.schemaVersion !== 1) throw new Error('Invalid v1 state')
-    return { ...data, schemaVersion: 2, brain: initialBrain() }
+    return { ...data, schemaVersion: 2, brain: {stroop:{difficulty:10,lastBand:null}} }
+  },
+  2: data => {
+    if (!data || typeof data !== 'object' || !('schemaVersion' in data) || data.schemaVersion !== 2 || !('brain' in data) || !data.brain || typeof data.brain !== 'object') throw Error('Invalid v2 state')
+    const brain = Object.fromEntries(Object.entries(data.brain).map(([game,progress])=>[game,{...progress,rank:1,highStreak:0}]))
+    return {...data,schemaVersion:3,brain:{...initialBrain(),...brain}}
   },
 }
 // Registry key = source version, every step advances exactly one version.

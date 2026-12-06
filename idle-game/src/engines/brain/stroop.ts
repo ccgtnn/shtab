@@ -4,10 +4,11 @@ import { clampDifficulty } from './staircase'
 export const stroopColors = ['red','blue','green','yellow'] as const
 export type StroopColor = typeof stroopColors[number]
 export interface Stimulus { word: StroopColor; ink: StroopColor }
-export interface StroopRound { difficulty: number; stimuli: Stimulus[]; limitMs: number; targetRT: number }
+export interface StroopRound { rank: number; difficulty: number; stimuli: Stimulus[]; limitMs: number; targetRT: number }
 export type StroopEvent = { type:'stimulus'; index:number; atMs:number } | { type:'answer'; index:number; atMs:number; color:StroopColor }
 export interface StroopStats { answered: number; correct: number; total: number; accuracy: number; medianRT: number | null }
-export function stroopGenerate(seed:number, difficulty:number):StroopRound {
+export function stroopGenerate(seed:number, rank:number, difficulty:number):StroopRound {
+  if(rank!==1)throw Error('Stroop supports rank 1 only')
   const d=clampDifficulty(difficulty), count=24
   let rng=seed
   const draw=(n:number)=>{const value=next(rng);rng=value.nextState;return Math.floor(value.value*n)}
@@ -19,7 +20,7 @@ export function stroopGenerate(seed:number, difficulty:number):StroopRound {
     const options=different?stroopColors.filter(c=>c!==word):[word]
     return {word,ink:options[draw(options.length)]!}
   })
-  return {difficulty:d,stimuli,limitMs:Math.round(3000-2000*(d-1)/99),targetRT:Math.max(500,1100-6*d)}
+  return {rank,difficulty:d,stimuli,limitMs:Math.round(3000-2000*(d-1)/99),targetRT:Math.max(500,1100-6*d)}
 }
 export function stroopResult(round:StroopRound,events:readonly StroopEvent[]){
   const answered=new Set<number>(), buttons=new Set<StroopColor>(), correctTimes:number[]=[]

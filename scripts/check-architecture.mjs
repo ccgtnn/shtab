@@ -10,6 +10,7 @@ const checks = [
   ['web/src/shared/dates.ts', "import { authRepository } from '@/api'; void authRepository", true],
   ['web/src/modules/sections/index.ts', "import { router } from '@/app/router'; void router", true],
   ['web/src/modules/sections/index.ts', "import { createClient } from '@supabase/supabase-js'; void createClient", true],
+  ['web/src/modules/today/TodayView.vue', "<script setup lang='ts'>import { useMoney } from '@/modules/money'; void useMoney</script>", true],
 ]
 for (const [filePath, code, rejected] of checks) {
   const [result] = await eslint.lintText(code, { filePath })

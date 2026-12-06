@@ -1,0 +1,33 @@
+import { ESLint } from 'eslint'
+import assert from 'node:assert/strict'
+import console from 'node:console'
+
+const eslint = new ESLint()
+const checks = [
+  ['idle-game/src/core/index.ts', "import '../engines'", true],
+  ['idle-game/src/core/index.ts', "import '../infra'", true],
+  ['idle-game/src/core/index.ts', "import '../meta'", true],
+  ['idle-game/src/core/index.ts', "import '../app'", true],
+  ['idle-game/src/engines/index.ts', "import '../core'", false],
+  ['idle-game/src/engines/index.ts', "import '../infra'", true],
+  ['idle-game/src/infra/index.ts', "import '../core'", false],
+  ['idle-game/src/infra/index.ts', "import '../engines'", true],
+  ['idle-game/src/meta/index.ts', "import '../engines'", false],
+  ['idle-game/src/meta/index.ts', "import '../infra'", true],
+  ['idle-game/src/app/index.ts', "import '../infra'", false],
+  ['idle-game/src/app/index.ts', "import '../../../web/src/api/index.ts'", true],
+  ['web/src/app/index.ts', "import '../../../idle-game/src/app/index.ts'", true],
+  ['idle-game/src/engines/index.ts', "import { ref } from 'vue'; void ref", true],
+  ['idle-game/src/meta/index.ts', "import { createPinia } from 'pinia'; void createPinia", true],
+  ['idle-game/src/core/index.ts', "import { createClient } from '@supabase/supabase-js'; void createClient", true],
+  ['idle-game/src/core/index.ts', 'void document; void localStorage; void Date.now()', true],
+  ['idle-game/src/engines/index.ts', 'void globalThis; void performance.now()', true],
+  ['idle-game/src/app/App.vue', '<template><div v-html="value" /></template>', true],
+]
+for (const [filePath, code, rejected] of checks) {
+  const [result] = await eslint.lintText(code, { filePath })
+  const violations = result.messages.filter(({ ruleId }) =>
+    ['boundaries/dependencies', 'no-restricted-imports', 'no-restricted-globals', 'vue/no-v-html'].includes(ruleId))
+  assert.equal(violations.length > 0, rejected, `${filePath}: ${code}`)
+}
+console.log(`${checks.length} game architecture checks passed`)

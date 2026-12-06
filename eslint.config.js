@@ -19,6 +19,7 @@ export default tseslint.config(
         { type: 'shared', pattern: 'web/src/shared' },
         { type: 'api', pattern: 'web/src/api' },
         { type: 'module', pattern: 'web/src/modules/*', capture: ['module'] },
+        { type: 'idle-game', pattern: 'idle-game' },
       ],
       'boundaries/files': [{ pattern: 'web/src/main.ts', category: 'bootstrap' }, { pattern: 'web/src/test-setup.ts', category: 'test' }],
       'import/resolver': { typescript: { project: './web/tsconfig.json', extensions: ['.ts', '.vue', '.js', '.css'] } },
@@ -29,15 +30,67 @@ export default tseslint.config(
         { from: { file: { categories: 'bootstrap' } }, allow: { to: { element: { type: 'app', fileInternalPath: 'index.ts' } } } },
         { from: { element: { type: 'app' } }, allow: { to: { element: { type: ['shared', 'api', 'module'], fileInternalPath: 'index.ts' } } } },
         { from: { element: { type: 'module' } }, allow: { to: { element: { type: ['shared', 'api'], fileInternalPath: 'index.ts' } } } },
-        // One public cross-module dependency for quick expense entry on Today.
-        { from: { element: { type: 'module', captured: { module: 'today' } } }, allow: { to: { element: { type: 'module', captured: { module: 'money' }, fileInternalPath: 'index.ts' } } } },
         { from: { element: { type: 'api' } }, allow: { to: { element: { type: 'shared', fileInternalPath: 'index.ts' } } } },
       ] }],
       'boundaries/no-unknown-files': 'error',
     },
   },
   {
+    files: ['web/**/*.{ts,vue,js,mjs}'],
+    rules: { 'no-restricted-imports': ['error', { patterns: [{ group: ['**/idle-game', '**/idle-game/**'], message: 'Web and idle-game are isolated projects.' }] }] },
+  },
+  {
     files: ['web/src/**/*.{ts,vue}'], ignores: ['web/src/api/**'],
-    rules: { 'no-restricted-imports': ['error', { patterns: [{ group: ['@supabase/*'], message: 'Supabase belongs exclusively to src/api; use its public index.ts.' }] }] },
+    rules: { 'no-restricted-imports': ['error', { patterns: [{ group: ['@supabase/*'], message: 'Supabase belongs exclusively to src/api; use its public index.ts.' }, { group: ['**/idle-game', '**/idle-game/**'], message: 'Web and idle-game are isolated projects.' }] }] },
+  },
+  {
+    files: ['idle-game/**/*.{ts,vue,js,mjs}'],
+    languageOptions: { parserOptions: { parser: tseslint.parser, extraFileExtensions: ['.vue'] }, globals: { document: 'readonly', HTMLElement: 'readonly' } },
+    rules: {
+      'vue/no-v-html': 'error',
+      'no-restricted-imports': ['error', { patterns: [{ group: ['**/web', '**/web/**'], message: 'Web and idle-game are isolated projects.' }] }],
+    },
+  },
+  {
+    files: ['idle-game/src/**/*.{ts,vue}'],
+    plugins: { boundaries },
+    settings: {
+      'boundaries/root-path': import.meta.dirname,
+      'boundaries/elements': [
+        { type: 'game-core', pattern: 'idle-game/src/core' },
+        { type: 'game-engines', pattern: 'idle-game/src/engines' },
+        { type: 'game-infra', pattern: 'idle-game/src/infra' },
+        { type: 'game-meta', pattern: 'idle-game/src/meta' },
+        { type: 'game-app', pattern: 'idle-game/src/app' },
+        { type: 'web-project', pattern: 'web' },
+      ],
+      'boundaries/files': [{ pattern: 'idle-game/src/main.ts', category: 'game-bootstrap' }, { pattern: 'idle-game/src/test-setup.ts', category: 'game-test' }],
+      'import/resolver': { typescript: { project: './idle-game/tsconfig.json', extensions: ['.ts', '.vue', '.js', '.css'] } },
+    },
+    rules: {
+      'boundaries/dependencies': ['error', { default: 'disallow', policies: [
+        { from: { file: { categories: 'game-bootstrap' } }, allow: { to: { element: { type: 'game-app', fileInternalPath: 'index.ts' } } } },
+        { from: { element: { type: ['game-engines', 'game-infra'] } }, allow: { to: { element: { type: 'game-core', fileInternalPath: 'index.ts' } } } },
+        { from: { element: { type: 'game-meta' } }, allow: { to: { element: { type: ['game-core', 'game-engines'], fileInternalPath: 'index.ts' } } } },
+        { from: { element: { type: 'game-app' } }, allow: { to: { element: { type: ['game-core', 'game-engines', 'game-infra', 'game-meta'], fileInternalPath: 'index.ts' } } } },
+      ] }],
+      'boundaries/no-unknown-files': 'error',
+    },
+  },
+  {
+    files: ['idle-game/src/{core,engines,meta}/**/*.{ts,vue}'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        paths: ['vue', 'pinia', 'vue-router'],
+        patterns: [{ group: ['vue/*', 'pinia/*', 'vue-router/*', '@vue/*', '@supabase/*', '**/web', '**/web/**'], message: 'Pure game layers cannot access UI, Supabase or web.' }],
+      }],
+      'no-restricted-globals': ['error', ...[
+        'window', 'document', 'self', 'globalThis', 'navigator', 'location', 'history', 'screen',
+        'localStorage', 'sessionStorage', 'indexedDB', 'caches', 'fetch', 'XMLHttpRequest', 'WebSocket',
+        'EventSource', 'HTMLElement', 'Element', 'Node', 'DOMParser', 'MutationObserver',
+        'Date', 'performance', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval',
+        'requestAnimationFrame', 'cancelAnimationFrame',
+      ].map(name => ({ name, message: 'Pure game layers receive data and nowMs as arguments.' }))],
+    },
   },
 )

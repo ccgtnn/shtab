@@ -65,6 +65,13 @@
 - В финале каждого PR: результат, проверки, ручные действия, доступный расход лимита. Не выдумывать метрики.
 - Держать AGENTS.md до 150 строк, STATE.md до 100 строк.
 
+## Как добавить игру
+- Отдельная папка <имя>-game/, свой AGENTS.md, vite/vitest/tsconfig, PWA-манифест и CSP. Без импортов между Штабом и играми.
+- Vite base /shtab/<папка>/, outDir web/dist/<папка>; сборка после Штаба, очистка только своей папки.
+- Добавь исключение navigateFallbackDenylist в SW Штаба; собственные id/scope/start_url и иконки.
+- Общие зависимости из корня; свои тесты и ESLint-границы. SQL только с префиксом таблиц игры; чтение Штаба через утверждённый RPC.
+- Cognitive Ship: idle-game/AGENTS.md, npm run dev:game / test:game / build:game.
+
 ## Команды (из корня, Node 22)
 - npm ci
 - npm run dev

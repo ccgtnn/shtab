@@ -14,6 +14,32 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: Detect affected projects
+        id: projects
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          web=false
+          game=false
+          if [ "$EVENT_NAME" = push ]; then
+            web=true
+            game=true
+          else
+            git diff --name-only "$BASE_SHA" "$GITHUB_SHA" > /tmp/shtab-changed-paths
+            while IFS= read -r path; do
+              case "$path" in
+                web/*|supabase/*) web=true ;;
+                idle-game/*) game=true ;;
+                docs/*|*.md) ;;
+                *) web=true; game=true ;;
+              esac
+            done < /tmp/shtab-changed-paths
+          fi
+          echo "web=$web" >> "$GITHUB_OUTPUT"
+          echo "game=$game" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v6
         with:
           node-version: '22'
@@ -21,24 +47,33 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run check:types
-      - run: npm test
+      - name: Test Shtab
+        if: steps.projects.outputs.web == 'true'
+        run: npm run test:web
+      - name: Test game
+        if: steps.projects.outputs.game == 'true'
+        run: npm run test:game
       - uses: denoland/setup-deno@v2
+        if: steps.projects.outputs.web == 'true'
         with:
           deno-version: '2.9.6'
       - name: Cache pinned MCP dependencies
+        if: steps.projects.outputs.web == 'true'
         working-directory: supabase/functions/shtab-mcp-ro
         run: deno cache --frozen index.ts *_test.ts
       - name: Check MCP and test without network access
+        if: steps.projects.outputs.web == 'true'
         working-directory: supabase/functions/shtab-mcp-ro
         run: |
           deno task check
           deno task test
       - name: Validate production pooler configuration without connecting
-        if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+        if: steps.projects.outputs.web == 'true' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
         run: node scripts/validate-pooler.mjs
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
       - name: Detect database configuration
+        if: steps.projects.outputs.web == 'true'
         id: database
         run: |
           if test -f supabase/config.toml; then echo 'enabled=true' >> "$GITHUB_OUTPUT"; fi

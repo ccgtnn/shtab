@@ -4,12 +4,14 @@ import { useRegisterSW } from 'virtual:pwa-register/vue'
 import { useGameStore } from './store'
 import CurrencyBar from './ship/CurrencyBar.vue'
 import ShipPanel from './ship/ShipPanel.vue'
+import TrainingPanel from './training/TrainingPanel.vue'
 const { needRefresh, updateServiceWorker } = useRegisterSW()
 const game=useGameStore()
 const StroopView=defineAsyncComponent(()=>import('./brain/StroopView.vue'))
 const MemoryView=defineAsyncComponent(()=>import('./brain/MemoryView.vue'))
 const NbackView=defineAsyncComponent(()=>import('./brain/NbackView.vue'))
-const page=ref<'home'|'brain'|'stroop'|'memory'|'nback'>('home')
+const TrainingView=defineAsyncComponent(()=>import('./training/TrainingView.vue'))
+const page=ref<'home'|'brain'|'stroop'|'memory'|'nback'|'training'>('home')
 watch(()=>game.auth, auth=>{if(auth!=='signed-in')page.value='home'})
 let timer: ReturnType<typeof globalThis.setInterval>
 const sync=()=>{void game.sync()}
@@ -48,6 +50,7 @@ const mark=(done:boolean)=>done?'✓':'—'
     <StroopView v-else-if="page==='stroop'" @back="page='brain'" />
     <MemoryView v-else-if="page==='memory'" @back="page='brain'" />
     <NbackView v-else-if="page==='nback'" @back="page='brain'" />
+    <TrainingView v-else-if="page==='training'" @back="page='home'" />
     <template v-else>
       <p class="ship-status" role="status">{{ game.view.offline ? 'Нет сети' : game.view.pending ? 'Ожидает отправки ('+game.view.pending+')' : game.view.busy ? 'Синхронизация…' : game.view.blocked ? 'Сохранение недоступно' : 'Синхронизировано' }}</p>
       <template v-if="game.view.state">
@@ -67,6 +70,7 @@ const mark=(done:boolean)=>done?'✓':'—'
         <p v-else>Сводка пока недоступна.</p>
         <button class="ship-button" :disabled="game.view.busy||game.view.blocked||!game.view.state||!game.view.feed" @click="game.claim()">Забрать</button>
       </section>
+      <TrainingPanel @open="page='training'" />
       <section class="ship-placeholder ship-home-card">
         <h2>Тренажёры</h2>
         <button class="ship-button" :disabled="!game.view.state||game.view.blocked" @click="page='brain'">Открыть тренажёры</button>

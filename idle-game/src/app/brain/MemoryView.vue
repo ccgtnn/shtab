@@ -2,11 +2,12 @@
 import { computed,onMounted,onBeforeUnmount,ref,shallowRef } from 'vue'
 import { gameDayKeyFallback } from '../../core'
 import { memoryEngine,projectMemory,memoryRankNames,type MemoryEvent,type MemoryRound,type MemoryProjection,type MemoryStats,type BrainResult,type CardFace } from '../../engines'
-import { initialProgress,practiceSeed } from '../../meta'
+import { initialProgress,practiceSeed, type PracticeRound } from '../../meta'
 import { systemClock } from '../../infra'
 import { useGameStore } from '../store'
 import BrainRules from './BrainRules.vue'
 import MemoryFace from './MemoryFace.vue'
+const props=defineProps<{submitRound?:(round:PracticeRound)=>Promise<boolean>}>()
 const emit=defineEmits<{back:[]}>(),game=useGameStore()
 const progress=computed(()=>game.view.state?.brain.memory??initialProgress())
 const phase=ref<'rules'|'preview'|'playing'|'result'|'interrupted'>('rules')
@@ -74,7 +75,8 @@ async function finish(token:number){
   if(!current||token!==generation||phase.value!=='playing')return
   stop();result.value=memoryEngine.result(current,events);phase.value='result';saving.value=true
   const out=result.value
-  const saved=await game.dispatch({type:'RECORD_PRACTICE',day,game:'memory',round:{rank:current.rank,difficulty:current.difficulty,q:out.q,passedAntiAfk:out.passedAntiAfk,durationMs:Math.max(1,Math.round(out.stats.durationMs)),interrupted:false}})
+  const practice:PracticeRound={rank:current.rank,difficulty:current.difficulty,q:out.q,passedAntiAfk:out.passedAntiAfk,durationMs:Math.max(1,Math.round(out.stats.durationMs)),interrupted:false}
+  const saved=await (props.submitRound?props.submitRound(practice):game.dispatch({type:'RECORD_PRACTICE',day,game:'memory',round:practice}))
   if(token!==generation)return
   saveError.value=!saved;after.value={...progress.value};saving.value=false
 }

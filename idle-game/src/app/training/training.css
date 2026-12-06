@@ -1,0 +1,13 @@
+.training-zones { display:grid; grid-template-columns:repeat(3,1fr); gap:4px; font-size:.85rem; }
+.training-zones span { text-align:center; padding:6px 2px; border-radius:var(--ship-radius); background:var(--ship-bg); }
+.training-zones .current { outline:1px solid var(--ship-accent); color:var(--ship-accent); }
+.training-panel p,.training-view h3 { margin:0; }
+.training-rewards { display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px; }
+.training-rewards span { display:inline-flex; align-items:center; gap:2px; font-size:.85rem; font-variant-numeric:tabular-nums; }
+.training-view { display:flex; flex:1; flex-direction:column; gap:8px; min-height:0; }
+.training-heading { display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:.85rem; }
+.training-heading span { color:var(--ship-accent); }
+.training-progress { display:grid; grid-template-columns:repeat(4,1fr); gap:4px; }
+.training-progress span { height:4px; border-radius:4px; background:var(--ship-card); }
+.training-progress span.done { background:var(--ship-accent); }
+.training-progress span.current { outline:1px solid var(--ship-accent); }

@@ -1,6 +1,6 @@
 import { expect,it } from 'vitest'
 import { DAY_MS } from '../core'
-import { applyCommand,createInitialState,dailyGames,trainingZone,trainingAttempt,zeroAmounts,migrateEnvelope,type SaveState,type SaveStateV3,type Command } from './index'
+import { applyCommand,createInitialState,initialCrew,dailyGames,trainingZone,trainingAttempt,zeroAmounts,migrateEnvelope,type SaveState,type SaveStateV3,type Command } from './index'
 const hour=3600000,day='1970-01-02',at=(h:number)=>DAY_MS+(h-5)*hour
 const initial=()=>createInitialState(42,0)
 function run(s:SaveState,cmd:Command,now=at(8)){
@@ -75,9 +75,9 @@ it('quality scales by honest rounds and q, rejected duplicates do not pay twice'
   expect(end.reward).toEqual(zeroAmounts());expect(end.sessions).toHaveLength(1)
 })
 it('migrates real v3 state, preserving historical balances and counts',()=>{
-  const {training,zoneCounts,...rest}=initial();void training;void zoneCounts
+  const {training,zoneCounts,heroes,squad,shards,lastHeroResetDay,...rest}=initial();void training;void zoneCounts;void heroes;void squad;void shards;void lastHeroResetDay
   const old:SaveStateV3={...rest,schemaVersion:3,trainingCounts:{[day]:2},balances:{credits:12,heroXp:3,essence:4,crystals:5}}
-  expect(migrateEnvelope({schemaVersion:3,savedAtMs:0,data:old})).toEqual({ok:true,value:{schemaVersion:4,savedAtMs:0,data:{...old,schemaVersion:4,training:null,zoneCounts:{}}}})
+  expect(migrateEnvelope({schemaVersion:3,savedAtMs:0,data:old})).toEqual({ok:true,value:{schemaVersion:5,savedAtMs:0,data:{...old,schemaVersion:5,training:null,zoneCounts:{},...initialCrew()}}})
 })
 
 it('five rounds pay exactly once on the last round; legacy four-round plans finish unchanged',()=>{

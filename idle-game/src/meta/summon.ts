@@ -39,7 +39,7 @@ export function repairStarter(draws:readonly HeroIdentity[],config:EconomyConfig
       const old=result[i]!
       if(!result.slice(0,i).some(h=>h.id===old.id))continue
       const available=catalog.filter(h=>!seen.has(h.id)&&(!requireRare||h.rarity!=='R'))
-      const candidate=available.find(h=>h.rarity===old.rarity)??available[0]
+      const candidate=available.find(h=>h.rarity===old.rarity)??available.find(h=>h.rarity==='SR')??available[0]
       if(candidate){result[i]=candidate;return true}
     }
     return false

@@ -135,3 +135,22 @@ it('preserves a queued training started before Hidden Rule was added',async()=>{
   expect(h.view.state?.training?.games).toHaveLength(4)
   expect(new Set(h.view.state?.training?.games)).toEqual(new Set(['stroop','memory','nback']))
 })
+
+it('restarts an uncertain starter summon with identical RNG, cards and wire payload',async()=>{
+  const h=harness(),s=h.make();await s.sync()
+  expect(s.dispatch({type:'summon-starter'})).toBe(true)
+  const optimistic=h.view.state!
+  h.write.mockRejectedValueOnce(new Offline())
+  await s.sync()
+  const attempt=h.cache.load()?.attempt
+  expect(attempt?.payload.state).toEqual(optimistic)
+  s.dispose()
+  const restored=h.make();restored.hydrate()
+  expect(h.view.state?.lastSummon).toEqual(optimistic.lastSummon)
+  expect(h.view.state?.summonRng).toBe(optimistic.summonRng)
+  await restored.sync()
+  expect(h.write.mock.calls[1]).toEqual(h.write.mock.calls[0])
+  expect(h.view.state?.lastSummon).toEqual(optimistic.lastSummon)
+  expect(h.view.state?.starterSummonUsed).toBe(true)
+  expect(restored.dispatch({type:'summon-starter'})).toBe(false)
+})

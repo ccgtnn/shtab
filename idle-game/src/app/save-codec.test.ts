@@ -76,3 +76,19 @@ it('migrates v4 without losses and preserves its in-flight payload',()=>{
   expect(decodeCache(raw).snapshot.state?.heroes).toEqual({})
   expect(decodeCache(raw).snapshot.state?.squad).toEqual([null,null,null,null,null])
 })
+
+it('migrates v5 crew without losses and preserves exact old attempt',()=>{
+  const legacy={...v5,shards:23,balances:{...v5.balances,crystals:999}}
+  const decoded=decodeState(legacy,5)
+  expect(decoded).toEqual({...current,shards:23,balances:legacy.balances})
+  expect(decoded.starterSummonUsed).toBe(false)
+  const attempt={key:'00000000-0000-4000-8000-000000000016',eventAt:'1970-01-01T00:00:00.000Z',count:1,payload:{expected_version:1,schema_version:5,state:legacy,claims:[],sessions:[]}}
+  expect(decodeCache({snapshot:{version:1,schemaVersion:5,state:legacy,claims:[]},initial:legacy,pendingCommands:[{command:{type:'COLLECT_AFK'},nowMs:0}],attempt}).attempt).toEqual(attempt)
+})
+it('keeps v6 summon data and pending wishlist command on round-trip',()=>{
+  const state={...current,summonPity:29,wishlist:['lyra','nox'],starterSummonUsed:true,summonRng:123,lastSummon:[{id:'mia',kind:'new' as const}]}
+  const raw={snapshot:{version:1,schemaVersion:6,state,claims:[]},initial:current,pendingCommands:[{command:{type:'wishlist-set',ids:['lyra']},nowMs:0}],attempt:null}
+  expect(decodeCache(JSON.parse(JSON.stringify(raw)))).toEqual(raw)
+  expect(()=>decodeState({...state,summonPity:30},6)).toThrow()
+  expect(()=>decodeState({...state,wishlist:['mia']},6)).toThrow()
+})

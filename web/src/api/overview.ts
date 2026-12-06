@@ -1,5 +1,5 @@
 import { getClient } from './client'
-import { BackendPendingError, mapTracker, object, todayRepository } from './today'
+import { BackendPendingError, mapSleep, mapTracker, object, todayRepository } from './today'
 import type { OverviewDay, OverviewStats, WeightOverview } from './overview.models'
 
 const numeric = (value: unknown): number | null => {
@@ -66,7 +66,14 @@ export const overviewRepository = {
       counts: { mood: count('mood'), energy: count('energy'), wellbeing: count('wellbeing'), efficiency: count('efficiency'),
         sleepScore: count('sleep_score'), sleepMinutes: count('sleep_minutes'), bedtime: count('bedtime_minutes') } }
   },
-  async sleep(date: string) { return (await todayRepository.load(date)).sleep },
+  async sleep(from: string, to: string) {
+    const { data, error } = await getClient().rpc('overview_sleep', { p_from: from, p_to: to })
+    check(error)
+    return new Map(list(data).map(row => {
+      const value = object(row)
+      return [text(value.date), mapSleep(value.sleep)] as const
+    }))
+  },
   async clock(): Promise<{ today: string }> {
     const { data, error } = await getClient().rpc('shtab_clock')
     check(error)

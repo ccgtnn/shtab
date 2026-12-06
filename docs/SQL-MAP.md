@@ -25,6 +25,8 @@
 
 - M19: [20261206100000_today_task_dispatch.sql](../supabase/migrations/20261206100000_today_task_dispatch.sql)
 
+- M20: [20261206110000_overview_sleep_batch.sql](../supabase/migrations/20261206110000_overview_sleep_batch.sql)
+
 ## Публичные функции
 
 Строки указывают на начало определения. Последующие изменения — изменения определения или прав после этой точки, включая динамические патчи; общие изменения таблиц/RLS см. отдельно в миграциях. Тесты — стартовые точки, не гарантия полного покрытия, имена относительно supabase/tests/<имя>.test.sql.
@@ -39,7 +41,7 @@
 | `trackers_due` | M08:3 | M12, M14, M18 | today, today_review, tracker_overview |
 | `today_rings` | M03:18 | M12, M14 | today, today_review, overview |
 | `ratings_compare` | M02:52 | M09, M12, M14 | today |
-| `today_snapshot` | M02:69 | M09, M12, M14 | today, today_review, tracker_other, ai_read_chain |
+| `today_snapshot` | M02:69 | M09, M12, M14, M20 | today, today_review, tracker_other, ai_read_chain |
 | `today_write` | M19:57 | — | today, today_review, confirmed_audit, tracker_overview |
 | `tracker_write` | M02:207 | M08 (definer), M09, M18 | today, v2_audit, ai_access |
 | `history_site_edit` | M05:3 | — | import_history |
@@ -47,6 +49,7 @@
 | `sleep_score` | M06:6 | — | overview |
 | `overview_days` | M06:38 | M09, M12, M14 | overview, tracker_overview |
 | `weight_overview` | M11:336 | M12, M14 | overview, tracker_overview, confirmed_audit |
+| `overview_sleep` | M20:3 | — | overview, ai_security_catalog |
 | `overview_stats` | M07:2 | M09, M12, M14 | tracker_overview |
 | `tracker_grid` | M07:49 | M09, M12, M14, M18 | tracker_overview, ai_read_chain |
 | `tracker_stats` | M07:89 | M09, M12, M14 | tracker_overview, ai_read_rpcs |
@@ -89,7 +92,7 @@
 
 - Сегодня: today_snapshot → trackers_due / today_rings → shtab_tracker_due → shtab_scheduled для старых режимов; today_write также проверяет shtab_tracker_due, ведёт receipts, делегирует задачи в private.today_write_tasks и возвращает снимок.
 - Трекеры: tracker_write сохраняет настройки; tracker_grid → shtab_tracker_due; tracker_stats и discipline_score используют grid. M18 динамически меняет четыре существующие RPC.
-- Обзор: overview_days, overview_stats, weight_overview; sleep_score для сна, today_snapshot для деталей дня.
+- Обзор: overview_days, overview_stats, weight_overview; sleep_score для оценки сна, overview_sleep для пакетных сегментов и сна в today_snapshot, today_snapshot для деталей дня.
 - Тренировки: gym_write (receipts, версии), gym_snapshot, gym_progress, gym_summary, gym_overview_days, gym_volume; проверка конкурентных записей scripts/check-gym-concurrency.mjs.
 - AI: M09 вводит guards; M12 преобразует read RPC и вводит приватную квоту; M13 создаёт пять ai_get_*; M14 закрывает прямой OAuth доступ; M15 меняет квоту, аудит и cleanup. ai_security_catalog.test.sql — закрытый перечень функций. Не обходить ACL/квоту.
 

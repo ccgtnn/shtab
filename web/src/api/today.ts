@@ -130,7 +130,7 @@ function mapDay(value: unknown): DayRatings | null {
     notes: nullableStr(d.notes) ?? '',
   }
 }
-function mapSleep(value: unknown): SleepRecord | null {
+export function mapSleep(value: unknown): SleepRecord | null {
   if (value == null) return null
   const s = object(value)
   return {

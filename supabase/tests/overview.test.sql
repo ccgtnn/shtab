@@ -46,6 +46,18 @@ select ok((select bool_and(not prosecdef and proconfig @> array['search_path=""'
 set local role authenticated;
 select set_config('request.jwt.claim.sub','33333333-aaaa-4aaa-8aaa-333333333333',true);
 select set_config('request.jwt.claims','{"sub":"33333333-aaaa-4aaa-8aaa-333333333333","role":"authenticated"}',true);
+select is(jsonb_array_length(public.overview_sleep('2025-01-07','2025-01-08')),1,'batch includes only active main sleep of the owner');
+select is(public.overview_sleep('2025-01-07','2025-01-08')#>>'{0,date}','2025-01-07','batch sleep date');
+select is((public.overview_sleep('2025-01-07','2025-01-08')#>>'{0,sleep,duration_minutes}')::numeric,480::numeric,'batch retains duration');
+select is((public.overview_sleep('2025-01-07','2025-01-08')#>>'{0,sleep,bed_minute}')::numeric,1395::numeric,'batch retains local bedtime');
+select is(public.overview_sleep('2025-01-07','2025-01-08')#>'{0,sleep}',public.today_snapshot('2025-01-07')->'sleep','Today and batch share the same sleep shape and segments');
+select is(public.overview_sleep('2025-01-08','2025-01-08'),'[]'::jsonb,'deleted sleep is absent');
+select throws_ok($$select public.overview_sleep('2024-01-01','2025-03-01')$$,'22023','Sleep range must contain 1 to 400 dates','batch rejects unbounded range');
+select ok(not has_function_privilege('anon','public.overview_sleep(date,date)','EXECUTE'),'anon cannot read sleep batch');
+select ok(not has_function_privilege('service_role','public.overview_sleep(date,date)','EXECUTE'),'service role cannot directly read sleep batch');
+select set_config('request.jwt.claims','{"sub":"33333333-aaaa-4aaa-8aaa-333333333333","role":"authenticated","client_id":"fictional-overview-client"}',true);
+select throws_ok($$select public.overview_sleep('2025-01-07','2025-01-07')$$,'42501','AI connection is not active','OAuth cannot call sleep batch directly');
+select set_config('request.jwt.claims','{"sub":"33333333-aaaa-4aaa-8aaa-333333333333","role":"authenticated"}',true);
 select is(public.sleep_score('2025-01-06 23:15Z','2025-01-07 07:15Z','UTC'),10.0::numeric,'eight hours around 03:15 gives ten');
 select is(public.sleep_score('2025-01-07 00:15Z','2025-01-07 06:15Z','UTC'),5.7::numeric,'six hours is reduced linearly');
 select is(public.sleep_score('2025-01-07 02:00Z','2025-01-07 10:00Z','UTC'),6.0::numeric,'late midpoint receives capped shift penalty');

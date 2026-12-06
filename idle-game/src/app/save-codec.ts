@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { migrateEnvelope, CURRENT_SCHEMA, type SaveState, type Command, type WireSaveState } from '../meta'
+import { migrateEnvelope, CURRENT_SCHEMA, validWishlist, economyConfig, type SaveState, type Command, type WireSaveState } from '../meta'
 import { afkStatusSchema, FutureSchema, uint, ratio, daySchema, cachedFeedDaySchema, claimSchema, claimedSchema, sessionSchema, type CacheRecord } from '../infra'
 const currencyA = z.enum(['credits','heroXp','essence'])
 const amounts = <T extends z.ZodType>(value: T) => z.object({ credits:value, heroXp:value, essence:value, crystals:value })
@@ -29,8 +29,10 @@ const heroProgress=z.object({level:uint.positive().max(100),stars:uint.positive(
   breakthroughs:z.array(uint.positive().max(95)).max(10),
   invested:z.object({heroXp:uint,credits:uint,essence:uint})})
 const slot=heroId.nullable()
-const stateSchema=stateV4Schema.extend({schemaVersion:z.literal(5),heroes:z.record(heroId,heroProgress),squad:z.tuple([slot,slot,slot,slot,slot]),shards:uint,lastHeroResetDay:daySchema.nullable()})
-const wireSchema = z.union([stateV1Schema,stateV2Schema,stateV3Schema,stateV4Schema,stateSchema])
+const stateV5Schema=stateV4Schema.extend({schemaVersion:z.literal(5),heroes:z.record(heroId,heroProgress),squad:z.tuple([slot,slot,slot,slot,slot]),shards:uint,lastHeroResetDay:daySchema.nullable()})
+const wishlistSchema=z.array(heroId).max(economyConfig.summon.wishlistLimit).refine(ids=>validWishlist(ids))
+const stateSchema=stateV5Schema.extend({schemaVersion:z.literal(6),summonPity:uint.max(economyConfig.summon.pityLimit-1),wishlist:wishlistSchema,starterSummonUsed:z.boolean(),summonRng:word,lastSummon:z.array(z.object({id:heroId,kind:z.enum(['new','star','shard'])})).max(economyConfig.summon.batchSize)})
+const wireSchema = z.union([stateV1Schema,stateV2Schema,stateV3Schema,stateV4Schema,stateV5Schema,stateSchema])
 export function decodeState(data: unknown, version: number): SaveState {
   if (version > CURRENT_SCHEMA) throw new FutureSchema()
   const validated = wireSchema.parse(data)
@@ -45,6 +47,11 @@ const commandSchema = z.discriminatedUnion('type', [
   z.object({type:z.literal('RECORD_PRACTICE'),day:daySchema,game:z.string(),round:round.omit({game:true}).extend({interrupted:z.boolean(),rank:uint.positive().max(5).optional()})}),
   z.object({ type:z.literal('COMPLETE_TRAINING'),day:daySchema,serverToday:daySchema.optional(),rounds:z.array(round).length(4) }),
   z.object({ type:z.literal('CLAIM_SHTAB_DAY'),day:daySchema,feedDay:cachedFeedDaySchema,claimed:z.array(claimedSchema),serverToday:daySchema }),
+  z.object({type:z.literal('summon-1')}),
+  z.object({type:z.literal('summon-10')}),
+  z.object({type:z.literal('summon-starter')}),
+  z.object({type:z.literal('wishlist-set'),ids:wishlistSchema}),
+  z.object({type:z.literal('shard-buy'),id:heroId}),
   z.object({type:z.literal('hero-level-up'),id:heroId}),
   z.object({type:z.literal('hero-breakthrough'),id:heroId}),
   z.object({type:z.literal('hero-reset'),id:heroId}),
@@ -57,7 +64,7 @@ const cacheSchema = z.object({
   initial:wireSchema,
   pendingCommands:z.array(z.object({command:commandSchema,nowMs:uint,currentDay:daySchema.optional()})),
   attempt:z.object({key:z.string().uuid(),eventAt:z.string().datetime(),count:uint.positive(),payload:z.object({
-    status:afkStatusSchema.optional(),expected_version:uint,schema_version:z.union([z.literal(1),z.literal(2),z.literal(3),z.literal(4),z.literal(5)]),state:wireSchema,claims:z.array(claimSchema),sessions:z.array(sessionSchema),
+    status:afkStatusSchema.optional(),expected_version:uint,schema_version:z.union([z.literal(1),z.literal(2),z.literal(3),z.literal(4),z.literal(5),z.literal(6)]),state:wireSchema,claims:z.array(claimSchema),sessions:z.array(sessionSchema),
   })}).nullable(),
 })
 function checkFuture(raw: unknown) {

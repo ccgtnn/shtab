@@ -17,3 +17,5 @@ SaveState v4: brain[game] хранит rank, difficulty, lastBand, highStreak; �
 История localClaims/zoneCounts ограничена 7 днями назад на каждой успешной команде; серверные claims не затрагиваются.
 
 SaveState v5: экипаж, пять слотов, осколки и день бесплатного сброса. Суммы вложений хранятся в записи героини для точного возврата при изменении цен. Коэффициенты в economy/config.ts; каталог в hero-catalog.ts.
+
+SaveState v6: summonPity, wishlist, starterSummonUsed, отдельный summonRng и lastSummon (максимум 10 исходов для UI после перезапуска). Гарант учитывает реально выданных героинь после коррекции стартового пакета. Все цены и шансы в economy/config.ts; PR 2 не меняет SQL.

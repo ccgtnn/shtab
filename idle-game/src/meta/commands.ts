@@ -11,7 +11,10 @@ import { recordPractice, validPractice, type PracticeRound } from './practice'
 
 import { applyHeroAction, type HeroAction, type HeroError } from './heroes'
 
+import { applySummonAction, type SummonAction, type SummonError } from './summon'
+
 export type Command =
+  | SummonAction
   | HeroAction
   | TrainingStart | TrainingRecord
   | { type: 'RECORD_PRACTICE'; day: GameDay; game: string; round: PracticeRound }
@@ -19,7 +22,7 @@ export type Command =
   | { type: 'CLAIM_SHTAB_DAY'; day: GameDay; feedDay: FeedDay | LegacyFeedDay; claimed: Claimed[]; serverToday: GameDay }
   | { type: 'COLLECT_AFK' }
   | { type: 'UPGRADE_COMPARTMENT'; id: CompartmentId }
-export type CommandError = HeroError | 'INVALID_DAY' | 'INVALID_COMMAND' | 'INVALID_TIME' | 'INSUFFICIENT_RESOURCES' | 'MAX_LEVEL'
+export type CommandError = SummonError | HeroError | 'INVALID_DAY' | 'INVALID_COMMAND' | 'INVALID_TIME' | 'INSUFFICIENT_RESOURCES' | 'MAX_LEVEL'
 export interface CommandResult { state: SaveState; claims: Claim[]; sessions: GameSession[]; reward: Amounts }
 export function applyCommand(state: SaveState, cmd: Command, nowMs: number, config: EconomyConfig = economyConfig, currentDay?: GameDay, allowDevHeroGrant = false): Result<CommandResult, CommandError> {
   if (!Number.isSafeInteger(nowMs) || nowMs < 0) return err('INVALID_TIME')
@@ -84,6 +87,15 @@ export function applyCommand(state: SaveState, cmd: Command, nowMs: number, conf
     case 'hero-reset':
     case 'dev-grant-hero': {
       const error=applyHeroAction(draft,cmd,today,config,allowDevHeroGrant)
+      if(error)return err(error)
+      break
+    }
+    case 'summon-1':
+    case 'summon-10':
+    case 'summon-starter':
+    case 'wishlist-set':
+    case 'shard-buy': {
+      const error=applySummonAction(draft,cmd,config)
       if(error)return err(error)
       break
     }

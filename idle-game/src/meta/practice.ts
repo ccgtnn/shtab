@@ -8,7 +8,7 @@ export function validPractice(game:string, round:PracticeRound) {
     && Number.isFinite(round.q)&&round.q>=0&&round.q<=1&&typeof round.passedAntiAfk==='boolean'
     && Number.isInteger(round.durationMs)&&round.durationMs>0&&round.durationMs<=2147483647&&typeof round.interrupted==='boolean'
 }
-export const maxRank = (game:string) => game==='memory'||game==='hiddenrule'||game==='nback'||game==='tower'?5:1
+export const maxRank = (game:string) => game==='stroop'||game==='memory'||game==='hiddenrule'||game==='nback'||game==='tower'?5:1
 export function advanceProgress(prior:BrainProgress,round:PracticeRound,cap:number):BrainProgress {
   if(round.interrupted || (round.rank??1)!==prior.rank)return prior
   const highStreak=prior.rank<cap && round.difficulty>=90 && round.q>=.9 ? prior.highStreak+1 : 0

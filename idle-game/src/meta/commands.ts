@@ -6,7 +6,10 @@ import { trainingReward, validRounds, type TrainingRound, type GameSession } fro
 import { shtabReward, validFeed } from './shtab'
 import { observeClock, settleAfk, upgradeCost } from './ship'
 
+import { recordPractice, validPractice, type PracticeRound } from './practice'
+
 export type Command =
+  | { type: 'RECORD_PRACTICE'; day: GameDay; game: string; round: PracticeRound }
   | { type: 'COMPLETE_TRAINING'; day: GameDay; rounds: TrainingRound[]; serverToday?: GameDay }
   | { type: 'CLAIM_SHTAB_DAY'; day: GameDay; feedDay: FeedDay; claimed: Claimed[]; serverToday: GameDay }
   | { type: 'COLLECT_AFK' }
@@ -25,10 +28,18 @@ export function applyCommand(state: SaveState, cmd: Command, nowMs: number, conf
     if (!validFeed(cmd.feedDay) || cmd.claimed.some(c => c.ratio != null && (!Number.isFinite(c.ratio) || c.ratio < 0 || c.ratio > 1))) return err('INVALID_COMMAND')
   }
   if (cmd.type === 'UPGRADE_COMPARTMENT' && !compartmentIds.includes(cmd.id)) return err('INVALID_COMMAND')
+  if (cmd.type === 'RECORD_PRACTICE') {
+    if (!Number.isFinite(dayOrdinal(cmd.day))) return err('INVALID_DAY')
+    if (!validPractice(cmd.game,cmd.round)) return err('INVALID_COMMAND')
+    if (cmd.round.interrupted) return ok({state,claims:[],sessions:[],reward:zeroAmounts()})
+  }
   const draft = cloneState(state)
   observeClock(draft, nowMs, config)
   let reward = zeroAmounts(), claims: Claim[] = [], sessions: GameSession[] = []
   switch (cmd.type) {
+    case 'RECORD_PRACTICE':
+      sessions = recordPractice(draft,cmd.day,cmd.game,cmd.round)
+      break
     case 'COMPLETE_TRAINING': {
       const result = trainingReward(draft, cmd.day, cmd.rounds, config)
       reward = result.reward; claims = result.claims; sessions = result.sessions

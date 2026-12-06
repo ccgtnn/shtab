@@ -1,10 +1,11 @@
 import type { Clock } from '../core'
-import { applyCommand, createInitialState, type Command, type SaveState } from '../meta'
+import { applyCommand, createInitialState, CURRENT_SCHEMA, type Command, type SaveState, type WireSaveState } from '../meta'
 import { ClaimRejected, VersionConflict, Offline, FutureSchema, SessionChanged, type FeedAdapter, type SaveAdapter, type LocalCache, type GameFeed } from '../infra'
 import { mergeClaims, replay, type GameRecord } from './replay'
+import { decodeState } from './save-codec'
 export interface SyncDeps {
   clock: Clock; seed: () => number; key: () => string; eventAt: (ms:number)=>string
-  feed: FeedAdapter; save: SaveAdapter<SaveState>; cache: LocalCache<SaveState,Command>
+  feed: FeedAdapter; save: SaveAdapter<SaveState,WireSaveState>; cache: LocalCache<SaveState,Command,WireSaveState>
 }
 export interface SyncView {
   state: SaveState | null; feed: GameFeed | null; pending: number; busy: boolean; offline: boolean
@@ -36,7 +37,7 @@ export class GameSync {
     const r = this.record
     // During an uncertain write, display the exact persisted attempt plus any suffix.
     const state = r.attempt
-      ? replay({...r,snapshot:{version:r.snapshot.version,schemaVersion:1,state:r.attempt.payload.state,claims:mergeClaims(r.snapshot.claims,r.attempt.payload.claims)},pendingCommands:r.pendingCommands.slice(r.attempt.count),attempt:null},null).state
+      ? replay({...r,snapshot:{version:r.snapshot.version,schemaVersion:CURRENT_SCHEMA,state:decodeState(r.attempt.payload.state,r.attempt.payload.schema_version),claims:mergeClaims(r.snapshot.claims,r.attempt.payload.claims)},pendingCommands:r.pendingCommands.slice(r.attempt.count),attempt:null},null).state
       : replay(r,null).state
     this.update({state,pending:r.pendingCommands.length})
   }
@@ -54,6 +55,7 @@ export class GameSync {
     const result = applyCommand(this.view.state,command,nowMs)
     if (!result.ok) { this.update({notice:'Действие недоступно: '+result.error}); return false }
     if (command.type === 'CLAIM_SHTAB_DAY' && !result.value.claims.length) return false
+    if (command.type === 'RECORD_PRACTICE' && command.round.interrupted) return false
     try {
       this.persist({...this.record,pendingCommands:[...this.record.pendingCommands,{command,nowMs}]})
       return true
@@ -74,7 +76,7 @@ export class GameSync {
     const feed = await this.deps.feed.load()
     if (this.stopped) return
     const initial = this.record?.initial ?? createInitialState(this.deps.seed(),this.deps.clock.nowMs())
-    const record: GameRecord = {snapshot,initial,pendingCommands:this.record?.pendingCommands ?? [],attempt:null}
+    const record: GameRecord = {snapshot:{...snapshot,schemaVersion:snapshot.state?CURRENT_SCHEMA:null},initial,pendingCommands:this.record?.pendingCommands ?? [],attempt:null}
     const result = replay(record,feed)
     this.persist({...record,pendingCommands:result.kept})
     this.update({feed,...(result.dropped ? {notice:'Некоторые действия больше недоступны и отменены.'} : {})})
@@ -91,14 +93,14 @@ export class GameSync {
       }
       const base = this.record!
       this.persist({...base,attempt:{key:this.deps.key(),eventAt:this.deps.eventAt(this.deps.clock.nowMs()),count,
-        payload:{expected_version:base.snapshot.version,schema_version:1,state:result.state,claims:result.claims,sessions:result.sessions}}})
+        payload:{expected_version:base.snapshot.version,schema_version:CURRENT_SCHEMA,state:result.state,claims:result.claims,sessions:result.sessions}}})
     }
     const attempt = this.record!.attempt!
     const version = await this.deps.save.write(attempt.payload,attempt.key,attempt.eventAt)
     if (this.stopped) return
     if (version !== attempt.payload.expected_version+1) throw new Error('Invalid commit acknowledgement')
     const current = this.record!
-    this.persist({...current,snapshot:{version,schemaVersion:1,state:attempt.payload.state,claims:mergeClaims(current.snapshot.claims,attempt.payload.claims)},
+    this.persist({...current,snapshot:{version,schemaVersion:CURRENT_SCHEMA,state:decodeState(attempt.payload.state,attempt.payload.schema_version),claims:mergeClaims(current.snapshot.claims,attempt.payload.claims)},
       pendingCommands:current.pendingCommands.slice(attempt.count),attempt:null})
   }
   private async rebase() {

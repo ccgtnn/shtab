@@ -1,9 +1,12 @@
 <script setup lang="ts">
-import { onMounted, onBeforeUnmount } from 'vue'
+import { onMounted, onBeforeUnmount, defineAsyncComponent, ref, watch } from 'vue'
 import { useRegisterSW } from 'virtual:pwa-register/vue'
 import { useGameStore } from './store'
 const { needRefresh, updateServiceWorker } = useRegisterSW()
 const game=useGameStore()
+const StroopView=defineAsyncComponent(()=>import('./brain/StroopView.vue'))
+const page=ref<'home'|'brain'|'stroop'>('home')
+watch(()=>game.auth, auth=>{if(auth!=='signed-in')page.value='home'})
 let timer: ReturnType<typeof globalThis.setInterval>
 const sync=()=>{void game.sync()}
 const visible=()=>{if(document.visibilityState==='visible')sync()}
@@ -31,6 +34,12 @@ const mark=(done:boolean)=>done?'✓':'—'
       <p>{{ game.view.notice }}</p><button class="ship-button" @click="game.start()">Повторить</button>
       <a class="ship-button" href="/shtab/">Открыть Штаб</a>
     </section>
+    <template v-else-if="page==='brain'">
+      <section class="ship-placeholder"><h2>Тренажёры</h2><p class="ship-small">Тренажёр внимания и памяти, не тест IQ</p></section>
+      <button class="ship-button" :disabled="!game.view.state||game.view.blocked" @click="page='stroop'">Тест Струпа · сложность {{ game.view.state?.brain.stroop?.difficulty ?? 10 }}</button>
+      <div class="ship-actions"><button class="ship-button" @click="page='home'">Назад</button></div>
+    </template>
+    <StroopView v-else-if="page==='stroop'" @back="page='brain'" />
     <template v-else>
       <p class="ship-status" role="status">{{ game.view.offline ? 'Нет сети' : game.view.pending ? 'Ожидает отправки ('+game.view.pending+')' : game.view.busy ? 'Синхронизация…' : game.view.blocked ? 'Сохранение недоступно' : 'Синхронизировано' }}</p>
       <section v-if="game.view.state" class="ship-balances">
@@ -54,6 +63,7 @@ const mark=(done:boolean)=>done?'✓':'—'
       <p v-if="game.view.state?.clockRollback" class="ship-warning">Обнаружен откат часов. Доход за интервал не начислен.</p>
       <p v-if="game.view.notice" class="ship-warning" role="status">{{ game.view.notice }}</p>
       <div class="ship-actions">
+        <button class="ship-button" :disabled="!game.view.state||game.view.blocked" @click="page='brain'">Тренажёры</button>
         <button class="ship-button" :disabled="game.view.busy||game.view.blocked||!game.view.state||!game.view.feed" @click="game.claim()">Забрать</button>
         <button class="ship-button" :disabled="game.view.busy||game.view.blocked||!game.view.state" @click="game.dispatch({type:'COLLECT_AFK'})">Собрать AFK</button>
       </div>

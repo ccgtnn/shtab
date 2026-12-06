@@ -8,6 +8,12 @@
   --ship-radius: .75rem;
   --ship-max-width: 430px;
   --ship-tap: 48px;
+  --brain-tap: 64px;
+  --brain-red: #ff777e;
+  --brain-blue: #75baff;
+  --brain-green: #75d6a0;
+  --brain-yellow: #ffdc6b;
+  --brain-button-text: #111722;
   font-family: system-ui, sans-serif;
   color: var(--ship-text);
   background: var(--ship-bg);
@@ -47,3 +53,11 @@ h1 { margin: 0; font-size: 1.25rem; }
 .ship-status,.ship-warning { margin:0; }
 .ship-warning { color:var(--ship-accent); }
 .ship-update { margin-top:auto; }
+.ship-small { font-size:.85rem; }
+.brain-field { flex:1; min-height:0; display:flex; flex-direction:column; gap:var(--ship-space); touch-action:none; user-select:none; }
+.brain-center { flex:1; min-height:30dvh; display:grid; place-items:center; text-align:center; }
+.brain-word { font-size:clamp(2rem,9vw,3.5rem); font-weight:800; }
+.brain-buttons { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:calc(var(--ship-space)/2); margin-top:auto; }
+.brain-buttons button { min-height:var(--brain-tap); min-width:var(--brain-tap); border:0; border-radius:var(--ship-radius); color:var(--brain-button-text); font:inherit; font-weight:bold; touch-action:none; }
+.brain-red { background:var(--brain-red); } .brain-blue { background:var(--brain-blue); }
+.brain-green { background:var(--brain-green); } .brain-yellow { background:var(--brain-yellow); }

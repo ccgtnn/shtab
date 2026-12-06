@@ -1,0 +1,30 @@
+import { expect,it } from 'vitest'
+import { applyCommand,createInitialState,migrateEnvelope,zeroAmounts,type Command,type SaveStateV1 } from './index'
+const initial=createInitialState(42,0)
+const cmd={type:'RECORD_PRACTICE',day:'1970-01-01',game:'stroop',round:{difficulty:10,q:.88,passedAntiAfk:true,durationMs:1000,interrupted:false}} satisfies Command
+it('migrates a complete v1 save preserving every existing field',()=>{
+  const {brain,...rest}=initial
+  void brain
+  const old:SaveStateV1={...rest,schemaVersion:1,balances:{credits:123,heroXp:45,essence:6,crystals:7},bag:['credits','essence'],localClaims:{'sleep:1970-01-01':1}}
+  const result=migrateEnvelope({schemaVersion:1,savedAtMs:12,data:old})
+  expect(result).toEqual({ok:true,value:{schemaVersion:2,savedAtMs:12,data:{...old,schemaVersion:2,brain:{stroop:{difficulty:10,lastBand:null}}}}})
+})
+it('records sessions without rewards; advances only puzzles RNG and staircase history',()=>{
+  const a=applyCommand(initial,cmd,0)
+  if(!a.ok)throw Error(a.error)
+  expect(a.value.state.brain.stroop).toEqual({difficulty:10,lastBand:'good'})
+  expect(a.value.reward).toEqual(zeroAmounts())
+  expect(a.value.claims).toEqual([])
+  expect(a.value.sessions).toHaveLength(1)
+  expect(a.value.state.rng).toEqual({...initial.rng,puzzles:a.value.state.rng.puzzles})
+  expect(a.value.state.rng.puzzles).not.toBe(initial.rng.puzzles)
+  const b=applyCommand(a.value.state,cmd,1)
+  if(!b.ok)throw Error(b.error)
+  expect(b.value.state.brain.stroop?.difficulty).toBe(13)
+  expect(b.value.state.balances).toEqual(initial.balances)
+  expect(b.value.sessions[0]?.id).not.toBe(a.value.sessions[0]?.id)
+})
+it('interrupted round neither creates a session nor changes state',()=>{
+  const result=applyCommand(initial,{...cmd,round:{...cmd.round,interrupted:true}},123)
+  expect(result).toEqual({ok:true,value:{state:initial,reward:zeroAmounts(),claims:[],sessions:[]}})
+})

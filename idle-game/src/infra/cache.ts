@@ -1,17 +1,17 @@
 import { FutureSchema, type CacheRecord, type LocalCache } from './contracts'
 export interface StoragePort { getItem(key: string): string | null; setItem(key: string, value: string): void }
-export class LocalCacheAdapter<T,C> implements LocalCache<T,C> {
+export class LocalCacheAdapter<T,C,W=T> implements LocalCache<T,C,W> {
   readonly key: string
   readonly backupKey: string
   recovered = false
-  constructor(private storage: StoragePort, userId: string, private decode: (raw: unknown) => CacheRecord<T,C>) {
+  constructor(private storage: StoragePort, userId: string, private decode: (raw: unknown) => CacheRecord<T,C,W>) {
     this.key = 'cs_prod_' + userId
     this.backupKey = this.key + '_backup_prev'
   }
   private parse(raw: string | null) {
     return raw === null ? null : this.decode(JSON.parse(raw))
   }
-  load(): CacheRecord<T,C> | null {
+  load(): CacheRecord<T,C,W> | null {
     this.recovered = false
     try { return this.parse(this.storage.getItem(this.key)) }
     catch (error) {
@@ -24,7 +24,7 @@ export class LocalCacheAdapter<T,C> implements LocalCache<T,C> {
       } catch (cause) { if (cause instanceof FutureSchema) throw cause; return null }
     }
   }
-  save(record: CacheRecord<T,C>) {
+  save(record: CacheRecord<T,C,W>) {
     const next = JSON.stringify(record)
     this.parse(next)
     const prior = this.storage.getItem(this.key)

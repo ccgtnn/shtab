@@ -120,7 +120,9 @@ language sql stable security invoker set search_path='' as $$
    when t.local_hour>=z.start_hour and t.local_hour<z.end_hour then 'ready'
    when t.local_hour>=z.end_hour then 'missed' else 'upcoming' end) order by z.start_hour)
  from (values ('morning',4,12),('day',12,18),('evening',18,23)) z(zone,start_hour,end_hour)
- cross join (select extract(hour from (p_now at time zone 'UTC')+interval '5 hours') as local_hour) t;
+ -- Before 04:00 the logical game day is still the previous day.
+ cross join (select extract(hour from (p_now at time zone 'UTC')+interval '5 hours') as clock_hour) h
+ cross join lateral (select case when h.clock_hour<4 then h.clock_hour+24 else h.clock_hour end as local_hour) t;
 $$;
 revoke all on function private.game_zones(date,timestamptz) from public,anon,authenticated,service_role;
 

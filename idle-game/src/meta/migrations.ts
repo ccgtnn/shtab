@@ -1,6 +1,7 @@
 import { err, ok, type Result, type SaveEnvelope } from '../core'
 import { initialBrain, initialCrew, initialSummon, initialCampaign } from './state'
-export const CURRENT_SCHEMA = 7
+import { initialNeurosync } from './neurosync'
+export const CURRENT_SCHEMA = 8
 export type Migration = (data: unknown) => unknown
 export type MigrationRegistry = Readonly<Record<number, Migration>>
 export type MigrationError = 'FUTURE_SCHEMA' | 'INVALID_SCHEMA' | 'MISSING_MIGRATION' | 'MIGRATION_FAILED'
@@ -29,6 +30,12 @@ export const migrations: MigrationRegistry = {
   6: data => {
     if (!data || typeof data!=='object' || !('schemaVersion' in data) || data.schemaVersion!==6 || !('sessionSeed' in data) || typeof data.sessionSeed!=='number') throw Error('Invalid v6 state')
     return {...data,schemaVersion:7,...initialCampaign(data.sessionSeed)}
+  },
+  7: data => {
+    if (!data || typeof data!=='object' || !('schemaVersion' in data) || data.schemaVersion!==7 || !('lastBattle' in data)) throw Error('Invalid v7 state')
+    const battle=data.lastBattle
+    if(battle!==null&&(!battle||typeof battle!=='object'))throw Error('Invalid v7 battle')
+    return {...data,schemaVersion:8,neurosync:initialNeurosync(),lastBattle:battle===null?null:{...battle,neuroSync:1}}
   },
 }
 // Registry key = source version, every step advances exactly one version.

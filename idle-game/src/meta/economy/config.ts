@@ -34,6 +34,7 @@ export const economyConfig = {
     levelHours:1,breakthroughHours:5,costGrowth:1.04,shardsPerDuplicate:1,
     factionBonus:{...defaultFactionRules},
   },
+  neurosync:{maxBonus:.15},
   campaign:{stageBossScale:1.3,chapterBossScale:1.6,endlessGrowth:1.03,afkPerStage:.03,afkCap:3,hours:{normal:.5,stageBoss:1,chapterBoss:2},crystals:{normal:10,stageBoss:30,chapterBoss:50}},
   battle:{...defaultBattleRules},
   summon:{singleCost:150,batchCost:1350,batchSize:10,chances:{R:.655,SR:.30,SSR:.045},pityLimit:30,wishlistLimit:2,wishlistChance:.75,starterUnique:5,shardCost:30},

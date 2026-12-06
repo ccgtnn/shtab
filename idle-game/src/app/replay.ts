@@ -1,3 +1,4 @@
+import { gameDayKeyFallback } from '../core'
 import { applyCommand,dailyGames, type SaveState, type Command, type Claim, type Claimed, type GameSession, type WireSaveState } from '../meta'
 import type { CacheRecord, GameFeed, Pending } from '../infra'
 export type GameRecord = CacheRecord<SaveState,Command,WireSaveState>
@@ -21,7 +22,11 @@ export function replay(record: GameRecord, feed: GameFeed | null, count = record
     }
     if(command.type==='START_TRAINING'&&!command.games)command={...command,games:dailyGames(command.day,['stroop','memory','nback'])}
     if(command.type==='TRAINING_ROUND')command={...command,serverToday:feed?.today.day??command.serverToday,claimed:mergeClaims(known,[])}
-    const currentDay=feed?.today.day??pending.currentDay
+    // A queued training completion or battle belongs to its original logical day,
+    // not the day on which the network becomes available again.
+    const currentDay=command.type==='TRAINING_ROUND'||command.type==='battle-start'||command.type==='battle-resolve'
+      ?pending.currentDay??(command.type==='TRAINING_ROUND'?pending.command.type==='TRAINING_ROUND'?pending.command.serverToday:undefined:undefined)??gameDayKeyFallback(pending.nowMs)
+      :feed?.today.day??pending.currentDay
     const result = applyCommand(state,command,pending.nowMs,undefined,currentDay)
     if (!result.ok) { dropped++; continue }
     if ((command.type === 'RECORD_PRACTICE'||command.type==='TRAINING_ROUND') && command.round.interrupted) continue

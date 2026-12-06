@@ -13,6 +13,7 @@ import { applyHeroAction, type HeroAction, type HeroError } from './heroes'
 
 import { applySummonAction, type SummonAction, type SummonError } from './summon'
 
+import { resetNeurosync } from './neurosync'
 import { applyCampaignAction,type CampaignAction } from './campaign'
 
 export type Command =
@@ -50,6 +51,7 @@ export function applyCommand(state: SaveState, cmd: Command, nowMs: number, conf
   }
   const draft = cloneState(state)
   observeClock(draft, nowMs, config)
+  resetNeurosync(draft,today)
   let reward = zeroAmounts(), claims: Claim[] = [], sessions: GameSession[] = []
   switch (cmd.type) {
     case 'RECORD_PRACTICE':
@@ -59,7 +61,7 @@ export function applyCommand(state: SaveState, cmd: Command, nowMs: number, conf
       if(!beginTraining(draft,cmd,config))return err('INVALID_COMMAND')
       break
     case 'TRAINING_ROUND': {
-      const result=recordTrainingRound(draft,cmd,cmd.serverToday??gameDayKeyFallback(nowMs),config)
+      const result=recordTrainingRound(draft,cmd,cmd.serverToday??gameDayKeyFallback(nowMs),config,today)
       if(!result)return err('INVALID_COMMAND')
       if(cmd.round.interrupted)return noOp()
       reward=result.reward;claims=result.claims;sessions=result.sessions
@@ -96,7 +98,7 @@ export function applyCommand(state: SaveState, cmd: Command, nowMs: number, conf
     case 'squad-set':
     case 'battle-start':
     case 'battle-resolve': {
-      const result=applyCampaignAction(draft,cmd,nowMs,config)
+      const result=applyCampaignAction(draft,cmd,nowMs,config,today)
       if(!result)return err('INVALID_COMMAND')
       reward=result;break
     }

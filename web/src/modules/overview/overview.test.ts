@@ -87,3 +87,23 @@ it('keeps a loading placeholder and shows recoverable empty and error states', a
   await d.get('button').trigger('click')
   expect(d.emitted('retry')).toHaveLength(1)
 })
+
+it('loads just the old weight date outside the calendar and retries a failed detail request', async () => {
+  const w = mount(OverviewView, options); wrappers.push(w); await flushPromises()
+  const date = '2024-10-10'
+  vi.mocked(overviewRepository.days).mockResolvedValue([row(date)])
+  vi.mocked(overviewRepository.day).mockRejectedValueOnce(new Error('Нет подключения')).mockResolvedValue({ ...detail(), date })
+  const charts = w.findComponent({ name: 'OverviewCharts' })
+  charts.vm.$emit('select', date)
+  await flushPromises()
+  expect(overviewRepository.day).toHaveBeenLastCalledWith(date)
+  expect(overviewRepository.days).toHaveBeenLastCalledWith(date, date)
+  expect(w.text()).toContain('Нет подключения')
+  await w.get('.overview-detail-placeholder button').trigger('click'); await flushPromises()
+  expect(overviewRepository.day).toHaveBeenCalledTimes(2)
+  expect(w.text()).toContain('10 / 10')
+  expect(w.get('.overview-open-day').attributes('data-to')).toBe(JSON.stringify({ path: '/today', query: { date } }))
+  charts.vm.$emit('select', '2025-06-01')
+  await flushPromises()
+  expect(overviewRepository.day).toHaveBeenCalledTimes(2)
+})

@@ -6,9 +6,14 @@ import OverviewHealthChart from './OverviewHealthChart.vue'
 import OverviewSleep from './OverviewSleep.vue'
 import OverviewWeight from './OverviewWeight.vue'
 const props = defineProps<{ today: string }>()
-const emit = defineEmits<{ select: [day: OverviewDay] }>()
+const emit = defineEmits<{ select: [day: OverviewDay | string] }>()
 const vm = reactive(useOverviewCharts(toRef(props, 'today')))
-function select(date: string) { const day = vm.history.find(day => day.date === date); if (day) emit('select', day) }
+function select(date: string) {
+  if (!props.today || date > props.today) return
+  const day = vm.history.find(day => day.date === date)
+  if (day) emit('select', day)
+  else if (vm.weight?.points.some(point => point.date === date)) emit('select', date)
+}
 </script>
 <template>
   <div class="overview-charts stack">

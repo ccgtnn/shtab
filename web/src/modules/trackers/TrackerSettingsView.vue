@@ -54,7 +54,7 @@ async function load() {
     notice.value = result.pending
       ? 'Есть записи на устройстве, ожидающие отправки.'
       : result.errors.size
-        ? 'Часть записей не отправлена. Черновики сохранены.'
+        ? 'Часть записей не отправлена. Проверьте «Ещё → Неотправленные записи».'
         : ''
     trackers.value = await todayRepository.trackers()
     try {

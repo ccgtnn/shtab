@@ -212,7 +212,7 @@ export function useToday(requestedDate?: () => string | undefined) {
         await load(selectedDate.value || undefined)
       }
       if (result.errors.size)
-        error.value = 'Не удалось отправить часть записей. Черновики сохранены.'
+        error.value = 'Не удалось отправить часть записей. Проверьте «Ещё → Неотправленные записи».'
     } catch {
       pending.value = true
     }
@@ -226,7 +226,7 @@ export function useToday(requestedDate?: () => string | undefined) {
       pending.value = result.pending
       await load(requestedDate?.(), true)
       if (result.errors.size)
-        error.value = 'Не удалось отправить часть записей. Черновики сохранены.'
+        error.value = 'Не удалось отправить часть записей. Проверьте «Ещё → Неотправленные записи».'
     } catch (cause) {
       error.value = cause instanceof Error ? cause.message : 'Не удалось загрузить день.'
       loading.value = false

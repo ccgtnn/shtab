@@ -64,7 +64,7 @@ export const writeService = {
         for (const record of records) {
           if (!isOperation(record.payload) || record.payload.userId !== userId) {
             errors.set(record.idempotency_key, new PermanentWriteError('Черновик повреждён.'))
-            await writeQueue.remove(userId, record.idempotency_key)
+            await writeQueue.reject(userId, record.idempotency_key, 'Повреждённая запись')
             continue
           }
           try {
@@ -78,7 +78,8 @@ export const writeService = {
               cause instanceof Error ? cause : new Error('Не удалось сохранить запись.'),
             )
             if (!(cause instanceof PermanentWriteError)) return { pending: true, errors }
-            await writeQueue.remove(userId, record.idempotency_key)
+            // Gym has its own editable draft; preserve the rejected payload as well.
+            await writeQueue.reject(userId, record.idempotency_key, 'Сервер отклонил запись')
             settleGym(record.payload, cause)
           }
         }

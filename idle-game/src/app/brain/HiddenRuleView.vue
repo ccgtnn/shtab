@@ -1,86 +1,69 @@
 <script setup lang="ts">
-import { computed,nextTick,onMounted,onBeforeUnmount,ref,shallowRef } from 'vue'
-import { gameDayKeyFallback } from '../../core'
+import { nextTick,ref,shallowRef } from 'vue'
 import { hiddenEngine,projectHiddenRule,hiddenRankNames,HIDDEN_TURNS,type HiddenRound,type HiddenEvent,type HiddenProjection,type HiddenStats,type BrainResult,type ProceduralFace } from '../../engines'
-import { initialProgress,practiceSeed,type PracticeRound } from '../../meta'
-import { systemClock } from '../../infra'
-import { useGameStore } from '../store'
+import { practiceSeed, type PracticeRound } from '../../meta'
+import { useTrainerSession } from './useTrainerSession'
 import BrainRules from './BrainRules.vue'
 import RankCelebration from './RankCelebration.vue'
 import MemoryFace from './MemoryFace.vue'
 import './hiddenrule.css'
 const props=defineProps<{submitRound?:(round:PracticeRound)=>Promise<boolean>}>()
-const emit=defineEmits<{back:[]}>(),game=useGameStore()
-const progress=computed(()=>game.view.state?.brain.hiddenrule??initialProgress())
-const phase=ref<'rules'|'playing'|'result'|'interrupted'>('rules')
+const emit=defineEmits<{back:[];complete:[round:PracticeRound]}>()
 const round=shallowRef<HiddenRound|null>(null),projection=shallowRef<HiddenProjection|null>(null)
 const result=shallowRef<BrainResult<HiddenStats>|null>(null)
-const before=ref(initialProgress()),after=ref(initialProgress()),saving=ref(false),saveError=ref(false)
 const shownCard=shallowRef<ProceduralFace|null>(null),feedback=ref<boolean|null>(null),step=ref(0),ready=ref(false)
 const rule='Найди, по какому признаку подходят карты. Правило иногда меняется — заметь это.'
 const rankName=(n:number)=>hiddenRankNames[n-1]??hiddenRankNames[0]
 const example:ProceduralFace={shape:'star',color:'blue',pattern:'solid',count:2}
 const exampleOther:ProceduralFace={shape:'square',color:'blue',pattern:'outline',count:1}
-let events:HiddenEvent[]=[],generation=0,onset=0,started=0,day=''
-let timer:ReturnType<typeof globalThis.setTimeout>|undefined
-const now=()=>globalThis.performance.now()
-function stop(){if(timer!==undefined)globalThis.clearTimeout(timer);timer=undefined;ready.value=false}
-function interrupt(){
-  if(phase.value!=='playing')return
-  generation++;stop();phase.value='interrupted'
-}
-function visibility(){if(document.visibilityState==='hidden')interrupt()}
+let events:HiddenEvent[]=[],onset=0
+const session=useTrainerSession('hiddenrule',()=>props.submitRound,round=>emit('complete',round),['playing'],()=>{ready.value=false})
+const {phase,progress,before,after,saving,saveError,now}=session
+function stop(){session.clearTimers();ready.value=false}
 function start(){
-  const state=game.view.state
-  if(!state||game.view.blocked||saving.value)return
-  stop();generation++;events=[];result.value=null;saveError.value=false
-  before.value={...progress.value};after.value={...before.value}
+  const state=session.begin()
+  if(!state)return
+  events=[];result.value=null
   round.value=hiddenEngine.generate(practiceSeed(state),before.value.rank,before.value.difficulty)
   projection.value=projectHiddenRule(round.value,[])
-  day=game.view.feed?.today.day??gameDayKeyFallback(systemClock.nowMs())
+  session.captureDay()
   phase.value='playing'
-  if(document.visibilityState==='hidden'){interrupt();return}
-  void present(generation)
+  if(session.interruptIfHidden())return
+  void present(session.generation)
 }
 async function present(token:number){
   const current=round.value,p=projection.value
-  if(!current||!p||token!==generation||phase.value!=='playing')return
+  if(!current||!p||token!==session.generation||phase.value!=='playing')return
   feedback.value=null;shownCard.value=p.card;step.value=p.index
   await nextTick()
-  if(token!==generation||phase.value!=='playing')return
-  onset=now();if(step.value===0)started=onset
+  if(token!==session.generation||phase.value!=='playing')return
+  onset=now();if(step.value===0)session.startClock(onset)
   events.push({type:'stimulus',index:step.value,atMs:onset})
   ready.value=true
-  timer=globalThis.setTimeout(()=>answer(null),current.limitMs)
+  session.timeout('main',()=>answer(null),current.limitMs)
 }
 function answer(reference:number|null){
   const current=round.value
   if(!current||!ready.value||phase.value!=='playing')return
   const atMs=now()
   if(reference===null&&atMs-onset<current.limitMs){
-    timer=globalThis.setTimeout(()=>answer(null),Math.ceil(current.limitMs-(atMs-onset)));return
+    session.timeout('main',()=>answer(null),Math.ceil(current.limitMs-(atMs-onset)));return
   }
   stop()
   events.push({type:'answer',index:step.value,reference,atMs})
   const next=projectHiddenRule(current,events);projection.value=next;feedback.value=next.feedback
-  const token=generation
-  timer=globalThis.setTimeout(()=>{
-    if(token!==generation||phase.value!=='playing')return
+  const token=session.generation
+  session.timeout('main',()=>{
+    if(token!==session.generation||phase.value!=='playing')return
     if(next.ended)void finish(token);else void present(token)
   },300)
 }
 async function finish(token:number){
   const current=round.value
-  if(!current||token!==generation||phase.value!=='playing')return
-  stop();result.value=hiddenEngine.result(current,events);phase.value='result';saving.value=true
-  const out=result.value
-  const practice:PracticeRound={rank:current.rank,difficulty:current.difficulty,q:out.q,passedAntiAfk:out.passedAntiAfk,durationMs:Math.max(1,Math.round(now()-started)),interrupted:false}
-  const saved=await (props.submitRound?props.submitRound(practice):game.dispatch({type:'RECORD_PRACTICE',day,game:'hiddenrule',round:practice}))
-  if(token!==generation)return
-  saveError.value=!saved;after.value={...progress.value};saving.value=false
+  if(!current||token!==session.generation||phase.value!=='playing')return
+  stop();result.value=hiddenEngine.result(current,events)
+  await session.finish(token,current,result.value)
 }
-onMounted(()=>document.addEventListener('visibilitychange',visibility))
-onBeforeUnmount(()=>{generation++;stop();document.removeEventListener('visibilitychange',visibility)})
 </script>
 <template>
   <section class="brain-field hidden-field" aria-label="Скрытое правило">

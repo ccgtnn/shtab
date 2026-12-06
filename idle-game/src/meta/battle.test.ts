@@ -27,3 +27,11 @@ it('balance gates: solo SSR loses, random lineups <=70%, mirrors finish >=95%',(
   }
 },60_000)
 
+
+it('diagnostic final candidate comparison (temporary)',()=>{
+  for(const [noxAtk,airiAtk,pixAtk,miaAtk] of [[.68,.76,1.4,1.1],[.65,.72,1.5,1.1],[.70,.75,1.4,1.15],[.66,.75,1.5,1.15]] as const){
+    const factors={...economyConfig.heroes.statFactors,nox:{attack:noxAtk,attackSpeed:.95},airi:{attack:airiAtk},pix:{attack:pixAtk},mia:{attack:miaAtk}}
+    const config={...economyConfig,heroes:{...economyConfig.heroes,statFactors:factors}}
+    console.log('TUNING '+JSON.stringify({noxAtk,airiAtk,pixAtk,miaAtk,reports:[20261207,20261208,20261209].map(seed=>{const r=runBalance(config,seed);return {rates:r.rates.map(x=>[x.id,x.winRate]),mirrors:r.mirrorFinishRate,solo:r.solo.every(x=>x.losses===64)}})}))
+  }
+},60_000)

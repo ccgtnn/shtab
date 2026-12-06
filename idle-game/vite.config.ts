@@ -31,7 +31,7 @@ export default defineConfig(({ mode }) => {
     build: { outDir: fileURLToPath(new URL('../web/dist/idle-game/', import.meta.url)), emptyOutDir: true },
     plugins: [vue(), gameCsp(env.VITE_SUPABASE_URL), VitePWA({
       registerType: 'prompt', injectRegister: null,
-      includeAssets: ['icon.svg', 'icon-192.png', 'icon-512.png'],
+      includeAssets: ['apple-touch-icon.png'],
       manifest: {
         id: base, scope: base, start_url: base,
         name: 'Cognitive Ship', short_name: 'Cognitive Ship', lang: 'ru',
@@ -39,11 +39,12 @@ export default defineConfig(({ mode }) => {
         background_color: '#111722', theme_color: '#111722',
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
-          { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
+          { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,webp,woff2}'],
         navigateFallback: 'index.html', cleanupOutdatedCaches: true, runtimeCaching: [],
       },
     })],

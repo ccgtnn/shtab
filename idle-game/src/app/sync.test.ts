@@ -4,7 +4,7 @@ import { VersionConflict, ClaimRejected, Offline, type GameFeed, type ServerSnap
 import { GameSync, type SyncView } from './sync'
 import { decodeState, decodeCache } from './save-codec'
 const now=86_400_000, today='1970-01-02', yesterday='1970-01-01'
-const blank=(day:string)=>({day,sleep_logged:false,bed_before_target:false,workout_done:false,workout_is_pr:false,habits_done:0,habits_total:0,main_task_done:false})
+const blank=(day:string)=>({day,sleep_logged:false,bed_before_target:false,workout_done:false,workout_is_pr:false,habits_done:0,habits_total:0,habits_points_done:0,habits_points_total:0,main_task_done:false})
 const feed:GameFeed={server_now_ms:now,today:{...blank(today),main_task_done:true},yesterday:blank(yesterday)}
 const claim:Command={type:'CLAIM_SHTAB_DAY',day:today,feedDay:feed.today,serverToday:today,claimed:[]}
 const initial=createInitialState(42,0)
@@ -100,4 +100,17 @@ it('retries an old v1 uncertain attempt without changing its wire payload, then 
   await s.sync()
   expect(h.write.mock.calls[1]?.[0].schema_version).toBe(4)
   expect(h.write.mock.calls[1]?.[0].sessions).toHaveLength(1)
+})
+
+it('rebases a pre-weighting pending claim against the new weighted feed',async()=>{
+  const h=harness()
+  const legacy={...blank(today),habits_done:1,habits_total:3,main_task_done:true}
+  const {habits_points_done,habits_points_total,...feedDay}=legacy
+  void habits_points_done;void habits_points_total
+  h.cache.save(decodeCache({snapshot:snapshot(),initial,pendingCommands:[{command:{type:'CLAIM_SHTAB_DAY',day:today,feedDay,serverToday:today,claimed:[]},nowMs:now}],attempt:null}))
+  const s=h.make();s.hydrate()
+  expect(h.view.pending).toBe(1)
+  await s.sync()
+  expect(h.view.pending).toBe(0)
+  expect(h.write.mock.calls[0]?.[0].claims).toEqual([{key:'main-task:'+today,day:today}])
 })

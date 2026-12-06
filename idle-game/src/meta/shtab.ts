@@ -1,11 +1,14 @@
-import type { SaveState, Claim, Claimed, FeedDay, StreakKind } from './state'
+import type { SaveState, Claim, Claimed, FeedDay, LegacyFeedDay, StreakKind } from './state'
 import { zeroAmounts, type EconomyConfig } from './economy/config'
 import { allReward, bagReward, mergeReward, addHours, drawSlot } from './economy/rewards'
 import { streakMultiplier } from './streaks'
 
-export function validFeed(day: FeedDay): boolean {
+export function validFeed(day: FeedDay | LegacyFeedDay): day is FeedDay {
+  if (!('habits_points_done' in day) || !('habits_points_total' in day)) return false
   return Number.isSafeInteger(day.habits_done) && Number.isSafeInteger(day.habits_total)
     && day.habits_done >= 0 && day.habits_done <= day.habits_total
+    && Number.isSafeInteger(day.habits_points_done) && Number.isSafeInteger(day.habits_points_total)
+    && day.habits_points_done >= 0 && day.habits_points_done <= day.habits_points_total
     && [day.sleep_logged, day.bed_before_target, day.workout_done, day.workout_is_pr, day.main_task_done].every(v => typeof v === 'boolean')
 }
 export function shtabReward(state: SaveState, feed: FeedDay, claimed: Claimed[], config: EconomyConfig) {
@@ -34,7 +37,7 @@ export function shtabReward(state: SaveState, feed: FeedDay, claimed: Claimed[],
       claim('barbell-pr')
     }
   }
-  const shares = feed.habits_total ? 3 : 2
+  const shares = feed.habits_points_total ? 3 : 2
   const shareHours = w.hours / shares, shareCrystals = w.crystals / shares
   for (const [prefix, active] of [['sleep', feed.sleep_logged], ['bedtime', feed.bed_before_target]] as const) {
     if (!active) continue
@@ -44,8 +47,8 @@ export function shtabReward(state: SaveState, feed: FeedDay, claimed: Claimed[],
     reward.crystals += shareCrystals * multiplier
     claim(prefix)
   }
-  if (feed.habits_total > 0) {
-    const ratio = Number(BigInt(feed.habits_done) * 10000n / BigInt(feed.habits_total)) / 10000
+  if (feed.habits_points_total > 0) {
+    const ratio = Number(BigInt(feed.habits_points_done) * 10000n / BigInt(feed.habits_points_total)) / 10000
     const old = previous('habits')
     if (ratio > old) {
       // Positive participation counts for the streak; lock the first multiplier and slot for all later top-ups.

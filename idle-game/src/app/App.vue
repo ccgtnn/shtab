@@ -64,7 +64,7 @@ const mark=(done:boolean)=>done?'✓':'—'
           <dt>Отбой</dt><dd>{{ mark(game.view.feed.today.bed_before_target) }}</dd>
           <dt>Штанга</dt><dd>{{ mark(game.view.feed.today.workout_done) }}</dd>
           <dt>Рекорд</dt><dd>{{ mark(game.view.feed.today.workout_is_pr) }}</dd>
-          <dt>Привычки</dt><dd>{{ game.view.feed.today.habits_done }}/{{ game.view.feed.today.habits_total }}</dd>
+          <dt>Привычки</dt><dd>{{ game.view.feed.today.habits_done }}/{{ game.view.feed.today.habits_total }} · {{ game.view.feed.today.habits_points_done }} из {{ game.view.feed.today.habits_points_total }} очков</dd>
           <dt>Дело дня</dt><dd>{{ mark(game.view.feed.today.main_task_done) }}</dd>
         </dl>
         <p v-else>Сводка пока недоступна.</p>

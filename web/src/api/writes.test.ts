@@ -104,9 +104,13 @@ it('does not loop network failures when many flush callers share the same run', 
 })
 
 it('retains rejected offline writes across flushes without blocking later writes', async () => {
-  const failed = op(), next = op()
-  vi.mocked(todayRepository.execute).mockRejectedValueOnce(new ConnectionError())
-    .mockRejectedValueOnce(new PermanentWriteError('Invalid')).mockResolvedValue(null)
+  const failed = op(), next = { ...op(), eventAt: '2025-01-08T12:00:01Z' }
+  let attempts = 0
+  vi.mocked(todayRepository.execute).mockImplementation(async operation => {
+    if (operation.id !== failed.id) return null
+    if (++attempts === 1) throw new ConnectionError()
+    throw new PermanentWriteError('Invalid')
+  })
   await expect(writeService.submit(failed)).resolves.toEqual({ pending: true })
   await expect(writeService.submit(next)).resolves.toEqual({ pending: false })
   expect(await writeQueue.list(failed.userId)).toEqual([])

@@ -22,3 +22,11 @@ it('balance gates: solo SSR loses, random lineups <=70%, mirrors finish >=95%',(
   expect(report.rates.every(x=>x.played>0&&x.winRate<=.70)).toBe(true)
   expect(report.mirrorFinishRate).toBeGreaterThanOrEqual(.95)
 },60_000)
+
+it('diagnostic stat tuning candidates (temporary)',()=>{
+  for(const [speed,attack] of [[.8,1],[.65,1],[.5,1],[.65,.85],[.5,.85],[.4,.8]] as const){
+    const config={...economyConfig,heroes:{...economyConfig.heroes,statFactors:{selena:{attackSpeed:speed,attack}}}}
+    const reports=[runBalance(config),runBalance(config,20261208)]
+    console.log('TUNING '+JSON.stringify({speed,attack,reports:reports.map(r=>({rates:r.rates.map(x=>[x.id,x.winRate]),mirrors:r.mirrorFinishRate,solo:r.solo}))}))
+  }
+},120_000)

@@ -3,7 +3,7 @@
 import { createServer } from 'vite'
 import console from 'node:console'
 import process from 'node:process'
-const server=await createServer({configFile:false,server:{middlewareMode:true,watch:null},appType:'custom'})
+const server=await createServer({configFile:false,server:{middlewareMode:true,watch:null,hmr:false},appType:'custom'})
 try{
   const {runBalance}=await server.ssrLoadModule('/idle-game/src/meta/battle.ts') as typeof import('../src/meta/battle')
   const report=runBalance()

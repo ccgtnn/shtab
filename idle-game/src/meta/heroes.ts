@@ -9,7 +9,8 @@ export function heroDefinition(id:string,config:EconomyConfig=economyConfig):Her
   const def=config.heroes.catalog.find(h=>h.id===id)
   if(!def)return
   const p=config.heroes.roles[def.role], m=config.heroes.rarityMultiplier[def.rarity]
-  return {...def,baseStats:{hp:Math.round(p.hp*m),attack:Math.round(p.attack*m),defense:Math.round(p.defense*m),attackSpeed:p.attackSpeed*m}}
+  const f=config.heroes.statFactors[def.id]
+  return {...def,baseStats:{hp:Math.round(p.hp*m*(f?.hp??1)),attack:Math.round(p.attack*m*(f?.attack??1)),defense:Math.round(p.defense*m*(f?.defense??1)),attackSpeed:p.attackSpeed*m*(f?.attackSpeed??1)}}
 }
 export function heroStats(def:HeroDef,hero:HeroProgress,config:EconomyConfig=economyConfig):HeroStats {
   const star=1+hero.stars*config.heroes.starBonus

@@ -5,7 +5,7 @@ import { heroDefinition, factionBonus } from './heroes'
 import { battleUnit,positionFor } from './battle'
 import { chapterLocation } from './campaign-locations'
 import { neurosyncBonus } from './neurosync'
-import { settleAfk } from './ship'
+import { settleAfk,compartmentEffect,shipBattleBonuses } from './ship'
 import { globalStage } from './campaign-progress'
 export { globalStage,completedStages,campaignAfkMultiplier } from './campaign-progress'
 import type { SaveState } from './state'
@@ -58,8 +58,8 @@ export function enemyTeam(chapter:number,stage:number,config:EconomyConfig=econo
 export function teamFaction(units:readonly CampaignUnit[],config:EconomyConfig=economyConfig){
   return factionBonus(units.map(u=>heroDefinition(u.heroId,config)?.faction??null),config)
 }
-export function teamPower(units:readonly CampaignUnit[],config:EconomyConfig=economyConfig,neuroSync=1){
-  return Math.round(units.reduce((n,u)=>n+u.stats.hp/10+u.stats.attack*2+u.stats.defense*1.5,0)*(1+teamFaction(units,config))*neuroSync)
+export function teamPower(units:readonly CampaignUnit[],config:EconomyConfig=economyConfig,neuroSync=1,attackMultiplier=1){
+  return Math.round(units.reduce((n,u)=>n+u.stats.hp/10+u.stats.attack*attackMultiplier*2+u.stats.defense*1.5,0)*(1+teamFaction(units,config))*neuroSync)
 }
 function engineTeam(units:readonly CampaignUnit[],config:EconomyConfig){
   return {units:units.map(u=>{
@@ -69,12 +69,12 @@ function engineTeam(units:readonly CampaignUnit[],config:EconomyConfig){
     return {id:u.id,heroId:u.heroId,position:u.position,faction:hero.faction,stats:{...u.stats},stars:u.stars,skills:ult?{passive:hero.skills.passive,ult}:hero.skills}
   })}
 }
-export function replayCampaignBattle(receipt:Pick<CampaignBattleReceipt,'seed'|'teamA'|'teamB'|'neuroSync'>,config:EconomyConfig=economyConfig){
-  return simulateBattle({...engineTeam(receipt.teamA,config),neuroSync:receipt.neuroSync},{...engineTeam(receipt.teamB,config),neuroSync:1},receipt.seed,{...config.battle,faction:config.heroes.factionBonus})
+export function replayCampaignBattle(receipt:Pick<CampaignBattleReceipt,'seed'|'teamA'|'teamB'|'neuroSync'|'attackMultiplier'|'startingEnergy'>,config:EconomyConfig=economyConfig){
+  return simulateBattle({...engineTeam(receipt.teamA,config),neuroSync:receipt.neuroSync,attackMultiplier:receipt.attackMultiplier,startingEnergy:receipt.startingEnergy},{...engineTeam(receipt.teamB,config),neuroSync:1},receipt.seed,{...config.battle,faction:config.heroes.factionBonus})
 }
-export function campaignReward(chapter:number,stage:number,config:EconomyConfig=economyConfig):Amounts{
+export function campaignReward(chapter:number,stage:number,config:EconomyConfig=economyConfig,bridgeLevel=config.ship.minLevel):Amounts{
   const c=config.campaign,kind=stage===20?'chapterBoss':stage%5===0?'stageBoss':'normal'
-  return {...zeroAmounts(),credits:hourlyRate('credits',chapter,config)*c.hours[kind],heroXp:hourlyRate('heroXp',chapter,config)*c.hours[kind],crystals:c.crystals[kind]}
+  return {...zeroAmounts(),credits:hourlyRate('credits',chapter,config)*c.hours[kind],heroXp:hourlyRate('heroXp',chapter,config)*c.hours[kind],crystals:Math.floor(c.crystals[kind]*(1+compartmentEffect('bridge',bridgeLevel,config)))}
 }
 // Both command names are atomic: no separately persisted battle-start, and no
 // client-supplied result/reward. The expected stream word rejects stale replays.
@@ -91,9 +91,10 @@ export function applyCampaignAction(draft:SaveState,cmd:CampaignAction,nowMs:num
   if(teamA.length<enemyCount(cmd.chapter,cmd.stage))return null
   const draw=next(draft.campaignRng),seed=Math.floor(draw.value*4294967296)
   const neuroSync=1+neurosyncBonus(draft,day,config)
-  const result=replayCampaignBattle({seed,teamA,teamB,neuroSync},config)
+  const bonuses=shipBattleBonuses(draft,config)
+  const result=replayCampaignBattle({seed,teamA,teamB,neuroSync,...bonuses},config)
   const firstClear=g===current&&result.winner==='A'
-  const reward=firstClear?campaignReward(cmd.chapter,cmd.stage,config):zeroAmounts()
+  const reward=firstClear?campaignReward(cmd.chapter,cmd.stage,config,draft.compartments.bridge):zeroAmounts()
   if(Object.values(reward).some(n=>!Number.isFinite(n)||n>Number.MAX_SAFE_INTEGER))return null
   const freeSummons=firstClear&&cmd.stage===20?1:0
   if(firstClear){
@@ -107,6 +108,6 @@ export function applyCampaignAction(draft:SaveState,cmd:CampaignAction,nowMs:num
     draft.freeSummons+=freeSummons
   }
   draft.campaignRng=draw.nextState
-  draft.lastBattle={chapter:cmd.chapter,stage:cmd.stage,seed,teamA,teamB,neuroSync,winner:result.winner,durationMs:result.durationMs,firstClear,reward:{...reward},freeSummons}
+  draft.lastBattle={chapter:cmd.chapter,stage:cmd.stage,seed,teamA,teamB,neuroSync,...bonuses,winner:result.winner,durationMs:result.durationMs,firstClear,reward:{...reward},freeSummons}
   return reward
 }

@@ -6,10 +6,12 @@ function init(team:BattleTeam,side:Side,rules:BattleRules):Unit[]{
   if(team.units.length<1||team.units.length>5)throw Error('Battle team must contain 1–5 units')
   const factor=(1+calculateFactionBonus(team.units.map(u=>u.faction),rules.faction))*(team.neuroSync??1)
   if(!Number.isFinite(factor)||factor<=0)throw Error('Invalid team multiplier')
+  const attackMultiplier=team.attackMultiplier??1,startingEnergy=team.startingEnergy??0
+  if(!Number.isFinite(attackMultiplier)||attackMultiplier<=0||!Number.isFinite(startingEnergy)||startingEnergy<0)throw Error('Invalid team combat bonuses')
   return team.units.map(input=>{
     if(!Object.values(input.stats).every(n=>Number.isFinite(n)&&n>=0)||input.stats.hp<=0)throw Error('Invalid unit stats')
-    const stats={hp:input.stats.hp*factor,attack:input.stats.attack*factor,defense:input.stats.defense*factor,attackSpeed:input.stats.attackSpeed*factor}
-    return {...input,side,stats,maxHp:stats.hp,hp:stats.hp,energy:Math.min(rules.maxEnergy,Math.max(0,input.energy??0)),clock:0,attacks:0,statuses:[],cooldowns:new Map()}
+    const stats={hp:input.stats.hp*factor,attack:input.stats.attack*factor*attackMultiplier,defense:input.stats.defense*factor,attackSpeed:input.stats.attackSpeed*factor}
+    return {...input,side,stats,maxHp:stats.hp,hp:stats.hp,energy:Math.min(rules.maxEnergy,Math.max(0,(input.energy??0)+startingEnergy)),clock:0,attacks:0,statuses:[],cooldowns:new Map()}
   })
 }
 function trigger(r:Runtime,u:Unit,kind:Trigger,ctx:Context){

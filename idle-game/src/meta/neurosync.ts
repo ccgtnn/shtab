@@ -1,12 +1,13 @@
 import { dayOrdinal,type GameDay } from '../core'
 import { economyConfig,type EconomyConfig } from './economy/config'
+import { compartmentEffect } from './ship'
 import type { SaveState } from './state'
 import type { TrainingRound } from './training-types'
 
 export interface NeurosyncState { day:GameDay|null; bestQ:number }
 export const initialNeurosync=():NeurosyncState=>({day:null,bestQ:0})
-export function neurosyncBonus(state:Pick<SaveState,'neurosync'>,day:GameDay,config:EconomyConfig=economyConfig):number{
-  return state.neurosync.day===day?config.neurosync.maxBonus*state.neurosync.bestQ:0
+export function neurosyncBonus(state:Pick<SaveState,'neurosync'|'compartments'>,day:GameDay,config:EconomyConfig=economyConfig):number{
+  return state.neurosync.day===day?compartmentEffect('synchronizer',state.compartments.synchronizer,config)*state.neurosync.bestQ:0
 }
 // Raw training q, not the weighted economy reward. Failed anti-AFK rounds contribute zero.
 export function neurosyncQuality(rounds:readonly TrainingRound[]):number{

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed,onMounted,ref } from 'vue'
-import { afkRate,storageHours,upgradeCost,economyConfig,type SaveState,type CompartmentId } from '../../meta'
+import { compartmentEffect,upgradeCost,economyConfig,type SaveState,type CompartmentId } from '../../meta'
 import { shipBands } from './layout'
 import CurrencyIcon from './CurrencyIcon.vue'
 const props=defineProps<{state:SaveState;id:CompartmentId;busy:boolean}>()
@@ -11,8 +11,17 @@ const shortfall=computed(()=>cost.value?[
   ...(props.state.balances.credits<cost.value.credits?['кредиты: '+(cost.value.credits-props.state.balances.credits)]:[]),
   ...(props.state.balances.essence<cost.value.essence?['эссенция: '+(cost.value.essence-props.state.balances.essence)]:[]),
 ]:[])
-const effect=computed(()=>props.id==='engines'?'AFK: '+afkRate(props.state,economyConfig).toLocaleString('ru-RU',{maximumFractionDigits:2})+' ч за сутки':
-  props.id==='storage'?'Вмещает '+storageHours(props.state,economyConfig).toLocaleString('ru-RU',{maximumFractionDigits:2})+' ч':'Эффект появится в следующих версиях')
+const labels:Record<CompartmentId,string>={bridge:'Кристаллы за первое прохождение',synchronizer:'Потолок Нейросинхрона',armory:'Атака отряда',cabins:'Стоимость уровней героинь',reactor:'Стартовая энергия',storage:'Лимит AFK',engines:'Базовый AFK за сутки'}
+const format=(value:number)=>{
+  const percent=props.id==='bridge'||props.id==='synchronizer'||props.id==='armory'||props.id==='cabins'
+  const n=(percent?value*100:value).toLocaleString('ru-RU',{maximumFractionDigits:2})
+  return props.id==='cabins'?'−'+n+'%':percent?'+'+n+'%':props.id==='reactor'?'+'+n:n+' ч'
+}
+const effect=computed(()=>{
+  const level=props.state.compartments[props.id]
+  const current=format(compartmentEffect(props.id,level))
+  return labels[props.id]+': '+current+(level<economyConfig.ship.maxLevel?' → '+format(compartmentEffect(props.id,level+1)):'')
+})
 const closeButton=ref<HTMLElement|null>(null)
 onMounted(()=>closeButton.value?.focus())
 function upgrade(){if(cost.value&&!props.busy&&!shortfall.value.length)emit('upgrade',props.id)}

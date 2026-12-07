@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed,nextTick,onMounted,ref,watch } from 'vue'
-import { chapterLocation,enemyTeam,enemyCount,playerTeam,teamPower,teamFaction,heroDefinition,positionFor,campaignReward,neurosyncBonus,economyConfig,type SaveState,type Command } from '../../meta'
+import { chapterLocation,enemyTeam,enemyCount,playerTeam,teamPower,teamFaction,heroDefinition,positionFor,campaignReward,neurosyncBonus,shipBattleBonuses,economyConfig,type SaveState,type Command } from '../../meta'
 import type { Squad,GameDay } from '../../core'
 import { artUrl } from '../ship/layout'
 import NeurosyncBadge from '../training/NeurosyncBadge.vue'
@@ -17,11 +17,12 @@ const unlocked=(n:number,m:number)=>n<props.state.campaign.chapter||(n===props.s
 const cleared=(n:number,m:number)=>n<props.state.campaign.chapter||(n===props.state.campaign.chapter&&m<props.state.campaign.stage)
 const enemies=computed(()=>enemyTeam(chapter.value,stage.value))
 const players=computed(()=>playerTeam(props.state))
+const shipBonuses=computed(()=>shipBattleBonuses(props.state))
 const neuroBonus=computed(()=>neurosyncBonus(props.state,props.day))
 const bonus=computed(()=>teamFaction(players.value))
 const bonusFaction=computed(()=>bonus.value?players.value.map(u=>heroDefinition(u.heroId)?.faction).find(f=>f&&players.value.filter(u=>heroDefinition(u.heroId)?.faction===f).length>=3):undefined)
 const required=computed(()=>enemyCount(chapter.value,stage.value))
-const reward=computed(()=>campaignReward(chapter.value,stage.value))
+const reward=computed(()=>campaignReward(chapter.value,stage.value,economyConfig,props.state.compartments.bridge))
 const portrait=(id:string)=>artUrl('hero-'+id+'-face')
 const candidates=computed(()=>selected.value===null?[]:Object.keys(props.state.heroes).flatMap(id=>{
   const hero=heroDefinition(id)
@@ -78,8 +79,9 @@ async function fight(){
       <p>{{ index===0?'Передний ряд':'Задний ряд' }}</p>
       <div class="squad-row"><button v-for="i in row" :key="i" class="squad-slot" :disabled="busy||working" :aria-label="'Слот '+(i+1)" @click="selected=i"><img v-if="state.squad[i]" :src="portrait(state.squad[i]!)" :alt="heroDefinition(state.squad[i]!)?.name"><span v-else>+</span></button></div>
     </template>
-    <p>Сила отряда {{ teamPower(players,economyConfig,1+neuroBonus).toLocaleString('ru-RU') }}</p>
+    <p>Сила отряда {{ teamPower(players,economyConfig,1+neuroBonus,shipBonuses.attackMultiplier).toLocaleString('ru-RU') }}</p>
     <p class="faction-bonus"><img v-if="bonusFaction" :src="artUrl('faction-'+bonusFaction)" width="28" height="28" alt="">Бонус фракции: +{{ Math.round(bonus*100) }}%</p>
+    <p v-if="shipBonuses.attackMultiplier>1||shipBonuses.startingEnergy>0" class="ship-small">Корабль: атака +{{ Number(((shipBonuses.attackMultiplier-1)*100).toFixed(2)) }}%, энергия +{{ Number(shipBonuses.startingEnergy.toFixed(2)) }}</p>
     <NeurosyncBadge :bonus="neuroBonus" link @open="$emit('training')" />
     <p v-if="players.length<required">Нужно героинь: {{ required }}. <button class="ship-button" @click="$emit('summon')">Призовите героинь</button></p>
     <p v-if="cleared(chapter,stage)">Повторный бой — без наград.</p>

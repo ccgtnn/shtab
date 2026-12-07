@@ -22,7 +22,8 @@ export const economyConfig = {
   wellbeing: { hours: 5, crystals: 30, streakRate: 0.02, streakCap: 0.25 },
   mainTask: { hours: 1, crystals: 20 },
   ship: { minLevel: 1, maxLevel: 35, creditBase: 400, creditGrowth: 1.14, essenceEvery: 5, essencePerLevel: 20,
-    afkMin: 4, afkMax: 6, storageMin: 12, storageMax: 48 },
+    afkMin: 4, afkMax: 6, storageMin: 12, storageMax: 48,
+    bridgeCrystalMax:.30, armoryAttackMax:.15, cabinsDiscountMax:.20, reactorEnergyMax:30 },
   // Approved v0.2 starting hypotheses; see idle-game/docs/v02-crew-campaign.md.
   heroes: {
     catalog:heroCatalog, initialStars:1, rarityCap:{R:3,SR:4,SSR:5},
@@ -34,7 +35,7 @@ export const economyConfig = {
     levelHours:1,breakthroughHours:5,costGrowth:1.04,shardsPerDuplicate:1,
     factionBonus:{...defaultFactionRules},
   },
-  neurosync:{maxBonus:.15},
+  neurosync:{minBonus:.15,maxBonus:.25},
   campaign:{stageBossScale:1.3,chapterBossScale:1.6,endlessGrowth:1.03,afkPerStage:.03,afkCap:3,hours:{normal:.5,stageBoss:1,chapterBoss:2},crystals:{normal:10,stageBoss:30,chapterBoss:50}},
   battle:{...defaultBattleRules},
   summon:{singleCost:150,batchCost:1350,batchSize:10,chances:{R:.655,SR:.30,SSR:.045},pityLimit:30,wishlistLimit:2,wishlistChance:.75,starterUnique:5,shardCost:30},

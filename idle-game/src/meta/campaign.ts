@@ -49,7 +49,7 @@ export function enemyTeam(chapter:number,stage:number,config:EconomyConfig=econo
   const layout=count===1?['front']:count===2?['front','back']:count===3?['front','back','back']:count===4?['front','front','back','back']:['front','front','back','back','back']
   const units=layout.map((row,i)=>{
     const id=pick(row==='front'?front:back)
-    const boss=i===0&&stage%5===0,scale=growth*(boss?(stage===20?config.campaign.chapterBossScale:config.campaign.stageBossScale):1)
+    const boss=i===0&&stage%5===0,scale=growth
     const u=snapshot(battleUnit(id,level,1,'B-'+i,config),level,scale)
     if(boss&&stage===20){
       const loc=chapterLocation(chapter)
@@ -73,6 +73,13 @@ export function enemyTeam(chapter:number,stage:number,config:EconomyConfig=econo
       u.scale*=factor
       u.stats.hp*=factor;u.stats.attack*=factor;u.stats.defense*=factor;u.stats.attackSpeed*=factor
     }
+  }
+  // Apply boss premium after composition normalization, never normalize it away.
+  const boss=units[0]
+  if(boss&&stage%5===0){
+    const factor=stage===20?config.campaign.chapterBossScale:config.campaign.stageBossScale
+    boss.scale*=factor
+    boss.stats.hp*=factor;boss.stats.attack*=factor;boss.stats.defense*=factor;boss.stats.attackSpeed*=factor
   }
   return units
 }

@@ -11,7 +11,7 @@ try{
  if(runs.some(r=>r.truncated))throw Error('Stage safety limit reached; results incomplete')
  const summary=summarize(runs)
  console.log('SUMMARY_JSON:'+JSON.stringify({variant,days,waves,...summary}))
- console.table(summary.points)
+ console.table(summary.points.map(({balances,...point})=>({...point,...Object.fromEntries(Object.entries(balances).map(([key,v])=>[key,v.median]))})))
  if(days===730){
   const median=representative(runs,.5),p10=representative(runs,.1)
   const budget=powerBudget(runs,variant)

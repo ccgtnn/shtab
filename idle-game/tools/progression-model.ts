@@ -8,7 +8,7 @@ const HOUR=3600000,START=Date.UTC(2026,0,5)
 export const SEEDS=Array.from({length:20},(_,i)=>i+1)
 export const TARGETS:Record<number,[number,number]>={7:[3,4],30:[9,11],90:[25,28]}
 const baseCampaign={enemyLevelLinear:.5,enemyLevelLog:0,enemyLevelLogScale:25,enemyLevelEarlyRelief:0,enemyPowerNormalization:0,endlessGrowth:1.03,endlessLateGrowth:1.03,endlessLateStart:900}
-type Variant={linear?:number;log?:number;scale?:number;relief?:number;endless?:number;late?:number;boss?:number;chapterBoss?:number;cost?:number;hours?:number;afk?:number;balanced?:boolean;normalize?:number;reset?:boolean}
+type Variant={linear?:number;log?:number;scale?:number;relief?:number;endless?:number;late?:number;boss?:number;chapterBoss?:number;cost?:number;hours?:number;afk?:number;balanced?:boolean;normalize?:number;reset?:boolean;credit?:number;xp?:number;breakHours?:number}
 export const variants:Record<string,Variant>={
  baseline:{linear:.5,cost:1.04,hours:1,boss:1.3,chapterBoss:1.6,endless:1.03,late:1.03,balanced:false},
  a:{log:18,scale:8,relief:.45,endless:1.0004,cost:1.08,hours:1.3,boss:1.02,chapterBoss:1.05},
@@ -73,12 +73,24 @@ export const variants:Record<string,Variant>={
  t10:{log:18,scale:9,relief:0.85,endless:1.0003,cost:1.085,hours:1.4,normalize:1,reset:false,boss:1,chapterBoss:1.02},
  t11:{log:18,scale:9,relief:0.85,endless:1.00035,cost:1.085,hours:1.45,normalize:1,reset:false,boss:1,chapterBoss:1.02},
  t12:{log:18,scale:9,relief:0.85,endless:1.00045,cost:1.075,hours:1.5,normalize:1,reset:false,boss:1,chapterBoss:1.02},
+ u1:{credit:0.75,xp:1.35,breakHours:12,log:17,scale:9,relief:0.85,endless:1.0003,cost:1.08,hours:1.55,normalize:1,boss:1.15,chapterBoss:1.3},
+ u2:{credit:0.7,xp:1.4,breakHours:15,log:17,scale:9,relief:0.85,endless:1.0003,cost:1.08,hours:1.55,normalize:1,boss:1.15,chapterBoss:1.3},
+ u3:{credit:0.65,xp:1.5,breakHours:15,log:17,scale:9,relief:0.85,endless:1.0003,cost:1.08,hours:1.55,normalize:1,boss:1.15,chapterBoss:1.3},
+ u4:{credit:0.8,xp:1.35,breakHours:12,log:17,scale:10,relief:0.85,endless:1.0003,cost:1.08,hours:1.55,normalize:1,boss:1.15,chapterBoss:1.3},
+ u5:{credit:0.65,xp:1.35,breakHours:20,log:18,scale:9,relief:0.85,endless:1.0003,cost:1.08,hours:1.55,normalize:1,boss:1.15,chapterBoss:1.3},
+ u6:{credit:0.6,xp:1.45,breakHours:18,log:16,scale:8,relief:0.85,endless:1.0004,cost:1.08,hours:1.55,normalize:1,boss:1.15,chapterBoss:1.3},
+ u7:{credit:0.7,xp:1.3,breakHours:15,log:18,scale:9,relief:0.85,endless:1.0003,cost:1.08,hours:1.55,normalize:1,boss:1.15,chapterBoss:1.3},
+ u8:{credit:0.75,xp:1.5,breakHours:20,log:16,scale:8,relief:0.85,endless:1.0004,cost:1.08,hours:1.55,normalize:1,boss:1.15,chapterBoss:1.3},
+ u9:{credit:0.8,xp:1.25,breakHours:15,log:18,scale:9,relief:0.85,endless:1.0003,cost:1.08,hours:1.55,normalize:1,boss:1.15,chapterBoss:1.3},
+ u10:{credit:0.6,xp:1.4,breakHours:25,log:17,scale:9,relief:0.85,endless:1.0003,cost:1.08,hours:1.55,normalize:1,boss:1.15,chapterBoss:1.3},
+ u11:{credit:0.7,xp:1.35,breakHours:25,log:17,scale:9,relief:0.85,endless:1.0003,cost:1.08,hours:1.55,normalize:1,boss:1.15,chapterBoss:1.3},
+ u12:{credit:0.8,xp:1.35,breakHours:25,log:17,scale:9,relief:0.85,endless:1.0003,cost:1.08,hours:1.55,normalize:1,boss:1.15,chapterBoss:1.3},
 }
 export function scenario(name:string):EconomyConfig{
  if(name==='current')return economyConfig
  const v=variants[name]
  if(!v)throw Error('Unknown variant '+name)
- return {...economyConfig,summon:{...economyConfig.summon,starterBalanced:v.balanced??true},heroes:{...economyConfig.heroes,costGrowth:v.cost??1.04,levelHours:v.hours??1},campaign:{...economyConfig.campaign,...baseCampaign,enemyLevelLinear:v.linear??0,enemyLevelLog:v.log??0,enemyLevelLogScale:v.scale??25,enemyLevelEarlyRelief:v.relief??0,enemyPowerNormalization:v.normalize??0,endlessGrowth:v.endless??1.0005,endlessLateGrowth:v.late??v.endless??1.0005,stageBossScale:v.boss??1,chapterBossScale:v.chapterBoss??1.02,afkPerStage:v.afk??economyConfig.campaign.afkPerStage}}
+ return {...economyConfig,summon:{...economyConfig.summon,starterBalanced:v.balanced??true},heroes:{...economyConfig.heroes,costGrowth:v.cost??1.04,levelHours:v.hours??1,levelCreditsFactor:v.credit??1,levelXpFactor:v.xp??1,breakthroughHours:v.breakHours??5},campaign:{...economyConfig.campaign,...baseCampaign,enemyLevelLinear:v.linear??0,enemyLevelLog:v.log??0,enemyLevelLogScale:v.scale??25,enemyLevelEarlyRelief:v.relief??0,enemyPowerNormalization:v.normalize??0,endlessGrowth:v.endless??1.0005,endlessLateGrowth:v.late??v.endless??1.0005,stageBossScale:v.boss??1,chapterBossScale:v.chapterBoss??1.02,afkPerStage:v.afk??economyConfig.campaign.afkPerStage}}
 }
 export function waveConfig(base:EconomyConfig,day:number,enabled:boolean):EconomyConfig{
  const waves=enabled?Math.floor((day-1)/90):0
@@ -123,7 +135,10 @@ export function bestSquad(state:SaveState,config:EconomyConfig):Squad{
   const b=best.filter(u=>u.position==='back').sort(byPower).map(u=>u.heroId)
   return [f[0]??null,f[1]??null,b[0]??null,b[1]??null,b[2]??null]
 }
-export interface Row {day:number;chapter:number;stage:number;level:number;stars:number;crystals:number;summons:number;ssr:number;chests:number;attempts:number;maxWall:number;caps:number;credits:number;heroXp:number;essence:number;power:number;enemyPower:number;catalog:number;owned:number;ownedStars:number;newPulls:number;starPulls:number;shardPulls:number}
+type Wallet=Record<'credits'|'heroXp'|'essence',number>
+const walletKeys=['credits','heroXp','essence'] as const
+const emptyWallet=():Wallet=>({credits:0,heroXp:0,essence:0})
+export interface Row {day:number;chapter:number;stage:number;level:number;stars:number;crystals:number;summons:number;ssr:number;chests:number;attempts:number;maxWall:number;caps:number;credits:number;heroXp:number;essence:number;power:number;enemyPower:number;catalog:number;owned:number;ownedStars:number;newPulls:number;starPulls:number;shardPulls:number;reserveDays:Record<keyof Wallet,number|null>;spent30:Wallet;blockedDays:Wallet}
 type Cause='cap'|'resources'|'power'|'roster'
 interface Wall {chapter:number;stage:number;from:number;to:number;days:number;open:boolean;causes:Record<Cause,number>;cause:Cause;resources:Record<'credits'|'heroXp'|'essence',number>}
 export function runProgression(variant='current',seed=42,days=PLAYER.days,waves=true){
@@ -132,12 +147,15 @@ export function runProgression(variant='current',seed=42,days=PLAYER.days,waves=
   const started=Date.now()
   let state=createInitialState(seed,START),now=START,day=gameDayKeyFallback(now),sleepStreak=0,summons=0,chests=0,crystals=0,battles=0,maxWall=0
   const checkpoints:Row[]=[],walls:Wall[]=[]
+  const dailySpend:Wallet[]=[],blockedDays=emptyWallet()
+  let spentToday=emptyWallet()
   let newPulls=0,starPulls=0,shardPulls=0,earlyMaxWall=0
   let stalled:{chapter:number;stage:number;from:number;causes:Record<Cause,number>;resources:Record<'credits'|'heroXp'|'essence',number>}|null=null,firstChapterDay:number|null=null
   const step=(cmd:Command,required=true)=>{
     const result=applyCommand(state,cmd,now,config,day)
     if(!result.ok){if(required)throw Error(JSON.stringify({cmd,error:result.error,day}));return false}
     if(result.value.reward.crystals>0)crystals+=result.value.state.balances.crystals-state.balances.crystals
+    for(const key of walletKeys){const spent=state.balances[key]-result.value.state.balances[key];if(spent>0)spentToday[key]+=spent}
     state=result.value.state
     if(['summon-1','summon-free','summon-starter'].includes(cmd.type))for(const pull of state.lastSummon){if(pull.kind==='new')newPulls++;else if(pull.kind==='star')starPulls++;else shardPulls++}
     return true
@@ -229,6 +247,7 @@ export function runProgression(variant='current',seed=42,days=PLAYER.days,waves=
     stalled=null
   }
   for(let n=1;n<=days;n++){
+    spentToday=emptyWallet()
     if(n===1||(n-1)%90===0)config=waveConfig(base,n,waves)
     const offset=START+(n-1)*DAY_MS
     now=offset+(PLAYER.morningHour-config.training.utcOffsetHours)*HOUR;day=gameDayKeyFallback(now)
@@ -265,16 +284,20 @@ export function runProgression(variant='current',seed=42,days=PLAYER.days,waves=
         const affordable=costs.some(c=>c.credits<=state.balances.credits&&c.heroXp<=state.balances.heroXp&&c.essence<=state.balances.essence)
         const cause:Cause=team.length<enemyCount(chapter,stage)?'roster':!upgradable.length?'cap':affordable?'power':'resources'
         stalled.causes[cause]++
-        if(cause==='resources')for(const key of ['credits','heroXp','essence'] as const)if(costs.some(c=>c[key]>state.balances[key]))stalled.resources[key]++
+        if(cause==='resources')for(const key of ['credits','heroXp','essence'] as const)if(costs.some(c=>c[key]>state.balances[key])){stalled.resources[key]++;blockedDays[key]++}
         if(n<=90)earlyMaxWall=Math.max(earlyMaxWall,n-stalled.from+1)
         break
       }
       closeWall(n,false);if(state.campaign.chapter>1&&firstChapterDay===null)firstChapterDay=n;spend()
     }
+    dailySpend.push(spentToday)
     if(PLAYER.checkpoints.includes(n)||n%30===0||n===days){
       const team=state.squad.filter((id):id is string=>id!==null).map(id=>state.heroes[id]!)
       const avg=(key:'level'|'stars')=>Number((team.reduce((sum,h)=>sum+h[key],0)/Math.max(1,team.length)).toFixed(2))
-      checkpoints.push({day:n,...state.campaign,level:avg('level'),stars:avg('stars'),crystals,summons,ssr:ssr().filter(u=>state.heroes[u.heroId]).length,chests,attempts:battles,maxWall:Math.max(maxWall,stalled?n-stalled.from+1:0),caps:team.filter(h=>h.level>=heroLevelCap(h,config)&&!needsHeroBreakthrough(h,config)).length,credits:state.balances.credits,heroXp:state.balances.heroXp,essence:state.balances.essence,power:teamPower(playerTeam(state,config),config,1+neurosyncBonus(state,day,config),shipBattleBonuses(state,config).attackMultiplier),enemyPower:teamPower(enemyTeam(state.campaign.chapter,state.campaign.stage,config),config),catalog:config.heroes.catalog.length,owned:Object.keys(state.heroes).length,ownedStars:Object.values(state.heroes).reduce((sum,h)=>sum+h.stars,0)/Math.max(1,Object.keys(state.heroes).length),newPulls,starPulls,shardPulls})
+      const spent30=emptyWallet(),window=dailySpend.slice(-30)
+      for(const spend of window)for(const key of walletKeys)spent30[key]+=spend[key]
+      const reserveDays={credits:spent30.credits?state.balances.credits*window.length/spent30.credits:null,heroXp:spent30.heroXp?state.balances.heroXp*window.length/spent30.heroXp:null,essence:spent30.essence?state.balances.essence*window.length/spent30.essence:null}
+      checkpoints.push({day:n,reserveDays,spent30,blockedDays:{...blockedDays},...state.campaign,level:avg('level'),stars:avg('stars'),crystals,summons,ssr:ssr().filter(u=>state.heroes[u.heroId]).length,chests,attempts:battles,maxWall:Math.max(maxWall,stalled?n-stalled.from+1:0),caps:team.filter(h=>h.level>=heroLevelCap(h,config)&&!needsHeroBreakthrough(h,config)).length,credits:state.balances.credits,heroXp:state.balances.heroXp,essence:state.balances.essence,power:teamPower(playerTeam(state,config),config,1+neurosyncBonus(state,day,config),shipBattleBonuses(state,config).attackMultiplier),enemyPower:teamPower(enemyTeam(state.campaign.chapter,state.campaign.stage,config),config),catalog:config.heroes.catalog.length,owned:Object.keys(state.heroes).length,ownedStars:Object.values(state.heroes).reduce((sum,h)=>sum+h.stars,0)/Math.max(1,Object.keys(state.heroes).length),newPulls,starPulls,shardPulls})
     }
   }
   closeWall(days,true)
@@ -293,14 +316,15 @@ export function quantile(values:number[],p:number){
 export function summarize(runs:Run[]){
  const points=runs[0]!.checkpoints.map(row=>{
    const rows=runs.map(r=>r.checkpoints.find(x=>x.day===row.day)!)
+   const balances=Object.fromEntries(walletKeys.map(k=>[k,{median:quantile(rows.map(r=>r[k]),.5),p90:quantile(rows.map(r=>r[k]),.9),reserveDays:quantile(rows.map(r=>r.reserveDays[k]??1e9),.5),reserveP90:quantile(rows.map(r=>r.reserveDays[k]??1e9),.9),blockedDays:rows.reduce((sum,r)=>sum+r.blockedDays[k],0)}]))
    const chapters=rows.map(r=>r.chapter),median=quantile(chapters,.5),p10=quantile(chapters,.1),p90=quantile(chapters,.9)
-   return {day:row.day,median,p10,p90,ratio:p10/median,stars:quantile(rows.map(r=>r.stars),.5),ownedStars:quantile(rows.map(r=>r.ownedStars),.5),power:quantile(rows.map(r=>r.power),.5),caps:quantile(rows.map(r=>r.caps),.5),ssr:quantile(rows.map(r=>r.ssr),.5),starPulls:quantile(rows.map(r=>r.starPulls),.5),summons:quantile(rows.map(r=>r.summons),.5),newPulls:quantile(rows.map(r=>r.newPulls),.5),shardPulls:quantile(rows.map(r=>r.shardPulls),.5),level:quantile(rows.map(r=>r.level),.5),crystals:quantile(rows.map(r=>r.crystals),.5),catalog:row.catalog,owned:quantile(rows.map(r=>r.owned),.5)}
+   return {day:row.day,balances,median,p10,p90,ratio:p10/median,stars:quantile(rows.map(r=>r.stars),.5),ownedStars:quantile(rows.map(r=>r.ownedStars),.5),power:quantile(rows.map(r=>r.power),.5),caps:quantile(rows.map(r=>r.caps),.5),ssr:quantile(rows.map(r=>r.ssr),.5),starPulls:quantile(rows.map(r=>r.starPulls),.5),summons:quantile(rows.map(r=>r.summons),.5),newPulls:quantile(rows.map(r=>r.newPulls),.5),shardPulls:quantile(rows.map(r=>r.shardPulls),.5),level:quantile(rows.map(r=>r.level),.5),crystals:quantile(rows.map(r=>r.crystals),.5),catalog:row.catalog,owned:quantile(rows.map(r=>r.owned),.5)}
  })
  const early=points.filter(p=>TARGETS[p.day])
  const maxWall=Math.max(...runs.map(r=>r.earlyMaxWall))
  const inRange=early.filter(p=>p.median>=TARGETS[p.day]![0]&&p.median<=TARGETS[p.day]![1]).length
  const score=early.reduce((n,p)=>n+Math.abs(Math.log(p.median/((TARGETS[p.day]![0]+TARGETS[p.day]![1])/2)))+Math.max(0,.7-p.ratio)*3,0)+Math.max(0,maxWall-7)*.06
- return {points,maxWall,inRange,score,elapsedMs:runs.reduce((n,r)=>n+r.elapsedMs,0),firstChapterDays:runs.map(r=>r.firstChapterDay),worst:runs.map(r=>({seed:r.seed,wall:r.earlyMaxWall,chapters:r.checkpoints.filter(p=>TARGETS[p.day]).map(p=>p.chapter)}))}
+ return {points,maxWall,inRange,score,elapsedMs:runs.reduce((n,r)=>n+r.elapsedMs,0),firstChapterDays:runs.map(r=>r.firstChapterDay),worst:runs.map(r=>({seed:r.seed,wall:r.earlyMaxWall,walls:r.walls.filter(w=>w.from<=90&&w.days>7),chapters:r.checkpoints.filter(p=>TARGETS[p.day]).map(p=>p.chapter)}))}
 }
 export function representative(runs:Run[],p:number){
  const ordered=[...runs].sort((a,b)=>{const x=a.checkpoints.at(-1)!,y=b.checkpoints.at(-1)!;return globalStage(x.chapter,x.stage)-globalStage(y.chapter,y.stage)||a.seed-b.seed})

@@ -34,7 +34,7 @@ export const economyConfig = {
     // Per-hero stat factors; keep approved skill parameters and rarity multipliers separate.
     statFactors:{selena:{attackSpeed:.52,attack:.95},nox:{attack:.65,attackSpeed:.95},airi:{attack:.72},pix:{attack:1.5},mia:{attack:1.1},runa:{attack:1.2},echo:{attack:1.15,hp:1.15},vale:{attack:1.2},gretta:{hp:.85,defense:.95},kaeli:{attack:1.30,hp:1.20},sirin:{attack:1.30,hp:1.08},bronnie:{attack:1.18,hp:1.20},tea:{hp:1.18,attack:1.12},morra:{hp:.95}} as Readonly<Record<string,Partial<HeroStats>>>,
     maxLevel:100,capBase:20,capPerStar:15,finalStars:5,finalBreakthroughLevel:95,breakthroughEvery:10,
-    levelHours:1.55,breakthroughHours:5,costGrowth:1.08,shardsPerDuplicate:1,
+    levelHours:1.55,levelCreditsFactor:1,levelXpFactor:1,breakthroughHours:5,costGrowth:1.08,shardsPerDuplicate:1,
     factionBonus:{...defaultFactionRules},
   },
   neurosync:{minBonus:.15,maxBonus:.25},

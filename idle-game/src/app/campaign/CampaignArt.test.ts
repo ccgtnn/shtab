@@ -9,7 +9,7 @@ it('campaign renders all ten locations and the chapter boss splash only on stage
   state.campaign={chapter:1,stage:20}
   const w=mount(CampaignView,{props:{state,day:'1970-01-01',busy:false,dispatch:vi.fn(async()=>true)}})
   try{
-    expect(w.findAll('.location-card img').map(x=>x.attributes('src')?.split('/').at(-1))).toEqual(locations.map(l=>'loc-'+l.id+'.webp'))
+    expect(w.findAll('.location-card img').map(x=>x.attributes('src')?.split('/').at(-1))).toEqual(locations.slice(0,10).map(l=>'loc-'+l.id+'.webp'))
     expect(w.get('.chapter-boss-splash img').attributes('src')).toContain('boss-raider-captain.webp')
     expect(w.get('.campaign-enemies img').attributes('src')).toContain('boss-raider-captain-face.webp')
     await w.get('button[aria-label="Этап 1-19"]').trigger('click')

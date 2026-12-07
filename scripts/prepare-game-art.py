@@ -140,24 +140,21 @@ def campaign_art():
         currency(f"faction-{faction}")
     image = ImageOps.exif_transpose(Image.open(SOURCE / "summon-bg.jpg")).convert("RGB")
     image.resize((720, round(image.height*720/image.width)), RESAMPLE).save(ART / "summon-bg.webp", "WEBP", quality=85, method=6)
-    act1_art()
+    chapter_art()
 
 
-def act1_art():
+def chapter_art(start=0, stop=20):
     ART.mkdir(parents=True, exist_ok=True)
-    for source in sorted(SOURCE.glob("loc-*.jpg")):
-        image = ImageOps.exif_transpose(Image.open(source)).convert("RGB")
-        ImageOps.fit(image, (960, 540), RESAMPLE).save(ART / f"{source.stem}.webp", "WEBP", quality=85, method=6)
-    # Source of truth is the same chapter data used in the game.
     catalog = (ROOT / "src/meta/campaign-locations.ts").read_text(encoding="utf-8")
-    crops = re.findall(r'"bossArtId":"([a-z-]+)","portraitCrop":\{"cx":([\d.]+),"cy":([\d.]+),"size":([\d.]+)\}', catalog)
-    if len(crops) != 10:
-        raise ValueError("Expected 10 boss portrait crops in campaign locations")
-    for boss_id, cx, cy, side in crops:
+    crops = re.findall(r'"id":"([a-z-]+)","bossArtId":"([a-z-]+)","portraitCrop":\{"cx":([\d.]+),"cy":([\d.]+),"size":([\d.]+)\}', catalog)
+    if len(crops) != 20:
+        raise ValueError("Expected 20 boss portrait crops in campaign locations")
+    for loc_id, boss_id, cx, cy, side in crops[start:stop]:
+        loc_name = f"loc-{loc_id}"
+        image = ImageOps.exif_transpose(Image.open(SOURCE / f"{loc_name}.jpg")).convert("RGB")
+        ImageOps.fit(image, (960, 540), RESAMPLE).save(ART / f"{loc_name}.webp", "WEBP", quality=85, method=6)
         name = f"boss-{boss_id}"
         source = SOURCE / f"{name}.jpg"
-        if not source.exists():
-            continue
         image = ImageOps.exif_transpose(Image.open(source)).convert("RGB")
         w, h = image.size
         x, y, half = float(cx)*w, float(cy)*h, float(side)*w/2
@@ -199,6 +196,7 @@ if __name__ == "__main__":
     parser.add_argument("--campaign-art-only", action="store_true")
     parser.add_argument("--heroes-only", action="store_true")
     parser.add_argument("--act1-only", action="store_true")
+    parser.add_argument("--act2-only", action="store_true")
     parser.add_argument("--equipment-only", action="store_true")
     parser.add_argument("--item-art", nargs="+")
     parser.add_argument("--key-color", choices=["#00FF00", "#FF00FF"], default="#00FF00")
@@ -222,7 +220,10 @@ if __name__ == "__main__":
         hero_art()
         raise SystemExit(0)
     if args.act1_only:
-        act1_art()
+        chapter_art(stop=10)
+        raise SystemExit(0)
+    if args.act2_only:
+        chapter_art(start=10)
         raise SystemExit(0)
     if args.campaign_art_only:
         campaign_art()

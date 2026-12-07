@@ -2,7 +2,8 @@
 import { ref } from 'vue'
 import type { Command } from '../meta'
 defineProps<{setDay?:(day:string)=>boolean;dispatch:(command:Command)=>Promise<boolean>}>()
-const emit=defineEmits<{bonus:[]}>()
+const emit=defineEmits<{bonus:[];boss:[number]}>()
+const previewChapter=ref(1)
 const level=ref(60)
 const open=ref(false)
 function exit() {
@@ -29,6 +30,10 @@ function exit() {
           </select>
         </label>
         <button class="ship-button" @click="open=false;emit('bonus')">Бонусная игра</button>
+        <label>Глава для появления босса
+          <select v-model.number="previewChapter"><option v-for="chapter in 20" :key="chapter" :value="chapter">{{ chapter }}</option></select>
+        </label>
+        <button class="ship-button" @click="open=false;emit('boss',previewChapter)">Показать появление босса</button>
         <label>Уровень <input v-model.number="level" type="number" min="1" max="100"></label>
         <button class="ship-button" @click="dispatch({type:'sandbox-level',level})">Поднять команде уровень до {{ level }}</button>
         <button class="ship-button" @click="dispatch({type:'sandbox-resources'})">+100 000 всех ресурсов</button>

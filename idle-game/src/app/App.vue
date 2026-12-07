@@ -3,7 +3,9 @@ import SeasonBanner from './SeasonBanner.vue'
 import SeasonSnow from './SeasonSnow.vue'
 import { activeSeason } from '../meta'
 import SandboxPanel from './SandboxPanel.vue'
-import { bonusBoardAvailable,prepareTowerBattle,towerUnlocked,trainingZones,type TrainingZone } from '../meta'
+import { createStorySession,type StorySession } from './campaign/story-session'
+import StoryOverlay from './campaign/StoryOverlay.vue'
+import { bonusBoardAvailable,chapterStory,prepareTowerBattle,towerUnlocked,trainingZones,type TrainingZone,type StoryScene } from '../meta'
 import ScreenHeader from './ScreenHeader.vue'
 import { onMounted, onBeforeUnmount, defineAsyncComponent, ref, shallowRef, watch, computed } from 'vue'
 import { useRegisterSW } from 'virtual:pwa-register/vue'
@@ -90,6 +92,41 @@ function closeBonus(){
   bonusBoard.value=null
 }
 const battleBack=ref<'campaign'|'rift'>('campaign')
+const story=shallowRef<StorySession>()
+const storyEnding=ref<StoryScene[]>([])
+const previewBoss=ref<StoryScene|null>(null)
+let storyOwner:string|null=null
+watch([()=>game.storyOwner,()=>game.view.state?.campaign.chapter],([owner,chapter])=>{
+  if(!owner||!chapter){
+    story.value=undefined
+    storyOwner=null
+    storyEnding.value=[]
+    previewBoss.value=null
+  }else if(owner!==storyOwner){
+    storyOwner=owner
+    storyEnding.value=[]
+    previewBoss.value=null
+    story.value=createStorySession(owner,game.sandbox,chapter)
+  }
+},{immediate:true})
+function showBossPreview(chapter:number){
+  if(game.sandbox&&game.view.state&&Number.isInteger(chapter)&&chapter>=1&&chapter<=20)
+    previewBoss.value=chapterStory(chapter).find(scene=>scene.kind==='boss')??null
+}
+function closeBattle(results:boolean){
+  const receipt=game.view.state?.lastBattle
+  const session=story.value
+  if(results&&session&&battleBack.value==='campaign'&&receipt?.firstClear&&receipt.stage===20){
+    storyEnding.value=chapterStory(receipt.chapter).filter(scene=>
+      (scene.kind==='victory'||scene.kind==='epilogue')&&!session.has(scene))
+  }
+  page.value=battleBack.value
+}
+function finishStoryEnding(){
+  const scene=storyEnding.value[0]
+  if(scene)story.value?.mark(scene)
+  storyEnding.value=storyEnding.value.slice(1)
+}
 const homeNav=[
   {page:'campaign',label:'Кампания',icon:artUrl('nav-campaign')},
   {page:'crew',label:'Экипаж',icon:artUrl('nav-crew')},
@@ -124,7 +161,8 @@ onBeforeUnmount(()=>{
 })
 </script>
 <template>
-  <SandboxPanel v-if="game.sandbox&&!focusedBoard" :dispatch="game.dispatch" :set-day="game.setSandboxDay" @bonus="openBonus()" />
+  <SandboxPanel v-if="game.sandbox&&!focusedBoard" :dispatch="game.dispatch" :set-day="game.setSandboxDay" @bonus="openBonus()" @boss="showBossPreview" />
+  <StoryOverlay v-if="previewBoss" :key="previewBoss.key" :scene="previewBoss" intro @done="previewBoss=null" />
   <SeasonSnow v-if="winter&&game.auth==='signed-in'" />
   <main class="ship-shell" :class="{'in-sandbox':game.sandbox&&!focusedBoard,'winter-theme':winter,'with-currencies':currenciesVisible}">
     <header v-if="page==='home'||game.auth!=='signed-in'" :class="{'home-header':page==='home'&&game.auth==='signed-in'}">
@@ -154,10 +192,11 @@ onBeforeUnmount(()=>{
     <CargoView v-else-if="page==='cargo'&&game.view.state" :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" :notice="game.view.notice" @back="page='home'" />
     <CrewView v-else-if="page==='crew'&&game.view.state" :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" @back="page='home'" @summon="summonBack='crew';page='summon'" />
     <SummonView v-else-if="page==='summon'&&game.view.state" :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" :notice="game.view.notice" @back="page=summonBack" />
-    <CampaignView v-else-if="page==='campaign'&&game.view.state" :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" :notice="game.view.notice" @back="page='home'" @summon="summonBack='campaign';page='summon'" @battle="battleBack='campaign';page='battle'" :day="day" @training="page='training-hub'" />
+    <StoryOverlay v-else-if="page==='campaign'&&storyEnding[0]" :key="storyEnding[0].key" :scene="storyEnding[0]" @done="finishStoryEnding" />
+    <CampaignView v-else-if="page==='campaign'&&game.view.state" :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" :notice="game.view.notice" :story="story" @back="page='home'" @summon="summonBack='campaign';page='summon'" @battle="battleBack='campaign';page='battle'" :day="day" @training="page='training-hub'" />
     <RiftTower :notice="game.view.notice" v-else-if="page==='rift'&&game.view.state" :state="game.view.state" :day="day" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" :open-board="openBoardBattle" @back="page='home'" @battle="battleBack='rift';page='battle'" />
     <TowerBoardBattle v-else-if="page==='rift-board'&&boardBattle" :key="boardRun" v-bind="boardBattle" :submit="game.submitTowerBoard" @back="closeBoardBattle" @again="openBoardBattle() || closeBoardBattle()" />
-    <BattleView v-else-if="page==='battle'&&game.view.state?.lastBattle" :state="game.view.state" :receipt="game.view.state.lastBattle" :tower="battleBack==='rift'" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" @back="page=battleBack" />
+    <BattleView v-else-if="page==='battle'&&game.view.state?.lastBattle" :state="game.view.state" :receipt="game.view.state.lastBattle" :tower="battleBack==='rift'" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" @back="closeBattle" />
     <ProfileView v-else-if="page==='profile'" @back="page='brain'" />
     <StroopView v-else-if="page==='stroop'" @back="page='brain'" />
     <MemoryView v-else-if="page==='memory'" @back="page='brain'" />

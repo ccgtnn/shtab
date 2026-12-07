@@ -40,20 +40,16 @@ for(const path of ['art/faction-aurora.webp','art/faction-abyss.webp','art/facti
   await readFile(new URL('idle-game/'+path,root))
   assert.ok(gameSW.includes(path),path+' must be precached')
 }
-for(const id of ["aurora-harbor","khara-canyons","selva-moon","verdana-jungle","ferros-forges","aqua-city","nebula-observatory","nocturne","raider-citadel","rift-heart"]) {
-  const path='art/loc-'+id+'.webp'
-  const bytes=await readFile(new URL('idle-game/'+path,root))
-  assert.equal(bytes.toString('ascii',0,4),'RIFF')
-  assert.equal(bytes.toString('ascii',8,12),'WEBP')
-  assert.ok(gameSW.includes(path),path+' must be precached')
-}
-for(const id of ["raider-captain","sand-golem","ice-queen","giant-flower","factory-titan","ruin-guardian","mad-oracle","fallen-shadow","abyss-queen","devourer"]) {
-  for(const suffix of ['', '-face']){
-    const path='art/boss-'+id+suffix+'.webp'
+const locations=await readFile(new URL('../idle-game/src/meta/campaign-locations.ts',import.meta.url),'utf8')
+const chapters=[...locations.matchAll(/"id":"([a-z-]+)","bossArtId":"([a-z-]+)"/g)]
+assert.equal(chapters.length,20)
+for(const [index,[,location,boss]] of chapters.entries()){
+  for(const [name,precache] of [['loc-'+location,index<10],['boss-'+boss,index<10],['boss-'+boss+'-face',true]]){
+    const path='art/'+name+'.webp'
     const bytes=await readFile(new URL('idle-game/'+path,root))
     assert.equal(bytes.toString('ascii',0,4),'RIFF')
     assert.equal(bytes.toString('ascii',8,12),'WEBP')
-    assert.ok(gameSW.includes(path),path+' must be precached')
+    assert.equal(gameSW.includes(path),precache,path+(precache?' must be precached':' must load on demand'))
   }
 }
 assert.ok(manifest.icons.some(icon => icon.src === 'icon-maskable-512.png' && icon.purpose === 'maskable'))

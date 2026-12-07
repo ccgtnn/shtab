@@ -106,8 +106,15 @@ export function enemyTeam(chapter:number,stage:number,config:EconomyConfig=econo
 export function teamFaction(units:readonly CampaignUnit[],config:EconomyConfig=economyConfig){
   return factionBonus(units.map(u=>heroDefinition(u.heroId,config)?.faction??null),config)
 }
+type PowerStats=Pick<CampaignUnit,'stats'|'equipmentSpeedBonus'>
+function unitPower(unit:PowerStats,attackMultiplier=1,total=0){
+  return total+unit.stats.hp/10+unit.stats.attack*attackMultiplier*2*(1+(unit.equipmentSpeedBonus??0))+unit.stats.defense*1.5
+}
+export function heroPower(unit:PowerStats){
+  return Math.round(unitPower(unit))
+}
 export function teamPower(units:readonly CampaignUnit[],config:EconomyConfig=economyConfig,neuroSync=1,attackMultiplier=1){
-  return Math.round(units.reduce((n,u)=>n+u.stats.hp/10+u.stats.attack*attackMultiplier*2*(1+(u.equipmentSpeedBonus??0))+u.stats.defense*1.5,0)*(1+teamFaction(units,config))*neuroSync)
+  return Math.round(units.reduce((total,unit)=>unitPower(unit,attackMultiplier,total),0)*(1+teamFaction(units,config))*neuroSync)
 }
 function engineTeam(units:readonly CampaignUnit[],config:EconomyConfig,skillRules:SkillRulesVersion){
   return {units:units.map(u=>{

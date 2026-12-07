@@ -41,7 +41,7 @@ function roster():SaveState{
   state.squad=['seira',null,'mia',null,null]
   return state
 }
-it('sorts by single-unit campaign power, then rarity and name, marking only squad members',async()=>{
+it('sorts by single-unit campaign power, then name, marking only squad members',async()=>{
   const identity=(id:string,name:string,rarity:HeroIdentity['rarity']):HeroIdentity=>({id,name,rarity,faction:'aurora',role:'tank',skillText:'—',portraitCrop:{cx:.5,cy:.5,size:.3}})
   const catalog=[identity('z','Яна','SR'),identity('a','Анна','SR'),identity('r','Ада','R'),identity('top','Зоя','R'),identity('ssr','Элла','SSR')]
   const config={...economyConfig,heroes:{...economyConfig.heroes,catalog,rarityMultiplier:{R:1,SR:1,SSR:1}}}
@@ -49,7 +49,7 @@ it('sorts by single-unit campaign power, then rarity and name, marking only squa
   state.heroes={z:progress(),a:progress(),r:progress(),top:progress(2,2),ssr:progress()}
   state.squad=['a',null,null,null,null]
   const entries=crewEntries(state,config)
-  expect(entries.map(e=>e.def.id)).toEqual(['top','ssr','a','z','r'])
+  expect(entries.map(e=>e.def.id)).toEqual(['top','r','a','ssr','z'])
   expect(entries.slice(1).every(e=>e.power===entries[1]!.power)).toBe(true)
   for(const entry of entries){
     const def=heroDefinition(entry.def.id,config)!
@@ -57,7 +57,7 @@ it('sorts by single-unit campaign power, then rarity and name, marking only squa
     expect(entry.power).toBe(teamPower([{id:def.id,heroId:def.id,position:positionFor(def),stats:heroStats(def,hero,config),level:hero.level,stars:hero.stars,scale:1}],config))
   }
   const w=mount(CrewView,{props:{state,config,busy:false,dispatch:vi.fn(async()=>true)}})
-  expect(w.findAll('.crew-row').map(row=>row.attributes('data-hero-id'))).toEqual(['top','ssr','a','z','r'])
+  expect(w.findAll('.crew-row').map(row=>row.attributes('data-hero-id'))).toEqual(['top','r','a','ssr','z'])
   expect(w.findAll('.crew-squad-mark')).toHaveLength(1)
   expect(w.get('[data-hero-id="a"] .crew-squad-mark').attributes('aria-label')).toBe('В отряде')
   expect(w.get('[data-hero-id="top"] .crew-power').text()).toBe(entries[0]!.power.toLocaleString('ru-RU'))
@@ -161,4 +161,79 @@ it('shows the Resonance level only for boosted squad members and dispatches both
  await w.get('.screen-back').trigger('click')
  expect(w.get('.screen-header h2').text()).toBe('Экипаж')
  w.unmount()
+})
+
+it('sorts and filters the gallery independently of ownership counts',async()=>{
+  const state=roster(),dispatch=vi.fn(async()=>true)
+  state.heroes.lyra=progress(30,1)
+  state.heroes.seira=progress(5,5)
+  const w=mount(CrewView,{props:{state,busy:false,dispatch}})
+  const ids=()=>w.findAll('.crew-row').map(row=>row.attributes('data-hero-id'))
+  const [sort,faction,role,rarity]=w.findAll('.gallery-controls select')
+  expect(w.get('.gallery-tabs').text()).toContain('Мои · 3')
+  expect(w.get('.gallery-tabs').text()).toContain('Все · 3/'+economyConfig.heroes.catalog.length)
+  await sort!.setValue('level')
+  expect(ids()).toEqual(['lyra','mia','seira'])
+  await sort!.setValue('stars')
+  expect(ids()).toEqual(['seira','mia','lyra'])
+  await sort!.setValue('rarity')
+  expect(ids()[0]).toBe('lyra')
+  const def=heroDefinition('mia')!
+  await faction!.setValue(def.faction)
+  await role!.setValue(def.role)
+  await rarity!.setValue(def.rarity)
+  expect(ids()).toEqual(['mia'])
+  expect(w.get('.gallery-tabs').text()).toContain('Мои · 3')
+  await w.findAll('button').find(b=>b.text()==='Сбросить')!.trigger('click')
+  expect(ids()).toHaveLength(3)
+  expect(w.findAll('.crew-row img.crew-portrait').every(img=>img.attributes('loading')==='lazy')).toBe(true)
+  w.unmount()
+})
+
+it('shows standardized power, reads an unowned profile and pages through the same filtered list',async()=>{
+  const state=roster(),dispatch=vi.fn(async()=>true)
+  const w=mount(CrewView,{props:{state,busy:false,dispatch}})
+  const oldIds=w.findAll('.crew-row').map(row=>row.attributes('data-hero-id'))
+  await w.findAll('.gallery-tabs button')[1]!.trigger('click')
+  expect(w.text()).toContain('Сила при равной прокачке')
+  await w.findAll('.gallery-controls select')[0]!.setValue('rarity')
+  await w.findAll('.gallery-controls select')[3]!.setValue('SSR')
+  const rows=w.findAll('.crew-row'),ids=rows.map(row=>row.attributes('data-hero-id'))
+  const unowned=rows.find(row=>row.classes('unowned'))!
+  const id=unowned.attributes('data-hero-id')!,def=heroDefinition(id)!
+  const standard=heroStats(def,progress(100,5),economyConfig)
+  expect(unowned.get('.crew-power').text()).toBe(teamPower([{id,heroId:id,position:positionFor(def),stats:standard,stars:5,level:100,scale:1}]).toLocaleString('ru-RU'))
+  await unowned.trigger('click')
+  expect(w.text()).toContain('Не получена')
+  expect(w.text()).toContain('Пассивка')
+  expect(w.text()).toContain('Ульта')
+  expect(w.text()).toContain('2-е усиление')
+  expect(w.text()).not.toMatch(/Улучшить|Прорыв|Надеть лучшее/)
+  expect(w.find('.hero-tab').exists()).toBe(false)
+  const index=ids.indexOf(id)
+  const direction=index<ids.length-1?'Следующая героиня':'Предыдущая героиня'
+  await w.get('[aria-label="'+direction+'"]').trigger('click')
+  expect(w.get('h2').text()).toBe(heroDefinition(ids[index+(index<ids.length-1?1:-1)]!)!.name)
+  await w.get('.screen-back').trigger('click')
+  expect(w.findAll('.crew-row').map(row=>row.attributes('data-hero-id'))).toEqual(ids)
+  expect(w.findAll('.gallery-tabs button')[1]!.attributes('aria-pressed')).toBe('true')
+  expect(w.findAll('select')[0]!.element.value).toBe('rarity')
+  expect(w.findAll('select')[3]!.element.value).toBe('SSR')
+  expect(oldIds).toHaveLength(3)
+  expect(dispatch).not.toHaveBeenCalled()
+  w.unmount()
+})
+
+it('compares owned reserve power to the weakest active squad member even when filtered out',async()=>{
+  const state=roster()
+  state.heroes.lyra=progress(100,5)
+  const entries=crewEntries(state,economyConfig)
+  const lyra=entries.find(entry=>entry.def.id==='lyra')!
+  const weak=entries.filter(entry=>entry.inSquad).sort((a,b)=>a.power-b.power)[0]!
+  expect(lyra.strongerThan).toEqual({name:weak.def.name,percent:100*(lyra.power-weak.power)/weak.power})
+  const w=mount(CrewView,{props:{state,busy:false,dispatch:vi.fn(async()=>true)}})
+  await w.findAll('select')[3]!.setValue('SSR')
+  expect(w.get('[data-hero-id="lyra"]').text()).toContain('Сильнее '+weak.def.name+' на ')
+  expect(w.findAll('.crew-row .crew-squad-mark')).toHaveLength(0)
+  w.unmount()
 })

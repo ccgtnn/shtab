@@ -200,7 +200,7 @@ it('shows standardized power, reads an unowned profile and pages through the sam
   await w.findAll('.gallery-controls select')[3]!.setValue('SSR')
   const rows=w.findAll('.crew-row'),ids=rows.map(row=>row.attributes('data-hero-id'))
   const unowned=rows.find(row=>row.classes('unowned'))!
-  const id=unowned.attributes('data-hero-id'),def=heroDefinition(id)!
+  const id=unowned.attributes('data-hero-id')!,def=heroDefinition(id)!
   const standard=heroStats(def,progress(100,5),economyConfig)
   expect(unowned.get('.crew-power').text()).toBe(teamPower([{id,heroId:id,position:positionFor(def),stats:standard,stars:5,level:100,scale:1}]).toLocaleString('ru-RU'))
   await unowned.trigger('click')

@@ -61,6 +61,11 @@ export class GameSync {
     if ((command.type === 'RECORD_PRACTICE'||command.type==='TRAINING_ROUND') && command.round.interrupted) return false
     try {
       this.persist({...this.record,pendingCommands:[...this.record.pendingCommands,{command,nowMs,currentDay}]})
+      if(command.type==='CLAIM_SHTAB_DAY'&&result.value.claims.some(c=>c.key==='sleep-streak:'+command.day)){
+        const streak=command.feedDay.sleep_streak??0
+        const bonus=streak%economyConfig.sleepStreak.long.every===0?economyConfig.sleepStreak.long.crystals:economyConfig.sleepStreak.short.crystals
+        this.update({notice:'Идеальный сон '+streak+' дней подряд: +'+bonus+' 💎'})
+      }
       return true
     } catch { this.update({notice:'Не удалось записать действие на устройство.'}); return false }
   }

@@ -4,6 +4,7 @@ import { useRegisterSW } from 'virtual:pwa-register/vue'
 import { useGameStore } from './store'
 import CurrencyBar from './ship/CurrencyBar.vue'
 import ShipPanel from './ship/ShipPanel.vue'
+import ChosenChest from './ship/ChosenChest.vue'
 import TrainingPanel from './training/TrainingPanel.vue'
 import { gameIcons } from './brain/game-icons'
 import { availableGames,neurosyncBonus } from '../meta'
@@ -88,6 +89,7 @@ const mark=(done:boolean)=>done?'✓':'—'
         <CurrencyBar :balances="game.view.state.balances" />
         <NeurosyncBadge :bonus="neuroBonus" />
         <ShipPanel :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" />
+        <ChosenChest :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" />
       </template>
       <section class="ship-placeholder ship-home-card">
         <h2>Сегодня из Штаба</h2>

@@ -39,8 +39,11 @@ const stateV7Schema=stateV6Schema.extend({schemaVersion:z.literal(7),campaign:ca
 const stateV8Schema=stateV7Schema.extend({schemaVersion:z.literal(8),neurosync:z.object({day:daySchema.nullable(),bestQ:ratio}).refine(n=>n.day!==null||n.bestQ===0),training:trainingSchema.extend({neurosyncImproved:z.boolean().optional()}).nullable(),lastBattle:battleReceipt.extend({neuroSync:z.number().min(1).max(1.15)}).nullable()})
 const battleReceiptV9=battleReceipt.extend({neuroSync:z.number().min(1).max(1.25),attackMultiplier:z.number().min(1).max(1.15),startingEnergy:z.number().min(0).max(30)})
 const stateV9Schema=stateV8Schema.extend({schemaVersion:z.literal(9),lastBattle:battleReceiptV9.nullable()})
-const stateSchema=stateV9Schema.extend({schemaVersion:z.literal(10),lastBattle:battleReceiptV9.extend({skillRules:z.enum(['legacy','rarity'])}).nullable()})
-const wireSchema = z.union([stateV1Schema,stateV2Schema,stateV3Schema,stateV4Schema,stateV5Schema,stateV6Schema,stateV7Schema,stateV8Schema,stateV9Schema,stateSchema])
+const stateV10Schema=stateV9Schema.extend({schemaVersion:z.literal(10),lastBattle:battleReceiptV9.extend({skillRules:z.enum(['legacy','rarity'])}).nullable()})
+const chestKind=z.enum(['barbell','ideal_sleep','main_task'])
+const chestSchema=z.object({points:uint,log:z.record(daySchema,z.array(chestKind).max(3).refine(kinds=>new Set(kinds).size===kinds.length))})
+const stateSchema=stateV10Schema.extend({schemaVersion:z.literal(11),chest:chestSchema})
+const wireSchema = z.union([stateV1Schema,stateV2Schema,stateV3Schema,stateV4Schema,stateV5Schema,stateV6Schema,stateV7Schema,stateV8Schema,stateV9Schema,stateV10Schema,stateSchema])
 export function decodeState(data: unknown, version: number): SaveState {
   if (version > CURRENT_SCHEMA) throw new FutureSchema()
   const validated = wireSchema.parse(data)
@@ -64,6 +67,7 @@ const commandSchema = z.discriminatedUnion('type', [
   z.object({type:z.literal('summon-starter')}),
   z.object({type:z.literal('wishlist-set'),ids:wishlistSchema}),
   z.object({type:z.literal('shard-buy'),id:heroId}),
+  z.object({type:z.literal('claim-chest'),heroId}),
   z.object({type:z.literal('hero-level-up'),id:heroId}),
   z.object({type:z.literal('hero-breakthrough'),id:heroId}),
   z.object({type:z.literal('hero-reset'),id:heroId}),
@@ -76,7 +80,7 @@ const cacheSchema = z.object({
   initial:wireSchema,
   pendingCommands:z.array(z.object({command:commandSchema,nowMs:uint,currentDay:daySchema.optional()})),
   attempt:z.object({key:z.string().uuid(),eventAt:z.string().datetime(),count:uint.positive(),payload:z.object({
-    status:afkStatusSchema.optional(),expected_version:uint,schema_version:z.union([z.literal(1),z.literal(2),z.literal(3),z.literal(4),z.literal(5),z.literal(6),z.literal(7),z.literal(8),z.literal(9),z.literal(10)]),state:wireSchema,claims:z.array(claimSchema),sessions:z.array(sessionSchema),
+    status:afkStatusSchema.optional(),expected_version:uint,schema_version:z.union([z.literal(1),z.literal(2),z.literal(3),z.literal(4),z.literal(5),z.literal(6),z.literal(7),z.literal(8),z.literal(9),z.literal(10),z.literal(11)]),state:wireSchema,claims:z.array(claimSchema),sessions:z.array(sessionSchema),
   })}).nullable(),
 })
 function checkFuture(raw: unknown) {

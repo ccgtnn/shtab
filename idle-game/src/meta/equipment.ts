@@ -12,6 +12,13 @@ export interface EquipmentDrop {item:EquipmentItem;salvaged:boolean;equipXp:numb
 export interface EquipmentState {
  items:EquipmentItem[];equipped:Record<string,Partial<Record<EquipmentSlot,string>>>;equipXp:number;rng:number;serial:number;afkHours:number;lastDrops:EquipmentDrop[];battleDrops:EquipmentDrop[]
 }
+type LegacyEquipmentItem=Omit<EquipmentItem,'tier'|'boundHeroId'|'investedXp'>
+type LegacyEquipmentDrop=Omit<EquipmentDrop,'item'>&{item:LegacyEquipmentItem}
+export type LegacyEquipmentState=Omit<EquipmentState,'items'|'lastDrops'|'battleDrops'>&{
+ items:LegacyEquipmentItem[]
+ lastDrops:LegacyEquipmentDrop[]
+ battleDrops:LegacyEquipmentDrop[]
+}
 export type EquipmentAction={type:'equip';heroId:string;itemId:string}|{type:'unequip';heroId:string;slot:EquipmentSlot}|{type:'upgrade-equipment';itemId:string}|{type:'refine-equipment';itemId:string;sacrificeId:string;targetTier:number}|{type:'dismantle';ids:string[]}|{type:'equip-best-squad'}|{type:'equip-best-hero';heroId:string}
 export function initialEquipment(seed:number):EquipmentState{
  return {items:[],equipped:{},equipXp:0,rng:next((seed^0x51ed270b)>>>0).nextState,serial:0,afkHours:0,lastDrops:[],battleDrops:[]}

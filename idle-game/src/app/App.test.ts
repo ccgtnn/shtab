@@ -70,8 +70,8 @@ it('shows the home HQ link and navigates from all five icon tiles',async()=>{
     expect(app.find('.hq-link').exists()).toBe(false)
     expect(app.findAll('.screen-header')).toHaveLength(1)
     expect(app.get('.screen-header h2').text()).toBe(label)
-    expect(app.findAll('.currency-bar')).toHaveLength(1)
-    expect(app.get('.ship-shell').classes()).toContain('with-currencies')
+    expect(app.findAll('.currency-bar')).toHaveLength(label==='Кампания'?0:1)
+    expect(app.get('.ship-shell').classes().includes('with-currencies')).toBe(label!=='Кампания')
     await app.get('.screen-back').trigger('click')
     await flushPromises()
     expect(app.findAll('.home-nav-tile')).toHaveLength(5)
@@ -111,7 +111,7 @@ it('keeps the tower locked until chapter ten is completed and returns through th
   const app=mount(App,{global:{plugins:[pinia]}})
   const tile=()=>app.findAll('.home-nav-tile').find(b=>b.text().startsWith('Башня'))!
   expect(tile().attributes('disabled')).toBeDefined()
-  expect(tile().text()).toContain('Откроется после главы 10')
+  expect(tile().text()).toContain('Глава 10')
   game.view={...game.view,state:{...state,maxReachedChapter:11}}
   await flushPromises()
   await tile().trigger('click')
@@ -153,4 +153,18 @@ it('shows the sandbox strip and launcher only with sandbox=1 and reserves their 
   app.unmount()
  }
  history.replaceState({},'','/')
+})
+
+it('orders home sections and disables an empty Shtab claim',async()=>{
+ const pinia=createPinia(),game=useGameStore(pinia)
+ game.auth='signed-in';game.view={...game.view,state:createInitialState(42,0)}
+ vi.spyOn(game,'start').mockResolvedValue(undefined)
+ const app=mount(App,{global:{plugins:[pinia]}})
+ const html=app.html()
+ const positions=['ship-panel','home-nav','training-panel','chosen-chest','shtab-card'].map(name=>html.indexOf(name))
+ expect(positions.every(pos=>pos>=0)).toBe(true)
+ expect(positions).toEqual([...positions].sort((a,b)=>a-b))
+ expect(app.get('.ship-art').element.nextElementSibling?.classList.contains('home-nav')).toBe(true)
+ expect(app.get('.shtab-card > button').attributes('disabled')).toBeDefined()
+ app.unmount()
 })

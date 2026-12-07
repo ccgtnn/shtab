@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatInteger,formatDecimal } from '../format-number'
 import { computed,onBeforeUnmount,onMounted,ref,shallowRef } from 'vue'
 import type { GameDay } from '../../core'
 import { bonusBoardReward,createBonusBoard,economyConfig,playBonusBoard,
@@ -105,7 +106,7 @@ onBeforeUnmount(()=>{
       <div class="bonus-totals">
         <span v-for="(tile,i) in bonusTiles" :key="tile.art" :aria-label="tile.label">
           <img :src="artUrl(tile.art)" alt="">
-          {{ i===0?'+':'' }}{{ Number(amounts[i]!.toFixed(2)) }}{{ i===0?' с':'' }}
+          {{ i===0?'+':'' }}{{ (i===0?formatDecimal(amounts[i]!):formatInteger(amounts[i]!)) }}{{ i===0?' с':'' }}
         </span>
       </div>
       <Match3Board :initial="initial" :tiles="bonusTiles" :disabled="locked" :move="move" @animation="animate" />
@@ -125,7 +126,7 @@ onBeforeUnmount(()=>{
       <template v-else-if="phase==='done'">
         <h3>Награда за бонусную игру</h3>
         <div class="bonus-totals">
-          <span v-for="(tile,i) in bonusTiles.slice(1)" :key="tile.art" :aria-label="tile.label"><img :src="artUrl(tile.art)" alt="">{{ Number(amounts[i+1]!.toFixed(2)) }}</span>
+          <span v-for="(tile,i) in bonusTiles.slice(1)" :key="tile.art" :aria-label="tile.label"><img :src="artUrl(tile.art)" alt="">{{ formatInteger(amounts[i+1]!) }}</span>
         </div>
         <button class="ship-button" @click="emit('back')">Готово</button>
       </template>

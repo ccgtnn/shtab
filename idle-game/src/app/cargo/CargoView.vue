@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatInteger } from '../format-number'
 import { computed,ref } from 'vue'
 import { currencies,cloneState,itemDefinition,heroDefinition,type SaveState,type Command } from '../../meta'
 import { artUrl } from '../ship/layout'
@@ -24,7 +25,7 @@ async function open(count:number,heroId?:string) {
   const after=props.state
   lines.value=currencies.flatMap(key=>{
    const amount=after.balances[key]-before.balances[key]
-   return amount>0?[currencyNames[key]+' +'+amount.toLocaleString('ru-RU')]:[]
+   return amount>0?[currencyNames[key]+' +'+formatInteger(amount)]:[]
   })
   if(after.freeSummons>before.freeSummons)lines.value.push('Бесплатные призывы +'+(after.freeSummons-before.freeSummons))
   for(const [itemId,quantity] of Object.entries(after.inventory)){

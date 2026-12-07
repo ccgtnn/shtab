@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatInteger } from '../format-number'
 import ChestHistory from './ChestHistory.vue'
 import { computed,ref } from 'vue'
 import { economyConfig,type SaveState,type Command } from '../../meta'
@@ -17,14 +18,13 @@ async function choose(heroId:string){
 }
 </script>
 <template>
-  <section class="ship-placeholder chosen-chest">
-    <button type="button" class="ship-button" @click="history=true">Сундук Избранной</button>
-    <div class="chosen-progress" role="button" tabindex="0" aria-label="История сундука" @click="history=true" @keydown.enter="history=true" @keydown.space.prevent="history=true">
+  <section class="ship-placeholder chosen-chest" aria-label="Сундук Избранной">
+    <div class="chosen-progress" role="button" tabindex="0" aria-label="Сундук Избранной · История сундука" @click="history=true" @keydown.enter="history=true" @keydown.space.prevent="history=true">
       <img :src="artUrl('nav-chest')" alt="" width="64" height="64">
       <div><progress :value="Math.min(state.chest.points,config.threshold)" :max="config.threshold" aria-label="Очки сундука"></progress>
-        <p>{{ state.chest.points }} / {{ config.threshold }}</p></div>
+        <p>{{ formatInteger(state.chest.points) }} / {{ config.threshold }}</p></div>
     </div>
-    <p class="ship-small">Штанга +{{ config.points.barbell }} · Идеальный сон +{{ config.points.ideal_sleep }} · ⭐ задача +{{ config.points.main_task }}</p>
+
     <button v-if="ready" class="ship-button" :disabled="busy||working" @click="open=true">Выбрать героиню</button>
     <SsrPicker v-if="open&&ready" :state="state" :busy="busy||working" @choose="choose" @close="open=false" />
     <ChestHistory v-if="history" :state="state" @close="history=false" />

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatInteger,formatDecimal } from '../format-number'
 import ScreenHeader from '../ScreenHeader.vue'
 import { nextTick,ref,shallowRef } from 'vue'
 import { hiddenEngine,projectHiddenRule,hiddenRankNames,HIDDEN_TURNS,type HiddenRound,type HiddenEvent,type HiddenProjection,type HiddenStats,type BrainResult,type ProceduralFace } from '../../engines'
@@ -98,12 +99,12 @@ async function finish(token:number){
         <h3>Результат</h3>
         <RankCelebration v-if="after.rank>before.rank" :rank="after.rank" :mode-name="rankName(after.rank)" />
         <dl class="ship-feed">
-          <dt>Точность</dt><dd>{{ Math.round(result.stats.accuracy*100) }}%</dd>
+          <dt>Точность</dt><dd>{{ formatDecimal(result.stats.accuracy*100) }}%</dd>
           <dt>Смены правила пойманы</dt><dd>{{ result.stats.caught }}/{{ result.stats.shifts }}</dd>
           <dt>Персеверативные ошибки</dt><dd>{{ result.stats.perseverativeErrors }}</dd>
           <dt>Пробные промахи (без штрафа)</dt><dd>{{ result.stats.ruleShiftProbes }}</dd>
-          <dt>Медианная реакция</dt><dd>{{ result.stats.medianRT===null?'—':Math.round(result.stats.medianRT)+' мс' }}</dd>
-          <dt>q</dt><dd>{{ Math.round(result.q*100) }}%</dd>
+          <dt>Медианная реакция</dt><dd>{{ result.stats.medianRT===null?'—':formatInteger(result.stats.medianRT)+' мс' }}</dd>
+          <dt>q</dt><dd>{{ formatDecimal(result.q*100) }}%</dd>
           <dt>Ранг</dt><dd>{{ before.rank }} → {{ saving?'…':after.rank }}</dd>
           <dt>Сложность</dt><dd>{{ before.difficulty }} → {{ saving?'…':after.difficulty }}</dd>
         </dl>

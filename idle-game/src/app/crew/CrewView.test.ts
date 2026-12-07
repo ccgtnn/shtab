@@ -1,3 +1,4 @@
+import {formatInteger} from '../format-number'
 import { mount } from '@vue/test-utils'
 import { expect,it,vi } from 'vitest'
 import { createInitialState,economyConfig,applyCommand,heroDefinition,heroStats,positionFor,teamPower,zeroInvestment,type SaveState } from '../../meta'
@@ -60,7 +61,7 @@ it('sorts by single-unit campaign power, then name, marking only squad members',
   expect(w.findAll('.crew-row').map(row=>row.attributes('data-hero-id'))).toEqual(['top','r','a','ssr','z'])
   expect(w.findAll('.crew-squad-mark')).toHaveLength(1)
   expect(w.get('[data-hero-id="a"] .crew-squad-mark').attributes('aria-label')).toBe('В отряде')
-  expect(w.get('[data-hero-id="top"] .crew-power').text()).toBe(entries[0]!.power.toLocaleString('ru-RU'))
+  expect(w.get('[data-hero-id="top"] .crew-power').text()).toBe(formatInteger(entries[0]!.power))
   w.unmount()
 })
 it('opens the selected heroine, navigates in list order and retains the active tab only while paging',async()=>{
@@ -202,7 +203,7 @@ it('shows standardized power, reads an unowned profile and pages through the sam
   const unowned=rows.find(row=>row.classes('unowned'))!
   const id=unowned.attributes('data-hero-id')!,def=heroDefinition(id)!
   const standard=heroStats(def,progress(100,5),economyConfig)
-  expect(unowned.get('.crew-power').text()).toBe(teamPower([{id,heroId:id,position:positionFor(def),stats:standard,stars:5,level:100,scale:1}]).toLocaleString('ru-RU'))
+  expect(unowned.get('.crew-power').text()).toBe(formatInteger(teamPower([{id,heroId:id,position:positionFor(def),stats:standard,stars:5,level:100,scale:1}])))
   await unowned.trigger('click')
   expect(w.text()).toContain('Не получена')
   expect(w.text()).toContain('Пассивка')

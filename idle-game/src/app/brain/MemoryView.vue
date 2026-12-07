@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatDecimal } from '../format-number'
 import ScreenHeader from '../ScreenHeader.vue'
 import { computed,ref,shallowRef } from 'vue'
 import { memoryEngine,projectMemory,memoryRankNames,type MemoryEvent,type MemoryRound,type MemoryProjection,type MemoryStats,type BrainResult,type CardFace } from '../../engines'
@@ -84,7 +85,7 @@ function opened(id:number){return phase.value==='preview'||!!projection.value?.o
       <p class="ship-small brain-reminder">{{ rule }}</p>
       <div class="memory-hud">
         <span>{{ projection.stats.found }}/{{ projection.stats.total }}</span>
-        <span>{{ phase==='preview'?'Запомни: '+(previewLeft/1000).toFixed(1)+' с':Math.max(0,Math.ceil((round.limitMs-elapsed)/1000))+' с' }}</span>
+        <span>{{ phase==='preview'?'Запомни: '+formatDecimal((previewLeft/1000))+' с':Math.max(0,Math.ceil((round.limitMs-elapsed)/1000))+' с' }}</span>
         <span v-if="round.maxErrors!==null">Промахи: {{ projection.stats.errors }}/{{ round.maxErrors }}</span>
       </div>
       <TransitionGroup name="memory-swap" tag="div" class="memory-grid" :style="{'--memory-columns':round.columns,'--memory-aspect':round.columns/round.rows}">
@@ -109,8 +110,8 @@ function opened(id:number){return phase.value==='preview'||!!projection.value?.o
         <dl class="ship-feed">
           <dt>Найдено</dt><dd>{{ result.stats.found }}/{{ result.stats.total }}</dd>
           <dt>Ошибки памяти</dt><dd>{{ result.stats.memoryErrors }}</dd>
-          <dt>Время</dt><dd>{{ (result.stats.durationMs/1000).toFixed(1) }} с</dd>
-          <dt>q</dt><dd>{{ Math.round(result.q*100) }}%</dd>
+          <dt>Время</dt><dd>{{ formatDecimal((result.stats.durationMs/1000)) }} с</dd>
+          <dt>q</dt><dd>{{ formatDecimal(result.q*100) }}%</dd>
           <dt>Ранг</dt><dd>{{ before.rank }} → {{ saving?'…':after.rank }}</dd>
           <dt>Сложность</dt><dd>{{ before.difficulty }} → {{ saving?'…':after.difficulty }}</dd>
         </dl>

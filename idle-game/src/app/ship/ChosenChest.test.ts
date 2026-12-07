@@ -7,7 +7,8 @@ it('shows progress, only SSR options, and sends the chosen ID',async()=>{
   const dispatch=vi.fn(async()=>true)
   const w=mount(ChosenChest,{props:{state,busy:false,dispatch}})
   expect(w.text()).toContain('0 / 60')
-  expect(w.text()).toContain('Сундук Избранной')
+  expect(w.get('.chosen-chest').attributes('aria-label')).toBe('Сундук Избранной')
+  expect(w.text()).not.toContain('Сундук Избранной')
   state.chest.points=65
   await w.setProps({state:{...state}})
   await w.findAll('button').find(b=>b.text()==='Выбрать героиню')!.trigger('click')

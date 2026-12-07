@@ -1,3 +1,4 @@
+import { formatDecimal } from '../format-number'
 import { effectiveHeroLevel,heroDefinition,heroStats,equipmentStats,equipmentSpeedBonus,heroPower,zeroInvestment,type SaveState,type EconomyConfig } from '../../meta'
 import type { HeroDef,HeroProgress } from '../../core'
 
@@ -61,5 +62,5 @@ export function catalogEntries(owned:readonly CrewEntry[],config:EconomyConfig):
 }
 
 export function comparisonPercent(value:number){
-  return value<.01?'<0,01':value.toLocaleString('ru-RU',{maximumFractionDigits:2})
+  return value<.1?'<0,1':formatDecimal(value)
 }

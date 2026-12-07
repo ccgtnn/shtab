@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatDecimal } from '../format-number'
 import ScreenHeader from '../ScreenHeader.vue'
 import { computed,defineAsyncComponent } from 'vue'
 import { bonusBoardAvailable,neurosyncBonus,type PracticeRound,type TrainingZone } from '../../meta'
@@ -48,10 +49,10 @@ async function submit(round:PracticeRound){
       <p>{{ zoneNames[training.zone] }} · заход {{ training.attempt }}</p>
       <dl class="ship-feed">
         <template v-for="(round,i) in training.rounds" :key="i">
-          <dt>{{ i+1 }}. {{ gameNames[round.game] }}</dt><dd>q {{ Math.round(round.q*100) }}%</dd>
+          <dt>{{ i+1 }}. {{ gameNames[round.game] }}</dt><dd>q {{ formatDecimal(round.q*100) }}%</dd>
         </template>
       </dl>
-      <p class="training-neurosync-result">Нейросинхрон отряда: +{{ Number((neuroBonus*100).toFixed(1)) }}% до конца дня<span v-if="!training.neurosyncImproved"> · без изменений</span></p>
+      <p class="training-neurosync-result">Нейросинхрон отряда: +{{ formatDecimal((neuroBonus*100)) }}% до конца дня<span v-if="!training.neurosyncImproved"> · без изменений</span></p>
       <h3>Награда</h3>
       <TrainingRewards v-if="training.reward" :reward="training.reward"/>
       <div v-if="bonusZone" class="training-bonus-actions">

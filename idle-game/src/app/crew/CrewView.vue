@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatInteger } from '../format-number'
 import ScreenHeader from '../ScreenHeader.vue'
 import { computed,ref,watch } from 'vue'
 import { economyConfig,type SaveState,type Command,type EconomyConfig } from '../../meta'
@@ -40,7 +41,7 @@ function move(offset:number){
     <button class="ship-button" :disabled="busy" @click="$emit('summon')">Призыв</button>
     <button class="ship-button" @click="storage=true">Хранилище экипировки · {{ state.equipment.items.length }}/{{ config.equipment.maxItems }}</button>
     <button v-if="state.resonanceLevel!==null" class="ship-button" @click="resonance=true">Резонанс · {{ state.resonanceLevel }}</button>
-    <p>Осколки: {{ state.shards }}</p>
+    <p>Осколки: {{ formatInteger(state.shards) }}</p>
     <div class="gallery-tabs" aria-label="Галерея героинь">
       <button class="ship-button" :aria-pressed="tab==='owned'" @click="tab='owned'">Мои · {{ owned.length }}</button>
       <button class="ship-button" :aria-pressed="tab==='all'" @click="tab='all'">Все · {{ owned.length }}/{{ config.heroes.catalog.length }}</button>
@@ -71,7 +72,7 @@ function move(offset:number){
         <span v-else>Не получена</span>
         <span v-if="card.strongerThan" class="crew-comparison">Сильнее {{ card.strongerThan.name }} на {{ comparisonPercent(card.strongerThan.percent) }}%</span>
       </span>
-      <strong class="crew-power" aria-label="Сила">{{ card.power.toLocaleString('ru-RU') }}</strong>
+      <strong class="crew-power" aria-label="Сила">{{ formatInteger(card.power) }}</strong>
     </button>
   </section>
 </template>

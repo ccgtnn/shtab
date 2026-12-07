@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatInteger,formatSpeed } from '../format-number'
 import ScreenHeader from '../ScreenHeader.vue'
 import { computed,ref } from 'vue'
 import { upgradeThresholds } from '../../core'
@@ -42,7 +43,7 @@ const upgrades=computed(()=>[
     <article v-if="!hero||tab==='hero'" class="ship-placeholder crew-card">
       <header class="crew-heading">
         <img class="crew-portrait hero-page-portrait" :class="'crew-rarity-'+def.rarity" :src="artUrl('hero-'+def.id+'-face')" alt="" width="64" height="64" loading="lazy">
-        <div><p><img class="crew-emblem" :src="artUrl('faction-'+def.faction)" alt="">{{ factions[def.faction] }} · {{ roles[def.role] }} · {{ def.rarity }}</p><p>{{ standardized?'Сила при равной прокачке':'Сила' }} · {{ entry.power.toLocaleString('ru-RU') }}</p></div>
+        <div><p><img class="crew-emblem" :src="artUrl('faction-'+def.faction)" alt="">{{ factions[def.faction] }} · {{ roles[def.role] }} · {{ def.rarity }}</p><p>{{ standardized?'Сила при равной прокачке':'Сила' }} · {{ formatInteger(entry.power) }}</p></div>
       </header>
       <img class="crew-splash" :src="artUrl('hero-'+def.id)" :alt="def.name" loading="lazy" width="720" height="1080">
       <p v-if="def.lore">{{ def.lore }}</p>
@@ -51,13 +52,13 @@ const upgrades=computed(()=>[
       <p>{{ hero.stars }}★ · Уровень {{ hero.level }} / {{ cap }}</p>
       <p v-if="entry.effectiveLevel>hero.level">Ур. {{ entry.effectiveLevel }} (Резонанс)</p>
       <dl class="ship-feed">
-        <dt>HP</dt><dd>{{ stats.hp }}</dd>
-        <dt>Атака</dt><dd>{{ stats.attack }}</dd>
-        <dt>Защита</dt><dd>{{ stats.defense }}</dd>
-        <dt>Скорость атаки</dt><dd>{{ stats.attackSpeed }}</dd>
+        <dt>HP</dt><dd>{{ formatInteger(stats.hp) }}</dd>
+        <dt>Атака</dt><dd>{{ formatInteger(stats.attack) }}</dd>
+        <dt>Защита</dt><dd>{{ formatInteger(stats.defense) }}</dd>
+        <dt>Скорость атаки</dt><dd>{{ formatSpeed(stats.attackSpeed) }}</dd>
       </dl>
-      <button class="ship-button" :disabled="busy||needsBreak||hero.level>=cap" @click="dispatch({type:'hero-level-up',id:def.id})">Улучшить · {{ levelCost.heroXp }} опыта / {{ levelCost.credits }} кредитов</button>
-      <button class="ship-button" :disabled="busy||!needsBreak" @click="dispatch({type:'hero-breakthrough',id:def.id})">Прорыв · {{ breakCost.essence }} эссенции</button>
+      <button class="ship-button" :disabled="busy||needsBreak||hero.level>=cap" @click="dispatch({type:'hero-level-up',id:def.id})">Улучшить · {{ formatInteger(levelCost.heroXp) }} опыта / {{ formatInteger(levelCost.credits) }} кредитов</button>
+      <button class="ship-button" :disabled="busy||!needsBreak" @click="dispatch({type:'hero-breakthrough',id:def.id})">Прорыв · {{ formatInteger(breakCost.essence) }} эссенции</button>
       <button class="ship-button" :disabled="busy||hero.level===1" @click="dispatch({type:'hero-reset',id:def.id})">Сбросить</button>
       </template>
     </article>

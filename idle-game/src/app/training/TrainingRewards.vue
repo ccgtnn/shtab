@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatInteger } from '../format-number'
 import type { Amounts,Currency } from '../../meta'
 import CurrencyIcon from '../ship/CurrencyIcon.vue'
 defineProps<{reward:Amounts}>()
@@ -8,7 +9,7 @@ const labels:Record<Currency,string>={credits:'Кредиты',heroXp:'Опыт'
 <template>
   <div class="training-rewards" aria-label="Награда">
     <span v-for="currency in currencies" :key="currency" :aria-label="labels[currency]">
-      <CurrencyIcon :currency="currency" />{{ reward[currency].toLocaleString('ru-RU',{maximumFractionDigits:2}) }}
+      <CurrencyIcon :currency="currency" />{{ formatInteger(reward[currency]) }}
     </span>
   </div>
 </template>

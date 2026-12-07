@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatSpeed,formatInteger } from '../format-number'
 import { computed,ref,watch } from 'vue'
 import { equipmentLevelCap,equipmentRefinement,equipmentSacrifices,heroDefinition,type Command,type EconomyConfig,type EquipmentItem,type SaveState } from '../../meta'
 import { statNames } from './equipment-ui'
@@ -20,7 +21,7 @@ async function refine(){
 
 <template>
   <template v-if="next">
-    <button v-if="!choosing" class="ship-button" :disabled="busy" @click="choosing=true">Повысить тир до {{ tiers[next.tier] }} · {{ next.equipXp.toLocaleString('ru-RU') }} опыта</button>
+    <button v-if="!choosing" class="ship-button" :disabled="busy" @click="choosing=true">Повысить тир до {{ tiers[next.tier] }} · {{ formatInteger(next.equipXp) }} опыта</button>
     <div v-else class="equip-info">
       <p v-if="!maxed">Требуется заточка +{{ equipmentLevelCap(item,config) }}.</p>
       <p v-if="next.needsOwner">Наденьте вещь на героиню. На тире III вещь привяжется к ней.</p>
@@ -35,7 +36,7 @@ async function refine(){
         </select>
       </label>
       <button class="ship-button" :disabled="busy||!maxed||next.needsOwner||!sacrifices.some(s=>s.id===sacrificeId)||state.equipment.equipXp<next.equipXp" @click="refine">
-        Подтвердить · {{ statNames[item.slot] }} ×{{ config.equipment.refinement.statGrowth }} · {{ next.equipXp.toLocaleString('ru-RU') }} опыта
+        Подтвердить · {{ statNames[item.slot] }} ×{{ formatSpeed(config.equipment.refinement.statGrowth) }} · {{ formatInteger(next.equipXp) }} опыта
       </button>
       <button class="ship-button" @click="choosing=false;sacrificeId=''">Отмена</button>
     </div>

@@ -93,7 +93,7 @@ it('currency changes show signed deltas for 600 ms and not on initial mount',asy
 it('compartment sheet previews current and next effect, omits arrow at maximum',async()=>{
   const state=createInitialState(1,0);state.compartments.bridge=18
   const w=mount(CompartmentSheet,{props:{state,id:'bridge',busy:false}})
-  expect(w.text()).toContain('Кристаллы за первое прохождение: +15% → +15,88%')
+  expect(w.text()).toContain('Кристаллы за первое прохождение: +15% → +15,9%')
   await w.setProps({state:{...state,compartments:{...state.compartments,bridge:35}}})
   expect(w.text()).toContain('Кристаллы за первое прохождение: +30%')
   expect(w.text()).not.toContain('→')

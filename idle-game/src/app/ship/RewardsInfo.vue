@@ -1,0 +1,28 @@
+<script setup lang="ts">
+import { economyConfig as config } from '../../meta'
+import { formatInteger,formatDecimal } from '../format-number'
+defineEmits<{close:[]}>()
+</script>
+<template>
+ <Teleport to="body"><div class="rewards-overlay" @click.self="$emit('close')" @keydown.esc="$emit('close')">
+ <section class="rewards-info" role="dialog" aria-modal="true" aria-label="За что награды">
+  <header><h2>За что награды</h2><button class="ship-button" aria-label="Закрыть" @click="$emit('close')">×</button></header>
+  <p>Отбой — время, когда ты лёг спать. «До цели» значит не позже времени, которое ты выбрал в Штабе. Идеальный сон — сон записан и отбой был до цели.</p>
+  <dl>
+   <dt>Запись сна и отбой до цели</dt><dd>Доли общего бюджета {{ formatInteger(config.wellbeing.crystals) }} 💎 и {{ formatDecimal(config.wellbeing.hours) }} часов ресурсов. Если есть привычки, бюджет делится на три части, иначе на две.</dd>
+   <dt>Идеальный сон</dt><dd>Ещё {{ formatInteger(config.idealSleep.crystals) }} 💎 за ночь, один раз за день.</dd>
+   <dt>Серия идеального сна</dt><dd>{{ config.sleepStreak.short.every }} ночи — {{ formatInteger(config.sleepStreak.short.crystals) }} 💎. {{ config.sleepStreak.long.every }} ночей — {{ formatInteger(config.sleepStreak.long.crystals) }} 💎. В шестую ночь выдаётся большая награда серии.</dd>
+   <dt>Штанга</dt><dd>{{ formatInteger(config.barbell.crystals) }} 💎 и {{ formatDecimal(config.barbell.hours) }} часов ресурсов.</dd>
+   <dt>Рекорд в штанге</dt><dd>Ещё {{ formatInteger(config.barbell.prCrystals) }} 💎 и {{ formatDecimal(config.barbell.prHours) }} часа ресурсов.</dd>
+   <dt>Привычки</dt><dd>Треть бюджета сна, отбоя и привычек, пропорционально выполненным очкам. Награду можно добрать после новых отметок.</dd>
+   <dt>Дело дня</dt><dd>{{ formatInteger(config.mainTask.crystals) }} 💎 и {{ formatDecimal(config.mainTask.hours) }} час ресурсов.</dd>
+   <dt>Очки сундука</dt><dd>Штанга +{{ config.chest.points.barbell }}, идеальный сон +{{ config.chest.points.ideal_sleep }}, дело дня +{{ config.chest.points.main_task }}. За {{ config.chest.threshold }} очков можно выбрать SSR-героиню.</dd>
+  </dl>
+  <p>Награды доступны за сегодня и вчера. Серии и действующие сезонные бонусы могут увеличивать соответствующие награды. Дополнительные кристаллы идеального сна фиксированы.</p>
+ </section></div></Teleport>
+</template>
+<style scoped>
+.rewards-overlay{position:fixed;inset:0;z-index:100;background:#050a14c9;display:grid;place-items:center;padding:16px}
+.rewards-info{width:min(100%,480px);max-height:90dvh;overflow:auto;background:var(--ship-bg);color:var(--ship-text);border:1px solid #99814b;border-radius:16px;padding:16px;font-size:.9rem;line-height:1.45}
+header{display:flex;align-items:center;justify-content:space-between}h2{margin:0;font-size:1.2rem}dt{font-weight:700;margin-top:12px;color:var(--ship-accent)}dd{margin:4px 0}header button{font-size:1.5rem}
+</style>

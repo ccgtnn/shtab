@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatInteger } from '../format-number'
 import { computed,ref } from 'vue'
 import { towerReward, economyConfig, type SaveState, type Command } from '../../meta'
 import type { GameDay } from '../../core'
@@ -23,7 +24,7 @@ async function fight() {
   <section class="ship-placeholder">
     <h2 class="floor">Этаж {{ floor }}</h2>
     <p>Побед сегодня {{ wins }}/{{ economyConfig.tower.dailyWins }}</p>
-    <p>Награда · {{ Math.floor(reward.essence) }} эссенции · {{ Math.floor(reward.credits) }} кредитов<span v-if="reward.crystals"> · {{ reward.crystals }} 💎</span></p>
+    <p>Награда · {{ formatInteger(reward.essence) }} эссенции · {{ formatInteger(reward.credits) }} кредитов<span v-if="reward.crystals"> · {{ formatInteger(reward.crystals) }} 💎</span></p>
     <p>Этаж {{ Math.ceil(floor/10)*10 }} · +300 💎 · билет призыва в Трюм</p>
     <p>Этаж {{ Math.ceil(floor/50)*50 }} · {{ Math.ceil(floor/50)*50>=300?'мифическая вещь':'легендарный ящик в Трюм' }}</p>
     <p v-if="invalid" role="status">Проверьте состав экипажа.</p>

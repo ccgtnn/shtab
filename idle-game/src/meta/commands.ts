@@ -18,7 +18,10 @@ import { applyCampaignAction,type CampaignAction } from './campaign'
 
 import { applyEquipmentAction,campaignEquipment,collectEquipment,type EquipmentAction } from './equipment'
 
+import { applyResonanceAction,type ResonanceAction } from './resonance'
+
 export type Command =
+  | ResonanceAction
   | EquipmentAction
   | {type:'daily-login'}
   | {type:'claim-chest';heroId:string}
@@ -88,6 +91,11 @@ export function applyCommand(state: SaveState, cmd: Command, nowMs: number, conf
       if(error)return err(error)
       break
     }
+    case 'resonance-upgrade': {
+      const error=applyResonanceAction(draft,cmd,config)
+      if(error)return err(error)
+      break
+    }
     case 'COLLECT_AFK':
       settleAfk(draft, nowMs, config)
       reward = allReward(draft, draft.afkBank, config)
@@ -111,6 +119,7 @@ export function applyCommand(state: SaveState, cmd: Command, nowMs: number, conf
       const result=grant(draft,def,config)
       if(!result.ok)return err(result.error)
       draft.chest.points-=config.chest.threshold
+      draft.chest.history.push({kind:'open',day:today,heroId:cmd.heroId,points:config.chest.threshold})
       break
     }
     case 'hero-level-up':

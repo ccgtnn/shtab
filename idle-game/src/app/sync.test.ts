@@ -9,13 +9,13 @@ const blank=(day:string)=>({day,sleep_logged:false,bed_before_target:false,worko
 const feed:GameFeed={server_now_ms:now,today:{...blank(today),main_task_done:true},yesterday:blank(yesterday)}
 const claim:Command={type:'CLAIM_SHTAB_DAY',day:today,feedDay:feed.today,serverToday:today,claimed:[]}
 const initial=createInitialState(42,0)
-const snapshot=(version=1,state=initial):ServerSnapshot<SaveState>=>({version,schemaVersion:13,state,claims:[]})
+const snapshot=(version=1,state=initial):ServerSnapshot<SaveState>=>({version,schemaVersion:15,state,claims:[]})
 function harness() {
   let cached:CacheRecord<SaveState,Command,WireSaveState>|null=null, current=snapshot(), view!:SyncView, id=0
   const load=vi.fn(async()=>current)
   const write=vi.fn(async(payload:CommitPayload<WireSaveState>,_key:string,_at:string)=>{
     void _key; void _at
-    current={version:payload.expected_version+1,schemaVersion:13,state:decodeState(payload.state,payload.schema_version),claims:payload.claims.map(c=>({key:c.key,ratio:c.ratio??null}))}
+    current={version:payload.expected_version+1,schemaVersion:15,state:decodeState(payload.state,payload.schema_version),claims:payload.claims.map(c=>({key:c.key,ratio:c.ratio??null}))}
     return current.version
   })
   const cache={load:()=>cached,save:(record:CacheRecord<SaveState,Command,WireSaveState>)=>{cached=JSON.parse(JSON.stringify(record)) as CacheRecord<SaveState,Command,WireSaveState>}}
@@ -88,10 +88,10 @@ it('offline before any send keeps the command, later sync sends it',async()=>{
   expect(h.view.pending).toBe(0)
 })
 
-it('retries an old v1 uncertain attempt without changing its wire payload, then commits v9',async()=>{
+it('retries an old v1 uncertain attempt without changing its wire payload, then writes the current schema',async()=>{
   const h=harness()
-  const {brain,training,zoneCounts,heroes,squad,shards,lastHeroResetDay,summonPity,wishlist,starterSummonUsed,summonRng,lastSummon,campaign,campaignRng,freeSummons,lastBattle,neurosync,chest,equipment,lastDailyLogin,...rest}=initial
-  void neurosync;void equipment;void lastDailyLogin;void chest
+  const {resonanceLevel,brain,training,zoneCounts,heroes,squad,shards,lastHeroResetDay,summonPity,wishlist,starterSummonUsed,summonRng,lastSummon,campaign,campaignRng,freeSummons,lastBattle,neurosync,chest,equipment,lastDailyLogin,...rest}=initial
+  void resonanceLevel;void neurosync;void equipment;void lastDailyLogin;void chest
   void campaign;void campaignRng;void freeSummons;void lastBattle
   void summonPity;void wishlist;void starterSummonUsed;void summonRng;void lastSummon
   void heroes;void squad;void shards;void lastHeroResetDay
@@ -101,11 +101,11 @@ it('retries an old v1 uncertain attempt without changing its wire payload, then 
   h.cache.save(decodeCache({snapshot:{version:1,schemaVersion:1,state:old,claims:[]},initial:old,pendingCommands:[{command:{type:'COLLECT_AFK'},nowMs:now}],attempt}))
   const s=h.make();s.hydrate();await s.sync()
   expect(h.write.mock.calls[0]).toEqual([attempt.payload,attempt.key,attempt.eventAt])
-  expect(h.view.state?.schemaVersion).toBe(13)
+  expect(h.view.state?.schemaVersion).toBe(15)
   expect(h.view.pending).toBe(0)
   expect(s.dispatch({type:'RECORD_PRACTICE',day:today,game:'stroop',round:{difficulty:10,q:1,passedAntiAfk:true,durationMs:1000,interrupted:false}})).toBe(true)
   await s.sync()
-  expect(h.write.mock.calls[1]?.[0].schema_version).toBe(13)
+  expect(h.write.mock.calls[1]?.[0].schema_version).toBe(15)
   expect(h.write.mock.calls[1]?.[0].sessions).toHaveLength(1)
 })
 

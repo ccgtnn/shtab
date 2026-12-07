@@ -3,12 +3,12 @@ import type { Squad,CampaignUnit } from '../src/core'
 import { applyCommand,createInitialState,economyConfig,heroDefinition,heroStats,heroLevelCost,heroBreakthroughCost,heroLevelCap,needsHeroBreakthrough,positionFor,teamPower,globalStage,enemyCount,upgradeCost,compartmentIds,trainingAttempt,trainingZone,playerTeam,enemyTeam,shipBattleBonuses,neurosyncBonus,type EconomyConfig,type SaveState,type Command,type FeedDay } from '../src/meta'
 
 // Monday-start synthetic calendar. No real user data, no dev grants.
-export const PLAYER={days:730,quality:.7,workoutDays:[0,2,4],idealDays:[0,1,2,3,4],taskDays:[0,1,2,3,4,5],morningHour:8,eveningHour:20,maxAttempts:3,checkpoints:[1,7,30,90,180,365,730],safetyStage:5000}
+export const PLAYER={days:730,resetThreshold:1.02,quality:.7,workoutDays:[0,2,4],idealDays:[0,1,2,3,4],taskDays:[0,1,2,3,4,5],morningHour:8,eveningHour:20,maxAttempts:3,checkpoints:[1,7,30,90,180,365,730],safetyStage:5000}
 const HOUR=3600000,START=Date.UTC(2026,0,5)
 export const SEEDS=Array.from({length:20},(_,i)=>i+1)
 export const TARGETS:Record<number,[number,number]>={7:[3,4],30:[9,11],90:[25,28]}
 const baseCampaign={enemyLevelLinear:.5,enemyLevelLog:0,enemyLevelLogScale:25,enemyLevelEarlyRelief:0,enemyPowerNormalization:0,endlessGrowth:1.03,endlessLateGrowth:1.03,endlessLateStart:900}
-type Variant={linear?:number;log?:number;scale?:number;relief?:number;endless?:number;late?:number;boss?:number;chapterBoss?:number;cost?:number;hours?:number;afk?:number;balanced?:boolean}
+type Variant={linear?:number;log?:number;scale?:number;relief?:number;endless?:number;late?:number;boss?:number;chapterBoss?:number;cost?:number;hours?:number;afk?:number;balanced?:boolean;normalize?:number;reset?:boolean}
 export const variants:Record<string,Variant>={
  baseline:{linear:.5,cost:1.04,hours:1,boss:1.3,chapterBoss:1.6,endless:1.03,late:1.03,balanced:false},
  a:{log:18,scale:8,relief:.45,endless:1.0004,cost:1.08,hours:1.3,boss:1.02,chapterBoss:1.05},
@@ -23,12 +23,24 @@ export const variants:Record<string,Variant>={
  j:{log:22,scale:10,relief:.65,endless:1.0003,cost:1.06,hours:1.2,boss:1,chapterBoss:1.02},
  k:{log:18,scale:8,relief:.55,endless:1.0006,cost:1.05,hours:1.5,boss:1,chapterBoss:1.02},
  l:{log:16,scale:8,relief:.6,endless:1.0008,cost:1.06,hours:1.5,boss:1,chapterBoss:1.02},
+ m1:{log:18,scale:10,relief:0.7,endless:1.0006,cost:1.085,hours:1.3,normalize:0,reset:true,boss:1,chapterBoss:1.02},
+ m2:{log:20,scale:10,relief:0.75,endless:1.0005,cost:1.08,hours:1.3,normalize:0.8,reset:true,boss:1,chapterBoss:1.02},
+ m3:{log:22,scale:13,relief:0.75,endless:1.00045,cost:1.08,hours:1.3,normalize:0.8,reset:true,boss:1,chapterBoss:1.02},
+ m4:{log:20,scale:8,relief:0.75,endless:1.00035,cost:1.07,hours:1.4,normalize:1,reset:true,boss:1,chapterBoss:1.02},
+ m5:{log:22,scale:12,relief:0.75,endless:1.00045,cost:1.075,hours:1.4,normalize:1,reset:true,boss:1,chapterBoss:1.02},
+ m6:{log:18,scale:8,relief:0.8,endless:1.00065,cost:1.08,hours:1.4,normalize:1,reset:true,boss:1,chapterBoss:1.02},
+ m7:{log:20,scale:10,relief:0.8,endless:1.0005,cost:1.085,hours:1.25,normalize:1,reset:false,boss:1,chapterBoss:1.02},
+ m8:{log:16,scale:5,relief:0.8,endless:1.0004,cost:1.075,hours:1.3,normalize:1,reset:false,boss:1,chapterBoss:1.02},
+ m9:{log:19,scale:7,relief:0.85,endless:1.00045,cost:1.075,hours:1.35,normalize:0,reset:true,boss:1,chapterBoss:1.02},
+ m10:{log:19,scale:10,relief:0.7,endless:1.0006,cost:1.09,hours:1.2,normalize:1,reset:true,boss:1,chapterBoss:1.02},
+ m11:{log:24,scale:13,relief:0.8,endless:1.0003,cost:1.055,hours:1.45,normalize:1,reset:true,boss:1,chapterBoss:1.02},
+ m12:{log:22,scale:12,relief:0.85,endless:1.0006,cost:1.06,hours:1.45,normalize:0,reset:true,boss:1,chapterBoss:1.02},
 }
 export function scenario(name:string):EconomyConfig{
  if(name==='current')return economyConfig
  const v=variants[name]
  if(!v)throw Error('Unknown variant '+name)
- return {...economyConfig,summon:{...economyConfig.summon,starterBalanced:v.balanced??true},heroes:{...economyConfig.heroes,costGrowth:v.cost??1.04,levelHours:v.hours??1},campaign:{...economyConfig.campaign,...baseCampaign,enemyLevelLinear:v.linear??0,enemyLevelLog:v.log??0,enemyLevelLogScale:v.scale??25,enemyLevelEarlyRelief:v.relief??0,endlessGrowth:v.endless??1.0005,endlessLateGrowth:v.late??v.endless??1.0005,stageBossScale:v.boss??1,chapterBossScale:v.chapterBoss??1.02,afkPerStage:v.afk??economyConfig.campaign.afkPerStage}}
+ return {...economyConfig,summon:{...economyConfig.summon,starterBalanced:v.balanced??true},heroes:{...economyConfig.heroes,costGrowth:v.cost??1.04,levelHours:v.hours??1},campaign:{...economyConfig.campaign,...baseCampaign,enemyLevelLinear:v.linear??0,enemyLevelLog:v.log??0,enemyLevelLogScale:v.scale??25,enemyLevelEarlyRelief:v.relief??0,enemyPowerNormalization:v.normalize??0,endlessGrowth:v.endless??1.0005,endlessLateGrowth:v.late??v.endless??1.0005,stageBossScale:v.boss??1,chapterBossScale:v.chapterBoss??1.02,afkPerStage:v.afk??economyConfig.campaign.afkPerStage}}
 }
 export function waveConfig(base:EconomyConfig,day:number,enabled:boolean):EconomyConfig{
  const waves=enabled?Math.floor((day-1)/90):0
@@ -109,6 +121,33 @@ export function runProgression(variant='current',seed=42,days=PLAYER.days,waves=
     const slots=bestSquad(state,config)
     if(slots.some((id,i)=>id!==state.squad[i]))step({type:'squad-set',slots})
   }
+  function reinvest(){
+    if(!(variant==='current'?true:variants[variant]?.reset)||state.lastHeroResetDay===day)return
+    const team=playerTeam(state,config),originalPower=teamPower(team,config)
+    const reserve=Object.entries(state.heroes).filter(([id])=>!state.squad.includes(id))
+    let best:{from:string;to:string;level:number;power:number}|undefined
+    for(const old of team){
+      if(old.level<=1)continue
+      for(const [id,h] of reserve){
+        const candidate=unit(id,Math.max(h.level,Math.min(old.level,heroLevelCap(h,config))),h.stars,config)
+        if(candidate.position!==old.position)continue
+        const power=teamPower(team.map(u=>u.heroId===old.heroId?candidate:u),config)
+        if(power>originalPower*PLAYER.resetThreshold&&(!best||power>best.power))best={from:old.heroId,to:id,level:Math.max(h.level,Math.min(old.level,heroLevelCap(h,config))),power}
+      }
+    }
+    if(!best)return
+    // Real reset refund, then buy real levels on the replacement in a trial.
+    // Adopt the trial only if the actual legal best squad is stronger.
+    let trial=state
+    const execute=(cmd:Command)=>{const r=applyCommand(trial,cmd,now,config,day);if(!r.ok)return false;trial=r.value.state;return true}
+    if(!execute({type:'hero-reset',id:best.from}))return
+    while(trial.heroes[best.to]!.level<best.level){
+      const h=trial.heroes[best.to]!
+      if(!execute({type:needsHeroBreakthrough(h,config)?'hero-breakthrough':'hero-level-up',id:best.to}))break
+    }
+    if(!execute({type:'squad-set',slots:bestSquad(trial,config)}))return
+    if(teamPower(playerTeam(trial,config),config)>originalPower*PLAYER.resetThreshold)state=trial
+  }
   function spend(){
     let changed=false
     wishlist()
@@ -120,6 +159,7 @@ export function runProgression(variant='current',seed=42,days=PLAYER.days,waves=
       step({type:'claim-chest',heroId:eligible.heroId});chests++;changed=true;wishlist()
     }
     if(changed||!state.squad.some(Boolean))selectSquad()
+    reinvest()
     // Round-robin lowest level first; breakthroughs at current cap. Exhaust
     // affordable upgrades on current team before spending on ship compartments.
     for(;;){

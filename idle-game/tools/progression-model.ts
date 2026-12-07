@@ -7,7 +7,7 @@ export const PLAYER={days:730,quality:.7,workoutDays:[0,2,4],idealDays:[0,1,2,3,
 const HOUR=3600000,START=Date.UTC(2026,0,5)
 const targets:Record<number,[number,number]>={7:[3,4],30:[9,11],90:[25,28],180:[40,44],365:[62,66],730:[85,90]}
 const baseCampaign={enemyLevelLinear:.5,enemyLevelLog:0,enemyLevelLogScale:25,stageBossScale:1.3,chapterBossScale:1.6,endlessGrowth:1.03}
-export const variants:Record<string,{linear:number;log:number;scale:number;endless:number;boss:number;chapterBoss:number;cost:number;hours:number;late?:number;lateStart?:number;relief?:number}> = {
+export const variants:Record<string,{linear:number;log:number;scale:number;endless:number;boss:number;chapterBoss:number;cost:number;hours:number;late?:number;lateStart?:number;relief?:number;normalize?:number;income?:number}> = {
   baseline:{linear:.5,log:0,scale:25,endless:1.03,boss:1.3,chapterBoss:1.6,cost:1.04,hours:1},
   a:{linear:0,log:18,scale:22,endless:1.00005,boss:1.10,chapterBoss:1.20,cost:1.10,hours:1},
   b:{linear:0,log:15,scale:22,endless:1.00008,boss:1.10,chapterBoss:1.20,cost:1.12,hours:1},
@@ -59,12 +59,23 @@ export const variants:Record<string,{linear:number;log:number;scale:number;endle
   z6:{linear:0,log:24,scale:10,endless:1.0005,late:1.00035,lateStart:900,relief:0.5,boss:1.02,chapterBoss:1.05,cost:1.1,hours:1.35},
   z7:{linear:0,log:24,scale:10,endless:1.0005,late:1.0002,lateStart:900,relief:0.5,boss:1.02,chapterBoss:1.05,cost:1.1,hours:1.35},
   z8:{linear:0,log:24,scale:10,endless:1.00065,late:1.00035,lateStart:900,relief:0.5,boss:1.02,chapterBoss:1.05,cost:1.085,hours:1.7},
+  n1:{linear:0,log:24,scale:10,endless:1.0006,late:1.00025,lateStart:900,relief:.5,normalize:0.5,income:1,boss:1.02,chapterBoss:1.05,cost:1.1,hours:1.35},
+  n2:{linear:0,log:24,scale:10,endless:1.0006,late:1.00025,lateStart:900,relief:.5,normalize:1,income:1,boss:1.02,chapterBoss:1.05,cost:1.1,hours:1.35},
+  n3:{linear:0,log:24,scale:10,endless:1.00065,late:1.00025,lateStart:900,relief:.5,normalize:0.5,income:1,boss:1,chapterBoss:1.01,cost:1.1,hours:1.35},
+  n4:{linear:0,log:24,scale:10,endless:1.00065,late:1.00025,lateStart:900,relief:.5,normalize:1,income:1,boss:1,chapterBoss:1.01,cost:1.1,hours:1.35},
+  n5:{linear:0,log:24,scale:10,endless:1.00065,late:1.0002,lateStart:900,relief:.5,normalize:0,income:1,boss:1,chapterBoss:1.01,cost:1.1,hours:1.35},
+  n6:{linear:0,log:24,scale:10,endless:1.00055,late:1.0003,lateStart:900,relief:.5,normalize:0,income:1,boss:1,chapterBoss:1.01,cost:1.095,hours:1.45},
+  n7:{linear:0,log:24,scale:10,endless:1.00065,late:1.0003,lateStart:900,relief:.5,normalize:0.5,income:1,boss:1,chapterBoss:1.01,cost:1.095,hours:1.45},
+  n8:{linear:0,log:24,scale:10,endless:1.00065,late:1.0003,lateStart:900,relief:.5,normalize:1,income:1,boss:1,chapterBoss:1.01,cost:1.095,hours:1.45},
+  n9:{linear:0,log:24,scale:10,endless:1.0006,late:1.00025,lateStart:900,relief:.5,normalize:0.5,income:1.5,boss:1.02,chapterBoss:1.05,cost:1.1,hours:1.35},
+  n10:{linear:0,log:24,scale:10,endless:1.0006,late:1.00025,lateStart:900,relief:.5,normalize:0,income:1.5,boss:1.02,chapterBoss:1.05,cost:1.1,hours:1.35},
+  n11:{linear:0,log:24,scale:10,endless:1.0006,late:1.00025,lateStart:900,relief:.5,normalize:0,income:0.7,boss:1.02,chapterBoss:1.05,cost:1.1,hours:1.35},
 }
 function scenario(name:string):EconomyConfig{
   if(name==='current')return economyConfig
   const v=variants[name]
   if(!v)throw Error('Unknown variant '+name)
-  return {...economyConfig,heroes:{...economyConfig.heroes,costGrowth:v.cost,levelHours:v.hours},campaign:{...economyConfig.campaign,...baseCampaign,enemyLevelLinear:v.linear,enemyLevelLog:v.log,enemyLevelLogScale:v.scale,endlessGrowth:v.endless,endlessLateGrowth:v.late??v.endless,endlessLateStart:v.lateStart??900,enemyLevelEarlyRelief:v.relief??0,stageBossScale:v.boss,chapterBossScale:v.chapterBoss}}
+  return {...economyConfig,baseHourly:{credits:economyConfig.baseHourly.credits*(v.income??1),heroXp:economyConfig.baseHourly.heroXp*(v.income??1),essence:economyConfig.baseHourly.essence*(v.income??1)},heroes:{...economyConfig.heroes,costGrowth:v.cost,levelHours:v.hours},campaign:{...economyConfig.campaign,...baseCampaign,enemyLevelLinear:v.linear,enemyLevelLog:v.log,enemyLevelLogScale:v.scale,endlessGrowth:v.endless,endlessLateGrowth:v.late??v.endless,endlessLateStart:v.lateStart??900,enemyLevelEarlyRelief:v.relief??0,enemyPowerNormalization:v.normalize??0,stageBossScale:v.boss,chapterBossScale:v.chapterBoss}}
 }
 const raw=(u:CampaignUnit)=>u.stats.hp/10+u.stats.attack*2+u.stats.defense*1.5
 function unit(id:string,level:number,stars:number,config:EconomyConfig):CampaignUnit{

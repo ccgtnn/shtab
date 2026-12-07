@@ -57,6 +57,22 @@ export function enemyTeam(chapter:number,stage:number,config:EconomyConfig=econo
     }else if(boss){u.bossName='Элитный противник'}
     return u
   })
+  const normalize=config.campaign.enemyPowerNormalization
+  if(normalize>0&&count===5){
+    const baseline=config.heroes.catalog.map(h=>snapshot(battleUnit(h.id,level,1,h.id,config),level))
+    const raw=(u:CampaignUnit)=>u.stats.hp/10+u.stats.attack*2+u.stats.defense*1.5
+    const average=(row:'front'|'back')=>{
+      const pool=baseline.filter(u=>u.position===row)
+      return pool.reduce((n,u)=>n+raw(u),0)/pool.length
+    }
+    const expected=(2*average('front')+3*average('back'))*1.04
+    const actual=units.reduce((n,u)=>n+raw(u)/u.scale,0)*(1+teamFaction(units,config))
+    const factor=(expected/actual)**normalize
+    for(const u of units){
+      u.scale*=factor
+      u.stats.hp*=factor;u.stats.attack*=factor;u.stats.defense*=factor;u.stats.attackSpeed*=factor
+    }
+  }
   return units
 }
 export function teamFaction(units:readonly CampaignUnit[],config:EconomyConfig=economyConfig){

@@ -11,7 +11,35 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [y1, y2, y3, y4, y5, y6, z1, z2, z3, z4, z5, z6, z7, z8]
+        include:
+          - variant: n1
+            seed: 42
+          - variant: n2
+            seed: 42
+          - variant: n3
+            seed: 42
+          - variant: n4
+            seed: 42
+          - variant: n5
+            seed: 42
+          - variant: n6
+            seed: 42
+          - variant: n7
+            seed: 42
+          - variant: n8
+            seed: 42
+          - variant: n9
+            seed: 42
+          - variant: n10
+            seed: 42
+          - variant: n11
+            seed: 42
+          - variant: z5
+            seed: 7
+          - variant: z5
+            seed: 123
+          - variant: z5
+            seed: 20261207
     steps:
       - uses: actions/checkout@v6
         with:
@@ -21,4 +49,4 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
-      - run: npm run sim:progression -- ${{ matrix.variant }}
+      - run: npm run sim:progression -- ${{ matrix.variant }} ${{ matrix.seed }}

@@ -28,7 +28,6 @@ function move(offset:number){
   <section v-else class="crew-view">
     <h2>Экипаж</h2>
     <button class="ship-button" :disabled="busy" @click="$emit('summon')">Призыв</button>
-    <button class="ship-button" :disabled="busy||!state.squad.some(Boolean)" @click="dispatch({type:'equip-best-squad'})">Надеть лучшее</button>
     <button class="ship-button" @click="storage=true">Хранилище экипировки · {{ state.equipment.items.length }}/{{ config.equipment.maxItems }}</button>
     <p>Осколки: {{ state.shards }}</p>
     <p v-if="!cards.length" class="ship-placeholder">Экипаж пока пуст. Получите героинь в разделе «Призыв».</p>

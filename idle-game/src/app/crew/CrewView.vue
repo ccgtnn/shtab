@@ -3,6 +3,7 @@ import { computed,ref,watch } from 'vue'
 import { economyConfig,type SaveState,type Command,type EconomyConfig } from '../../meta'
 import { artUrl } from '../ship/layout'
 import { crewEntries,factions,roles } from './crew-model'
+import EquipmentStorage from './EquipmentStorage.vue'
 import HeroPage from './HeroPage.vue'
 import './crew.css'
 
@@ -10,6 +11,7 @@ const props=defineProps<{state:SaveState;busy:boolean;dispatch:(command:Command)
 defineEmits<{back:[];summon:[]}>()
 const config=computed(()=>props.config??economyConfig)
 const cards=computed(()=>crewEntries(props.state,config.value))
+const storage=ref(false)
 const selected=ref<string|null>(null)
 const index=computed(()=>cards.value.findIndex(card=>card.def.id===selected.value))
 const current=computed(()=>cards.value[index.value])
@@ -22,9 +24,12 @@ function move(offset:number){
 <template>
   <HeroPage v-if="current" :entry="current" :state="state" :config="config" :busy="busy" :dispatch="dispatch"
     :has-previous="index>0" :has-next="index<cards.length-1" @back="selected=null" @previous="move(-1)" @next="move(1)" />
+  <EquipmentStorage v-else-if="storage" :state="state" :config="config" :busy="busy" :dispatch="dispatch" @back="storage=false" />
   <section v-else class="crew-view">
     <h2>Экипаж</h2>
     <button class="ship-button" :disabled="busy" @click="$emit('summon')">Призыв</button>
+    <button class="ship-button" :disabled="busy||!state.squad.some(Boolean)" @click="dispatch({type:'equip-best-squad'})">Надеть лучшее</button>
+    <button class="ship-button" @click="storage=true">Хранилище экипировки · {{ state.equipment.items.length }}/{{ config.equipment.maxItems }}</button>
     <p>Осколки: {{ state.shards }}</p>
     <p v-if="!cards.length" class="ship-placeholder">Экипаж пока пуст. Получите героинь в разделе «Призыв».</p>
     <button v-for="card in cards" :key="card.def.id" type="button" class="ship-placeholder crew-row" :data-hero-id="card.def.id" @click="selected=card.def.id">

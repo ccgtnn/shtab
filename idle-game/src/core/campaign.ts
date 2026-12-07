@@ -3,7 +3,7 @@ import type { Position, Winner } from './battle'
 export interface CampaignProgress { chapter:number; stage:number }
 export interface CampaignUnit {
   id:string; heroId:string; position:Position; stats:HeroStats; stars:number; level:number
-  bossId?:string; bossName?:string; ultimateHeroId?:string; scale:number
+  bossId?:string; bossName?:string; ultimateHeroId?:string; scale:number; equipmentSpeedBonus?:number
 }
 export interface CampaignBattleReceiptV7 {
   chapter:number; stage:number; seed:number; teamA:CampaignUnit[]; teamB:CampaignUnit[];

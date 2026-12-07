@@ -16,7 +16,11 @@ import { applySummonAction, type SummonAction, type SummonError } from './summon
 import { resetNeurosync } from './neurosync'
 import { applyCampaignAction,type CampaignAction } from './campaign'
 
+import { applyEquipmentAction,campaignEquipment,collectEquipment,type EquipmentAction } from './equipment'
+
 export type Command =
+  | EquipmentAction
+  | {type:'daily-login'}
   | {type:'claim-chest';heroId:string}
   | CampaignAction
   | SummonAction
@@ -75,9 +79,20 @@ export function applyCommand(state: SaveState, cmd: Command, nowMs: number, conf
       reward = result.reward; claims = result.claims
       break
     }
+    case 'daily-login':
+      if(!Number.isFinite(dayOrdinal(bonusDay))||(draft.lastDailyLogin!==null&&dayOrdinal(bonusDay)<=dayOrdinal(draft.lastDailyLogin)))return err('INVALID_DAY')
+      draft.lastDailyLogin=bonusDay;reward.crystals=config.dailyLogin.crystals
+      break
+    case 'equip': case 'unequip': case 'upgrade-equipment': case 'dismantle': case 'equip-best-squad': {
+      const error=applyEquipmentAction(draft,cmd,config)
+      if(error)return err(error)
+      break
+    }
     case 'COLLECT_AFK':
       settleAfk(draft, nowMs, config)
       reward = allReward(draft, draft.afkBank, config)
+      draft.equipment.lastDrops=[]
+      collectEquipment(draft,config)
       draft.afkBank = 0
       break
     case 'UPGRADE_COMPARTMENT': {
@@ -111,6 +126,11 @@ export function applyCommand(state: SaveState, cmd: Command, nowMs: number, conf
     case 'battle-resolve': {
       const result=applyCampaignAction(draft,cmd,nowMs,config,bonusDay)
       if(!result)return err('INVALID_COMMAND')
+      if(cmd.type!=='squad-set'){
+        draft.equipment.lastDrops=[]
+        if(draft.lastBattle?.firstClear)campaignEquipment(draft,cmd.chapter,cmd.stage,config)
+        draft.equipment.battleDrops=draft.equipment.lastDrops.map(d=>({...d,item:{...d.item}}))
+      }
       reward=result;break
     }
     case 'summon-free':

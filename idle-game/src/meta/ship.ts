@@ -43,7 +43,10 @@ export function settleAfk(state: SaveState, nowMs: number, config: EconomyConfig
   const elapsed = Math.max(0, nowMs - state.afkLastSettledAtMs) / HOUR_MS
   const cap = storageHours(state, config) * rate
   // Keep old bank at its settled value; upgraded capacity cannot reprice old rewards.
-  state.afkBank += Math.min(elapsed * rate, Math.max(0, cap - state.afkBank))
+  const credited=Math.min(elapsed * rate, Math.max(0, cap - state.afkBank))
+  state.afkBank += credited
+  // Track real credited storage hours independently of changing reward rates.
+  state.equipment.afkHours += credited/rate
   state.afkLastSettledAtMs = Math.max(state.afkLastSettledAtMs, nowMs)
 }
 

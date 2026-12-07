@@ -12,7 +12,7 @@ ART = PUBLIC / "art"
 RESAMPLE = Image.Resampling.LANCZOS
 
 
-def currency(name, destination=ART, size=128, clean_chest=False):
+def currency(name, destination=ART, size=128, clean_chest=False, dome=None):
     destination.mkdir(parents=True, exist_ok=True)
     rgb = Image.open(SOURCE / f"{name}.jpg").convert("RGB")
     r, g, b = rgb.split()
@@ -33,6 +33,15 @@ def currency(name, destination=ART, size=128, clean_chest=False):
         print(f"{name}: removed {sum(changed.histogram()[1:])} semi-transparent green pixels; opaque silhouette unchanged")
     # min(G, max(R,B)) removes spill only where the green key is positive.
     image = Image.merge("RGBA", (r, ImageChops.darker(g, rb), b, alpha))
+    if dome is not None:
+        mask = alpha.point([255 if .05 < a/255 < .9 else 0 for a in range(256)])
+        before = image.copy()
+        image = Image.composite(Image.new('RGBA', image.size, dome + (255,)), image, mask)
+        image.putalpha(alpha)
+        assert ImageChops.difference(before.getchannel('A'), image.getchannel('A')).getbbox() is None
+        for old, new in zip(before.convert('RGB').split(), image.convert('RGB').split()):
+            assert ImageChops.multiply(ImageChops.difference(old,new),ImageChops.invert(mask)).getbbox() is None
+        print(f'{name}: recolored {mask.histogram()[255]} translucent pixels; alpha and opaque RGB unchanged')
     bounds = alpha.getbbox()
     if bounds is None:
         raise ValueError(f"No foreground: {name}")
@@ -55,6 +64,18 @@ def new_art():
         ART / "space-bg.webp", "WEBP", quality=80, method=6)
     for name in ("afk-chest", "zone-morning", "zone-day", "zone-evening"):
         currency(name)
+
+
+def equipment_art():
+    for slot in ("weapon","armor","shield","booster"):
+        for rarity in ("","-legendary","-mythic"):
+            name=f"equip-{slot}{rarity}"
+            dome=(243,213,138) if name=="equip-shield-legendary" else (224,72,94) if name=="equip-shield-mythic" else None
+            currency(name,size=256,dome=dome)
+            with Image.open(ART / f"{name}.webp") as image:
+                assert image.size==(256,256) and image.mode=="RGBA"
+                assert image.getchannel("A").getextrema()==(0,255)
+                print(f"{name}: {image.size}, {image.mode}")
 
 
 def navigation_art():
@@ -152,7 +173,11 @@ if __name__ == "__main__":
     parser.add_argument("--campaign-art-only", action="store_true")
     parser.add_argument("--heroes-only", action="store_true")
     parser.add_argument("--act1-only", action="store_true")
+    parser.add_argument("--equipment-only", action="store_true")
     args = parser.parse_args()
+    if args.equipment_only:
+        equipment_art()
+        raise SystemExit(0)
     if args.navigation_only:
         navigation_art()
         raise SystemExit(0)
@@ -192,6 +217,7 @@ if __name__ == "__main__":
             currency(name, size=512)
         cognitive_profile_art()
         navigation_art()
+        equipment_art()
         campaign_art()
         for rank in range(1, 6):
             currency(f"rank-{rank}")

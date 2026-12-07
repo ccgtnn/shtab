@@ -84,7 +84,7 @@ it('opens the selected heroine, navigates in list order and retains the active t
   await w.get(prev).trigger('click')
   expect(w.get('.hero-page h2').text()).toBe(heroDefinition(ids[1]!)!.name)
   await w.findAll('.hero-tab').find(b=>b.text().includes('Экипировка'))!.trigger('click')
-  expect(w.text()).toContain('Скоро')
+  expect(w.text()).toContain('Опыт экипировки')
   await w.findAll('button').find(b=>b.text()==='← Экипаж')!.trigger('click')
   await w.get('[data-hero-id="mia"]').trigger('click')
   expect(w.get('.hero-tab[aria-pressed="true"]').text()).toContain('Героиня')

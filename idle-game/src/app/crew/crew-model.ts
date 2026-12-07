@@ -1,4 +1,4 @@
-import { heroDefinition,heroStats,positionFor,teamPower,type SaveState,type EconomyConfig } from '../../meta'
+import { heroDefinition,heroStats,equipmentStats,equipmentSpeedBonus,positionFor,teamPower,type SaveState,type EconomyConfig } from '../../meta'
 import type { HeroDef,HeroProgress } from '../../core'
 
 export const factions={aurora:'Аврора',abyss:'Бездна',forge:'Кузня',nebula:'Туманность'}
@@ -12,9 +12,9 @@ export function crewEntries(state:SaveState,config:EconomyConfig):CrewEntry[]{
   return Object.entries(state.heroes).flatMap(([id,hero])=>{
     const def=heroDefinition(id,config)
     if(!def)return []
-    const stats=heroStats(def,hero,config)
+    const stats=equipmentStats(heroStats(def,hero,config),state,id,config)
     // The campaign's power formula, without situational squad/ship/training bonuses.
-    const power=teamPower([{id,heroId:id,position:positionFor(def),stats,stars:hero.stars,level:hero.level,scale:1}],config)
+    const power=teamPower([{id,heroId:id,position:positionFor(def),stats,stars:hero.stars,level:hero.level,scale:1,equipmentSpeedBonus:equipmentSpeedBonus(state,id,config)}],config)
     return [{def,hero,power,inSquad:state.squad.includes(id)}]
   }).sort((a,b)=>b.power-a.power||rarityRank[b.def.rarity]-rarityRank[a.def.rarity]||a.def.name.localeCompare(b.def.name,'ru')||a.def.id.localeCompare(b.def.id))
 }

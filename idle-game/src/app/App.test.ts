@@ -47,7 +47,7 @@ it('opens the profile from its accessible art button and renders all profile art
   profile.mockRestore()
 })
 
-it('shows the home HQ link and navigates from all four icon tiles',async()=>{
+it('shows the home HQ link and navigates from all five icon tiles',async()=>{
   const pinia=createPinia(),game=useGameStore(pinia)
   game.auth='signed-in'
   game.view={...game.view,state:createInitialState(42,0)}
@@ -74,7 +74,7 @@ it('shows the home HQ link and navigates from all four icon tiles',async()=>{
     expect(app.get('.ship-shell').classes()).toContain('with-currencies')
     await app.get('.screen-back').trigger('click')
     await flushPromises()
-    expect(app.findAll('.home-nav-tile')).toHaveLength(4)
+    expect(app.findAll('.home-nav-tile')).toHaveLength(5)
   }
   game.view={...game.view,state:null}
   await flushPromises()
@@ -99,4 +99,26 @@ it('returns from summon to the crew that opened it, keeping exactly one resource
     expect(app.get('.screen-header h2').text()).toBe('Экипаж')
     expect(app.findAll('.currency-bar')).toHaveLength(1)
   }finally{app.unmount();start.mockRestore()}
+})
+
+it('keeps the tower locked until chapter ten is completed and returns through the shared header',async()=>{
+  const pinia=createPinia(),game=useGameStore(pinia)
+  game.auth='signed-in'
+  const state=createInitialState(42,0)
+  state.maxReachedChapter=10
+  game.view={...game.view,state}
+  vi.spyOn(game,'start').mockResolvedValue(undefined)
+  const app=mount(App,{global:{plugins:[pinia]}})
+  const tile=()=>app.findAll('.home-nav-tile').find(b=>b.text().startsWith('Башня'))!
+  expect(tile().attributes('disabled')).toBeDefined()
+  expect(tile().text()).toContain('Откроется после главы 10')
+  game.view={...game.view,state:{...state,maxReachedChapter:11}}
+  await flushPromises()
+  await tile().trigger('click')
+  await vi.dynamicImportSettled();await flushPromises()
+  expect(app.text()).toContain('Побед сегодня 0/10')
+  expect(app.get('.screen-header h2').text()).toBe('Башня Разлома')
+  await app.get('.screen-back').trigger('click')
+  expect(app.findAll('.home-nav-tile')).toHaveLength(5)
+  app.unmount()
 })

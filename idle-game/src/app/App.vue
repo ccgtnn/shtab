@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import SandboxPanel from './SandboxPanel.vue'
+import { towerUnlocked } from '../meta'
 import ScreenHeader from './ScreenHeader.vue'
 import { onMounted, onBeforeUnmount, defineAsyncComponent, ref, watch, computed } from 'vue'
 import { useRegisterSW } from 'virtual:pwa-register/vue'
@@ -25,6 +27,7 @@ const NbackView=defineAsyncComponent(()=>import('./brain/NbackView.vue'))
 const TowerView=defineAsyncComponent(()=>import('./brain/TowerView.vue'))
 const ProfileView=defineAsyncComponent(()=>import('./profile/ProfileRoute.vue'))
 const TrainingView=defineAsyncComponent(()=>import('./training/TrainingView.vue'))
+const RiftTower=defineAsyncComponent(()=>import('./rift/RiftTower.vue'))
 const CrewView=defineAsyncComponent(()=>import('./crew/CrewView.vue'))
 const SummonView=defineAsyncComponent(()=>import('./summon/SummonView.vue'))
 const CampaignView=defineAsyncComponent(()=>import('./campaign/CampaignView.vue'))
@@ -41,14 +44,17 @@ const trainingBack=ref<'home'|'training-hub'>('home')
 const now=ref(systemClock.nowMs())
 const day=computed(()=>trainingClock(now.value,game.serverOffsetMs,game.view.feed).day)
 const neuroBonus=computed(()=>game.view.state?neurosyncBonus(game.view.state,day.value):0)
-const page=ref<'home'|'brain'|'stroop'|'memory'|'hiddenrule'|'nback'|'tower'|'training'|'profile'|'crew'|'summon'|'campaign'|'battle'|'training-hub'>('home')
+const page=ref<'home'|'brain'|'stroop'|'memory'|'hiddenrule'|'nback'|'tower'|'training'|'profile'|'crew'|'summon'|'campaign'|'battle'|'training-hub'|'rift'>('home')
+const battleBack=ref<'campaign'|'rift'>('campaign')
 const homeNav=[
   {page:'campaign',label:'Кампания',icon:artUrl('nav-campaign')},
   {page:'crew',label:'Экипаж',icon:artUrl('nav-crew')},
   {page:'summon',label:'Призыв',icon:artUrl('nav-summon')},
   {page:'brain',label:'Тренажёры',icon:gameIcons.memory},
+  {page:'rift',label:'Башня',icon:artUrl('nav-tower')},
 ] as const
 function openHomeNav(target:(typeof homeNav)[number]['page']){
+  if(target==='rift'&&game.view.state&&!towerUnlocked(game.view.state))return
   if(!game.view.state||(target==='brain'&&game.view.blocked))return
   if(target==='summon')summonBack.value='home'
   page.value=target
@@ -74,6 +80,7 @@ onBeforeUnmount(()=>{
 const mark=(done:boolean)=>done?'✓':'—'
 </script>
 <template>
+  <SandboxPanel v-if="game.sandbox" :dispatch="game.dispatch" />
   <main class="ship-shell" :class="{'with-currencies':game.auth==='signed-in'&&game.view.state}">
     <header v-if="page==='home'||game.auth!=='signed-in'" :class="{'home-header':page==='home'&&game.auth==='signed-in'}">
       <a v-if="page==='home'&&game.auth==='signed-in'" class="hq-link" href="/shtab/" aria-label="Вернуться в Штаб"><img :src="artUrl('nav-hq')" alt="" width="36" height="36"></a>
@@ -97,8 +104,9 @@ const mark=(done:boolean)=>done?'✓':'—'
     </template>
     <CrewView v-else-if="page==='crew'&&game.view.state" :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" @back="page='home'" @summon="summonBack='crew';page='summon'" />
     <SummonView v-else-if="page==='summon'&&game.view.state" :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" :notice="game.view.notice" @back="page=summonBack" />
-    <CampaignView v-else-if="page==='campaign'&&game.view.state" :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" :notice="game.view.notice" @back="page='home'" @summon="summonBack='campaign';page='summon'" @battle="page='battle'" :day="day" @training="page='training-hub'" />
-    <BattleView v-else-if="page==='battle'&&game.view.state?.lastBattle" :state="game.view.state" :receipt="game.view.state.lastBattle" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" @back="page='campaign'" />
+    <CampaignView v-else-if="page==='campaign'&&game.view.state" :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" :notice="game.view.notice" @back="page='home'" @summon="summonBack='campaign';page='summon'" @battle="battleBack='campaign';page='battle'" :day="day" @training="page='training-hub'" />
+    <RiftTower :notice="game.view.notice" v-else-if="page==='rift'&&game.view.state" :state="game.view.state" :day="day" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" @back="page='home'" @battle="battleBack='rift';page='battle'" />
+    <BattleView v-else-if="page==='battle'&&game.view.state?.lastBattle" :state="game.view.state" :receipt="game.view.state.lastBattle" :tower="battleBack==='rift'" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" @back="page=battleBack" />
     <ProfileView v-else-if="page==='profile'" @back="page='brain'" />
     <StroopView v-else-if="page==='stroop'" @back="page='brain'" />
     <MemoryView v-else-if="page==='memory'" @back="page='brain'" />
@@ -128,9 +136,9 @@ const mark=(done:boolean)=>done?'✓':'—'
         <button class="ship-button" :disabled="game.view.busy||game.view.blocked||!game.view.state||!game.view.feed" @click="game.claim()">Забрать</button>
       </section>
       <nav class="home-nav" aria-label="Разделы корабля">
-        <button v-for="item in homeNav" :key="item.page" class="ship-button home-nav-tile" type="button" :disabled="!game.view.state||(item.page==='brain'&&game.view.blocked)" @click="openHomeNav(item.page)">
+        <button v-for="item in homeNav" :key="item.page" class="ship-button home-nav-tile" type="button" :disabled="!game.view.state||(item.page==='brain'&&game.view.blocked)||(item.page==='rift'&&game.view.state&&!towerUnlocked(game.view.state))" @click="openHomeNav(item.page)">
           <img :src="item.icon" alt="" width="64" height="64">
-          <span>{{ item.label }}</span>
+          <span>{{ item.label }}</span><small v-if="item.page==='rift'&&game.view.state&&!towerUnlocked(game.view.state)">Откроется после главы 10</small>
         </button>
       </nav>
       <TrainingPanel @open="trainingBack='home';page='training'" />
@@ -154,9 +162,9 @@ const mark=(done:boolean)=>done?'✓':'—'
 .home-header { display:flex; align-items:center; gap:10px; }
 
 .hq-link img { object-fit:contain; }
-.home-nav { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
+.home-nav { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:6px; }
 .home-nav .home-nav-tile { display:grid; justify-items:center; align-content:center; gap:4px; min-width:0; min-height:84px; padding:6px 0; font-size:11px; line-height:1.15; text-align:center; }
-.home-nav-tile img { width:clamp(56px,17vw,64px); height:clamp(56px,17vw,64px); object-fit:contain; }
+.home-nav-tile img { width:clamp(40px,12vw,56px); height:clamp(40px,12vw,56px); object-fit:contain; }
 .home-nav-tile span { overflow-wrap:anywhere; }
 .game-notifications { position:fixed; left:12px; right:12px; bottom:calc(12px + env(safe-area-inset-bottom)); z-index:40; margin:auto; max-width:420px; display:grid; gap:8px; pointer-events:none; }
 .with-currencies .game-notifications { bottom:calc(var(--currency-bar-height) + env(safe-area-inset-bottom) + 12px); }

@@ -8,7 +8,7 @@ import '../training/neurosync.css'
 import EquipmentRewards from '../crew/EquipmentRewards.vue'
 import BattlePortrait from './BattlePortrait.vue'
 import './campaign.css'
-const props=defineProps<{receipt:CampaignBattleReceipt;state:SaveState;busy:boolean;dispatch:(command:Command)=>Promise<boolean>}>()
+const props=defineProps<{tower?:boolean;receipt:CampaignBattleReceipt;state:SaveState;busy:boolean;dispatch:(command:Command)=>Promise<boolean>}>()
 defineEmits<{back:[]}>()
 interface VisualUnit {hp:number;maxHp:number;shield:number;energy:number;statuses:Record<string,number>;flash:string;float:string;floatKey:number}
 const time=ref(0),speed=ref(1),done=ref(false),working=ref(false),notice=ref('')
@@ -56,14 +56,14 @@ async function again(){
   if(props.busy||working.value)return
   working.value=true;notice.value=''
   try{
-    if(!await props.dispatch({type:'battle-resolve',chapter:props.receipt.chapter,stage:props.receipt.stage,seed:props.state.campaignRng}))notice.value='Вернитесь к подготовке отряда.'
+    if(!await props.dispatch(props.tower?{type:'tower-battle',floor:props.state.towerFloor+1}:{type:'battle-resolve',chapter:props.receipt.chapter,stage:props.receipt.stage,seed:props.state.campaignRng}))notice.value='Вернитесь к подготовке отряда.'
   }finally{working.value=false}
 }
 const pct=(n:number,d:number)=>Math.min(100,Math.max(0,d?n/d*100:0))
 </script>
 <template>
 <section class="campaign-view battle-view">
-  <ScreenHeader :title="`Бой ${receipt.chapter}-${receipt.stage}`" @back="$emit('back')" />
+  <ScreenHeader :title="tower?'Башня Разлома':`Бой ${receipt.chapter}-${receipt.stage}`" @back="$emit('back')" />
   <p>{{ (time/1000).toFixed(1) }} / 90 с</p>
   <div v-if="!done" class="battle-controls"><button class="ship-button" :aria-pressed="speed===1" @click="speed=1">×1</button><button class="ship-button" :aria-pressed="speed===2" @click="speed=2">×2</button><button class="ship-button" @click="skip">Пропустить</button></div>
   <div class="battle-field">
@@ -85,7 +85,7 @@ const pct=(n:number,d:number)=>Math.min(100,Math.max(0,d?n/d*100:0))
   <section v-if="done" class="ship-placeholder">
     <h3>{{ receipt.winner==='A'?'Победа':'Поражение' }}</h3>
     <p v-if="receipt.winner==='timeout'">Время вышло.</p>
-    <p v-if="receipt.firstClear">+{{ Math.floor(receipt.reward.credits) }} кредитов · +{{ Math.floor(receipt.reward.heroXp) }} опыта · +{{ receipt.reward.crystals }} кристаллов<span v-if="receipt.freeSummons"> · +1 призыв</span></p>
+    <p v-if="receipt.firstClear">+{{ Math.floor(receipt.reward.credits) }} кредитов · +{{ Math.floor(receipt.reward.essence) }} эссенции · +{{ Math.floor(receipt.reward.heroXp) }} опыта · +{{ receipt.reward.crystals }} кристаллов<span v-if="receipt.freeSummons"> · +1 призыв</span></p>
     <p v-else>Наград нет.</p>
     <EquipmentRewards v-if="receipt.firstClear" :drops="state.equipment.battleDrops" />
     <button v-if="receipt.firstClear" class="ship-button" @click="$emit('back')">Дальше</button>

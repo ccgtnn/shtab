@@ -5,6 +5,8 @@ import { allReward, creditReward } from './economy/rewards'
 import { beginTraining,recordTrainingRound,type TrainingRound,type GameSession,type TrainingStart,type TrainingRecord } from './training'
 import { shtabReward, validFeed } from './shtab'
 import { observeClock, settleAfk, upgradeCost } from './ship'
+import { applySandboxAction, type SandboxAction } from './sandbox'
+import { applyTowerBattle } from './tower'
 import { pruneClaimHistory } from './claim-history'
 
 import { recordPractice, validPractice, type PracticeRound } from './practice'
@@ -19,6 +21,8 @@ import { applyCampaignAction,type CampaignAction } from './campaign'
 import { applyEquipmentAction,campaignEquipment,collectEquipment,type EquipmentAction } from './equipment'
 
 export type Command =
+  | SandboxAction
+  | {type:'tower-battle';floor:number}
   | EquipmentAction
   | {type:'daily-login'}
   | {type:'claim-chest';heroId:string}
@@ -78,6 +82,14 @@ export function applyCommand(state: SaveState, cmd: Command, nowMs: number, conf
       const result = shtabReward(draft, cmd.feedDay, cmd.claimed, config)
       reward = result.reward; claims = result.claims
       break
+    }
+    case 'sandbox-chapter': case 'sandbox-level': case 'sandbox-resources': case 'sandbox-equipment':
+      if(!allowDevHeroGrant||!applySandboxAction(draft,cmd,config))return err('INVALID_COMMAND')
+      break
+    case 'tower-battle': {
+      const result=applyTowerBattle(draft,cmd.floor,config,bonusDay)
+      if(!result)return err('INVALID_COMMAND')
+      reward=result;break
     }
     case 'daily-login':
       if(!Number.isFinite(dayOrdinal(bonusDay))||(draft.lastDailyLogin!==null&&dayOrdinal(bonusDay)<=dayOrdinal(draft.lastDailyLogin)))return err('INVALID_DAY')

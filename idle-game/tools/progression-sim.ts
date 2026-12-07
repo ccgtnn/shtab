@@ -9,10 +9,12 @@ try{
  if(!Number.isInteger(days)||days<1||days>730||!Number.isInteger(count)||count<1||count>20)throw Error('Usage: npm run sim:progression -- [variant] [days 1..730] [seeds 1..20] [waves|fixed] [full|none|login]')
  const features=process.argv[6] as 'full'|'none'|'login'|undefined
  if(features&&!['full','none','login'].includes(features))throw Error('Features: full|none|login')
- const runs=SEEDS.slice(0,count).map(seed=>runProgression(variant,seed,days,waves,features))
+ const towerHours=process.argv[7]===undefined?undefined:Number(process.argv[7])
+ if(towerHours!==undefined&&(!Number.isFinite(towerHours)||towerHours<0))throw Error('Tower hours must be finite and nonnegative')
+ const runs=SEEDS.slice(0,count).map(seed=>runProgression(variant,seed,days,waves,features,towerHours))
  if(runs.some(r=>r.truncated))throw Error('Stage safety limit reached; results incomplete')
  const summary=summarize(runs)
- console.log('SUMMARY_JSON:'+JSON.stringify({variant,days,waves,features: runs[0]!.mode,...summary}))
+ console.log('SUMMARY_JSON:'+JSON.stringify({variant,days,waves,towerHours,features: runs[0]!.mode,...summary}))
  console.table(summary.points.map(({balances,...point})=>({...point,...Object.fromEntries(Object.entries(balances).map(([key,v])=>[key,v.median]))})))
  if(days===730){
   const median=representative(runs,.5),p10=representative(runs,.1)

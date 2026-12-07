@@ -39,3 +39,5 @@
 @keyframes battle-float{to{transform:translateY(-24px);opacity:0}}
 @keyframes ult-flash{from{filter:brightness(2);opacity:1}to{opacity:0}}
 @media(prefers-reduced-motion:reduce){.battle-float,.ult-flash{display:none}.location-card{transform:none}}
+
+.chapter-boss-splash{margin:0 auto;display:grid;gap:6px;width:100%;max-width:320px;text-align:center;font-weight:700;color:#f2c8b7}.chapter-boss-splash img{display:block;width:100%;height:auto;aspect-ratio:2/3;object-fit:cover;border:2px solid #b85b63;border-radius:12px}

@@ -177,3 +177,22 @@ it('onAttacked also fires on a lethal direct hit',()=>{
   expect(log.find(e=>e.type==='status-add'&&e.status==='last-hit')).toMatchObject({sourceId:'b',targetId:'a'})
   expect(log.some(e=>e.type==='death'&&e.targetId==='b')).toBe(true)
 })
+
+it('optional injections preserve old logs and do not alter the prefix before their tick',()=>{
+  const a={units:[unit('a'),{...still('c'),position:'back' as const}]}
+  const b={units:[unit('b')]}
+  const normal=simulateBattle(a,b,42,short)
+  expect(JSON.stringify(simulateBattle(a,b,42,short,[]))).toBe(JSON.stringify(normal))
+  const tMs=short.tickMs*15
+  const injected=simulateBattle(a,b,42,short,[{tMs,amount:12}])
+  expect(injected.events.filter(e=>e.tMs<tMs)).toEqual(normal.events.filter(e=>e.tMs<tMs))
+  expect(injected.events.filter(e=>e.tMs===tMs).slice(0,2).map(e=>[e.type,e.targetId,e.amount])).toEqual([['energy','a',12],['energy','c',12]])
+  expect(simulateBattle(a,b,42,short,[{tMs,amount:12}])).toEqual(injected)
+})
+it('injections use the normal energy ceiling and affect only living allies',()=>{
+  const a={units:[{...still('a'),energy:95},still('c')]}
+  const b={units:[still('b')]}
+  const tMs=short.tickMs
+  const r=simulateBattle(a,b,42,short,[{tMs,amount:100},{tMs:tMs*2,amount:20}])
+  expect(r.events.filter(e=>e.type==='energy'&&e.tMs>0).map(e=>[e.targetId,e.amount,e.energy])).toEqual([['a',5,100],['c',100,100]])
+})

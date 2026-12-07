@@ -1,12 +1,12 @@
 import { expect,it } from 'vitest'
-import { applyCommand,createInitialState,economyConfig,initialEquipment,equipmentBonus,equipmentWeights,rollEquipment,equipmentUpgradeCost,salvageValue,equipmentStats,equipmentOwner,equippedItem,heroDefinition,heroStats,zeroInvestment,playerTeam,teamPower,teamFaction,replayCampaignBattle,type EquipmentItem,type SaveState,type Command } from './index'
+import { applyCommand,createInitialState,economyConfig,initialEquipment,equipmentBonus,equipmentLevelCap,equipmentRefinement,migrateEnvelope,equipmentWeights,rollEquipment,equipmentUpgradeCost,salvageValue,equipmentStats,equipmentOwner,equippedItem,heroDefinition,heroStats,zeroInvestment,playerTeam,teamPower,teamFaction,replayCampaignBattle,type EquipmentItem,type SaveState,type Command } from './index'
 const H=3600000
 const run=(s:SaveState,cmd:Command,now=0)=>{
  const r=applyCommand(s,cmd,now)
  if(!r.ok)throw Error(r.error)
  return r.value.state
 }
-const item=(id:number,slot:EquipmentItem['slot']='weapon',rarity:EquipmentItem['rarity']='common',level=0):EquipmentItem=>({id:'eq-'+id,slot,rarity,level,...(rarity==='legendary'||rarity==='mythic'?{faction:'aurora' as const}:{})})
+const item=(id:number,slot:EquipmentItem['slot']='weapon',rarity:EquipmentItem['rarity']='common',level=0):EquipmentItem=>({id:'eq-'+id,slot,rarity,level,tier:0,investedXp:0,...(rarity==='legendary'||rarity==='mythic'?{faction:'aurora' as const}:{})})
 const state=()=>{
  const s=createInitialState(42,0)
  for(const id of ['seira','kaeli','lyra','mia','oriel'])s.heroes[id]={level:100,stars:5,breakthroughs:[],invested:zeroInvestment()}
@@ -111,7 +111,7 @@ it('upgrades with exact prices, returns 80 percent experience only and refuses e
  const balance=s.balances.credits,xp=s.equipment.equipXp
  s=run(s,{type:'dismantle',ids:['eq-1','eq-2']})
  expect(s.equipment.items).toHaveLength(0);expect(s.equipment.equipXp).toBe(xp+218+90);expect(s.balances.credits).toBe(balance)
- expect(equipmentUpgradeCost(item(3,'weapon','mythic',10))).toBeNull()
+ expect(equipmentUpgradeCost(item(3,'weapon','mythic',30))).toBeNull()
 })
 it('best squad equips unique items, prefers matching faction and ignores absent heroes',()=>{
  const s=put(state(),[item(1,'weapon','legendary',10),item(2,'weapon','rare'),item(3,'shield','mythic'),item(4,'booster','epic')])
@@ -162,4 +162,72 @@ it('best heroine uses only free gear, respects faction, keeps stronger and equal
  expect(s).toEqual(snapshot)
  expect(run(next,{type:'equip-best-hero',heroId:'seira'}).equipment.equipped).toEqual(next.equipment.equipped)
  expect(applyCommand(next,{type:'equip-best-hero',heroId:'echo'},0).ok).toBe(false)
+})
+
+it('applies the rarity caps and rounds both multiplied prices upward',()=>{
+ const limits=[['common',5,1],['rare',10,1.5],['epic',15,2.5],['legendary',20,4],['mythic',30,7]] as const
+ for(const [rarity,cap,factor] of limits){
+  const gear=item(1,'armor',rarity,1)
+  expect(equipmentLevelCap(gear)).toBe(cap)
+  expect(equipmentUpgradeCost(gear)).toEqual({equipXp:Math.ceil(135*factor),credits:Math.ceil(260*factor)})
+  expect(equipmentUpgradeCost({...gear,level:cap-1})).not.toBeNull()
+  expect(equipmentUpgradeCost({...gear,level:cap})).toBeNull()
+ }
+})
+
+it('refunds all removed v12 levels at their original prices and preserves the remaining investment',()=>{
+ const s=state()
+ const legacy={...s,schemaVersion:12,equipment:{...s.equipment,equipXp:100,items:[
+  {id:'eq-1',slot:'weapon',rarity:'common',level:9},
+  {id:'eq-2',slot:'armor',rarity:'legendary',level:6,faction:'aurora'},
+ ]}}
+ const result=migrateEnvelope({schemaVersion:12,savedAtMs:0,data:legacy})
+ if(!result.ok)throw Error(result.error)
+ const migrated=result.value.data as SaveState
+ const cost=(from:number,to:number)=>Array.from({length:to-from},(_,i)=>Math.ceil(100*1.35**(from+i))).reduce((a,b)=>a+b,0)
+ expect(migrated.equipment.items.map(i=>[i.level,i.tier,i.investedXp])).toEqual([[5,0,cost(0,5)],[6,0,cost(0,6)]])
+ expect(migrated.equipment.equipXp).toBe(100+cost(5,9))
+ expect(salvageValue(migrated.equipment.items[1]!)).toBe(1000+Math.floor(cost(0,6)*.8))
+ expect(legacy.equipment.items[0]!.level).toBe(9)
+})
+
+it('spends each tier price and a free matching mythic, binding tier III through tier IV',()=>{
+ let s=put(state(),[item(1,'weapon','mythic',29),...Array.from({length:4},(_,n)=>({...item(n+2,'weapon','mythic'),faction:'forge' as const})),item(6,'armor','mythic'),item(7,'weapon','legendary')])
+ s.maxReachedChapter=40;s.equipment.equipXp=300000
+ const cmd={type:'refine-equipment',itemId:'eq-1',sacrificeId:'eq-2',targetTier:1} as const
+ expect(equipmentRefinement(s,s.equipment.items[0]!)).toBeNull()
+ s.maxReachedChapter=41
+ expect(applyCommand(s,cmd,0).ok).toBe(false)
+ s.equipment.items[0]!.level=30
+ for(const sacrificeId of ['eq-1','eq-6','eq-7'])expect(applyCommand(s,{...cmd,sacrificeId},0).ok).toBe(false)
+ s=run(s,{type:'equip',heroId:'kaeli',itemId:'eq-2'})
+ expect(applyCommand(s,cmd,0).ok).toBe(false)
+ s=run(s,{type:'unequip',heroId:'kaeli',slot:'weapon'})
+ expect(applyCommand({...s,equipment:{...s.equipment,equipXp:19999}},cmd,0)).toEqual({ok:false,error:'INSUFFICIENT_RESOURCES'})
+ const base=equipmentBonus(s.equipment.items[0]!,'aurora')
+ for(const [i,chapter] of [40,55,70,85].entries()){
+  const tier=i+1,upgrade={...cmd,targetTier:tier,sacrificeId:'eq-'+(i+2)},price=20000*2**i
+  s.maxReachedChapter=chapter
+  expect(applyCommand(s,upgrade,0).ok).toBe(false)
+  s.maxReachedChapter++
+  if(tier===3){
+   expect(applyCommand(s,upgrade,0).ok).toBe(false)
+   s=run(s,{type:'equip',heroId:'seira',itemId:'eq-1'})
+  }
+  const before=s
+  s=run(s,upgrade)
+  expect(s.equipment.items.some(i=>i.id===upgrade.sacrificeId)).toBe(false)
+  expect(s.equipment.equipXp).toBe(before.equipment.equipXp-price)
+  expect(equipmentBonus(s.equipment.items[0]!,'aurora')).toBeCloseTo(base*1.15**tier)
+  expect(s.equipment.items[0]).toMatchObject({level:30,tier,investedXp:20000*(2**tier-1)})
+  if(tier===3){
+   expect(s.equipment.items[0]?.boundHeroId).toBe('seira')
+   s=run(s,{type:'unequip',heroId:'seira',slot:'weapon'})
+   expect(applyCommand(s,{type:'equip',heroId:'kaeli',itemId:'eq-1'},0).ok).toBe(false)
+   expect(equipmentOwner(run(s,{type:'equip-best-hero',heroId:'kaeli'}),'eq-1')).toBeUndefined()
+   expect(equipmentOwner(run(s,{type:'equip-best-squad'}),'eq-1')).toBe('seira')
+  }
+ }
+ expect(s.equipment.items[0]?.boundHeroId).toBe('seira')
+ expect(equipmentRefinement(s,s.equipment.items[0]!)).toBeNull()
 })

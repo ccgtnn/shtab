@@ -83,7 +83,7 @@ export function applyCommand(state: SaveState, cmd: Command, nowMs: number, conf
       if(!Number.isFinite(dayOrdinal(bonusDay))||(draft.lastDailyLogin!==null&&dayOrdinal(bonusDay)<=dayOrdinal(draft.lastDailyLogin)))return err('INVALID_DAY')
       draft.lastDailyLogin=bonusDay;reward.crystals=config.dailyLogin.crystals
       break
-    case 'equip': case 'unequip': case 'upgrade-equipment': case 'dismantle': case 'equip-best-squad': case 'equip-best-hero': {
+    case 'equip': case 'unequip': case 'upgrade-equipment': case 'refine-equipment': case 'dismantle': case 'equip-best-squad': case 'equip-best-hero': {
       const error=applyEquipmentAction(draft,cmd,config)
       if(error)return err(error)
       break

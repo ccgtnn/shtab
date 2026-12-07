@@ -1,8 +1,8 @@
 import { err, ok, type Result, type SaveEnvelope } from '../core'
-import { initialBrain, initialCrew, initialSummon, initialCampaign, initialChest } from './state'
+import { initialBrain, initialCrew, initialSummon, initialCampaign, initialChest, type SaveStateV12 } from './state'
 import { initialNeurosync } from './neurosync'
-import { initialEquipment } from './equipment'
-export const CURRENT_SCHEMA = 12
+import { initialEquipment, migrateEquipment } from './equipment'
+export const CURRENT_SCHEMA = 13
 export type Migration = (data: unknown) => unknown
 export type MigrationRegistry = Readonly<Record<number, Migration>>
 export type MigrationError = 'FUTURE_SCHEMA' | 'INVALID_SCHEMA' | 'MISSING_MIGRATION' | 'MIGRATION_FAILED'
@@ -57,6 +57,10 @@ export const migrations: MigrationRegistry = {
   11: data => {
     if (!data || typeof data!=='object'||!('schemaVersion' in data)||data.schemaVersion!==11||!('sessionSeed' in data)||typeof data.sessionSeed!=='number')throw Error('Invalid v11 state')
     return {...data,schemaVersion:12,equipment:initialEquipment(data.sessionSeed),lastDailyLogin:null}
+  },
+  12: data => {
+    if (!data || typeof data!=='object'||!('schemaVersion' in data)||data.schemaVersion!==12||!('equipment' in data))throw Error('Invalid v12 state')
+    return {...data,schemaVersion:13,equipment:migrateEquipment((data as SaveStateV12).equipment)}
   },
 }
 // Registry key = source version, every step advances exactly one version.

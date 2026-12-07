@@ -22,7 +22,7 @@ void training;void zoneCounts
 const v1:SaveStateV1={...old,schemaVersion:1}
 it('decodes live v1 server shape and rejects future schemas',()=>{
   expect(decodeState(v1,1)).toEqual(current)
-  expect(()=>decodeState({...current,schemaVersion:13},13)).toThrow(FutureSchema)
+  expect(()=>decodeState({...current,schemaVersion:14},14)).toThrow(FutureSchema)
 })
 it('migrates cached state but preserves exact uncertain v1 request',()=>{
   const attempt={key:'00000000-0000-4000-8000-000000000001',eventAt:'1970-01-01T00:00:00.000Z',count:1,payload:{expected_version:1,schema_version:1,state:v1,claims:[],sessions:[]}}
@@ -30,7 +30,7 @@ it('migrates cached state but preserves exact uncertain v1 request',()=>{
   const decoded=decodeCache(raw)
   expect(decoded.initial).toEqual(current)
   expect(decoded.snapshot.state).toEqual(current)
-  expect(decoded.snapshot.schemaVersion).toBe(12)
+  expect(decoded.snapshot.schemaVersion).toBe(13)
   expect(decoded.attempt).toEqual(attempt)
   expect(decodeCache(JSON.parse(JSON.stringify(decoded))).attempt).toEqual(attempt)
 })
@@ -95,10 +95,10 @@ it('migrates v5 crew without losses and preserves exact old attempt',()=>{
 })
 it('keeps v6 summon data and pending wishlist command on round-trip',()=>{
   const state={...current,summonPity:29,wishlist:['lyra','nox'],starterSummonUsed:true,summonRng:123,lastSummon:[{id:'mia',kind:'new' as const}]}
-  const raw={snapshot:{version:1,schemaVersion:12,state,claims:[]},initial:current,pendingCommands:[{command:{type:'wishlist-set',ids:['lyra']},nowMs:0}],attempt:null}
+  const raw={snapshot:{version:1,schemaVersion:13,state,claims:[]},initial:current,pendingCommands:[{command:{type:'wishlist-set',ids:['lyra']},nowMs:0}],attempt:null}
   expect(decodeCache(JSON.parse(JSON.stringify(raw)))).toEqual(raw)
-  expect(()=>decodeState({...state,summonPity:30},12)).toThrow()
-  expect(()=>decodeState({...state,wishlist:['mia']},12)).toThrow()
+  expect(()=>decodeState({...state,summonPity:30},13)).toThrow()
+  expect(()=>decodeState({...state,wishlist:['mia']},13)).toThrow()
 })
 
 it('migrates v6 including summon collection and preserves exact old attempt',()=>{
@@ -124,8 +124,8 @@ it('migrates v7 receipt with multiplier 1 and preserves legacy in-flight bytes',
   const attempt={key:'00000000-0000-4000-8000-000000000018',eventAt:'1970-01-01T00:00:00.000Z',count:1,payload:{expected_version:1,schema_version:7,state:legacy,claims:[],sessions:[]}}
   expect(decodeCache({snapshot:{version:1,schemaVersion:7,state:legacy,claims:[]},initial:legacy,pendingCommands:[{command:{type:'COLLECT_AFK'},nowMs:0}],attempt}).attempt).toEqual(attempt)
   const buffed={...fresh,neurosync:{day:'1970-01-01',bestQ:.8},lastBattle:{...fresh.lastBattle!,neuroSync:1.12}}
-  expect(decodeState(JSON.parse(JSON.stringify(buffed)),12)).toEqual(buffed)
-  expect(()=>decodeState({...buffed,neurosync:{day:'1970-01-01',bestQ:1.1}},12)).toThrow()
+  expect(decodeState(JSON.parse(JSON.stringify(buffed)),13)).toEqual(buffed)
+  expect(()=>decodeState({...buffed,neurosync:{day:'1970-01-01',bestQ:1.1}},13)).toThrow()
 })
 
 it('migrates v8 battle without applying current ship levels retroactively, preserves in-flight payload',()=>{
@@ -144,8 +144,8 @@ it('migrates v8 battle without applying current ship levels retroactively, prese
   const attempt={key:'00000000-0000-4000-8000-000000000019',eventAt:'1970-01-01T00:00:00.000Z',count:1,payload:{expected_version:1,schema_version:8,state:legacy,claims:[],sessions:[]}}
   expect(decodeCache({snapshot:{version:1,schemaVersion:8,state:legacy,claims:[]},initial:legacy,pendingCommands:[{command:{type:'COLLECT_AFK'},nowMs:0}],attempt}).attempt).toEqual(attempt)
   const boosted={...decoded,lastBattle:{...decoded.lastBattle!,neuroSync:1.25,attackMultiplier:1.15,startingEnergy:30}}
-  expect(decodeState(JSON.parse(JSON.stringify(boosted)),12)).toEqual(boosted)
-  expect(()=>decodeState({...boosted,lastBattle:{...boosted.lastBattle,startingEnergy:31}},12)).toThrow()
+  expect(decodeState(JSON.parse(JSON.stringify(boosted)),13)).toEqual(boosted)
+  expect(()=>decodeState({...boosted,lastBattle:{...boosted.lastBattle,startingEnergy:31}},13)).toThrow()
 })
 
 it('migrates v9 battle to legacy skill thresholds and preserves exact in-flight request',()=>{
@@ -176,8 +176,8 @@ it('migrates v10 to empty chest without changing an existing save or in-flight w
   expect(decodeState(old,10)).toEqual({...current,chest})
   expect(decodeCache({snapshot:{version:1,schemaVersion:10,state:old,claims:[]},initial:old,pendingCommands:[{command:{type:'COLLECT_AFK'},nowMs:0}],attempt}).attempt).toEqual(attempt)
   const state={...current,chest:{points:65,log:{'1970-01-01':['barbell','ideal_sleep']}}}
-  expect(decodeState(state,12)).toEqual(state)
-  expect(()=>decodeState({...state,chest:{points:1,log:{'1970-01-01':['barbell','barbell']}}},12)).toThrow()
+  expect(decodeState(state,13)).toEqual(state)
+  expect(()=>decodeState({...state,chest:{points:1,log:{'1970-01-01':['barbell','barbell']}}},13)).toThrow()
 })
 
 it('migrates v11 and preserves exact in-flight v11 payload; validates equipped references',()=>{
@@ -186,11 +186,31 @@ it('migrates v11 and preserves exact in-flight v11 payload; validates equipped r
  const attempt={key:'00000000-0000-4000-8000-000000000022',eventAt:'1970-01-01T00:00:00.000Z',count:1,payload:{expected_version:1,schema_version:11,state:legacy,claims:[],sessions:[]}}
  expect(decodeState(legacy,11)).toEqual(current)
  expect(decodeCache({snapshot:{version:1,schemaVersion:11,state:legacy,claims:[]},initial:legacy,pendingCommands:[{command:{type:'COLLECT_AFK'},nowMs:0}],attempt}).attempt).toEqual(attempt)
- expect(()=>decodeState({...current,equipment:{...current.equipment,equipped:{mia:{weapon:'eq-1'}}}},12)).toThrow()
+ expect(()=>decodeState({...current,equipment:{...current.equipment,equipped:{mia:{weapon:'eq-1'}}}},13)).toThrow()
 })
 
-it('preserves personal auto-equip in the offline command queue without changing v12',()=>{
+it('preserves personal auto-equip in the offline command queue with the current save schema',()=>{
  const cmd={type:'equip-best-hero',heroId:'seira'} as const
- const raw={snapshot:{version:1,schemaVersion:12,state:current,claims:[]},initial:current,pendingCommands:[{command:cmd,nowMs:0}],attempt:null}
+ const raw={snapshot:{version:1,schemaVersion:13,state:current,claims:[]},initial:current,pendingCommands:[{command:cmd,nowMs:0}],attempt:null}
  expect(decodeCache(JSON.parse(JSON.stringify(raw))).pendingCommands[0]?.command).toEqual(cmd)
+})
+
+it('migrates v12 gear in cache while retrying the original v12 payload',()=>{
+ const gear={id:'eq-1',slot:'armor',rarity:'common',level:6}
+ const old={...current,schemaVersion:12,equipment:{...current.equipment,serial:1,items:[gear]}}
+ const cmd={type:'refine-equipment',itemId:'eq-2',sacrificeId:'eq-3',targetTier:2}
+ const attempt={key:'00000000-0000-4000-8000-000000000013',eventAt:'1970-01-01T00:00:00.000Z',count:1,payload:{expected_version:1,schema_version:12,state:old,claims:[],sessions:[]}}
+ const cache=decodeCache({snapshot:{version:1,schemaVersion:12,state:old,claims:[]},initial:old,pendingCommands:[{command:cmd,nowMs:0}],attempt})
+ expect(cache.attempt).toEqual(attempt)
+ expect(cache.snapshot.state?.equipment.items).toEqual([{...gear,level:5,tier:0,investedXp:998}])
+ expect(cache.snapshot.state?.equipment.equipXp).toBe(449)
+ expect(cache.pendingCommands[0]?.command).toEqual(cmd)
+})
+
+it('round-trips bound gear and rejects inconsistent gear assignments',()=>{
+ const state={...current,heroes:{mia:{level:1,stars:1,breakthroughs:[],invested:{credits:0,heroXp:0,essence:0}},runa:{level:1,stars:1,breakthroughs:[],invested:{credits:0,heroXp:0,essence:0}}}}
+ const item={id:'eq-1',slot:'booster',rarity:'mythic',faction:'aurora',level:30,tier:4,investedXp:300000,boundHeroId:'mia'}
+ const equipment={...state.equipment,serial:1,items:[item],equipped:{mia:{booster:'eq-1'}}}
+ expect(decodeState({...state,equipment},state.schemaVersion).equipment).toEqual(equipment)
+ expect(()=>decodeState({...state,equipment:{...equipment,equipped:{runa:{booster:'eq-1'}}}},state.schemaVersion)).toThrow()
 })

@@ -17,6 +17,7 @@
     "build:web": "vite build --config web/vite.config.ts && node scripts/check-consent-build.mjs",
     "build:game": "vite build --config idle-game/vite.config.ts",
     "test:web": "vitest run --config web/vite.config.ts && node scripts/check-architecture.mjs && node --test scripts/mcp-deploy.test.mjs scripts/check-today-response.test.mjs scripts/validate-pooler.test.mjs scripts/request-backup.test.mjs",
+    "sim:progression": "node --experimental-strip-types idle-game/tools/progression-sim.ts",
     "test:game": "vitest run --config idle-game/vitest.config.ts && node scripts/check-game-architecture.mjs"
   },
   "dependencies": {

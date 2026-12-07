@@ -33,7 +33,7 @@ export function playerTeam(state:SaveState,config:EconomyConfig=economyConfig):C
 }
 export function enemyTeam(chapter:number,stage:number,config:EconomyConfig=economyConfig):CampaignUnit[]{
   if(!validStage(chapter,stage))throw Error('Invalid campaign stage')
-  const g=globalStage(chapter,stage),level=1+Math.floor(g*.5),count=enemyCount(chapter,stage)
+  const g=globalStage(chapter,stage),level=1+Math.floor(g*config.campaign.enemyLevelLinear+config.campaign.enemyLevelLog*Math.log1p(g/config.campaign.enemyLevelLogScale)),count=enemyCount(chapter,stage)
   // Continue scaling beyond the player cap; use finite numbers only.
   const growth=config.campaign.endlessGrowth**Math.max(0,g-200)
   if(!Number.isFinite(growth))throw Error('Campaign stat overflow')

@@ -43,6 +43,7 @@ const upgrades=computed(()=>[
         <div><p><img class="crew-emblem" :src="artUrl('faction-'+def.faction)" alt="">{{ factions[def.faction] }} · {{ roles[def.role] }} · {{ def.rarity }}</p><p>Сила: {{ entry.power.toLocaleString('ru-RU') }}</p></div>
       </header>
       <img class="crew-splash" :src="artUrl('hero-'+def.id)" :alt="def.name" loading="lazy" width="720" height="1080">
+      <p v-if="def.lore">{{ def.lore }}</p>
       <p>{{ hero.stars }}★ · Уровень {{ hero.level }} / {{ cap }}</p>
       <p v-if="entry.effectiveLevel>hero.level">Ур. {{ entry.effectiveLevel }} (Резонанс)</p>
       <dl class="ship-feed">

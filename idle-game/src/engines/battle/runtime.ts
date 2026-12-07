@@ -2,7 +2,7 @@ import type { BattleEvent,BattleRules,BattleUnitInput,Effect,Modifier,Side } fro
 
 export interface Status {
   key:string; sourceId:string; kind:'buff'|'debuff'|'control'|'dot'|'summon'|'shield'; modifier?:Modifier|'stun'
-  amount:number; stacks:number; expires:number; nextTick?:number; interval?:number; lowHpBonus?:number; speedBonus?:number
+  amount:number; stacks:number; expires:number; nextTick?:number; interval?:number; lowHpBonus?:number; targetHpBelow?:number; speedBonus?:number
 }
 export interface Unit extends BattleUnitInput {
   side:Side; maxHp:number; hp:number; energy:number; clock:number; attacks:number; statuses:Status[]; cooldowns:Map<number,number>
@@ -70,6 +70,11 @@ export function damage(r:Runtime,source:Unit,target:Unit,amount:number,cause:str
   // The conditional multiplier is evaluated before any shield is consumed.
   if(cause!=='redirect'&&cause!=='reflect'&&shieldTotal(target)>0){
     const bonus=modifier(source,'shieldDamage')
+    if(bonus!==0)amount*=Math.max(0,1+bonus)
+  }
+  if(cause==='attack'||cause==='ult'||cause==='effect'||cause==='summon'){
+    const bonus=source.statuses.filter(s=>s.modifier==='lowHpDamage'&&target.hp/target.maxHp<(s.targetHpBelow??0))
+      .reduce((sum,s)=>sum+s.amount*s.stacks,0)
     if(bonus!==0)amount*=Math.max(0,1+bonus)
   }
   // Redirect before shield/HP, once per hit. Strongest available guard wins.

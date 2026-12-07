@@ -58,7 +58,7 @@ it('uses a 75% wishlist branch, with fallback uniform across all SSR (including 
     counts[d.hero.id]=(counts[d.hero.id]??0)+1
   }
   expect(Math.abs(selected/ssr-.75)).toBeLessThan(.02)
-  expect(Math.abs(hits/ssr-.875)).toBeLessThan(.02)
+  expect(Math.abs(hits/ssr-(.75+.25*wishlist.length/catalog.filter(h=>h.rarity==='SSR').length))).toBeLessThan(.02)
   expect(Math.abs(counts.lyra!/ssr-counts.nox!/ssr)).toBeLessThan(.025)
 })
 it('repairs deliberately bad starter rolls from the end, deterministically, without changing input',()=>{

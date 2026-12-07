@@ -21,4 +21,26 @@ export const heroSkills:Readonly<Record<string,Entry>>={
   volta:{text:{"passive":"—","ult":"цепная молния 140% атаки по 3 различным случайным врагам + −25% скорости атаки на 3 с","firstUpgrade":"4 цели","secondUpgrade":"170%"},skills:{passive:[],ult:[{kind:'damage',target:{randomDistinctEnemies:{base:3,first:4},group:'chain'},amount:{base:1.4,second:1.7}},{kind:'debuff',target:{randomDistinctEnemies:{base:3,first:4},group:'chain'},key:'speed-down',modifier:'attackSpeed',amount:-.25,durationMs:3000}]}},
   tea:{text:{"passive":"раз в 6 с снимает с себя 1 дебафф","ult":"щит союзницам переднего ряда 20% maxHp на 4 с","firstUpgrade":"раз в 4 с","secondUpgrade":"щит 30% + снятие дебаффа"},skills:{passive:[{trigger:'onTick',intervalMs:{base:6000,first:4000},effects:[{kind:'buff',target:'self',key:'cleanse',modifier:'cleanse',amount:1}]}],ult:[{kind:'shield',target:'frontRowAllies',amount:{base:.20,second:.30},scale:'maxHp',durationMs:4000},{kind:'buff',target:'frontRowAllies',key:'cleanse',modifier:'cleanse',amount:1,minUpgrade:2}]}},
   astrid:{text:{"passive":"каждая атака даёт +5 энергии одной союзнице с наименьшей энергией","ult":"звёздный дождь 70% атаки по всем врагам","firstUpgrade":"+7 энергии","secondUpgrade":"90%"},skills:{passive:[{trigger:'onAttack',includeMissOrKill:true,effects:[{kind:'buff',target:{lowestEnergyAlly:1},key:'energy-gift',modifier:'energy',amount:{base:5,first:7}}]}],ult:[{kind:'damage',target:'allEnemies',amount:{base:.70,second:.90}}]}},
+  ingrid:{
+    text:{passive:'Союзницы переднего ряда получают на 10% меньше урона',ult:'Щит всему отряду 25% maxHp + оглушение 2 ближайших врагов на 1 с',firstUpgrade:'Снижение урона 15%',secondUpgrade:'Щит 30% maxHp, оглушение 1.5 с'},
+    skills:{passive:[{trigger:'always',effects:[{kind:'buff',target:'frontRowAllies',key:'front-protection',modifier:'damageTaken',amount:{base:-.10,first:-.15}}]}],
+      ult:[{kind:'shield',target:'allAllies',amount:{base:.25,second:.30},scale:'maxHp'},{kind:'control',target:{nearestEnemies:2},key:'stun',control:'stun',amount:1,durationMs:{base:1000,second:1500}}]}
+  },
+  kira:{
+    text:{passive:'Урон по цели с HP ниже 30% +40%',ult:'Удар по врагу с наименьшим HP 300% атаки; убийство возвращает 50 энергии',firstUpgrade:'Урон по цели с HP ниже 30% +50%',secondUpgrade:'Удар 350% атаки, возврат 60 энергии'},
+    skills:{passive:[{trigger:'always',effects:[{kind:'buff',target:'self',key:'execution',modifier:'lowHpDamage',targetHpBelow:.30,amount:{base:.40,first:.50}}]},
+      {trigger:'onTargetDeath',cause:'ult',effects:[{kind:'buff',target:'self',key:'execution-energy',modifier:'energy',amount:{base:50,second:60}}]}],
+      ult:[{kind:'damage',target:'lowestHpEnemy',amount:{base:3,second:3.5}}]}
+  },
+  ferra:{
+    text:{passive:'Каждые 5 с лечит союзницу с наименьшим HP на 6% maxHp',ult:'Всем союзницам +25% атаки и +20% скорости атаки на 5 с',firstUpgrade:'Лечение 8% maxHp',secondUpgrade:'Атака +30%, скорость атаки +25%'},
+    skills:{passive:[{trigger:'onTick',intervalMs:5000,effects:[{kind:'heal',target:'lowestHpAlly',amount:{base:.06,first:.08},scale:'maxHp'}]}],
+      ult:[{kind:'buff',target:'allAllies',key:'ferra-attack',modifier:'attack',amount:{base:.25,second:.30},durationMs:5000},{kind:'buff',target:'allAllies',key:'ferra-speed',modifier:'attackSpeed',amount:{base:.20,second:.25},durationMs:5000}]}
+  },
+  snezhana:{
+    text:{passive:'Каждый 3-й выстрел снижает скорость атаки цели на 30% на 3 с',ult:'Метель: 120% атаки по всем врагам и −20% скорости атаки на 4 с',firstUpgrade:'Каждый 3-й выстрел снижает скорость атаки на 35%',secondUpgrade:'Метель: 150% атаки и −25% скорости атаки'},
+    skills:{passive:[{trigger:'onAttack',every:3,effects:[{kind:'debuff',target:'target',key:'frost-shot',modifier:'attackSpeed',amount:{base:-.30,first:-.35},durationMs:3000}]}],
+      ult:[{kind:'damage',target:'allEnemies',amount:{base:1.2,second:1.5}},{kind:'debuff',target:'allEnemies',key:'blizzard',modifier:'attackSpeed',amount:{base:-.20,second:-.25},durationMs:4000}]}
+  },
+
 }

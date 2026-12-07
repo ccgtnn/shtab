@@ -5,7 +5,7 @@ export type Rarity = 'R' | 'SR' | 'SSR'
 export interface HeroStats { hp:number; attack:number; defense:number; attackSpeed:number }
 /** Center relative to width/height; square side relative to width. */
 export interface PortraitCrop { cx:number; cy:number; size:number }
-export interface HeroIdentity { id:string; name:string; faction:Faction; role:Role; rarity:Rarity; skillText:string; portraitCrop:PortraitCrop; skills?:SkillSet; skillDetails?:SkillTextDetail }
+export interface HeroIdentity { id:string; name:string; faction:Faction; role:Role; rarity:Rarity; skillText:string; lore?:string; portraitCrop:PortraitCrop; skills?:SkillSet; skillDetails?:SkillTextDetail }
 export interface HeroDef extends HeroIdentity { baseStats:HeroStats }
 export interface HeroInvestment { heroXp:number; credits:number; essence:number }
 export interface HeroProgress {

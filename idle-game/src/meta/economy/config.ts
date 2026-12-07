@@ -1,4 +1,5 @@
 import { defaultBattleRules, defaultFactionRules, type HeroStats, type Role } from '../../core'
+import { seasonCalendar } from '../season-calendar'
 import { itemCatalog } from '../item-catalog'
 import { heroCatalog } from '../hero-catalog'
 export const currenciesA = ['credits', 'heroXp', 'essence'] as const
@@ -12,6 +13,7 @@ export const zeroAmounts = (): Amounts => ({ credits: 0, heroXp: 0, essence: 0, 
 export const economyConfig = {
   configVersion: 1,
   items:itemCatalog,
+  seasons:seasonCalendar,
   breakthroughEnabled: true,
   chapterGrowth: 1.07,
   baseHourly: { credits: 120, heroXp: 80, essence: 12 },

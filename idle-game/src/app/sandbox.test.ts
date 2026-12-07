@@ -25,7 +25,7 @@ it('activates only for sandbox=1 and isolates deep copies',()=>{
 it('store replaces persistence and synchronization, including claims and periodic sync',async()=>{
   history.replaceState({},'', '/?sandbox=1')
   const state=createInitialState(42,0)
-  mocks.cacheLoad.mockReturnValue({snapshot:{version:1,schemaVersion:17,state,claims:[]},initial:state,pendingCommands:[],attempt:null})
+  mocks.cacheLoad.mockReturnValue({snapshot:{version:1,schemaVersion:18,state,claims:[]},initial:state,pendingCommands:[],attempt:null})
   setActivePinia(createPinia())
   const store=useGameStore()
   await store.start()
@@ -42,4 +42,21 @@ it('store replaces persistence and synchronization, including claims and periodi
   expect(state.maxReachedChapter).toBe(1)
   store.stop()
   history.replaceState({},'','/')
+})
+
+it('rejects date overrides in the normal store controller',async()=>{
+ history.replaceState({},'','/')
+ const state=createInitialState(42,0)
+ const blank={day:'2026-12-07',sleep_logged:false,bed_before_target:false,workout_done:false,workout_is_pr:false,main_task_done:false,habits_done:0,habits_total:0,habits_points_done:0,habits_points_total:0}
+ mocks.cacheLoad.mockReturnValue({snapshot:{version:1,schemaVersion:18,state,claims:[]},initial:state,pendingCommands:[],attempt:null})
+ mocks.load.mockResolvedValue({version:1,schemaVersion:18,state,claims:[]})
+ mocks.feedLoad.mockResolvedValue({server_now_ms:0,today:blank,yesterday:{...blank,day:'2026-12-06'}})
+ setActivePinia(createPinia())
+ const store=useGameStore()
+ await store.start()
+ expect(store.sandbox).toBe(false)
+ expect(store.setSandboxDay('2026-12-18')).toBe(false)
+ expect(store.view.sandboxDay).toBeUndefined()
+ expect(store.view.state?.adventClaimed).toEqual({})
+ store.stop()
 })

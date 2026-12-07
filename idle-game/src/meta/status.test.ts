@@ -11,10 +11,10 @@ it('AFK full timestamp follows actual settlement, bank, engines and storage',()=
   const state=upgraded.value.state,status=afkStatus(state,economyConfig)
   expect(status.afk_settled_at_ms).toBe(6*hour)
   expect(status.afk_full_at_ms).toBeGreaterThan(6*hour)
-  const cap=storageHours(state,economyConfig)*afkRate(state,economyConfig)/24
+  const cap=storageHours(state,economyConfig)*afkRate(state,economyConfig,'1970-01-01')/24
   const before={...state},at={...state}
-  settleAfk(before,status.afk_full_at_ms-1,economyConfig)
-  settleAfk(at,status.afk_full_at_ms,economyConfig)
+  settleAfk(before,status.afk_full_at_ms-1,economyConfig,'1970-01-01')
+  settleAfk(at,status.afk_full_at_ms,economyConfig,'1970-01-01')
   expect(before.afkBank).toBeLessThan(cap)
   expect(at.afkBank).toBeCloseTo(cap,10)
   expect(afkStatus(at,economyConfig).afk_full_at_ms).toBe(at.afkLastSettledAtMs)

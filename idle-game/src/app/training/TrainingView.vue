@@ -22,7 +22,7 @@ const component=computed(()=>current.value&&Object.hasOwn(games,current.value)?g
 async function submit(round:PracticeRound){
   const t=training.value,g=current.value,i=index.value
   if(!t||!g||i>=t.games.length)return false
-  const {day}=trainingClock(systemClock.nowMs(),game.serverOffsetMs,game.view.feed)
+  const {day}=trainingClock(systemClock.nowMs(),game.serverOffsetMs,game.view.feed,game.view.sandboxDay)
   const saved=await game.dispatch({type:'TRAINING_ROUND',id:t.id,index:i,game:g,round,serverToday:day})
   return saved&&game.view.state?.training?.id===t.id&&(game.view.state.training.rounds.length>i)
 }

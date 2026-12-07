@@ -138,7 +138,7 @@ it('full inventory salvages incoming common with notification; rare guaranteed d
  expect(b.value.state.equipment.items).toHaveLength(2)
 })
 it('daily login gives 50 once per logical day, resets at 04:00 EKB and rejects rollback',()=>{
- const boundary=23*H
+ const boundary=31*24*H+23*H
  const s=createInitialState(7,0)
  const a=run(s,{type:'daily-login'},boundary-1)
  expect(a.balances.crystals).toBe(50)

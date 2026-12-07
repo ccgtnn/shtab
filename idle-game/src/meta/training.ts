@@ -1,3 +1,4 @@
+import { activeSeason } from './seasons'
 import { dayOrdinal, type GameDay } from '../core'
 import type { SaveState, Claim } from './state'
 import { allReward } from './economy/rewards'
@@ -40,10 +41,12 @@ export function trainingAttempt(state:SaveState,day:GameDay,zone:TrainingSlot){
 export function trainingScale(zone:TrainingSlot,attempt:number,config:EconomyConfig=economyConfig){
   return zone==='free'?0:attempt===1?1:attempt===2?config.training.repeat:config.training.further
 }
-export function trainingPreview(state:SaveState,zone:TrainingSlot,attempt:number,config:EconomyConfig=economyConfig){
+export function trainingPreview(state:SaveState,zone:TrainingSlot,attempt:number,config:EconomyConfig=economyConfig,day?:GameDay){
   const scale=trainingScale(zone,attempt,config)
   const reward=allReward(state,config.training.hours*scale,config)
   reward.crystals=config.training.crystals*scale
+  const multiplier=activeSeason(day,config).trainingMultiplier
+  for(const key of Object.keys(reward) as (keyof typeof reward)[])reward[key]*=multiplier
   return reward
 }
 export function beginTraining(state:SaveState,cmd:TrainingStart,config:EconomyConfig){
@@ -77,7 +80,7 @@ export function recordTrainingRound(state:SaveState,cmd:TrainingRecord,nowDay:Ga
     const duplicate=key!==null&&(state.localClaims[key]!==undefined||cmd.claimed?.some(c=>c.key===key))
     // Server only accepts today/yesterday claims; old rounds still count as practice.
     if(delta>=0&&delta<=1&&!duplicate){
-      const quality=trainingQuality(t.rounds,config),base=trainingPreview(state,t.zone,t.attempt,config)
+      const quality=trainingQuality(t.rounds,config),base=trainingPreview(state,t.zone,t.attempt,config,completionDay)
       for(const c of Object.keys(reward) as (keyof typeof reward)[])reward[c]=base[c]*quality
       if(key&&quality>0){claims.push({key,day:t.day});state.localClaims[key]=1}
     }

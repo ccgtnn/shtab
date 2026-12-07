@@ -12,6 +12,7 @@ export interface SyncDeps {
 export interface SyncView {
   state: SaveState | null; feed: GameFeed | null; pending: number; busy: boolean; offline: boolean
   notice: string; blocked: boolean; sessionLost: boolean
+  sandboxDay?:string
   rewardToast?: {key:string;message:string}
 }
 export class GameSync {

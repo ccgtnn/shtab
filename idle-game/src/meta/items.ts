@@ -1,3 +1,4 @@
+import type { GameDay } from '../core'
 import { economyConfig, currencies, zeroAmounts, type Amounts, type EconomyConfig } from './economy/config'
 import { allReward, mergeReward } from './economy/rewards'
 import { afkRate } from './ship'
@@ -50,7 +51,7 @@ export function grantItems(state:SaveState,items:readonly ItemGrant[],config:Eco
  }
  return true
 }
-export function applyItemAction(state:SaveState,command:ItemAction,config:EconomyConfig) {
+export function applyItemAction(state:SaveState,command:ItemAction,config:EconomyConfig,day?:GameDay) {
  const count=command.count??1,id=command.itemId
  if(!positiveCount(count)||!Object.hasOwn(state.inventory,id)||(state.inventory[id]??0)<count||!itemDefinition(id,config))return null
  const reward=zeroAmounts()
@@ -63,7 +64,7 @@ export function applyItemAction(state:SaveState,command:ItemAction,config:Econom
   if(!Number.isSafeInteger(state.freeSummons+count))return null
   state.freeSummons+=count
  }else if(id==='capsule-8'||id==='capsule-24'){
-  mergeReward(reward,allReward(state,(id==='capsule-8'?8:24)*count*afkRate(state,config)/24,config))
+  mergeReward(reward,allReward(state,(id==='capsule-8'?8:24)*count*afkRate(state,config,day)/24,config))
  }else if(id==='gear-box-epic'||id==='gear-box-legendary'){
   if(!Number.isSafeInteger(state.equipment.serial+count))return null
   for(let n=0;n<count;n++)addDrop(state,rollEquipment(state.equipment,state.maxReachedChapter,id==='gear-box-epic'?'epic':'legendary',config),config)

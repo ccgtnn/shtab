@@ -1,6 +1,7 @@
 import { dayOrdinal, next, type GameDay } from '../core'
 import { enemyGrowth, enemyTeam, playerTeam, replayCampaignBattle, validSquad } from './campaign'
 import { economyConfig, hourlyRate, zeroAmounts, type EconomyConfig } from './economy/config'
+import { activeSeason } from './seasons'
 import { grantItems } from './items'
 import { addDrop, rollEquipment } from './equipment'
 import { neurosyncBonus } from './neurosync'
@@ -30,11 +31,12 @@ export function towerEnemies(floor: number, config: EconomyConfig = economyConfi
   }
   return enemies
 }
-export function towerReward(floor: number, chapter: number, config: EconomyConfig = economyConfig) {
+export function towerReward(floor: number, chapter: number, config: EconomyConfig = economyConfig,day?:GameDay) {
+  const multiplier=activeSeason(day,config).towerMultiplier
   return {...zeroAmounts(),
-    essence:hourlyRate('essence',chapter,config)*config.tower.towerEssenceHours,
-    credits:hourlyRate('credits',chapter,config)*config.tower.creditHours,
-    crystals:floor%10===0?config.tower.bossCrystals:0}
+    essence:hourlyRate('essence',chapter,config)*config.tower.towerEssenceHours*multiplier,
+    credits:hourlyRate('credits',chapter,config)*config.tower.creditHours*multiplier,
+    crystals:floor%10===0?config.tower.bossCrystals*multiplier:0}
 }
 export function applyTowerBattle(state: SaveState, floor: number, config: EconomyConfig, day: GameDay) {
   if (!towerUnlocked(state,config) || !Number.isSafeInteger(floor) || floor!==state.towerFloor+1 ||
@@ -43,14 +45,14 @@ export function applyTowerBattle(state: SaveState, floor: number, config: Econom
       !Number.isSafeInteger(180+2*floor) || !Number.isFinite(enemyGrowth(180+2*floor,config)))return null
   const wins=state.towerDay===day?state.towerWinsToday:0
   if(wins>=config.tower.dailyWins)return null
-  const teamA=playerTeam(state,config)
+  const teamA=playerTeam(state,config,day)
   if(teamA.length!==5)return null
   const seed=towerSeed(floor),teamB=towerEnemies(floor,config)
   const neuroSync=1+neurosyncBonus(state,day,config),bonuses=shipBattleBonuses(state,config)
   const receipt={seed,teamA,teamB,neuroSync,...bonuses,skillRules:'rarity' as const}
   const result=replayCampaignBattle(receipt,config)
   const won=result.winner==='A'
-  const reward=won?towerReward(floor,state.maxReachedChapter,config):zeroAmounts()
+  const reward=won?towerReward(floor,state.maxReachedChapter,config,day):zeroAmounts()
   if(Object.values(reward).some(n=>!Number.isFinite(n)||n>Number.MAX_SAFE_INTEGER))return null
   state.towerDay=day
   state.towerWinsToday=wins+Number(won)

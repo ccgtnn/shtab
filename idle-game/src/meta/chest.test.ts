@@ -18,12 +18,12 @@ it('awards all three kinds once per day, independent of ordinary claims and PR',
   const state=initial()
   const prior=['barbell','barbell-pr','sleep','bedtime','main-task'].map(k=>({key:k+':'+day}))
   const first=claim(state,{},prior)
-  expect(first.state.chest).toEqual({history:[],points:5,log:{[day]:['barbell','ideal_sleep','main_task']}})
+  expect(first.state.chest).toEqual({history:[],points:7,log:{[day]:['barbell','ideal_sleep','main_task']}})
   expect(first.claims.map(c=>c.key)).toEqual(['chest-barbell:'+day,'chest-ideal-sleep:'+day,'chest-main-task:'+day])
   expect(state.chest.points).toBe(0)
-  expect(claim(first.state,{},prior).state.chest.points).toBe(5)
+  expect(claim(first.state,{},prior).state.chest.points).toBe(7)
   expect(claim(initial(),{},first.claims).state.chest.points).toBe(0)
-  expect(claim(first.state,{day:'1970-01-02'}).state.chest.points).toBe(10)
+  expect(claim(first.state,{day:'1970-01-02'}).state.chest.points).toBe(14)
   expect(claim(initial(),{bed_before_target:false}).state.chest.points).toBe(3)
 })
 it('keeps overflow, grants new SSR and duplicates, refuses max-star choices',()=>{
@@ -60,7 +60,7 @@ it('pays only the long reward on six-day multiples and never repeats a day',()=>
 it('migrates v9 through v10 to v11 and initializes chest without losing state',()=>{
   const state=initial(),{chest,...old}=state
   const result=migrateEnvelope({schemaVersion:9,savedAtMs:0,data:{...old,schemaVersion:9}})
-  expect(result).toEqual({ok:true,value:{schemaVersion:17,savedAtMs:0,data:{...state,chest}}})
+  expect(result).toEqual({ok:true,value:{schemaVersion:18,savedAtMs:0,data:{...state,chest}}})
 })
 
 it('records openings atomically and retains exactly 90 source days on writes',()=>{
@@ -81,5 +81,5 @@ it('adds empty opening history when migrating v14',()=>{
  const current=initial()
  const old={...current,schemaVersion:14,chest:{points:17,log:{[day]:['barbell']}}}
  const result=migrateEnvelope({schemaVersion:14,savedAtMs:0,data:old})
- expect(result).toEqual({ok:true,value:{schemaVersion:17,savedAtMs:0,data:{...old,schemaVersion:17,chest:{...old.chest,history:[]}}}})
+ expect(result).toEqual({ok:true,value:{schemaVersion:18,savedAtMs:0,data:{...old,schemaVersion:18,chest:{...old.chest,history:[]}}}})
 })

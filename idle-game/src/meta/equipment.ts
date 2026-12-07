@@ -1,4 +1,5 @@
-import { next,type Faction,type HeroStats } from '../core'
+import { activeSeason } from './seasons'
+import { next,type GameDay,type Faction,type HeroStats } from '../core'
 import { economyConfig,type EconomyConfig } from './economy/config'
 import { heroDefinition,heroStats } from './heroes'
 import type { SaveState } from './state'
@@ -114,8 +115,8 @@ export function addDrop(state:SaveState,item:EquipmentItem,config:EconomyConfig)
  else e.items.push(item)
  e.lastDrops.push({item:{...item},salvaged,equipXp})
 }
-export function campaignEquipment(state:SaveState,chapter:number,stage:number,config:EconomyConfig){
- if(stage%5!==0&&draw(state.equipment)>=config.equipment.normalChance)return
+export function campaignEquipment(state:SaveState,chapter:number,stage:number,config:EconomyConfig,day?:GameDay){
+ if(stage%5!==0&&draw(state.equipment)>=Math.min(1,config.equipment.normalChance*activeSeason(day,config).normalDropMultiplier))return
  addDrop(state,rollEquipment(state.equipment,chapter,stage===20?(chapter>=config.equipment.chapterLegendary?'legendary':'epic'):'common',config),config)
 }
 export function collectEquipment(state:SaveState,config:EconomyConfig){

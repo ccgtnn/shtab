@@ -19,7 +19,7 @@ describe('progression simulator',()=>{
       expect(last.power).toBeGreaterThan(run.checkpoints[0]!.power)
       expect(last.newPulls+last.starPulls+last.shardPulls).toBe(last.summons)
       expect(last.credits).toBeGreaterThanOrEqual(0)
-      expect(last.loginCrystals).toBe(1500)
+      expect(last.loginCrystals).toBe(3000)
       expect(last.gearDrops).toBeGreaterThan(0)
       expect(last.gearCount).toBeGreaterThan(0)
       expect(last.gearBonus).toBeGreaterThan(0)

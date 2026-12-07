@@ -1,3 +1,5 @@
+import { DAY_MS,dayOrdinal,dayFromOrdinal,type GameDay } from '../core'
+import { activeSeason,seasonGameDay } from './seasons'
 import type { CompartmentId, SaveState } from './state'
 import { economyConfig,type EconomyConfig } from './economy/config'
 import { campaignAfkMultiplier } from './campaign-progress'
@@ -20,8 +22,14 @@ export function compartmentEffect(id:CompartmentId,level:number,config:EconomyCo
 export function shipBattleBonuses(state:Pick<SaveState,'compartments'>,config:EconomyConfig=economyConfig){
   return {attackMultiplier:1+compartmentEffect('armory',state.compartments.armory,config),startingEnergy:compartmentEffect('reactor',state.compartments.reactor,config)}
 }
-export function afkRate(state: SaveState, config: EconomyConfig) {
+export function baseAfkRate(state: SaveState, config: EconomyConfig) {
   return interpolate(state.compartments.engines, config.ship.afkMin, config.ship.afkMax, config)*campaignAfkMultiplier(state.campaign,config)
+}
+export function afkRate(state:SaveState,config:EconomyConfig,day?:GameDay) {
+ return baseAfkRate(state,config)*activeSeason(day,config).afkMultiplier
+}
+export function storedAfkHours(state:SaveState,config:EconomyConfig) {
+ return state.afkStoredHours||state.afkBank/(baseAfkRate(state,config)/24)
 }
 export function storageHours(state: SaveState, config: EconomyConfig) {
   return interpolate(state.compartments.storage, config.ship.storageMin, config.ship.storageMax, config)
@@ -38,22 +46,30 @@ export function observeClock(state: SaveState, nowMs: number, config: EconomyCon
   }
   state.lastSeenNowMs = Math.max(state.lastSeenNowMs, nowMs)
 }
-export function settleAfk(state: SaveState, nowMs: number, config: EconomyConfig) {
-  const rate = afkRate(state, config) / 24
-  const elapsed = Math.max(0, nowMs - state.afkLastSettledAtMs) / HOUR_MS
-  const cap = storageHours(state, config) * rate
-  // Keep old bank at its settled value; upgraded capacity cannot reprice old rewards.
-  const credited=Math.min(elapsed * rate, Math.max(0, cap - state.afkBank))
-  state.afkBank += credited
-  // Track real credited storage hours independently of changing reward rates.
-  state.equipment.afkHours += credited/rate
-  state.afkLastSettledAtMs = Math.max(state.afkLastSettledAtMs, nowMs)
+export function settleAfk(state:SaveState,nowMs:number,config:EconomyConfig,day?:GameDay) {
+  const rate=baseAfkRate(state,config)/24
+  const stored=storedAfkHours(state,config)
+  const elapsed=Math.max(0,nowMs-state.afkLastSettledAtMs)/HOUR_MS
+  const hours=Math.min(elapsed,Math.max(0,storageHours(state,config)-stored))
+  const shift=(config.training.utcOffsetHours-4)*HOUR_MS
+  const anchor=dayOrdinal(day??seasonGameDay(nowMs,config))-Math.floor((nowMs+shift)/DAY_MS)
+  let cursor=state.afkLastSettledAtMs
+  const end=cursor+hours*HOUR_MS
+  while(cursor<end){
+    const ordinal=Math.floor((cursor+shift)/DAY_MS)
+    const next=Math.min(end,(ordinal+1)*DAY_MS-shift)
+    const season=activeSeason(day?dayFromOrdinal(ordinal+anchor):undefined,config)
+    const creditedHours=(next-cursor)/HOUR_MS
+    state.afkBank+=creditedHours*rate*season.afkMultiplier
+    // Store drop progress in ordinary reward-hours to preserve fractions across weeks.
+    state.equipment.afkHours+=creditedHours*season.afkDropMultiplier
+    cursor=next
+  }
+  state.afkStoredHours=stored+hours
+  state.afkLastSettledAtMs=Math.max(state.afkLastSettledAtMs,nowMs)
 }
-
 export function afkStatus(state:SaveState,config:EconomyConfig) {
-  const rate=afkRate(state,config)/24
-  const cap=storageHours(state,config)*rate
-  const remainingMs=Math.ceil(Math.max(0,cap-state.afkBank)/rate*HOUR_MS)
-  return {afk_settled_at_ms:state.afkLastSettledAtMs,
-    afk_full_at_ms:Math.min(Number.MAX_SAFE_INTEGER,state.afkLastSettledAtMs+remainingMs)}
+ const remainingMs=Math.ceil(Math.max(0,storageHours(state,config)-storedAfkHours(state,config))*HOUR_MS)
+ return {afk_settled_at_ms:state.afkLastSettledAtMs,
+  afk_full_at_ms:Math.min(Number.MAX_SAFE_INTEGER,state.afkLastSettledAtMs+remainingMs)}
 }

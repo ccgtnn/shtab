@@ -1,3 +1,4 @@
+import { dayOrdinal } from '../core'
 import { applyCommand, cloneState, type Command, type SaveState } from '../meta'
 import { systemClock } from '../infra'
 import type { SyncView } from './sync'
@@ -11,20 +12,30 @@ export const sandboxAdapters = () => ({
 export class SandboxSync {
   private state:SaveState
   private stopped=false
+  private day:string|null=null
   private adapters=sandboxAdapters()
   constructor(state:SaveState,private publish:(view:SyncView)=>void,private now=systemClock.nowMs) {
     this.state=cloneState(state)
     this.render()
   }
   private render() {
-    if(!this.stopped)this.publish({state:cloneState(this.state),feed:null,pending:0,busy:false,offline:false,notice:'',blocked:false,sessionLost:false})
+    if(!this.stopped)this.publish({state:cloneState(this.state),feed:null,pending:0,busy:false,offline:false,notice:'',blocked:false,sessionLost:false,...(this.day?{sandboxDay:this.day}:{})})
   }
   dispatch(command:Command) {
     if(this.stopped||command.type==='CLAIM_SHTAB_DAY')return false
-    const result=applyCommand(this.state,command,this.now(),undefined,undefined,true)
+    const result=applyCommand(this.state,command,this.now(),undefined,this.day??undefined,true)
     if(!result.ok)return false
     this.state=result.value.state
     this.adapters.persist()
+    this.render()
+    return true
+  }
+  setDay(day:string) {
+    if(this.stopped||day&&!Number.isFinite(dayOrdinal(day)))return false
+    this.day=day||null
+    this.state.lastDailyLogin=null
+    this.state.towerDay=null;this.state.towerWinsToday=0
+    this.state.neurosync={day:null,bestQ:0}
     this.render()
     return true
   }

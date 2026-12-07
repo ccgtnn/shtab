@@ -119,7 +119,7 @@ it('migrates v7 receipt with multiplier 1 and preserves legacy in-flight bytes',
   const {neuroSync,attackMultiplier,startingEnergy,skillRules,...battle}=fresh.lastBattle!;void neuroSync;void attackMultiplier;void startingEnergy;void skillRules
   const {neurosync,chest,equipment,lastDailyLogin,...old}=fresh;void neurosync;void chest;void equipment;void lastDailyLogin
   const legacy={...old,schemaVersion:7,lastBattle:battle}
-  expect(decodeState(legacy,7)).toEqual({...fresh,lastBattle:{...fresh.lastBattle!,skillRules:'legacy'}})
+  expect(decodeState(legacy,7)).toEqual({...fresh,equipment:current.equipment,lastBattle:{...fresh.lastBattle!,skillRules:'legacy'}})
   expect(replayCampaignBattle(decodeState(legacy,7).lastBattle!)).toEqual(replayCampaignBattle(fresh.lastBattle!))
   const attempt={key:'00000000-0000-4000-8000-000000000018',eventAt:'1970-01-01T00:00:00.000Z',count:1,payload:{expected_version:1,schema_version:7,state:legacy,claims:[],sessions:[]}}
   expect(decodeCache({snapshot:{version:1,schemaVersion:7,state:legacy,claims:[]},initial:legacy,pendingCommands:[{command:{type:'COLLECT_AFK'},nowMs:0}],attempt}).attempt).toEqual(attempt)

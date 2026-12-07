@@ -160,7 +160,7 @@ export function runProgression(variant='current',seed=42,days=PLAYER.days,waves=
     if(slots.some((id,i)=>id!==state.squad[i]))step({type:'squad-set',slots})
   }
   function reinvest(){
-    if(!(variant==='current'?true:variants[variant]?.reset)||state.lastHeroResetDay===day)return
+    if(!(variant==='current'?false:variants[variant]?.reset)||state.lastHeroResetDay===day)return
     const team=playerTeam(state,config),originalPower=teamPower(team,config)
     const reserve=Object.entries(state.heroes).filter(([id])=>!state.squad.includes(id))
     let best:{from:string;to:string;level:number;power:number}|undefined
@@ -294,13 +294,13 @@ export function summarize(runs:Run[]){
  const points=runs[0]!.checkpoints.map(row=>{
    const rows=runs.map(r=>r.checkpoints.find(x=>x.day===row.day)!)
    const chapters=rows.map(r=>r.chapter),median=quantile(chapters,.5),p10=quantile(chapters,.1),p90=quantile(chapters,.9)
-   return {day:row.day,median,p10,p90,ratio:p10/median,stars:quantile(rows.map(r=>r.stars),.5),ownedStars:quantile(rows.map(r=>r.ownedStars),.5),power:quantile(rows.map(r=>r.power),.5),caps:quantile(rows.map(r=>r.caps),.5),ssr:quantile(rows.map(r=>r.ssr),.5),starPulls:quantile(rows.map(r=>r.starPulls),.5)}
+   return {day:row.day,median,p10,p90,ratio:p10/median,stars:quantile(rows.map(r=>r.stars),.5),ownedStars:quantile(rows.map(r=>r.ownedStars),.5),power:quantile(rows.map(r=>r.power),.5),caps:quantile(rows.map(r=>r.caps),.5),ssr:quantile(rows.map(r=>r.ssr),.5),starPulls:quantile(rows.map(r=>r.starPulls),.5),summons:quantile(rows.map(r=>r.summons),.5),newPulls:quantile(rows.map(r=>r.newPulls),.5),shardPulls:quantile(rows.map(r=>r.shardPulls),.5),level:quantile(rows.map(r=>r.level),.5),crystals:quantile(rows.map(r=>r.crystals),.5),catalog:row.catalog,owned:quantile(rows.map(r=>r.owned),.5)}
  })
  const early=points.filter(p=>TARGETS[p.day])
  const maxWall=Math.max(...runs.map(r=>r.earlyMaxWall))
  const inRange=early.filter(p=>p.median>=TARGETS[p.day]![0]&&p.median<=TARGETS[p.day]![1]).length
  const score=early.reduce((n,p)=>n+Math.abs(Math.log(p.median/((TARGETS[p.day]![0]+TARGETS[p.day]![1])/2)))+Math.max(0,.7-p.ratio)*3,0)+Math.max(0,maxWall-7)*.06
- return {points,maxWall,inRange,score,firstChapterDays:runs.map(r=>r.firstChapterDay),worst:runs.map(r=>({seed:r.seed,wall:r.earlyMaxWall,chapters:r.checkpoints.filter(p=>TARGETS[p.day]).map(p=>p.chapter)}))}
+ return {points,maxWall,inRange,score,elapsedMs:runs.reduce((n,r)=>n+r.elapsedMs,0),firstChapterDays:runs.map(r=>r.firstChapterDay),worst:runs.map(r=>({seed:r.seed,wall:r.earlyMaxWall,chapters:r.checkpoints.filter(p=>TARGETS[p.day]).map(p=>p.chapter)}))}
 }
 export function representative(runs:Run[],p:number){
  const ordered=[...runs].sort((a,b)=>{const x=a.checkpoints.at(-1)!,y=b.checkpoints.at(-1)!;return globalStage(x.chapter,x.stage)-globalStage(y.chapter,y.stage)||a.seed-b.seed})

@@ -4,14 +4,14 @@ on:
 permissions:
   contents: read
 jobs:
-  calibrate:
+  diagnostic:
     if: github.head_ref == 'feat/progression-sim' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        variant: [t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11, t12]
+        mode: [waves, fixed]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -21,4 +21,4 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
-      - run: npm run sim:progression -- ${{ matrix.variant }} 90 20 fixed
+      - run: npm run sim:progression -- current 730 20 ${{ matrix.mode }}

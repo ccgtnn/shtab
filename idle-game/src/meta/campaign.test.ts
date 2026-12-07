@@ -58,7 +58,10 @@ it('repeats location after act I and scales endless enemies',()=>{
   expect(enemyGrowth(200,economyConfig)).toBe(1)
   expect(enemyGrowth(201,economyConfig)).toBeCloseTo(1.00065,10)
   expect(enemyGrowth(240,economyConfig)).toBeCloseTo(1.00065**40,10)
-  expect(enemyGrowth(901,economyConfig)).toBeCloseTo(1.00065**700*1.00012,10)
+  const c=economyConfig.campaign
+ expect(enemyGrowth(540,economyConfig)).toBeCloseTo(1.00065**340,10)
+ expect(enemyGrowth(541,economyConfig)).toBeCloseTo(1.00065**340*c.endlessMidGrowth!,10)
+ expect(enemyGrowth(901,economyConfig)).toBeCloseTo(1.00065**340*c.endlessMidGrowth!**360*c.endlessLateGrowth,10)
   expect(teamPower(enemyTeam(12,20))).toBeGreaterThan(teamPower(enemyTeam(10,20)))
 })
 it('squad validation rejects unowned, duplicate and wrong row',()=>{

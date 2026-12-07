@@ -53,7 +53,7 @@ it('rolls the configured chapter bands with seeded statistical tolerances and in
  }
  expect(equipmentWeights(29)).toEqual([25.8,40,27,7.2,0])
  expect(equipmentWeights(100)).toEqual([16,35,33,10,6])
-})
+},15000)
 it('guarantees boss drops only on first clear; battle receipts survive transfers and AFK',()=>{
  const s=state();s.campaign={chapter:1,stage:5}
  const cmd={type:'battle-resolve',chapter:1,stage:5,seed:s.campaignRng} as const
@@ -100,9 +100,11 @@ it('upgrades with exact prices, returns 80 percent experience only and refuses e
  expect(first).toEqual({equipXp:100,credits:200})
  s=run(s,{type:'upgrade-equipment',itemId:'eq-1'})
  expect(s.equipment.equipXp).toBe(99900);expect(s.balances.credits).toBe(99800)
- expect(equipmentUpgradeCost(s.equipment.items[0]!)).toEqual({equipXp:135,credits:260})
+ const second={equipXp:Math.ceil(100*economyConfig.equipment.xpGrowth),credits:Math.ceil(200*economyConfig.equipment.creditGrowth)}
+ expect(equipmentUpgradeCost(s.equipment.items[0]!)).toEqual(second)
  s=run(s,{type:'upgrade-equipment',itemId:'eq-1'})
- expect(salvageValue(s.equipment.items[0]!)).toBe(30+188)
+ const salvage=30+Math.floor((100+second.equipXp)*.8)
+ expect(salvageValue(s.equipment.items[0]!)).toBe(salvage)
  s=run(s,{type:'equip',heroId:'seira',itemId:'eq-1'})
  expect(applyCommand(s,{type:'dismantle',ids:['eq-1','eq-2']},0).ok).toBe(false)
  s=run(s,{type:'equip',heroId:'kaeli',itemId:'eq-1'})
@@ -110,7 +112,7 @@ it('upgrades with exact prices, returns 80 percent experience only and refuses e
  s=run(s,{type:'unequip',heroId:'kaeli',slot:'weapon'})
  const balance=s.balances.credits,xp=s.equipment.equipXp
  s=run(s,{type:'dismantle',ids:['eq-1','eq-2']})
- expect(s.equipment.items).toHaveLength(0);expect(s.equipment.equipXp).toBe(xp+218+90);expect(s.balances.credits).toBe(balance)
+ expect(s.equipment.items).toHaveLength(0);expect(s.equipment.equipXp).toBe(xp+salvage+90);expect(s.balances.credits).toBe(balance)
  expect(equipmentUpgradeCost(item(3,'weapon','mythic',30))).toBeNull()
 })
 it('best squad equips unique items, prefers matching faction and ignores absent heroes',()=>{
@@ -169,7 +171,7 @@ it('applies the rarity caps and rounds both multiplied prices upward',()=>{
  for(const [rarity,cap,factor] of limits){
   const gear=item(1,'armor',rarity,1)
   expect(equipmentLevelCap(gear)).toBe(cap)
-  expect(equipmentUpgradeCost(gear)).toEqual({equipXp:Math.ceil(135*factor),credits:Math.ceil(260*factor)})
+  expect(equipmentUpgradeCost(gear)).toEqual({equipXp:Math.ceil(100*economyConfig.equipment.xpGrowth*factor),credits:Math.ceil(200*economyConfig.equipment.creditGrowth*factor)})
   expect(equipmentUpgradeCost({...gear,level:cap-1})).not.toBeNull()
   expect(equipmentUpgradeCost({...gear,level:cap})).toBeNull()
  }

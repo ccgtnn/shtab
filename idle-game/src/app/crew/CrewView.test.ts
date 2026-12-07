@@ -147,7 +147,7 @@ it('shows personal auto-equip only inside heroine equipment and returns from sto
 it('shows the Resonance level only for boosted squad members and dispatches both purchases',async()=>{
  const state=roster(),dispatch=vi.fn(async()=>true)
  state.maxReachedChapter=25;state.resonanceLevel=40
- state.balances={credits:1e6,heroXp:1e6,essence:1e6,crystals:0}
+ state.balances={credits:1e7,heroXp:1e7,essence:1e7,crystals:0}
  const w=mount(CrewView,{props:{state,busy:false,dispatch}})
  expect(w.get('[data-hero-id="seira"]').text()).toContain('Ур. 40 (Резонанс)')
  expect(w.get('[data-hero-id="lyra"]').text()).toContain('Ур. 1')

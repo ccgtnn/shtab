@@ -21,9 +21,9 @@
 .crew-row-meta .crew-emblem { width:18px; height:18px; }
 .crew-squad-mark { color:#80d5a2; font-size:.85em; }
 .crew-power { font-size:1.2rem; font-variant-numeric:tabular-nums; text-align:right; }
-.hero-navigation { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:8px; text-align:center; }
+.hero-navigation { display:grid; grid-template-columns:repeat(2,44px); align-items:center; gap:8px; text-align:center; }
 .hero-navigation h2 { margin:0; }
-.hero-navigation button { min-width:44px; font-size:1.5rem; }
+.hero-navigation button { min-width:44px; min-height:44px; padding:0; font-size:1.5rem; }
 .hero-tabs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
 .hero-tabs .hero-tab { display:grid; justify-items:center; align-content:center; gap:3px; padding:8px 2px; font-size:.8rem; }
 .hero-tab[aria-pressed="true"] { outline:2px solid var(--brain-blue); outline-offset:-2px; }

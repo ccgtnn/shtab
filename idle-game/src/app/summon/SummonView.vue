@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ScreenHeader from '../ScreenHeader.vue'
 import { computed,ref,watch,onBeforeUnmount } from 'vue'
 import { economyConfig,heroDefinition,type SaveState,type Command } from '../../meta'
 import '../crew/crew.css'
@@ -49,7 +50,7 @@ function toggle(id:string){
 </script>
 <template>
   <section class="summon-view" :style="{backgroundImage:'linear-gradient(to bottom, transparent, #111722 60%), url('+artUrl('summon-bg')+')'}">
-    <h2>Призыв</h2>
+    <ScreenHeader title="Призыв" :disabled="working" @back="$emit('back')" />
     <p>Кристаллы: {{ state.balances.crystals }} · Осколки: {{ state.shards }}</p>
     <div class="summon-tabs" aria-label="Разделы призыва">
       <button class="ship-button" :aria-pressed="tab==='summon'" @click="tab='summon'">Призыв</button>
@@ -89,6 +90,5 @@ function toggle(id:string){
       </article>
     </template>
     <p v-if="message||notice" role="status">{{ message||notice }}</p>
-    <button class="ship-button" :disabled="working" @click="$emit('back')">Назад</button>
   </section>
 </template>

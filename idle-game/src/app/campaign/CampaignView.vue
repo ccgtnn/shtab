@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ScreenHeader from '../ScreenHeader.vue'
 import { computed,nextTick,onMounted,ref,watch } from 'vue'
 import { chapterLocation,enemyTeam,enemyCount,playerTeam,teamPower,teamFaction,heroDefinition,positionFor,campaignReward,neurosyncBonus,shipBattleBonuses,economyConfig,type SaveState,type Command } from '../../meta'
 import type { Squad,GameDay } from '../../core'
@@ -61,7 +62,8 @@ async function fight(){
 </script>
 <template>
 <section class="campaign-view">
-  <h2>Кампания · {{ chapter<=10?'Акт I — След Разлома':'Акт II — Эхо Разлома' }}</h2>
+  <ScreenHeader title="Кампания" @back="$emit('back')" />
+  <p class="ship-small">{{ chapter<=10?'Акт I — След Разлома':'Акт II — Эхо Разлома' }}</p>
   <div ref="carousel" class="location-carousel" aria-label="Главы">
     <button v-for="loc in chapters" :key="loc.chapter" class="location-card" :aria-current="loc.chapter===chapter" @click="selectChapter(loc.chapter)">
       <img v-if="!missing.includes(loc.id)" :src="artUrl('loc-'+loc.id)" :style="{filter:'hue-rotate('+loc.hue+'deg)'}" alt="" @error="missing.push(loc.id)">
@@ -98,6 +100,5 @@ async function fight(){
     <button class="ship-button" @click="selected=null">Закрыть</button>
   </section>
   <p v-if="error||notice" role="status">{{ error||notice }}</p>
-  <button class="ship-button" @click="$emit('back')">Назад</button>
 </section>
 </template>

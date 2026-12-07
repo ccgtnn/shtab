@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ScreenHeader from '../ScreenHeader.vue'
 import { computed,onBeforeUnmount,onMounted,ref,watch } from 'vue'
 import { heroDefinition,replayCampaignBattle,type SaveState,type Command } from '../../meta'
 import type { CampaignBattleReceipt,CampaignUnit,BattleEvent } from '../../core'
@@ -62,7 +63,7 @@ const pct=(n:number,d:number)=>Math.min(100,Math.max(0,d?n/d*100:0))
 </script>
 <template>
 <section class="campaign-view battle-view">
-  <h2>Бой {{ receipt.chapter }}-{{ receipt.stage }}</h2>
+  <ScreenHeader :title="`Бой ${receipt.chapter}-${receipt.stage}`" @back="$emit('back')" />
   <p>{{ (time/1000).toFixed(1) }} / 90 с</p>
   <div v-if="!done" class="battle-controls"><button class="ship-button" :aria-pressed="speed===1" @click="speed=1">×1</button><button class="ship-button" :aria-pressed="speed===2" @click="speed=2">×2</button><button class="ship-button" @click="skip">Пропустить</button></div>
   <div class="battle-field">
@@ -91,6 +92,5 @@ const pct=(n:number,d:number)=>Math.min(100,Math.max(0,d?n/d*100:0))
     <button v-else class="ship-button" :disabled="busy||working" @click="again">Повторить</button>
     <p v-if="notice" role="status">{{ notice }}</p>
   </section>
-  <button class="ship-button" @click="$emit('back')">К кампании</button>
 </section>
 </template>

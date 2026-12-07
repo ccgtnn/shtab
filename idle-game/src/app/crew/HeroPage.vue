@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ScreenHeader from '../ScreenHeader.vue'
 import { computed,ref } from 'vue'
 import { upgradeThresholds } from '../../core'
 import { heroStats,equipmentStats,heroLevelCap,heroLevelCost,heroBreakthroughCost,needsHeroBreakthrough,type SaveState,type Command,type EconomyConfig } from '../../meta'
@@ -25,12 +26,12 @@ const upgrades=computed(()=>[
 </script>
 <template>
   <section class="crew-view hero-page">
-    <button class="ship-button" @click="$emit('back')">← Экипаж</button>
+    <ScreenHeader :title="def.name" @back="$emit('back')">
     <nav class="hero-navigation" aria-label="Переключение героинь">
       <button type="button" class="ship-button" aria-label="Предыдущая героиня" :disabled="!hasPrevious" @click="$emit('previous')">‹</button>
-      <h2>{{ def.name }}</h2>
       <button type="button" class="ship-button" aria-label="Следующая героиня" :disabled="!hasNext" @click="$emit('next')">›</button>
     </nav>
+    </ScreenHeader>
     <div class="hero-tabs" aria-label="Разделы героини">
       <button v-for="item in tabs" :key="item.id" type="button" class="ship-button hero-tab" :aria-pressed="tab===item.id" @click="tab=item.id">
         <span aria-hidden="true">{{ item.icon }}</span>{{ item.label }}

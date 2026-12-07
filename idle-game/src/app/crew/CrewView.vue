@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ScreenHeader from '../ScreenHeader.vue'
 import { computed,ref,watch } from 'vue'
 import { economyConfig,type SaveState,type Command,type EconomyConfig } from '../../meta'
 import { artUrl } from '../ship/layout'
@@ -26,7 +27,7 @@ function move(offset:number){
     :has-previous="index>0" :has-next="index<cards.length-1" @back="selected=null" @previous="move(-1)" @next="move(1)" />
   <EquipmentStorage v-else-if="storage" :state="state" :config="config" :busy="busy" :dispatch="dispatch" @back="storage=false" />
   <section v-else class="crew-view">
-    <h2>Экипаж</h2>
+    <ScreenHeader title="Экипаж" @back="$emit('back')" />
     <button class="ship-button" :disabled="busy" @click="$emit('summon')">Призыв</button>
     <button class="ship-button" @click="storage=true">Хранилище экипировки · {{ state.equipment.items.length }}/{{ config.equipment.maxItems }}</button>
     <p>Осколки: {{ state.shards }}</p>
@@ -40,6 +41,5 @@ function move(offset:number){
       </span>
       <strong class="crew-power" aria-label="Сила">{{ card.power.toLocaleString('ru-RU') }}</strong>
     </button>
-    <button class="ship-button" @click="$emit('back')">Назад</button>
   </section>
 </template>

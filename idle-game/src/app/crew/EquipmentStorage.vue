@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ScreenHeader from '../ScreenHeader.vue'
 import { computed,ref } from 'vue'
 import { equipmentSlots,equipmentRarities,equipmentOwner,salvageValue,type EquipmentSlot,type EquipmentRarity,type SaveState,type EconomyConfig,type Command } from '../../meta'
 import { slotNames,rarityNames } from './equipment-ui'
@@ -10,7 +11,7 @@ const items=computed(()=>props.state.equipment.items.filter(i=>(!slot.value||i.s
 const bulk=computed(()=>props.state.equipment.items.filter(i=>(i.rarity==='common'||i.rarity==='rare')&&!equipmentOwner(props.state,i.id)).map(i=>i.id))
 async function dismantle(){if(await props.dispatch({type:'dismantle',ids:bulk.value}))confirm.value=false}
 </script>
-<template><section class="crew-view equip-panel"><button class="ship-button" @click="$emit('back')">Назад</button><h2>Хранилище</h2>
+<template><section class="crew-view equip-panel"><ScreenHeader title="Хранилище экипировки" @back="$emit('back')" />
 <p>{{ state.equipment.items.length }}/{{ config.equipment.maxItems }} · Опыт экипировки: {{ state.equipment.equipXp }}</p>
 <label>Слот <select v-model="slot"><option value="">Все</option><option v-for="s in equipmentSlots" :key="s" :value="s">{{ slotNames[s] }}</option></select></label>
 <label>Редкость <select v-model="rarity"><option value="">Все</option><option v-for="r in equipmentRarities" :key="r" :value="r">{{ rarityNames[r] }}</option></select></label>

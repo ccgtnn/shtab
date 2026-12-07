@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ScreenHeader from './ScreenHeader.vue'
 import { onMounted, onBeforeUnmount, defineAsyncComponent, ref, watch, computed } from 'vue'
 import { useRegisterSW } from 'virtual:pwa-register/vue'
 import { useGameStore } from './store'
@@ -73,8 +74,8 @@ onBeforeUnmount(()=>{
 const mark=(done:boolean)=>done?'✓':'—'
 </script>
 <template>
-  <main class="ship-shell">
-    <header :class="{'home-header':page==='home'&&game.auth==='signed-in'}">
+  <main class="ship-shell" :class="{'with-currencies':game.auth==='signed-in'&&game.view.state}">
+    <header v-if="page==='home'||game.auth!=='signed-in'" :class="{'home-header':page==='home'&&game.auth==='signed-in'}">
       <a v-if="page==='home'&&game.auth==='signed-in'" class="hq-link" href="/shtab/" aria-label="Вернуться в Штаб"><img :src="artUrl('nav-hq')" alt="" width="36" height="36"></a>
       <h1>Cognitive Ship RPG</h1>
     </header>
@@ -87,12 +88,12 @@ const mark=(done:boolean)=>done?'✓':'—'
       <a class="ship-button" href="/shtab/">Открыть Штаб</a>
     </section>
     <template v-else-if="page==='brain'">
-      <section class="ship-placeholder"><h2>Тренажёры</h2><p class="ship-small">Тренажёр внимания и памяти, не тест IQ</p><button class="ship-button profile-button" aria-label="Профиль" :disabled="!game.view.state" @click="page='profile'"><img :src="profileArt.icon" width="32" height="32" alt="">Профиль</button></section>
+      <ScreenHeader title="Тренажёры" @back="page='home'" />
+      <section class="ship-placeholder"><p class="ship-small">Тренажёр внимания и памяти, не тест IQ</p><button class="ship-button profile-button" aria-label="Профиль" :disabled="!game.view.state" @click="page='profile'"><img :src="profileArt.icon" width="32" height="32" alt="">Профиль</button></section>
       <button v-for="id in availableGames" :key="id" class="ship-button trainer-list-item" :disabled="!game.view.state||game.view.blocked" @click="page=id">
         <img :src="gameIcons[id]" width="48" height="48" decoding="async" alt="">
         <span><strong>{{ gameNames[id] }}</strong><span class="ship-small trainer-rank"><img :src="rankIcon(game.view.state?.brain[id]?.rank ?? 1)" width="24" height="24" alt=""> {{ rankLabel(game.view.state?.brain[id]?.rank ?? 1) }} · ранг {{ game.view.state?.brain[id]?.rank ?? 1 }} · сложность {{ game.view.state?.brain[id]?.difficulty ?? 10 }}</span></span>
       </button>
-      <div class="ship-actions"><button class="ship-button" @click="page='home'">Назад</button></div>
     </template>
     <CrewView v-else-if="page==='crew'&&game.view.state" :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" @back="page='home'" @summon="summonBack='crew';page='summon'" />
     <SummonView v-else-if="page==='summon'&&game.view.state" :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" :notice="game.view.notice" @back="page=summonBack" />
@@ -105,11 +106,10 @@ const mark=(done:boolean)=>done?'✓':'—'
     <NbackView v-else-if="page==='nback'" @back="page='brain'" />
     <TowerView v-else-if="page==='tower'" @back="page='brain'" />
     <TrainingView v-else-if="page==='training'" :day="day" @back="page=trainingBack" />
-    <template v-else-if="page==='training-hub'"><TrainingPanel @open="trainingBack='training-hub';page='training'" /><button class="ship-button" @click="page='campaign'">К кампании</button></template>
+    <template v-else-if="page==='training-hub'"><ScreenHeader title="Тренировка дня" @back="page='campaign'" /><TrainingPanel @open="trainingBack='training-hub';page='training'" /></template>
     <template v-else>
       <p class="ship-status" role="status">{{ game.view.offline ? 'Нет сети' : game.view.pending ? 'Ожидает отправки ('+game.view.pending+')' : game.view.busy ? 'Синхронизация…' : game.view.blocked ? 'Сохранение недоступно' : 'Синхронизировано' }}</p>
       <template v-if="game.view.state">
-        <CurrencyBar :balances="game.view.state.balances" />
         <NeurosyncBadge :bonus="neuroBonus" />
         <ShipPanel :day="day" :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" />
         <ChosenChest :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" />
@@ -137,6 +137,8 @@ const mark=(done:boolean)=>done?'✓':'—'
       <p v-if="game.view.state?.clockRollback" class="ship-warning">Обнаружен откат часов. Доход за интервал не начислен.</p>
       <p v-if="game.view.notice" class="ship-warning" role="status">{{ game.view.notice }}</p>
     </template>
+    <CurrencyBar v-if="game.auth==='signed-in'&&game.view.state" :balances="game.view.state.balances" />
+    <div v-if="rewardToast||needRefresh" class="game-notifications">
     <aside v-if="rewardToast" class="game-reward-toast" role="status">
       <span>{{ rewardToast }}</span><button type="button" aria-label="Закрыть уведомление" @click="rewardToast=''">×</button>
     </aside>
@@ -144,17 +146,21 @@ const mark=(done:boolean)=>done?'✓':'—'
       <p>Доступно обновление</p>
       <button type="button" @click="updateServiceWorker(true)">Обновить</button>
     </aside>
+    </div>
   </main>
 </template>
 
 <style scoped>
 .home-header { display:flex; align-items:center; gap:10px; }
-.hq-link { display:grid; place-items:center; flex:0 0 44px; width:44px; height:44px; border-radius:50%; background:var(--ship-card); }
+
 .hq-link img { object-fit:contain; }
 .home-nav { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
 .home-nav .home-nav-tile { display:grid; justify-items:center; align-content:center; gap:4px; min-width:0; min-height:84px; padding:6px 0; font-size:11px; line-height:1.15; text-align:center; }
 .home-nav-tile img { width:clamp(56px,17vw,64px); height:clamp(56px,17vw,64px); object-fit:contain; }
 .home-nav-tile span { overflow-wrap:anywhere; }
-.game-reward-toast { position:fixed; inset:auto 12px calc(16px + env(safe-area-inset-bottom)); z-index:40; margin:auto; max-width:420px; padding:12px; display:flex; align-items:center; justify-content:space-between; gap:12px; background:var(--ship-bg); color:inherit; border:1px solid #eac66a; border-radius:12px; box-shadow:0 4px 20px #0008; }
+.game-notifications { position:fixed; left:12px; right:12px; bottom:calc(12px + env(safe-area-inset-bottom)); z-index:40; margin:auto; max-width:420px; display:grid; gap:8px; pointer-events:none; }
+.with-currencies .game-notifications { bottom:calc(var(--currency-bar-height) + env(safe-area-inset-bottom) + 12px); }
+.game-notifications > aside { pointer-events:auto; }
+.game-reward-toast { margin:0; padding:12px; display:flex; align-items:center; justify-content:space-between; gap:12px; background:var(--ship-bg); color:inherit; border:1px solid #eac66a; border-radius:12px; box-shadow:0 4px 20px #0008; }
 .game-reward-toast button { color:inherit; background:transparent; border:0; font-size:1.4rem; cursor:pointer; }
 </style>

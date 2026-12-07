@@ -61,6 +61,18 @@ export const variants:Record<string,Variant>={
  s12:{log:18,scale:9,relief:0.85,endless:1.00035,cost:1.08,hours:1.5,normalize:1,reset:false,boss:1,chapterBoss:1.02},
  s13:{log:20,scale:10,relief:0.8,endless:1.0003,cost:1.085,hours:1.25,normalize:1,reset:false,boss:1,chapterBoss:1.02},
  s14:{log:19,scale:10,relief:0.8,endless:1.00035,cost:1.085,hours:1.3,normalize:1,reset:false,boss:1,chapterBoss:1.02},
+ t1:{log:18,scale:9,relief:0.85,endless:1.00035,cost:1.08,hours:1.45,normalize:1,reset:false,boss:1,chapterBoss:1.02},
+ t2:{log:18,scale:9,relief:0.9,endless:1.00035,cost:1.08,hours:1.5,normalize:1,reset:false,boss:1,chapterBoss:1.02},
+ t3:{log:18,scale:9,relief:0.85,endless:1.0003,cost:1.08,hours:1.55,normalize:1,reset:false,boss:1,chapterBoss:1.02},
+ t4:{log:18,scale:9,relief:0.9,endless:1.0003,cost:1.085,hours:1.45,normalize:1,reset:false,boss:1,chapterBoss:1.02},
+ t5:{log:18,scale:9,relief:0.9,endless:1.0004,cost:1.075,hours:1.55,normalize:1,reset:false,boss:1,chapterBoss:1.02},
+ t6:{log:18,scale:10,relief:0.85,endless:1.0004,cost:1.08,hours:1.55,normalize:1,reset:false,boss:1,chapterBoss:1.02},
+ t7:{log:18,scale:9,relief:0.9,endless:1.00025,cost:1.085,hours:1.5,normalize:0.75,reset:false,boss:1,chapterBoss:1.02},
+ t8:{log:18,scale:9,relief:0.85,endless:1.0004,cost:1.08,hours:1.5,normalize:0.5,reset:false,boss:1,chapterBoss:1.02},
+ t9:{log:19,scale:10,relief:0.85,endless:1.00025,cost:1.08,hours:1.4,normalize:1,reset:false,boss:1,chapterBoss:1.02},
+ t10:{log:18,scale:9,relief:0.85,endless:1.0003,cost:1.085,hours:1.4,normalize:1,reset:false,boss:1,chapterBoss:1.02},
+ t11:{log:18,scale:9,relief:0.85,endless:1.00035,cost:1.085,hours:1.45,normalize:1,reset:false,boss:1,chapterBoss:1.02},
+ t12:{log:18,scale:9,relief:0.85,endless:1.00045,cost:1.075,hours:1.5,normalize:1,reset:false,boss:1,chapterBoss:1.02},
 }
 export function scenario(name:string):EconomyConfig{
  if(name==='current')return economyConfig

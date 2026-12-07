@@ -4,7 +4,8 @@ export const TILE_COUNT = 5
 export type Tile = 0 | 1 | 2 | 3 | 4
 export interface Board { readonly cells: readonly Tile[]; readonly rng: number }
 export interface Move { readonly from: number; readonly to: number }
-export interface MoveResult { readonly board: Board; readonly collected: readonly number[]; readonly cascades: number; readonly shuffled: boolean }
+export type Match3Step = { readonly kind: 'swap' | 'shuffle'; readonly cells: readonly Tile[] } | { readonly kind: 'cascade'; readonly removed: readonly number[]; readonly cells: readonly Tile[] }
+export interface MoveResult { readonly steps: readonly Match3Step[]; readonly board: Board; readonly collected: readonly number[]; readonly cascades: number; readonly shuffled: boolean }
 const MAX_CASCADES = 64
 const MAX_ATTEMPTS = 128
 function next(seed: number): number {
@@ -70,6 +71,7 @@ export function playMove(board: Board, move: Move): MoveResult | null {
   let found = matches(cells)
   if (!found.length) return null
   const collected = Array<number>(TILE_COUNT).fill(0)
+  const steps: Match3Step[] = [{kind:'swap',cells}]
   let rng = board.rng
   let cascades = 0
   while (found.length && cascades<MAX_CASCADES) {
@@ -85,18 +87,26 @@ export function playMove(board: Board, move: Move): MoveResult | null {
       }
       while (dest>=0) { rng=next(rng); filled[dest--*SIZE+col]=draw(rng) }
     }
+    steps.push({kind:'cascade',removed:found,cells:filled})
     cells=filled
     found=matches(cells)
   }
   const shuffled=found.length>0 || legalMoves(cells).length===0
-  return {board:shuffled?createBoard(rng):{cells,rng},collected,cascades,shuffled}
+  const nextBoard=shuffled?createBoard(rng):{cells,rng}
+  if (shuffled) steps.push({kind:'shuffle',cells:nextBoard.cells})
+  return {board:nextBoard,collected,cascades,shuffled,steps}
 }
-export function replayMoves(seed: number, moves: readonly Move[]): Board | null {
+export interface Match3Replay { readonly board: Board; readonly collected: readonly number[]; readonly perMove: readonly (readonly number[])[] }
+export function replayMoves(seed: number, moves: readonly Move[]): Match3Replay | null {
+  const collected=Array<number>(TILE_COUNT).fill(0)
+  const perMove: (readonly number[])[]=[]
   let board=createBoard(seed)
   for (const move of moves) {
     const result=playMove(board,move)
     if (!result) return null
+    perMove.push(result.collected)
+    for(let i=0;i<TILE_COUNT;i++) collected[i]=collected[i]!+result.collected[i]!
     board=result.board
   }
-  return board
+  return {board,collected,perMove}
 }

@@ -89,8 +89,18 @@ const validInventory=(s:Omit<z.infer<typeof stateV17Base>,'schemaVersion'>)=>val
    Object.entries(s.inventory).every(([id])=>Boolean(itemDefinition(id))&&(id!=='gift'&&!id.startsWith('gift-')||Object.hasOwn(s.inventoryGifts,id)))&&
    Object.entries(s.inventoryGifts).every(([id,gift])=>(id==='gift'||id.startsWith('gift-')&&Number(id.slice(5))<=s.inventorySerial)&&Object.hasOwn(s.inventory,id)&&validGift(gift))
 const stateV17Schema=stateV17Base.refine(validInventory)
-const stateSchema=stateV17Base.extend({schemaVersion:z.literal(18),lastBattle:battleReceiptV9.extend({neuroSync:z.number().min(1).max(1+economyConfig.neurosync.maxBonus+economyConfig.seasons.mindCap),skillRules:z.enum(['legacy','rarity'])}).nullable(),adventClaimed:z.record(z.string().regex(/^[0-9]{4}$/),z.array(uint.min(1).max(14)).max(14).refine(days=>new Set(days).size===days.length)),afkStoredHours:z.number().nonnegative()}).refine(validInventory)
-const wireSchema = z.union([stateV1Schema,stateV2Schema,stateV3Schema,stateV4Schema,stateV5Schema,stateV6Schema,stateV7Schema,stateV8Schema,stateV9Schema,stateV10Schema,stateV11Schema,stateV12Schema,stateV13Schema,stateV14Schema,stateV15Base.refine(s=>validAssignments(s)&&(s.resonanceLevel!==null)===(s.maxReachedChapter>=economyConfig.resonance.chapter)),stateV16Base.refine(s=>validAssignments(s)&&(s.resonanceLevel!==null)===(s.maxReachedChapter>=economyConfig.resonance.chapter)),stateV17Schema,stateSchema])
+const battleReceiptV18=battleReceiptV9.extend({neuroSync:z.number().min(1).max(1+economyConfig.neurosync.maxBonus+economyConfig.seasons.mindCap),skillRules:z.enum(['legacy','rarity'])})
+const stateV18Base=stateV17Base.extend({schemaVersion:z.literal(18),lastBattle:battleReceiptV18.nullable(),adventClaimed:z.record(z.string().regex(/^[0-9]{4}$/),z.array(uint.min(1).max(14)).max(14).refine(days=>new Set(days).size===days.length)),afkStoredHours:z.number().nonnegative()})
+const stateV18Schema=stateV18Base.refine(validInventory)
+const match3Move=z.object({from:uint.max(35),to:uint.max(35),tMs:uint.positive().max(economyConfig.battle.limitMs)})
+const stateSchema=stateV18Base.extend({
+  schemaVersion:z.literal(19),
+  lastBattle:battleReceiptV18.extend({
+    energyInjections:z.array(z.object({tMs:match3Move.shape.tMs,amount:uint.positive().max(economyConfig.tower.match3.energyCap)})).max(economyConfig.tower.match3.maxMoves).optional(),
+    boardReward:amounts(z.number().nonnegative()).omit({crystals:true}).extend({equipXp:uint.max(economyConfig.tower.match3.equipXpCap)}).optional(),
+  }).nullable(),
+}).refine(validInventory)
+const wireSchema = z.union([stateV1Schema,stateV2Schema,stateV3Schema,stateV4Schema,stateV5Schema,stateV6Schema,stateV7Schema,stateV8Schema,stateV9Schema,stateV10Schema,stateV11Schema,stateV12Schema,stateV13Schema,stateV14Schema,stateV15Base.refine(s=>validAssignments(s)&&(s.resonanceLevel!==null)===(s.maxReachedChapter>=economyConfig.resonance.chapter)),stateV16Base.refine(s=>validAssignments(s)&&(s.resonanceLevel!==null)===(s.maxReachedChapter>=economyConfig.resonance.chapter)),stateV17Schema,stateV18Schema,stateSchema])
 export function decodeState(data: unknown, version: number): SaveState {
   if (version > CURRENT_SCHEMA) throw new FutureSchema()
   const validated = wireSchema.parse(data)
@@ -102,7 +112,7 @@ export function decodeState(data: unknown, version: number): SaveState {
 const commandSchema = z.discriminatedUnion('type', [
   z.object({type:z.literal('claim-advent'),day:uint.min(1).max(14)}),
   z.object({type:z.literal('open-item'),itemId:inventoryId,count:uint.positive().optional(),heroId:heroId.optional()}),
-  z.object({type:z.literal('tower-battle'),floor:uint.positive()}),
+  z.object({type:z.literal('tower-battle'),floor:uint.positive(),moves:z.array(match3Move).max(economyConfig.tower.match3.maxMoves).optional()}),
   z.object({type:z.literal('daily-login')}),
   z.object({type:z.literal('resonance-upgrade'),levels:z.union([z.literal(1),z.literal(10)])}),
   z.object({type:z.literal('equip'),heroId,itemId}),

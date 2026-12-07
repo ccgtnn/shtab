@@ -41,7 +41,7 @@ it('initializes unlocked old saves and keeps locked old saves at null',()=>{
   for(const [chapter,level] of [[24,null],[25,40]] as const){
     const old={...s,maxReachedChapter:chapter,schemaVersion:13}
     const result=migrateEnvelope({schemaVersion:13,savedAtMs:0,data:old})
-    expect(result).toEqual({ok:true,value:{schemaVersion:18,savedAtMs:0,data:{...old,schemaVersion:18,resonanceLevel:level,chest:{...old.chest,history:[]}}}})
+    expect(result).toEqual({ok:true,value:{schemaVersion:19,savedAtMs:0,data:{...old,schemaVersion:19,resonanceLevel:level,chest:{...old.chest,history:[]}}}})
   }
 })
 

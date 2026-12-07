@@ -23,12 +23,13 @@ import { applyResonanceAction,type ResonanceAction } from './resonance'
 import { activeSeason,claimAdvent,seasonGameDay } from './seasons'
 import { applyItemAction,type ItemAction } from './items'
 import { applyTowerBattle } from './tower'
+import type { TowerMatch3Move } from './tower-match3'
 import { applySandboxAction, type SandboxAction } from './sandbox'
 export type Command =
   | {type:'claim-advent';day:number}
   | ItemAction
   | SandboxAction
-  | {type:'tower-battle';floor:number}
+  | {type:'tower-battle';floor:number;moves?:TowerMatch3Move[]}
   | ResonanceAction
   | EquipmentAction
   | {type:'daily-login'}
@@ -102,7 +103,7 @@ export function applyCommand(state: SaveState, cmd: Command, nowMs: number, conf
       reward=result;break
     }
     case 'tower-battle': {
-      const result=applyTowerBattle(draft,cmd.floor,config,bonusDay)
+      const result=applyTowerBattle(draft,cmd.floor,config,bonusDay,cmd.moves)
       if(!result)return err('INVALID_COMMAND')
       reward=result;break
     }

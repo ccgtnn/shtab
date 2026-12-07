@@ -189,6 +189,7 @@ if __name__ == "__main__":
     parser.add_argument("--new-art-only", action="store_true")
     parser.add_argument("--games-only", action="store_true")
     parser.add_argument("--ranks-only", action="store_true")
+    parser.add_argument("--match3-only", action="store_true")
     parser.add_argument("--profile-art-only", action="store_true")
     parser.add_argument("--campaign-art-only", action="store_true")
     parser.add_argument("--heroes-only", action="store_true")
@@ -197,6 +198,9 @@ if __name__ == "__main__":
     parser.add_argument("--item-art", nargs="+")
     parser.add_argument("--key-color", choices=["#00FF00", "#FF00FF"], default="#00FF00")
     args = parser.parse_args()
+    if args.match3_only:
+        currency("tile-energy")
+        raise SystemExit(0)
     if args.item_art:
         for name in args.item_art:
             if not re.fullmatch(r"[a-z0-9-]+", name):
@@ -237,7 +241,7 @@ if __name__ == "__main__":
     if args.new_art_only:
         new_art()
     elif not args.icons_only:
-        for name in ("cur-credits", "cur-xp", "cur-crystals", "cur-essence"):
+        for name in ("cur-credits", "cur-xp", "cur-crystals", "cur-essence", "tile-energy"):
             currency(name)
         ships()
         new_art()

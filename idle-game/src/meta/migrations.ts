@@ -7,7 +7,7 @@ import { initialInventory } from './items'
 import { baseAfkRate } from './ship'
 import { economyConfig } from './economy/config'
 import type { SaveState } from './state'
-export const CURRENT_SCHEMA = 18
+export const CURRENT_SCHEMA = 19
 export type Migration = (data: unknown) => unknown
 export type MigrationRegistry = Readonly<Record<number, Migration>>
 export type MigrationError = 'FUTURE_SCHEMA' | 'INVALID_SCHEMA' | 'MISSING_MIGRATION' | 'MIGRATION_FAILED'
@@ -87,6 +87,10 @@ export const migrations: MigrationRegistry = {
     if(!data||typeof data!=='object'||!('schemaVersion' in data)||data.schemaVersion!==17)throw Error('Invalid v17 state')
     const state=data as SaveState
     return {...data,schemaVersion:18,adventClaimed:{},afkStoredHours:state.afkBank/(baseAfkRate(state,economyConfig)/24)}
+  },
+  18: data => {
+    if(!data||typeof data!=='object'||!('schemaVersion' in data)||data.schemaVersion!==18)throw Error('Invalid v18 state')
+    return {...data,schemaVersion:19}
   },
 }
 // Registry key = source version, every step advances exactly one version.

@@ -4,7 +4,8 @@ import { createFeedAdapter,createSaveAdapter,LocalCacheAdapter,readSession,onSes
 import { createInitialState, type Command, type SaveState, type WireSaveState } from '../meta'
 import { decodeCache, decodeState } from './save-codec'
 import { SandboxSync, sandboxRequested } from './sandbox'
-import { GameSync, type SyncView } from './sync'
+import type { GameDay } from '../core'
+import { GameSync, type SyncView, type TowerBoardCommand, type TowerBattleSettlement } from './sync'
 
 export const useGameStore = defineStore('cognitive-ship',()=>{
   const view = shallowRef<SyncView>({state:null,feed:null,pending:0,busy:false,offline:false,notice:'',blocked:false,sessionLost:false})
@@ -70,6 +71,11 @@ export const useGameStore = defineStore('cognitive-ship',()=>{
     await c.sync()
     return controller===c
   }
+  async function submitTowerBoard(command:TowerBoardCommand,day:GameDay):Promise<TowerBattleSettlement|null> {
+    const c=controller
+    if(c instanceof GameSync)return c.submitTowerBoard(command,day)
+    return c?.dispatch(command,day)?view.value.state:null
+  }
   async function claim() {
     const c=controller, feed=view.value.feed
     if (!c || !feed || c instanceof SandboxSync) return
@@ -86,5 +92,5 @@ export const useGameStore = defineStore('cognitive-ship',()=>{
   }
   function setSandboxDay(day:string) {return controller instanceof SandboxSync?controller.setDay(day):false}
   function stop() { generation++; unsubscribe?.(); unsubscribe=undefined; reset() }
-  return { sandbox,setSandboxDay,view,auth,serverOffsetMs,start,sync,dispatch,claim,profile,stop }
+  return { sandbox,setSandboxDay,view,auth,serverOffsetMs,start,sync,dispatch,submitTowerBoard,claim,profile,stop }
 })

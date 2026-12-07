@@ -2,6 +2,7 @@ import { expect,it,vi } from 'vitest'
 import { createPinia,setActivePinia } from 'pinia'
 import { SandboxSync,sandboxRequested } from './sandbox'
 import { createInitialState,applyCommand,type SaveState } from '../meta'
+import { towerTestState,towerTestMoves } from '../../tools/tower-test-fixture'
 const mocks=vi.hoisted(()=>({write:vi.fn(),cacheSave:vi.fn(),feedLoad:vi.fn(),load:vi.fn(),cacheLoad:vi.fn()}))
 vi.mock('../infra',async original=>{
   const actual=await original<typeof import('../infra')>()
@@ -25,7 +26,7 @@ it('activates only for sandbox=1 and isolates deep copies',()=>{
 it('store replaces persistence and synchronization, including claims and periodic sync',async()=>{
   history.replaceState({},'', '/?sandbox=1')
   const state=createInitialState(42,0)
-  mocks.cacheLoad.mockReturnValue({snapshot:{version:1,schemaVersion:18,state,claims:[]},initial:state,pendingCommands:[],attempt:null})
+  mocks.cacheLoad.mockReturnValue({snapshot:{version:1,schemaVersion:19,state,claims:[]},initial:state,pendingCommands:[],attempt:null})
   setActivePinia(createPinia())
   const store=useGameStore()
   await store.start()
@@ -48,8 +49,8 @@ it('rejects date overrides in the normal store controller',async()=>{
  history.replaceState({},'','/')
  const state=createInitialState(42,0)
  const blank={day:'2026-12-07',sleep_logged:false,bed_before_target:false,workout_done:false,workout_is_pr:false,main_task_done:false,habits_done:0,habits_total:0,habits_points_done:0,habits_points_total:0}
- mocks.cacheLoad.mockReturnValue({snapshot:{version:1,schemaVersion:18,state,claims:[]},initial:state,pendingCommands:[],attempt:null})
- mocks.load.mockResolvedValue({version:1,schemaVersion:18,state,claims:[]})
+ mocks.cacheLoad.mockReturnValue({snapshot:{version:1,schemaVersion:19,state,claims:[]},initial:state,pendingCommands:[],attempt:null})
+ mocks.load.mockResolvedValue({version:1,schemaVersion:19,state,claims:[]})
  mocks.feedLoad.mockResolvedValue({server_now_ms:0,today:blank,yesterday:{...blank,day:'2026-12-06'}})
  setActivePinia(createPinia())
  const store=useGameStore()
@@ -59,4 +60,24 @@ it('rejects date overrides in the normal store controller',async()=>{
  expect(store.view.sandboxDay).toBeUndefined()
  expect(store.view.state?.adventClaimed).toEqual({})
  store.stop()
+})
+
+it('plays a tower board in sandbox and keeps the entire result in memory',async()=>{
+  history.replaceState({},'','/?sandbox=1')
+  const state=towerTestState(35)
+  mocks.cacheLoad.mockReturnValue({snapshot:{version:1,schemaVersion:19,state,claims:[]},initial:state,pendingCommands:[],attempt:null})
+  setActivePinia(createPinia())
+  const store=useGameStore()
+  await store.start()
+  const command={type:'tower-battle' as const,floor:1,moves:towerTestMoves()}
+  const result=await store.submitTowerBoard(command,'2026-12-07')
+  expect(result?.lastBattle?.winner).toBe('A')
+  expect(result?.lastBattle?.boardReward?.equipXp).toBeGreaterThan(0)
+  expect(store.view.state?.towerFloor).toBe(1)
+  expect(state.towerFloor).toBe(0)
+  expect(mocks.write).not.toHaveBeenCalled()
+  expect(mocks.cacheSave).not.toHaveBeenCalled()
+  expect(mocks.feedLoad).not.toHaveBeenCalled()
+  store.stop()
+  history.replaceState({},'','/')
 })

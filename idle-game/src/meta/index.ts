@@ -19,6 +19,7 @@ export * from './resonance'
 export { streakMultiplier } from './streaks'
 
 export * from './tower'
+export * from './tower-match3'
 
 export * from './items'
 

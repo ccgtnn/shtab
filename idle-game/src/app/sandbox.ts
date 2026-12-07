@@ -21,9 +21,9 @@ export class SandboxSync {
   private render() {
     if(!this.stopped)this.publish({state:cloneState(this.state),feed:null,pending:0,busy:false,offline:false,notice:'',blocked:false,sessionLost:false,...(this.day?{sandboxDay:this.day}:{})})
   }
-  dispatch(command:Command) {
+  dispatch(command:Command,bonusDay?:string) {
     if(this.stopped||command.type==='CLAIM_SHTAB_DAY')return false
-    const result=applyCommand(this.state,command,this.now(),undefined,this.day??undefined,true)
+    const result=applyCommand(this.state,command,this.now(),undefined,this.day??undefined,true,bonusDay)
     if(!result.ok)return false
     this.state=result.value.state
     this.adapters.persist()

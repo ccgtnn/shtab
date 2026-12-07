@@ -15,4 +15,4 @@ export interface CampaignBattleReceiptV8 extends CampaignBattleReceiptV7 { neuro
 
 export interface CampaignBattleReceiptV9 extends CampaignBattleReceiptV8 { attackMultiplier:number; startingEnergy:number }
 export type SkillRulesVersion = 'legacy'|'rarity'
-export interface CampaignBattleReceipt extends CampaignBattleReceiptV9 { skillRules:SkillRulesVersion }
+export interface CampaignBattleReceipt extends CampaignBattleReceiptV9 { skillRules:SkillRulesVersion; energyInjections?: {tMs:number;amount:number}[]; boardReward?: {credits:number;heroXp:number;essence:number;equipXp:number} }

@@ -2,6 +2,7 @@
 import { computed,ref } from 'vue'
 import type { GameDay } from '../core'
 import { itemDefinition,adventAvailability,activeSeason,economyConfig,type SaveState,type Command } from '../meta'
+import ScreenBackdrop from './ScreenBackdrop.vue'
 import ScreenHeader from './ScreenHeader.vue'
 import { artUrl } from './ship/layout'
 const props=defineProps<{state:SaveState;day:GameDay;busy:boolean;dispatch:(command:Command)=>Promise<boolean>}>()
@@ -16,6 +17,7 @@ async function claim(day:number){
 }
 </script>
 <template>
+ <ScreenBackdrop art="bg-new-year" />
  <ScreenHeader title="Новогодний календарь" @back="$emit('back')" />
  <p v-if="event.eventYear===null" class="ship-placeholder">Календарь откроется 18 декабря. Заберите подарки до конца игрового дня 14 января.</p>
  <template v-else>
@@ -32,7 +34,7 @@ async function claim(day:number){
  <p v-if="notice" role="status">{{ notice }}</p>
 </template>
 <style scoped>
-.advent-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.advent-grid {padding:12px;background:rgba(17,23,34,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border-radius:var(--ship-radius);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .advent-cell {display:grid;justify-items:center;gap:6px;padding:10px 4px;border-color:#efd080}
 .advent-cell img {object-fit:contain}
 .advent-claimed {opacity:.65}

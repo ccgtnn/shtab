@@ -2,6 +2,7 @@
 import { computed,ref } from 'vue'
 import { currencies,cloneState,itemDefinition,heroDefinition,type SaveState,type Command } from '../../meta'
 import { artUrl } from '../ship/layout'
+import ScreenBackdrop from '../ScreenBackdrop.vue'
 import ScreenHeader from '../ScreenHeader.vue'
 import SsrPicker from '../crew/SsrPicker.vue'
 import EquipmentRewards from '../crew/EquipmentRewards.vue'
@@ -39,9 +40,10 @@ async function open(count:number,heroId?:string) {
 function closeRewards(){showRewards.value=false;selected.value=null}
 </script>
 <template>
+  <ScreenBackdrop art="bg-cargo" />
   <ScreenHeader title="Трюм" @back="$emit('back')" />
   <p v-if="!entries.length" class="ship-placeholder">В Трюме пока пусто.</p>
-  <div class="cargo-grid">
+  <div v-if="entries.length" class="cargo-grid">
     <button v-for="item in entries" :key="item.id" class="ship-button cargo-item" :disabled="busy||working" @click="selected=item.id">
       <img :src="artUrl(item.definition.icon)" alt="" width="80" height="80">
       <strong>{{ item.definition.name }}</strong><span>×{{ item.count }}</span>
@@ -72,7 +74,7 @@ function closeRewards(){showRewards.value=false;selected.value=null}
   </div>
 </template>
 <style scoped>
-.cargo-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.cargo-grid {padding:12px;background:rgba(17,23,34,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border-radius:var(--ship-radius);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .cargo-item {display:grid;justify-items:center;gap:6px;min-width:0;padding:10px 4px;font-size:12px}
 .cargo-item img {object-fit:contain;max-width:100%}
 .cargo-overlay {position:fixed;inset:0;z-index:50;background:#000b;display:grid;place-items:center;padding:16px}

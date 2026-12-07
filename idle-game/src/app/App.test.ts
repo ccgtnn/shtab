@@ -138,3 +138,19 @@ it('opens cargo from the header badge and retains five navigation tiles',async()
  expect(app.findAll('.home-nav-tile')).toHaveLength(5)
  app.unmount()
 })
+
+it('shows the sandbox strip and launcher only with sandbox=1 and reserves their top space',()=>{
+ for(const enabled of [false,true]){
+  history.replaceState({},'',enabled?'/?sandbox=1':'/')
+  const pinia=createPinia(),game=useGameStore(pinia)
+  game.auth='signed-in';game.view={...game.view,state:createInitialState(42,0)}
+  vi.spyOn(game,'start').mockResolvedValue(undefined)
+  const app=mount(App,{global:{plugins:[pinia]}})
+  expect(app.find('.sandbox-bar').exists()).toBe(enabled)
+  expect(app.find('.sandbox-launcher').exists()).toBe(enabled)
+  expect(app.get('.ship-shell').classes().includes('in-sandbox')).toBe(enabled)
+  expect(app.find('.screen-backdrop').exists()).toBe(false)
+  app.unmount()
+ }
+ history.replaceState({},'','/')
+})

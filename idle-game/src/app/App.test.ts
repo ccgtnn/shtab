@@ -27,7 +27,7 @@ it('opens the profile from its accessible art button and renders all profile art
   const start=vi.spyOn(game,'start').mockResolvedValue(undefined)
   const profile=vi.spyOn(game,'profile').mockResolvedValue(null)
   const app=mount(App,{global:{plugins:[pinia]}})
-  await app.findAll('button').find(button=>button.text()==='Открыть тренажёры')!.trigger('click')
+  await app.findAll('button').find(button=>button.text()==='Тренажёры')!.trigger('click')
   const button=app.get('button[aria-label="Профиль"]')
   expect(button.get('img').attributes('src')).toBe(`${import.meta.env.BASE_URL}art/profile-icon.webp`)
   expect(button.get('img').attributes('alt')).toBe('')
@@ -39,4 +39,36 @@ it('opens the profile from its accessible art button and renders all profile art
   app.unmount()
   start.mockRestore()
   profile.mockRestore()
+})
+
+it('shows the home HQ link and navigates from all four icon tiles',async()=>{
+  const pinia=createPinia(),game=useGameStore(pinia)
+  game.auth='signed-in'
+  game.view={...game.view,state:createInitialState(42,0)}
+  const start=vi.spyOn(game,'start').mockResolvedValue(undefined)
+  const app=mount(App,{global:{plugins:[pinia]}})
+  expect(app.get('a[aria-label="Вернуться в Штаб"]').attributes('href')).toBe('/shtab/')
+  expect(app.get('.hq-link img').attributes('src')).toContain('nav-hq.webp')
+  for(const [label,icon,selector] of [
+    ['Кампания','nav-campaign.webp','.campaign-view'],
+    ['Экипаж','nav-crew.webp','.crew-view'],
+    ['Призыв','nav-summon.webp','.summon-view'],
+    ['Тренажёры','game-memory','.trainer-list-item'],
+  ] as const){
+    const tile=app.findAll('.home-nav-tile').find(b=>b.text()===label)!
+    expect(tile.get('img').attributes('src')).toContain(icon)
+    await tile.trigger('click')
+    await vi.dynamicImportSettled()
+    await flushPromises()
+    expect(app.find(selector).exists()).toBe(true)
+    expect(app.find('.hq-link').exists()).toBe(false)
+    await app.findAll('button').find(b=>b.text()==='Назад')!.trigger('click')
+    await flushPromises()
+    expect(app.findAll('.home-nav-tile')).toHaveLength(4)
+  }
+  game.view={...game.view,state:null}
+  await flushPromises()
+  expect(app.findAll('.home-nav-tile').every(b=>b.attributes('disabled')!==undefined)).toBe(true)
+  app.unmount()
+  start.mockRestore()
 })

@@ -91,7 +91,7 @@ export function applyCommand(state: SaveState, cmd: Command, nowMs: number, conf
     }
     case 'claim-chest': {
       const def=heroDefinition(cmd.heroId,config)
-      if(!def||def.rarity!=='SSR')return err('INVALID_COMMAND')
+      if(!def||def.rarity!=='SSR'||(draft.heroes[cmd.heroId]?.stars??0)>=config.heroes.rarityCap.SSR)return err('INVALID_COMMAND')
       if(draft.chest.points<config.chest.threshold)return err('INSUFFICIENT_RESOURCES')
       const result=grant(draft,def,config)
       if(!result.ok)return err(result.error)

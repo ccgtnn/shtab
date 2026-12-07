@@ -12,13 +12,25 @@ ART = PUBLIC / "art"
 RESAMPLE = Image.Resampling.LANCZOS
 
 
-def currency(name, destination=ART, size=128):
+def currency(name, destination=ART, size=128, clean_chest=False):
     destination.mkdir(parents=True, exist_ok=True)
     rgb = Image.open(SOURCE / f"{name}.jpg").convert("RGB")
     r, g, b = rgb.split()
     rb = ImageChops.lighter(r, b)
     key = ImageChops.subtract(g, rb)
     alpha = key.point([round(255 * max(0, min(1, 1 - (k - 60) / 80))) for k in range(256)])
+    if clean_chest:
+        # Use original RGB, before despill removes the green predicate.
+        low_alpha = alpha.point([255 if a / 255 < .85 else 0 for a in range(256)])
+        green_over_red = ImageChops.subtract(g, r).point([0] + [255] * 255)
+        remove = ImageChops.multiply(low_alpha, green_over_red)
+        before = alpha.copy()
+        alpha = Image.composite(Image.new("L", alpha.size), alpha, remove)
+        changed = ImageChops.difference(before, alpha)
+        solid = before.point([255 if a / 255 >= .85 else 0 for a in range(256)])
+        assert ImageChops.multiply(changed, solid).getbbox() is None
+        assert ImageChops.multiply(changed, ImageChops.invert(remove)).getbbox() is None
+        print(f"{name}: removed {sum(changed.histogram()[1:])} semi-transparent green pixels; opaque silhouette unchanged")
     # min(G, max(R,B)) removes spill only where the green key is positive.
     image = Image.merge("RGBA", (r, ImageChops.darker(g, rb), b, alpha))
     bounds = alpha.getbbox()
@@ -43,6 +55,15 @@ def new_art():
         ART / "space-bg.webp", "WEBP", quality=80, method=6)
     for name in ("afk-chest", "zone-morning", "zone-day", "zone-evening"):
         currency(name)
+
+
+def navigation_art():
+    for name in ("nav-hq", "nav-campaign", "nav-crew", "nav-summon", "nav-chest"):
+        currency(name, size=256, clean_chest=name == "nav-chest")
+        with Image.open(ART / f"{name}.webp") as image:
+            assert image.size == (256, 256) and image.mode == "RGBA"
+            assert image.getchannel("A").getextrema() == (0, 255)
+            print(f"{name}: {image.size}, {image.mode}, {image.getchannel('A').getbbox()}")
 
 
 def cognitive_profile_art():
@@ -123,6 +144,7 @@ def icons():
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--icons-only", action="store_true")
+    parser.add_argument("--navigation-only", action="store_true")
     parser.add_argument("--new-art-only", action="store_true")
     parser.add_argument("--games-only", action="store_true")
     parser.add_argument("--ranks-only", action="store_true")
@@ -131,6 +153,9 @@ if __name__ == "__main__":
     parser.add_argument("--heroes-only", action="store_true")
     parser.add_argument("--act1-only", action="store_true")
     args = parser.parse_args()
+    if args.navigation_only:
+        navigation_art()
+        raise SystemExit(0)
     if args.heroes_only:
         hero_art()
         raise SystemExit(0)
@@ -166,6 +191,7 @@ if __name__ == "__main__":
         for name in ("training-complete", "rules-robot"):
             currency(name, size=512)
         cognitive_profile_art()
+        navigation_art()
         campaign_art()
         for rank in range(1, 6):
             currency(f"rank-{rank}")

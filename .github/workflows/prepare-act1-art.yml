@@ -1,4 +1,4 @@
-name: One-off Act I art
+name: One-off Act I portraits
 on:
   push:
     branches: [feat/idle-game-art-sync-act1]
@@ -20,7 +20,7 @@ jobs:
           from pathlib import Path
           from PIL import Image
           root=Path('idle-game')
-          for prefix,size in [('loc-',(960,540)),('boss-',(128,128))]:
+          for prefix,size in [('loc-',(960,540)),('boss-',(720,1080))]:
               sources=list((root/'art-src').glob(prefix+'*.jpg'))
               assert len(sources)==10, sources
               for source in sources:
@@ -28,9 +28,13 @@ jobs:
                   with Image.open(target) as image:
                       assert image.size==size and image.format=='WEBP', target
                       image.verify()
+                  if prefix=='boss-':
+                      with Image.open(root/'public/art'/(source.stem+'-face.webp')) as face:
+                          assert face.size==(128,128) and face.format=='WEBP', source
+                          face.verify()
           PY
           git config user.name github-actions[bot]
           git config user.email 41898282+github-actions[bot]@users.noreply.github.com
           git add idle-game/public/art/loc-*.webp idle-game/public/art/boss-*.webp
-          git commit -m "art(idle-game): synchronize Act I locations and boss portraits"
+          git commit -m "art(idle-game): generate full boss splashes and face crops"
           git push origin HEAD:feat/idle-game-art-sync-act1

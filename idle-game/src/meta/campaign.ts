@@ -9,7 +9,7 @@ import { settleAfk,compartmentEffect,shipBattleBonuses } from './ship'
 import { globalStage } from './campaign-progress'
 export { globalStage,completedStages,campaignAfkMultiplier } from './campaign-progress'
 import type { SaveState } from './state'
-export { chapterLocation,locations } from './campaign-locations'
+export { chapterLocation,locations,bossArtId } from './campaign-locations'
 export type CampaignAction={type:'squad-set';slots:Squad}|{type:'battle-start'|'battle-resolve';chapter:number;stage:number;seed:number}
 export const enemyCount=(chapter:number,stage:number)=>chapter===1?Math.min(5,stage):5
 export const validStage=(chapter:number,stage:number)=>Number.isSafeInteger(chapter)&&chapter>=1&&Number.isSafeInteger(stage)&&stage>=1&&stage<=20&&Number.isSafeInteger(globalStage(chapter,stage))

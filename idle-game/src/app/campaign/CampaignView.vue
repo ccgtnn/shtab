@@ -74,6 +74,7 @@ async function fight(){
   </div>
   <section class="ship-placeholder campaign-prep">
     <h3>Этап {{ chapter }}-{{ stage }} · сила врагов {{ teamPower(enemies).toLocaleString('ru-RU') }}</h3>
+    <figure v-if="stage===20" class="chapter-boss-splash"><img :src="artUrl('boss-'+chapterInfo.bossArtId)" :alt="chapterInfo.bossName" width="720" height="1080"><figcaption>{{ chapterInfo.bossName }}</figcaption></figure>
     <div class="campaign-enemies"><span v-for="u in enemies" :key="u.id"><BattlePortrait :unit="u" enemy /><small>{{ u.bossName||'ур. '+u.level }}</small></span></div>
     <template v-for="(row,index) in [[0,1],[2,3,4]]" :key="index">
       <p>{{ index===0?'Передний ряд':'Задний ряд' }}</p>

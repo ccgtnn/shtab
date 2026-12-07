@@ -3,7 +3,7 @@ import SeasonBanner from './SeasonBanner.vue'
 import SeasonSnow from './SeasonSnow.vue'
 import { activeSeason } from '../meta'
 import SandboxPanel from './SandboxPanel.vue'
-import { prepareTowerBattle,towerUnlocked } from '../meta'
+import { bonusBoardAvailable,prepareTowerBattle,towerUnlocked,trainingZones,type TrainingZone } from '../meta'
 import ScreenHeader from './ScreenHeader.vue'
 import { onMounted, onBeforeUnmount, defineAsyncComponent, ref, shallowRef, watch, computed } from 'vue'
 import { useRegisterSW } from 'virtual:pwa-register/vue'
@@ -30,6 +30,7 @@ const HiddenRuleView=defineAsyncComponent(()=>import('./brain/HiddenRuleView.vue
 const NbackView=defineAsyncComponent(()=>import('./brain/NbackView.vue'))
 const TowerView=defineAsyncComponent(()=>import('./brain/TowerView.vue'))
 const ProfileView=defineAsyncComponent(()=>import('./profile/ProfileRoute.vue'))
+const BonusBoardView=defineAsyncComponent(()=>import('./rift/BonusBoardView.vue'))
 const TrainingView=defineAsyncComponent(()=>import('./training/TrainingView.vue'))
 const RiftTower=defineAsyncComponent(()=>import('./rift/RiftTower.vue'))
 const TowerBoardBattle=defineAsyncComponent(()=>import('./rift/TowerBoardBattle.vue'))
@@ -53,22 +54,40 @@ const now=ref(systemClock.nowMs())
 const day=computed(()=>game.view.sandboxDay??trainingClock(now.value,game.serverOffsetMs,game.view.feed).day)
 const winter=computed(()=>activeSeason(day.value).id==='new-year')
 const neuroBonus=computed(()=>game.view.state?neurosyncBonus(game.view.state,day.value):0)
-const page=ref<'home'|'brain'|'stroop'|'memory'|'hiddenrule'|'nback'|'tower'|'training'|'profile'|'crew'|'summon'|'campaign'|'battle'|'training-hub'|'rift'|'rift-board'|'cargo'|'season-calendar'>('home')
-const boardBattle=shallowRef<{floor:number;chapter:number;day:typeof day.value;prepared:NonNullable<ReturnType<typeof prepareTowerBattle>>}|null>(null)
-const currenciesVisible=computed(()=>game.auth==='signed-in'&&game.view.state&&page.value!=='rift-board'&&!(page.value==='battle'&&battleBack.value==='rift'))
+const page=ref<'home'|'brain'|'stroop'|'memory'|'hiddenrule'|'nback'|'tower'|'training'|'profile'|'crew'|'summon'|'campaign'|'battle'|'training-hub'|'rift'|'rift-board'|'bonus-board'|'cargo'|'season-calendar'>('home')
+const boardBattle=shallowRef<{floor:number;day:typeof day.value;prepared:NonNullable<ReturnType<typeof prepareTowerBattle>>}|null>(null)
+const bonusBoard=shallowRef<{zone:TrainingZone;day:typeof day.value;chapter:number;seed:number}|null>(null)
+const bonusBack=ref<typeof page.value>('home')
+const boardRun=ref(0)
+const focusedBoard=computed(()=>page.value==='rift-board'||page.value==='bonus-board')
+const currenciesVisible=computed(()=>game.auth==='signed-in'&&game.view.state&&!focusedBoard.value&&!(page.value==='battle'&&battleBack.value==='rift'))
 function openBoardBattle(){
   const state=game.view.state
   if(!state)return false
   const floor=state.towerFloor+1
   const prepared=prepareTowerBattle(state,floor,day.value)
   if(!prepared)return false
-  boardBattle.value={floor,day:day.value,chapter:state.maxReachedChapter,prepared}
+  boardBattle.value={floor,day:day.value,prepared}
+  boardRun.value++
   page.value='rift-board'
   return true
 }
 function closeBoardBattle(){
   page.value='rift'
   boardBattle.value=null
+}
+function openBonus(zone?:TrainingZone){
+  const state=game.view.state
+  if(!state||game.view.blocked)return
+  const selected=zone??trainingZones.find(item=>bonusBoardAvailable(state,day.value,item,game.sandbox))
+  if(!selected||!bonusBoardAvailable(state,day.value,selected,game.sandbox))return
+  bonusBack.value=page.value
+  bonusBoard.value={zone:selected,day:day.value,chapter:state.maxReachedChapter,seed:state.sessionSeed}
+  page.value='bonus-board'
+}
+function closeBonus(){
+  page.value=bonusBack.value
+  bonusBoard.value=null
 }
 const battleBack=ref<'campaign'|'rift'>('campaign')
 const homeNav=[
@@ -84,8 +103,8 @@ function openHomeNav(target:(typeof homeNav)[number]['page']){
   if(target==='summon')summonBack.value='home'
   page.value=target
 }
-watch(()=>game.auth, auth=>{if(auth!=='signed-in'){page.value='home';boardBattle.value=null}})
-watch(()=>game.view.state,state=>{if(!state&&page.value==='rift-board'){page.value='home';boardBattle.value=null}},{flush:'sync'})
+watch(()=>game.auth, auth=>{if(auth!=='signed-in'){page.value='home';boardBattle.value=null;bonusBoard.value=null}})
+watch(()=>game.view.state,state=>{if(!state&&focusedBoard.value){page.value='home';boardBattle.value=null;bonusBoard.value=null}},{flush:'sync'})
 let dayTimer:ReturnType<typeof globalThis.setInterval>
 let timer: ReturnType<typeof globalThis.setInterval>
 const sync=()=>{void game.sync()}
@@ -105,9 +124,9 @@ onBeforeUnmount(()=>{
 })
 </script>
 <template>
-  <SandboxPanel v-if="game.sandbox&&page!=='rift-board'" :dispatch="game.dispatch" :set-day="game.setSandboxDay" />
+  <SandboxPanel v-if="game.sandbox&&!focusedBoard" :dispatch="game.dispatch" :set-day="game.setSandboxDay" @bonus="openBonus()" />
   <SeasonSnow v-if="winter&&game.auth==='signed-in'" />
-  <main class="ship-shell" :class="{'in-sandbox':game.sandbox&&page!=='rift-board','winter-theme':winter,'with-currencies':currenciesVisible}">
+  <main class="ship-shell" :class="{'in-sandbox':game.sandbox&&!focusedBoard,'winter-theme':winter,'with-currencies':currenciesVisible}">
     <header v-if="page==='home'||game.auth!=='signed-in'" :class="{'home-header':page==='home'&&game.auth==='signed-in'}">
       <a v-if="page==='home'&&game.auth==='signed-in'" class="hq-link" href="/shtab/" aria-label="Вернуться в Штаб"><img :src="artUrl('nav-hq')" alt="" width="36" height="36"></a>
       <h1>Cognitive Ship RPG</h1>
@@ -137,7 +156,7 @@ onBeforeUnmount(()=>{
     <SummonView v-else-if="page==='summon'&&game.view.state" :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" :notice="game.view.notice" @back="page=summonBack" />
     <CampaignView v-else-if="page==='campaign'&&game.view.state" :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" :notice="game.view.notice" @back="page='home'" @summon="summonBack='campaign';page='summon'" @battle="battleBack='campaign';page='battle'" :day="day" @training="page='training-hub'" />
     <RiftTower :notice="game.view.notice" v-else-if="page==='rift'&&game.view.state" :state="game.view.state" :day="day" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" :open-board="openBoardBattle" @back="page='home'" @battle="battleBack='rift';page='battle'" />
-    <TowerBoardBattle v-else-if="page==='rift-board'&&boardBattle" v-bind="boardBattle" :submit="game.submitTowerBoard" @back="closeBoardBattle" />
+    <TowerBoardBattle v-else-if="page==='rift-board'&&boardBattle" :key="boardRun" v-bind="boardBattle" :submit="game.submitTowerBoard" @back="closeBoardBattle" @again="openBoardBattle() || closeBoardBattle()" />
     <BattleView v-else-if="page==='battle'&&game.view.state?.lastBattle" :state="game.view.state" :receipt="game.view.state.lastBattle" :tower="battleBack==='rift'" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" @back="page=battleBack" />
     <ProfileView v-else-if="page==='profile'" @back="page='brain'" />
     <StroopView v-else-if="page==='stroop'" @back="page='brain'" />
@@ -145,8 +164,9 @@ onBeforeUnmount(()=>{
     <HiddenRuleView v-else-if="page==='hiddenrule'" @back="page='brain'" />
     <NbackView v-else-if="page==='nback'" @back="page='brain'" />
     <TowerView v-else-if="page==='tower'" @back="page='brain'" />
-    <TrainingView v-else-if="page==='training'" :day="day" @back="page=trainingBack" />
-    <template v-else-if="page==='training-hub'"><ScreenHeader title="Тренировка дня" @back="page='campaign'" /><TrainingPanel hide-title @open="trainingBack='training-hub';page='training'" /></template>
+    <BonusBoardView v-else-if="page==='bonus-board'&&bonusBoard" v-bind="bonusBoard" :current-day="day" :submit="game.submitBonusBoard" @back="closeBonus" />
+    <TrainingView v-else-if="page==='training'" :day="day" @back="page=trainingBack" @bonus="openBonus" />
+    <template v-else-if="page==='training-hub'"><ScreenHeader title="Тренировка дня" @back="page='campaign'" /><TrainingPanel hide-title @bonus="openBonus" @open="trainingBack='training-hub';page='training'" /></template>
     <template v-else>
       <SeasonBanner :day="day" @calendar="page='season-calendar'" />
       <p class="ship-status" role="status">{{ game.view.offline ? 'Нет сети' : game.view.pending ? 'Ожидает отправки ('+game.view.pending+')' : game.view.busy ? 'Синхронизация…' : game.view.blocked ? 'Сохранение недоступно' : 'Синхронизировано' }}</p>
@@ -165,7 +185,7 @@ onBeforeUnmount(()=>{
           <span>{{ item.label }}</span><small v-if="item.page==='rift'&&game.view.state&&!towerUnlocked(game.view.state)">Откроется после главы 10</small>
         </button>
       </nav>
-      <TrainingPanel @open="trainingBack='home';page='training'" />
+      <TrainingPanel @bonus="openBonus" @open="trainingBack='home';page='training'" />
       <p v-if="game.view.state?.clockRollback" class="ship-warning">Обнаружен откат часов. Доход за интервал не начислен.</p>
       <p v-if="game.view.notice" class="ship-warning" role="status">{{ game.view.notice }}</p>
     </template>

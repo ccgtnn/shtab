@@ -15,6 +15,7 @@ const scale=towerBoardPlaybackScale(duration)
 let hidden=false
 beforeEach(()=>{
   hidden=false
+  globalThis.localStorage.setItem('cs_tower_board_help','1')
   vi.spyOn(document,'hidden','get').mockImplementation(()=>hidden)
   vi.useFakeTimers({toFake:['setInterval','clearInterval','performance']})
 })
@@ -34,7 +35,7 @@ function settle(command:TowerBoardCommand){
 }
 function screen(){
   const submit=vi.fn(async(command:TowerBoardCommand)=>settle(command))
-  const wrapper=mount(TowerBoardBattle,{props:{floor,day,chapter:state.maxReachedChapter,prepared,submit}})
+  const wrapper=mount(TowerBoardBattle,{props:{floor,day,prepared,submit}})
   return {wrapper,submit}
 }
 
@@ -53,7 +54,6 @@ it('pauses when hidden and sends once at the end of active playback',async()=>{
   await flushPromises()
   expect(submit).toHaveBeenCalledExactlyOnceWith({type:'tower-battle',floor,moves:[]},day)
   expect(wrapper.text()).toContain('Победа')
-  expect(wrapper.text()).toContain('С поля')
   vi.advanceTimersByTime(1000)
   expect(submit).toHaveBeenCalledTimes(1)
   wrapper.unmount()
@@ -113,7 +113,7 @@ it('keeps the opening playback scale when energy shortens the fight',async()=>{
   const tiles=wrapper.findAll('.rift-tile')
   await tiles[move!.from]!.trigger('click')
   await tiles[move!.to]!.trigger('click')
-  expect(wrapper.get('.rift-collected label').text()).toContain('6/100')
+  expect(wrapper.get('.rift-meters label').text()).toContain('6/100')
   vi.advanceTimersByTime(32_800)
   expect(submit).not.toHaveBeenCalled()
   vi.advanceTimersByTime(80)

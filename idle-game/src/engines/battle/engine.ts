@@ -1,4 +1,5 @@
-import { calculateFactionBonus,defaultBattleRules,next,starValue,type BattleResult,type BattleRules,type BattleTeam,type Side,type Trigger,type Winner } from '../../core'
+import { boardEffectKinds,calculateFactionBonus,defaultBattleRules,next,starValue,type BoardEffect,type BattleResult,type BattleRules,type BattleTeam,type Side,type Trigger,type Winner } from '../../core'
+import { applyBoardEffect } from './board-effects'
 import { executeEffect,targets } from './effects'
 import { attack,damage,defense,emit,energy,living,mitigatedDamage,modifier,remove,speed,stunned,type Context,type Runtime,type Unit } from './runtime'
 
@@ -73,7 +74,7 @@ function winner(r:Runtime):Winner|undefined{
 }
 export interface EnergyInjection { readonly tMs:number; readonly amount:number }
 /** Pure deterministic battle. IDs must be globally unique; team objects are read-only. */
-export function simulateBattle(teamA:BattleTeam,teamB:BattleTeam,seed:number,rules:BattleRules=defaultBattleRules,energyInjections:readonly EnergyInjection[]=[]):BattleResult{
+export function simulateBattle(teamA:BattleTeam,teamB:BattleTeam,seed:number,rules:BattleRules=defaultBattleRules,energyInjections:readonly EnergyInjection[]=[],boardEffects:readonly BoardEffect[]=[]):BattleResult{
   const units=[...init(teamA,'A',rules),...init(teamB,'B',rules)]
   if(new Set(units.map(u=>u.id)).size!==units.length)throw Error('Duplicate battle unit ID')
   let rng=seed>>>0
@@ -86,7 +87,8 @@ export function simulateBattle(teamA:BattleTeam,teamB:BattleTeam,seed:number,rul
   // Log initial state so UI can reproduce scaled max HP and initial energy.
   for(const u of units)emit(r,'energy',u,u,{amount:0})
   for(const u of units)r.trigger(u,'always',{})
-  let injectionIndex=0
+  const effects=boardEffects.length?[...boardEffects].sort((a,b)=>a.tMs-b.tMs||boardEffectKinds.indexOf(a.kind)-boardEffectKinds.indexOf(b.kind)):boardEffects
+  let injectionIndex=0,effectIndex=0
   let result:Winner|undefined
   for(r.tMs=rules.tickMs;r.tMs<=rules.limitMs;r.tMs+=rules.tickMs){
     while(injectionIndex<energyInjections.length&&energyInjections[injectionIndex]!.tMs<=r.tMs){
@@ -94,6 +96,15 @@ export function simulateBattle(teamA:BattleTeam,teamB:BattleTeam,seed:number,rul
       if(injection.tMs===r.tMs&&Number.isFinite(injection.amount)&&injection.amount>0)
         for(const u of living(r,'A'))energy(r,u,u,injection.amount,true)
     }
+    let struck=false
+    while(effectIndex<effects.length&&effects[effectIndex]!.tMs<=r.tMs){
+      const effect=effects[effectIndex++]!
+      if(effect.tMs===r.tMs&&Number.isFinite(effect.amount)&&effect.amount>0){
+        applyBoardEffect(r,effect)
+        struck||=effect.kind==='strike'
+      }
+    }
+    if(struck&&(result=winner(r)))break
     const order=units.filter(u=>u.hp>0)
     // Seeded Fisher–Yates avoids systematic A-first advantage on simultaneous ticks.
     for(let i=order.length-1;i>0;i--){const j=Math.floor(r.roll()*(i+1));[order[i],order[j]]=[order[j]!,order[i]!]}

@@ -5,6 +5,7 @@ export interface Status {
   amount:number; stacks:number; expires:number; nextTick?:number; interval?:number; lowHpBonus?:number; targetHpBelow?:number; speedBonus?:number
 }
 export interface Unit extends BattleUnitInput {
+  boardRage?:number
   side:Side; maxHp:number; hp:number; energy:number; clock:number; attacks:number; statuses:Status[]; cooldowns:Map<number,number>
 }
 export interface Context {
@@ -24,7 +25,7 @@ export function emit(r:Runtime,type:BattleEvent['type'],source?:Unit,target?:Uni
 }
 export const stunned=(u:Unit)=>u.statuses.some(s=>s.modifier==='stun')
 export const modifier=(u:Unit,key:Modifier)=>u.statuses.filter(s=>s.modifier===key).reduce((n,s)=>n+s.amount*s.stacks,0)
-export const attack=(u:Unit)=>u.stats.attack*Math.max(0,1+modifier(u,'attack'))
+export const attack=(u:Unit)=>u.stats.attack*Math.max(0,1+modifier(u,'attack'))*(1+(u.boardRage??0))
 export const defense=(u:Unit)=>u.stats.defense*Math.max(0,1+modifier(u,'defense'))
 export const speed=(u:Unit)=>u.stats.attackSpeed*Math.max(0,1+modifier(u,'attackSpeed')+u.statuses.filter(s=>s.kind==='summon').reduce((n,s)=>n+(s.speedBonus??0),0))
 export function energy(r:Runtime,source:Unit,target:Unit,amount:number,allowStunned=false){
@@ -54,11 +55,11 @@ export function add(r:Runtime,source:Unit,target:Unit,status:Status,maxStacks=1,
   emit(r,'status-add',source,target,{status:status.key,amount:status.amount,stacks:status.stacks,expiresAtMs:status.expires<Infinity?status.expires:undefined})
   if(notify&&status.kind==='buff')for(const e of living(r,enemy(target.side)))r.trigger(e,'onEnemyBuffGained',{target,gained:status})
 }
-export function heal(r:Runtime,source:Unit,target:Unit,amount:number){
+export function heal(r:Runtime,source:Unit|undefined,target:Unit,amount:number,boardEffect?:BattleEvent['boardEffect']){
   if(target.hp<=0)return
   const gain=Math.max(0,Math.min(target.maxHp-target.hp,amount))
   target.hp+=gain
-  if(gain>0)emit(r,'heal',source,target,{amount:gain})
+  if(gain>0)emit(r,'heal',source,target,{amount:gain,...(boardEffect?{boardEffect}:{})})
 }
 export const mitigatedDamage=(atk:number,def:number,k:number)=>atk<=0?0:atk*k/(k+def/atk)
 function weakest(r:Runtime,allies:Unit[]){
@@ -87,14 +88,7 @@ export function damage(r:Runtime,source:Unit,target:Unit,amount:number,cause:str
   }
   const reflect=modifier(target,'reflect')
   const modified=amount*Math.max(0,1+modifier(target,'damageTaken'))
-  let remaining=modified
-  for(const s of [...target.statuses]){
-    if(s.kind!=='shield'||remaining<=0)continue
-    const absorbed=Math.min(s.amount,remaining)
-    s.amount-=absorbed;remaining-=absorbed
-    emit(r,'shield',source,target,{amount:-absorbed,status:s.key})
-    if(s.amount<=0)remove(r,target,s)
-  }
+  const remaining=absorbShield(r,source,target,modified)
   // React to the connected hit even when shield absorbed all of it or it is lethal.
   // Its incoming amount is already determined; derived damage and DoT do not trigger this.
   if(cause==='attack'||cause==='ult'||cause==='effect'||cause==='summon')
@@ -121,4 +115,16 @@ export function damage(r:Runtime,source:Unit,target:Unit,amount:number,cause:str
     const reflected=reflect*hpLoss
     if(reflected>0)damage(r,target,source,reflected,'reflect',false,false)
   }
+}
+
+export function absorbShield(r:Runtime,source:Unit|undefined,target:Unit,amount:number){
+  let remaining=amount
+  for(const s of [...target.statuses]){
+    if(s.kind!=='shield'||remaining<=0)continue
+    const absorbed=Math.min(s.amount,remaining)
+    s.amount-=absorbed;remaining-=absorbed
+    emit(r,'shield',source,target,{amount:-absorbed,status:s.key})
+    if(s.amount<=0)remove(r,target,s)
+  }
+  return remaining
 }

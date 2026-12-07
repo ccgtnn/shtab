@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed,ref,onMounted,onBeforeUnmount } from 'vue'
-import { dailyGames,economyConfig,trainingZone,trainingHour,trainingAttempt,trainingScale,trainingZones,trainingPreview,type TrainingZone } from '../../meta'
+import { bonusBoardAvailable,dailyGames,economyConfig,trainingZone,trainingHour,trainingAttempt,trainingScale,trainingZones,trainingPreview,type TrainingZone } from '../../meta'
 import { randomKey,systemClock } from '../../infra'
 import { useGameStore } from '../store'
 import { trainingClock } from './clock'
@@ -9,7 +9,7 @@ import { artUrl } from '../ship/layout'
 import TrainingRewards from './TrainingRewards.vue'
 import './training.css'
 defineProps<{hideTitle?:boolean}>()
-const emit=defineEmits<{open:[]}>(),game=useGameStore()
+const emit=defineEmits<{open:[];bonus:[TrainingZone]}>(),game=useGameStore()
 const now=ref(systemClock.nowMs()),starting=ref(false)
 let timer:ReturnType<typeof globalThis.setInterval>|undefined
 onMounted(()=>{timer=globalThis.setInterval(()=>{now.value=systemClock.nowMs()},1000)})
@@ -28,6 +28,7 @@ function zoneState(z:TrainingZone){
   const logicalHour=hour.value<economyConfig.training.zones.morning[0]!?hour.value+24:hour.value
   return logicalHour<economyConfig.training.zones[z][0]!?'upcoming':'missed'
 }
+const bonusZones=computed(()=>trainingZones.filter(z=>game.view.state&&bonusBoardAvailable(game.view.state,clock.value.day,z)))
 const stateLabels={done:'выполнена',ready:'готова',missed:'пропущена',upcoming:'впереди'}
 const zoneLabel=(z:TrainingZone)=>zoneNames[z]+' — '+stateLabels[zoneState(z)]
 async function open(){
@@ -60,5 +61,6 @@ async function open(){
     <button class="ship-button" :disabled="!game.view.state||game.view.blocked||starting" @click="open">
       {{ active?'Продолжить: раунд '+(active.rounds.length+1)+' из '+active.games.length:zone==='free'?'Свободная тренировка':'Начать тренировку' }}
     </button>
+    <button v-for="z in bonusZones" :key="z" class="ship-button" :disabled="game.view.blocked" @click="emit('bonus',z)">Бонусная игра · {{ zoneNames[z].toLowerCase() }}</button>
   </section>
 </template>

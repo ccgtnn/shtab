@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import ScreenHeader from '../ScreenHeader.vue'
 import { computed,defineAsyncComponent } from 'vue'
-import { neurosyncBonus,type PracticeRound } from '../../meta'
+import { bonusBoardAvailable,neurosyncBonus,type PracticeRound,type TrainingZone } from '../../meta'
 import type { GameDay } from '../../core'
 import { systemClock } from '../../infra'
 import { useGameStore } from '../store'
@@ -11,10 +11,14 @@ import TrainingRewards from './TrainingRewards.vue'
 import './training.css'
 const props=defineProps<{day:GameDay}>()
 const completeArt=import.meta.env.BASE_URL+'art/training-complete.webp'
-const emit=defineEmits<{back:[]}>(),game=useGameStore()
+const emit=defineEmits<{back:[];bonus:[TrainingZone]}>(),game=useGameStore()
 const games={stroop:defineAsyncComponent(()=>import('../brain/StroopView.vue')),memory:defineAsyncComponent(()=>import('../brain/MemoryView.vue')),hiddenrule:defineAsyncComponent(()=>import('../brain/HiddenRuleView.vue')),nback:defineAsyncComponent(()=>import('../brain/NbackView.vue')),tower:defineAsyncComponent(()=>import('../brain/TowerView.vue'))}
 const training=computed(()=>game.view.state?.training)
 const neuroBonus=computed(()=>game.view.state?neurosyncBonus(game.view.state,props.day):0)
+const bonusZone=computed(()=>{
+  const state=game.view.state,t=training.value
+  return state&&t&&t.day===props.day&&t.attempt===1&&t.zone!=='free'&&bonusBoardAvailable(state,t.day,t.zone)?t.zone:null
+})
 const total=computed(()=>training.value?.games.length??5)
 const index=computed(()=>training.value?.rounds.length??0)
 const current=computed(()=>training.value?.games[index.value])
@@ -50,6 +54,10 @@ async function submit(round:PracticeRound){
       <p class="training-neurosync-result">Нейросинхрон отряда: +{{ Number((neuroBonus*100).toFixed(1)) }}% до конца дня<span v-if="!training.neurosyncImproved"> · без изменений</span></p>
       <h3>Награда</h3>
       <TrainingRewards v-if="training.reward" :reward="training.reward"/>
+      <div v-if="bonusZone" class="training-bonus-actions">
+        <button class="ship-button" @click="emit('bonus',bonusZone)">Бонусная игра</button>
+        <button class="ship-button" @click="emit('back')">Позже</button>
+      </div>
       <p class="ship-small">Дробные остатки сохраняются до следующего начисления.</p>
     </section>
     </template>
@@ -57,3 +65,8 @@ async function submit(round:PracticeRound){
   </section>
   <ScreenHeader v-else title="Тренировка" @back="emit('back')" />
 </template>
+
+<style scoped>
+.training-bonus-actions {display:flex;justify-content:center;gap:8px}
+.training-bonus-actions button:first-child {background:var(--ship-accent);color:var(--ship-bg);font-weight:700}
+</style>

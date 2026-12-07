@@ -24,3 +24,5 @@ export * from './tower-match3'
 export * from './items'
 
 export * from './seasons'
+
+export * from './bonus-board'

@@ -125,7 +125,7 @@ export function bestSquad(state:SaveState,config:EconomyConfig):Squad{
 }
 export interface Row {day:number;chapter:number;stage:number;level:number;stars:number;crystals:number;summons:number;ssr:number;chests:number;attempts:number;maxWall:number;caps:number;credits:number;heroXp:number;essence:number;power:number;enemyPower:number;catalog:number;owned:number;ownedStars:number;newPulls:number;starPulls:number;shardPulls:number}
 type Cause='cap'|'resources'|'power'|'roster'
-interface Wall {chapter:number;stage:number;from:number;to:number;days:number;open:boolean;causes:Record<Cause,number>;cause:Cause;resources:Record<string,number>}
+interface Wall {chapter:number;stage:number;from:number;to:number;days:number;open:boolean;causes:Record<Cause,number>;cause:Cause;resources:Record<'credits'|'heroXp'|'essence',number>}
 export function runProgression(variant='current',seed=42,days=PLAYER.days,waves=true){
   const base=scenario(variant)
   let config=base
@@ -133,7 +133,7 @@ export function runProgression(variant='current',seed=42,days=PLAYER.days,waves=
   let state=createInitialState(seed,START),now=START,day=gameDayKeyFallback(now),sleepStreak=0,summons=0,chests=0,crystals=0,battles=0,maxWall=0
   const checkpoints:Row[]=[],walls:Wall[]=[]
   let newPulls=0,starPulls=0,shardPulls=0,earlyMaxWall=0
-  let stalled:{chapter:number;stage:number;from:number;causes:Record<Cause,number>;resources:Record<string,number>}|null=null,firstChapterDay:number|null=null
+  let stalled:{chapter:number;stage:number;from:number;causes:Record<Cause,number>;resources:Record<'credits'|'heroXp'|'essence',number>}|null=null,firstChapterDay:number|null=null
   const step=(cmd:Command,required=true)=>{
     const result=applyCommand(state,cmd,now,config,day)
     if(!result.ok){if(required)throw Error(JSON.stringify({cmd,error:result.error,day}));return false}

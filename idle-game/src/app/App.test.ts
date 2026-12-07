@@ -122,3 +122,19 @@ it('keeps the tower locked until chapter ten is completed and returns through th
   expect(app.findAll('.home-nav-tile')).toHaveLength(5)
   app.unmount()
 })
+
+it('opens cargo from the header badge and retains five navigation tiles',async()=>{
+ const pinia=createPinia(),game=useGameStore(pinia)
+ game.auth='signed-in';game.view={...game.view,state:createInitialState(42,0)}
+ vi.spyOn(game,'start').mockResolvedValue(undefined)
+ const app=mount(App,{global:{plugins:[pinia]}})
+ expect(app.findAll('.home-nav-tile')).toHaveLength(5)
+ expect(app.get('.cargo-link img').attributes('width')).toBe('44')
+ expect(app.get('.cargo-count').text()).toBe('1')
+ await app.get('button[aria-label="Трюм"]').trigger('click')
+ await vi.dynamicImportSettled();await flushPromises()
+ expect(app.get('.screen-header h2').text()).toBe('Трюм')
+ await app.get('.screen-back').trigger('click')
+ expect(app.findAll('.home-nav-tile')).toHaveLength(5)
+ app.unmount()
+})

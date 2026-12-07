@@ -18,8 +18,8 @@ async function fight() {
     <h2 class="floor">Этаж {{ floor }}</h2>
     <p>Побед сегодня {{ wins }}/{{ economyConfig.tower.dailyWins }}</p>
     <p>Награда · {{ Math.floor(reward.essence) }} эссенции · {{ Math.floor(reward.credits) }} кредитов<span v-if="reward.crystals"> · {{ reward.crystals }} 💎</span></p>
-    <p>Этаж {{ Math.ceil(floor/10)*10 }} · +300 💎</p>
-    <p>Этаж {{ Math.ceil(floor/50)*50 }} · {{ Math.ceil(floor/50)*50>=300?'мифическая':'легендарная' }} вещь</p>
+    <p>Этаж {{ Math.ceil(floor/10)*10 }} · +300 💎 · билет призыва в Трюм</p>
+    <p>Этаж {{ Math.ceil(floor/50)*50 }} · {{ Math.ceil(floor/50)*50>=300?'мифическая вещь':'легендарный ящик в Трюм' }}</p>
     <p v-if="notice" role="status">{{ notice }}</p>
     <button class="ship-button" :disabled="busy||wins>=economyConfig.tower.dailyWins" @click="fight">Бой</button>
   </section>

@@ -54,7 +54,9 @@ it('grants first-clear rewards at 1, 10, 50 and mythic at 300; rejects stale flo
     expect(result.value.state.towerFloor).toBe(floor)
     expect(result.value.reward).toEqual(towerReward(floor,11,config))
     expect(applyCommand(result.value.state,{type:'tower-battle',floor},now,config).ok).toBe(false)
-    if(floor%50===0)expect(result.value.state.equipment.lastDrops[0]!.item.rarity).toBe(floor>=300?'mythic':'legendary')
+    if(floor===50)expect(result.value.state.inventory['gear-box-legendary']).toBe(1)
+    if(floor===300)expect(result.value.state.equipment.lastDrops[0]!.item.rarity).toBe('mythic')
+    if(floor%10===0)expect(result.value.state.inventory.ticket).toBe(1)
   }
 })
 it('losses are free and unlimited with a fixed replay',()=>{
@@ -71,6 +73,6 @@ it('migrates v15 without losing resonance or chest history',()=>{
   const result=migrateEnvelope({schemaVersion:15,savedAtMs:now,data:old})
   if(!result.ok)throw Error(result.error)
   const state=result.value.data as SaveState
-  expect([state.schemaVersion,state.towerFloor,state.towerWinsToday,state.towerDay]).toEqual([16,0,0,null])
+  expect([state.schemaVersion,state.towerFloor,state.towerWinsToday,state.towerDay]).toEqual([17,0,0,null])
   expect(state.balances).toEqual(old.balances)
 })

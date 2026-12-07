@@ -1,6 +1,7 @@
 import { dayOrdinal, next, type GameDay } from '../core'
 import { enemyGrowth, enemyTeam, playerTeam, replayCampaignBattle, validSquad } from './campaign'
 import { economyConfig, hourlyRate, zeroAmounts, type EconomyConfig } from './economy/config'
+import { grantItems } from './items'
 import { addDrop, rollEquipment } from './equipment'
 import { neurosyncBonus } from './neurosync'
 import { shipBattleBonuses } from './ship'
@@ -56,7 +57,11 @@ export function applyTowerBattle(state: SaveState, floor: number, config: Econom
   state.equipment.lastDrops=[]
   if(won) {
     state.towerFloor=floor
-    if(floor%50===0)addDrop(state,rollEquipment(state.equipment,state.maxReachedChapter,floor>=300?'mythic':'legendary',config),config)
+    if(floor%10===0&&!grantItems(state,[{itemId:'ticket',count:1}],config))return null
+    if(floor%50===0){
+      if(floor>=300)addDrop(state,rollEquipment(state.equipment,state.maxReachedChapter,'mythic',config),config)
+      else if(!grantItems(state,[{itemId:'gear-box-legendary',count:1}],config))return null
+    }
   }
   state.equipment.battleDrops=state.equipment.lastDrops.map(d=>({...d,item:{...d.item}}))
   state.lastBattle={...receipt,chapter:Math.floor((180+2*floor-1)/20)+1,stage:(180+2*floor-1)%20+1,winner:result.winner,durationMs:result.durationMs,firstClear:won,reward,freeSummons:0}

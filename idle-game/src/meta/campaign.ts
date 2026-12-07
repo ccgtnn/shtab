@@ -1,3 +1,4 @@
+import { grantItems } from './items'
 import { next, type Squad,type BattleUnitInput,type CampaignUnit,type CampaignBattleReceipt,type SkillRulesVersion,type GameDay } from '../core'
 import { simulateBattle } from '../engines'
 import { economyConfig, hourlyRate, zeroAmounts,type EconomyConfig,type Amounts } from './economy/config'
@@ -149,6 +150,7 @@ export function applyCampaignAction(draft:SaveState,cmd:CampaignAction,nowMs:num
     // Bank is stored in equivalent reward-hours; preserve earned currency when B(C) rises.
     draft.afkBank*=hourlyRate('credits',oldChapter,config)/hourlyRate('credits',draft.maxReachedChapter,config)
     draft.freeSummons+=freeSummons
+    if(cmd.stage===20&&!grantItems(draft,[{itemId:'capsule-8',count:1}],config))return null
   }
   draft.campaignRng=draw.nextState
   draft.lastBattle={chapter:cmd.chapter,stage:cmd.stage,seed,teamA,teamB,neuroSync,...bonuses,skillRules,winner:result.winner,durationMs:result.durationMs,firstClear,reward:{...reward},freeSummons}

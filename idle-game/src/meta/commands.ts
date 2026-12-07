@@ -20,9 +20,11 @@ import { applyEquipmentAction,campaignEquipment,collectEquipment,type EquipmentA
 
 import { applyResonanceAction,type ResonanceAction } from './resonance'
 
+import { applyItemAction,type ItemAction } from './items'
 import { applyTowerBattle } from './tower'
 import { applySandboxAction, type SandboxAction } from './sandbox'
 export type Command =
+  | ItemAction
   | SandboxAction
   | {type:'tower-battle';floor:number}
   | ResonanceAction
@@ -89,6 +91,11 @@ export function applyCommand(state: SaveState, cmd: Command, nowMs: number, conf
     case 'sandbox-chapter': case 'sandbox-level': case 'sandbox-resources': case 'sandbox-equipment':
       if(!allowDevHeroGrant||!applySandboxAction(draft,cmd,config))return err('INVALID_COMMAND')
       break
+    case 'open-item': {
+      const result=applyItemAction(draft,cmd,config)
+      if(!result)return err('INVALID_COMMAND')
+      reward=result;break
+    }
     case 'tower-battle': {
       const result=applyTowerBattle(draft,cmd.floor,config,bonusDay)
       if(!result)return err('INVALID_COMMAND')

@@ -29,6 +29,8 @@ const TowerView=defineAsyncComponent(()=>import('./brain/TowerView.vue'))
 const ProfileView=defineAsyncComponent(()=>import('./profile/ProfileRoute.vue'))
 const TrainingView=defineAsyncComponent(()=>import('./training/TrainingView.vue'))
 const RiftTower=defineAsyncComponent(()=>import('./rift/RiftTower.vue'))
+const CargoView=defineAsyncComponent(()=>import('./cargo/CargoView.vue'))
+const cargoCount=computed(()=>Object.values(game.view.state?.inventory??{}).reduce((sum,count)=>sum+count,0))
 const CrewView=defineAsyncComponent(()=>import('./crew/CrewView.vue'))
 const SummonView=defineAsyncComponent(()=>import('./summon/SummonView.vue'))
 const CampaignView=defineAsyncComponent(()=>import('./campaign/CampaignView.vue'))
@@ -45,7 +47,7 @@ const trainingBack=ref<'home'|'training-hub'>('home')
 const now=ref(systemClock.nowMs())
 const day=computed(()=>trainingClock(now.value,game.serverOffsetMs,game.view.feed).day)
 const neuroBonus=computed(()=>game.view.state?neurosyncBonus(game.view.state,day.value):0)
-const page=ref<'home'|'brain'|'stroop'|'memory'|'hiddenrule'|'nback'|'tower'|'training'|'profile'|'crew'|'summon'|'campaign'|'battle'|'training-hub'|'rift'>('home')
+const page=ref<'home'|'brain'|'stroop'|'memory'|'hiddenrule'|'nback'|'tower'|'training'|'profile'|'crew'|'summon'|'campaign'|'battle'|'training-hub'|'rift'|'cargo'>('home')
 const battleBack=ref<'campaign'|'rift'>('campaign')
 const homeNav=[
   {page:'campaign',label:'Кампания',icon:artUrl('nav-campaign')},
@@ -85,6 +87,9 @@ onBeforeUnmount(()=>{
     <header v-if="page==='home'||game.auth!=='signed-in'" :class="{'home-header':page==='home'&&game.auth==='signed-in'}">
       <a v-if="page==='home'&&game.auth==='signed-in'" class="hq-link" href="/shtab/" aria-label="Вернуться в Штаб"><img :src="artUrl('nav-hq')" alt="" width="36" height="36"></a>
       <h1>Cognitive Ship RPG</h1>
+      <button v-if="page==='home'&&game.auth==='signed-in'" class="cargo-link" type="button" aria-label="Трюм" :disabled="!game.view.state" @click="page='cargo'">
+        <img :src="artUrl('nav-cargo')" alt="" width="44" height="44"><span v-if="cargoCount" class="cargo-count">{{ cargoCount }}</span>
+      </button>
     </header>
     <section v-if="game.auth==='signed-out'" class="ship-placeholder">
       <h2>Войдите в Штаб</h2><a class="ship-button" href="/shtab/">Открыть Штаб</a>
@@ -102,6 +107,7 @@ onBeforeUnmount(()=>{
         <span><strong>{{ gameNames[id] }}</strong><span class="ship-small trainer-rank"><img :src="rankIcon(game.view.state?.brain[id]?.rank ?? 1)" width="24" height="24" alt=""> {{ rankLabel(game.view.state?.brain[id]?.rank ?? 1) }} · ранг {{ game.view.state?.brain[id]?.rank ?? 1 }} · сложность {{ game.view.state?.brain[id]?.difficulty ?? 10 }}</span></span>
       </button>
     </template>
+    <CargoView v-else-if="page==='cargo'&&game.view.state" :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" :notice="game.view.notice" @back="page='home'" />
     <CrewView v-else-if="page==='crew'&&game.view.state" :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" @back="page='home'" @summon="summonBack='crew';page='summon'" />
     <SummonView v-else-if="page==='summon'&&game.view.state" :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" :notice="game.view.notice" @back="page=summonBack" />
     <CampaignView v-else-if="page==='campaign'&&game.view.state" :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" :notice="game.view.notice" @back="page='home'" @summon="summonBack='campaign';page='summon'" @battle="battleBack='campaign';page='battle'" :day="day" @training="page='training-hub'" />
@@ -152,6 +158,10 @@ onBeforeUnmount(()=>{
 <style scoped>
 .home-header { display:flex; align-items:center; gap:10px; }
 
+.home-header h1 {flex:1}
+.cargo-link {position:relative;flex:none;border:0;padding:0;width:44px;height:44px;background:transparent;color:inherit}
+.cargo-link img {object-fit:contain}
+.cargo-count {position:absolute;top:-4px;right:-4px;min-width:18px;padding:2px 4px;border-radius:12px;background:#eac66a;color:#171100;font-size:11px}
 .hq-link img { object-fit:contain; }
 .home-nav { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:6px; }
 .home-nav .home-nav-tile { display:grid; justify-items:center; align-content:center; gap:4px; min-width:0; min-height:84px; padding:6px 0; font-size:11px; line-height:1.15; text-align:center; }

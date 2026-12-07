@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ScreenBackdrop from '../ScreenBackdrop.vue'
 import ScreenHeader from '../ScreenHeader.vue'
 import { computed,onBeforeUnmount,onMounted,ref,watch } from 'vue'
 import { heroDefinition,replayCampaignBattle,type SaveState,type Command } from '../../meta'
@@ -63,6 +64,7 @@ const pct=(n:number,d:number)=>Math.min(100,Math.max(0,d?n/d*100:0))
 </script>
 <template>
 <section class="campaign-view battle-view">
+  <ScreenBackdrop v-if="tower" art="bg-tower" />
   <ScreenHeader :title="tower?'Башня Разлома':`Бой ${receipt.chapter}-${receipt.stage}`" @back="$emit('back')" />
   <p>{{ (time/1000).toFixed(1) }} / 90 с</p>
   <div v-if="!done" class="battle-controls"><button class="ship-button" :aria-pressed="speed===1" @click="speed=1">×1</button><button class="ship-button" :aria-pressed="speed===2" @click="speed=2">×2</button><button class="ship-button" @click="skip">Пропустить</button></div>

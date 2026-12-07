@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { adjacent, createBoard, legalMoves, matches, playMove } from './index'
+import { adjacent, createBoard, legalMoves, matches, playMove, replayMoves, type Move } from './index'
 describe('match3',()=>{
   it('starts playable and without matches across seeds',()=>{
     for(let seed=0;seed<100;seed++){
@@ -25,6 +25,42 @@ describe('match3',()=>{
       b=r.board
     }
     expect(cascade).toBe(true)
+  })
+  it('records animation steps and accumulates replay totals',()=>{
+    const moves: Move[]=[]
+    let board=createBoard(42)
+    const totals=[0,0,0,0,0]
+    const perMove: (readonly number[])[]=[]
+    for(let i=0;i<20;i++){
+      const move=legalMoves(board.cells)[0]!
+      const result=playMove(board,move)!
+      expect(result.steps[0]?.kind).toBe('swap')
+      expect(result.steps.filter(s=>s.kind==='cascade')).toHaveLength(result.cascades)
+      expect(result.steps[result.steps.length-1]?.cells).toEqual(result.board.cells)
+      for(let j=0;j<5;j++) totals[j]=totals[j]!+result.collected[j]!
+      perMove.push(result.collected)
+      moves.push(move); board=result.board
+    }
+    expect(replayMoves(42,moves)).toEqual({board,collected:totals,perMove})
+    expect(replayMoves(42,[{from:0,to:35}])).toBeNull()
+  })
+  it('automatically reshuffles a dead board after a legal move',()=>{
+    let board=createBoard(42)
+    let found=false
+    for(let i=0;i<20000;i++){
+      const result=playMove(board,legalMoves(board.cells)[0]!)!
+      if(result.shuffled){
+        const lastCascade=result.steps.filter(s=>s.kind==='cascade').at(-1)!
+        expect(matches(lastCascade.cells)).toEqual([])
+        expect(legalMoves(lastCascade.cells)).toEqual([])
+        expect(result.steps.at(-1)?.kind).toBe('shuffle')
+        expect(matches(result.board.cells)).toEqual([])
+        expect(legalMoves(result.board.cells).length).toBeGreaterThan(0)
+        found=true; break
+      }
+      board=result.board
+    }
+    expect(found).toBe(true)
   })
   it('rejects invalid and non-matching swaps',()=>{
     const b=createBoard(1)

@@ -2,6 +2,7 @@ import { next,type Faction,type HeroStats } from '../core'
 import { economyConfig,type EconomyConfig } from './economy/config'
 import { heroDefinition,heroStats } from './heroes'
 import type { SaveState } from './state'
+import { effectiveHeroLevel } from './resonance'
 export const equipmentSlots=['weapon','armor','shield','booster'] as const
 export const equipmentRarities=['common','rare','epic','legendary','mythic'] as const
 export const equipmentFactions=['aurora','abyss','forge','nebula'] as const
@@ -134,28 +135,32 @@ function equip(state:SaveState,heroId:string,item:EquipmentItem){
 // DP over squad masks; each item can be assigned once. Preserve reserve gear
 // unless the selected squad actually takes it.
 export function equipBestSquad(state:SaveState,config:EconomyConfig){
- const heroes=state.squad.flatMap(id=>id&&state.heroes[id]&&heroDefinition(id,config)?[id]:[])
+ const heroes=state.squad.flatMap(id=>{
+   if(!id||!state.heroes[id])return []
+   const def=heroDefinition(id,config)
+   if(!def)return []
+   const stats=heroStats(def,{...state.heroes[id],level:effectiveHeroLevel(state,id)},config)
+   return [{id,faction:def.faction,stats}]
+ })
  for(const slot of equipmentSlots){
+   const weights=heroes.map(({stats})=>slot==='armor'?stats.defense*1.5:slot==='shield'?stats.hp/10:stats.attack*2)
    type Plan={score:number;items:EquipmentItem[];indices:number[]}
    const dp=new Map<number,Plan>([[0,{score:0,items:[],indices:[]}]])
    for(const item of state.equipment.items.filter(i=>i.slot===slot)){
+     const scores=heroes.map(({id,faction},i)=>equipmentCanEquip(item,id)?weights[i]!*equipmentBonus(item,faction,config):undefined)
      for(const [mask,plan] of [...dp]){
        for(let i=0;i<heroes.length;i++){
-         if(mask&(1<<i))continue
-         const id=heroes[i]!
-         if(!equipmentCanEquip(item,id))continue
-         const def=heroDefinition(id,config)!
-         const stats=heroStats(def,state.heroes[id]!,config)
-         const weight=slot==='weapon'?stats.attack*2:slot==='armor'?stats.defense*1.5:slot==='shield'?stats.hp/10:stats.attack*2
-         const score=plan.score+weight*equipmentBonus(item,def.faction,config)
+         const value=scores[i]
+         if(mask&(1<<i)||value===undefined)continue
+         const score=plan.score+value
          const key=mask|(1<<i)
          if(score>(dp.get(key)?.score??-1))dp.set(key,{score,items:[...plan.items,item],indices:[...plan.indices,i]})
        }
      }
    }
    const best=[...dp.values()].sort((a,b)=>b.score-a.score)[0]!
-   for(const id of heroes)delete state.equipment.equipped[id]?.[slot]
-   best.items.forEach((item,i)=>equip(state,heroes[best.indices[i]!]!,item))
+   for(const {id} of heroes)delete state.equipment.equipped[id]?.[slot]
+   best.items.forEach((item,i)=>equip(state,heroes[best.indices[i]!]!.id,item))
  }
 }
 // A personal auto-equip never borrows gear from another heroine.

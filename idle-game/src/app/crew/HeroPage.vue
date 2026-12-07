@@ -13,7 +13,7 @@ const tabs=[{id:'hero',label:'Героиня',icon:'♟'},{id:'skill',label:'Н�
 const tab=ref<(typeof tabs)[number]['id']>('hero')
 const def=computed(()=>props.entry.def)
 const hero=computed(()=>props.entry.hero)
-const stats=computed(()=>equipmentStats(heroStats(def.value,hero.value,props.config),props.state,def.value.id,props.config))
+const stats=computed(()=>equipmentStats(heroStats(def.value,{...hero.value,level:props.entry.effectiveLevel},props.config),props.state,def.value.id,props.config))
 const cap=computed(()=>heroLevelCap(hero.value,props.config))
 const levelCost=computed(()=>heroLevelCost(props.state,hero.value,props.config))
 const breakCost=computed(()=>heroBreakthroughCost(props.state,hero.value,props.config))
@@ -44,6 +44,7 @@ const upgrades=computed(()=>[
       </header>
       <img class="crew-splash" :src="artUrl('hero-'+def.id)" :alt="def.name" loading="lazy" width="720" height="1080">
       <p>{{ hero.stars }}★ · Уровень {{ hero.level }} / {{ cap }}</p>
+      <p v-if="entry.effectiveLevel>hero.level">Ур. {{ entry.effectiveLevel }} (Резонанс)</p>
       <dl class="ship-feed">
         <dt>HP</dt><dd>{{ stats.hp }}</dd>
         <dt>Атака</dt><dd>{{ stats.attack }}</dd>

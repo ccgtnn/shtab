@@ -5,8 +5,6 @@ import { allReward, creditReward } from './economy/rewards'
 import { beginTraining,recordTrainingRound,type TrainingRound,type GameSession,type TrainingStart,type TrainingRecord } from './training'
 import { shtabReward, validFeed } from './shtab'
 import { observeClock, settleAfk, upgradeCost } from './ship'
-import { applySandboxAction, type SandboxAction } from './sandbox'
-import { applyTowerBattle } from './tower'
 import { pruneClaimHistory } from './claim-history'
 
 import { recordPractice, validPractice, type PracticeRound } from './practice'
@@ -20,9 +18,14 @@ import { applyCampaignAction,type CampaignAction } from './campaign'
 
 import { applyEquipmentAction,campaignEquipment,collectEquipment,type EquipmentAction } from './equipment'
 
+import { applyResonanceAction,type ResonanceAction } from './resonance'
+
+import { applyTowerBattle } from './tower'
+import { applySandboxAction, type SandboxAction } from './sandbox'
 export type Command =
   | SandboxAction
   | {type:'tower-battle';floor:number}
+  | ResonanceAction
   | EquipmentAction
   | {type:'daily-login'}
   | {type:'claim-chest';heroId:string}
@@ -100,6 +103,11 @@ export function applyCommand(state: SaveState, cmd: Command, nowMs: number, conf
       if(error)return err(error)
       break
     }
+    case 'resonance-upgrade': {
+      const error=applyResonanceAction(draft,cmd,config)
+      if(error)return err(error)
+      break
+    }
     case 'COLLECT_AFK':
       settleAfk(draft, nowMs, config)
       reward = allReward(draft, draft.afkBank, config)
@@ -123,6 +131,7 @@ export function applyCommand(state: SaveState, cmd: Command, nowMs: number, conf
       const result=grant(draft,def,config)
       if(!result.ok)return err(result.error)
       draft.chest.points-=config.chest.threshold
+      draft.chest.history.push({kind:'open',day:today,heroId:cmd.heroId,points:config.chest.threshold})
       break
     }
     case 'hero-level-up':

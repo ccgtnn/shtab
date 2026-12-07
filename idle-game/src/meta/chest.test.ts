@@ -18,7 +18,7 @@ it('awards all three kinds once per day, independent of ordinary claims and PR',
   const state=initial()
   const prior=['barbell','barbell-pr','sleep','bedtime','main-task'].map(k=>({key:k+':'+day}))
   const first=claim(state,{},prior)
-  expect(first.state.chest).toEqual({points:5,log:{[day]:['barbell','ideal_sleep','main_task']}})
+  expect(first.state.chest).toEqual({history:[],points:5,log:{[day]:['barbell','ideal_sleep','main_task']}})
   expect(first.claims.map(c=>c.key)).toEqual(['chest-barbell:'+day,'chest-ideal-sleep:'+day,'chest-main-task:'+day])
   expect(state.chest.points).toBe(0)
   expect(claim(first.state,{},prior).state.chest.points).toBe(5)
@@ -60,5 +60,26 @@ it('pays only the long reward on six-day multiples and never repeats a day',()=>
 it('migrates v9 through v10 to v11 and initializes chest without losing state',()=>{
   const state=initial(),{chest,...old}=state
   const result=migrateEnvelope({schemaVersion:9,savedAtMs:0,data:{...old,schemaVersion:9}})
-  expect(result).toEqual({ok:true,value:{schemaVersion:14,savedAtMs:0,data:{...state,chest}}})
+  expect(result).toEqual({ok:true,value:{schemaVersion:16,savedAtMs:0,data:{...state,chest}}})
+})
+
+it('records openings atomically and retains exactly 90 source days on writes',()=>{
+ const state=initial()
+ state.chest.points=120
+ state.chest.history=[{kind:'open',day:'2026-09-08',heroId:'nox',points:60},{kind:'open',day:'2026-09-09',heroId:'airi',points:60}]
+ state.chest.log={'2026-09-08':['barbell'],'2026-09-09':['main_task']}
+ const now=1796623200000
+ const result=applyCommand(state,{type:'claim-chest',heroId:'lyra'},now)
+ if(!result.ok)throw Error(result.error)
+ expect(result.value.state.chest.history).toEqual([{kind:'open',day:'2026-09-09',heroId:'airi',points:60},{kind:'open',day:'2026-12-07',heroId:'lyra',points:60}])
+ expect(result.value.state.chest.log).toEqual({'2026-09-09':['main_task']})
+ expect(state.chest.history).toHaveLength(2)
+ expect(result.value.state.chest.points).toBe(60)
+})
+
+it('adds empty opening history when migrating v14',()=>{
+ const current=initial()
+ const old={...current,schemaVersion:14,chest:{points:17,log:{[day]:['barbell']}}}
+ const result=migrateEnvelope({schemaVersion:14,savedAtMs:0,data:old})
+ expect(result).toEqual({ok:true,value:{schemaVersion:16,savedAtMs:0,data:{...old,schemaVersion:16,chest:{...old.chest,history:[]}}}})
 })

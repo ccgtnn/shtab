@@ -66,11 +66,11 @@ it('losses are free and unlimited with a fixed replay',()=>{
   expect(second.state.lastBattle).toEqual(first.state.lastBattle)
   expect(second.state.balances).toEqual(state.balances)
 })
-it('migrates v13 and round trips v14',()=>{
-  const old={...strong(),schemaVersion:13}
-  const result=migrateEnvelope({schemaVersion:13,savedAtMs:now,data:old})
+it('migrates v15 without losing resonance or chest history',()=>{
+  const old={...strong(),schemaVersion:15}
+  const result=migrateEnvelope({schemaVersion:15,savedAtMs:now,data:old})
   if(!result.ok)throw Error(result.error)
   const state=result.value.data as SaveState
-  expect([state.schemaVersion,state.towerFloor,state.towerWinsToday,state.towerDay]).toEqual([14,0,0,null])
+  expect([state.schemaVersion,state.towerFloor,state.towerWinsToday,state.towerDay]).toEqual([16,0,0,null])
   expect(state.balances).toEqual(old.balances)
 })

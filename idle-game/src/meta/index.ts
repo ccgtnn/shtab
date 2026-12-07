@@ -15,5 +15,7 @@ export * from './neurosync'
 export { sleepStreakReward } from './shtab'
 
 export * from './equipment'
+export * from './resonance'
+export { streakMultiplier } from './streaks'
 
 export * from './tower'

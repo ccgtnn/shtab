@@ -1,0 +1,36 @@
+<script setup lang="ts">
+import { computed,ref } from 'vue'
+import { equipmentSlots,equipmentBonus,equippedItem,equipmentOwner,equipmentUpgradeCost,heroDefinition,type EquipmentSlot,type EquipmentItem,type SaveState,type EconomyConfig,type Command } from '../../meta'
+import { equipmentArt,slotNames,statNames,rarityNames,percent } from './equipment-ui'
+import EquipmentIcon from './EquipmentIcon.vue'
+const props=defineProps<{heroId:string;state:SaveState;config:EconomyConfig;busy:boolean;dispatch:(cmd:Command)=>Promise<boolean>}>()
+const slot=ref<EquipmentSlot|null>(null)
+const faction=computed(()=>heroDefinition(props.heroId,props.config)!.faction)
+const bonus=(item:EquipmentItem)=>equipmentBonus(item,faction.value,props.config)
+const current=computed(()=>slot.value?equippedItem(props.state,props.heroId,slot.value):undefined)
+const items=computed(()=>props.state.equipment.items.filter(i=>i.slot===slot.value).sort((a,b)=>bonus(b)-bonus(a)||a.id.localeCompare(b.id)))
+const cost=(item:EquipmentItem)=>equipmentUpgradeCost(item,props.config)
+const owner=(id:string)=>equipmentOwner(props.state,id)
+</script>
+<template>
+<article class="ship-placeholder equip-panel">
+<h3>Экипировка</h3><p>Опыт экипировки: {{ state.equipment.equipXp.toLocaleString('ru-RU') }}</p>
+<div class="equip-slots">
+<button v-for="s in equipmentSlots" :key="s" class="ship-button equip-slot" :aria-pressed="slot===s" @click="slot=s">
+<EquipmentIcon v-if="equippedItem(state,heroId,s)" :item="equippedItem(state,heroId,s)!" />
+<img v-else class="equip-empty" :src="equipmentArt({slot:s,rarity:'common'})" alt="" width="64" height="64">
+<span>{{ slotNames[s] }}</span><small>{{ equippedItem(state,heroId,s)?'+'+percent(bonus(equippedItem(state,heroId,s)!)):'Пусто' }}</small>
+</button></div>
+<section v-if="slot">
+<h4>{{ slotNames[slot] }}</h4>
+<p v-if="!items.length">Нет подходящих вещей.</p>
+<div v-for="item in items" :key="item.id" class="equip-row">
+<EquipmentIcon :item="item" /><div class="equip-info"><strong>{{ rarityNames[item.rarity] }} · +{{ item.level }}</strong>
+<span>{{ statNames[item.slot] }} +{{ percent(bonus(item)) }} <span v-if="current?.id!==item.id">{{ bonus(item)>(current?bonus(current):0)?'↑':bonus(item)<(current?bonus(current):0)?'↓':'=' }}</span></span>
+<small v-if="owner(item.id)">На {{ heroDefinition(owner(item.id)!,config)?.name }}</small>
+<button v-if="current?.id===item.id" class="ship-button" :disabled="busy" @click="dispatch({type:'unequip',heroId,slot:item.slot})">Снять</button>
+<button v-else class="ship-button" :disabled="busy" @click="dispatch({type:'equip',heroId,itemId:item.id})">Надеть</button>
+<button v-if="cost(item)" class="ship-button" :disabled="busy||state.equipment.equipXp<cost(item)!.equipXp||state.balances.credits<cost(item)!.credits" @click="dispatch({type:'upgrade-equipment',itemId:item.id})">Улучшить · {{ cost(item)!.equipXp }} опыта / {{ cost(item)!.credits }} К</button><small v-else>Макс. +10</small>
+</div></div></section>
+</article>
+</template>

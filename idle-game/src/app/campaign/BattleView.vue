@@ -4,6 +4,7 @@ import { heroDefinition,replayCampaignBattle,type SaveState,type Command } from 
 import type { CampaignBattleReceipt,CampaignUnit,BattleEvent } from '../../core'
 import { artUrl } from '../ship/layout'
 import '../training/neurosync.css'
+import EquipmentRewards from '../crew/EquipmentRewards.vue'
 import BattlePortrait from './BattlePortrait.vue'
 import './campaign.css'
 const props=defineProps<{receipt:CampaignBattleReceipt;state:SaveState;busy:boolean;dispatch:(command:Command)=>Promise<boolean>}>()
@@ -85,6 +86,7 @@ const pct=(n:number,d:number)=>Math.min(100,Math.max(0,d?n/d*100:0))
     <p v-if="receipt.winner==='timeout'">Время вышло.</p>
     <p v-if="receipt.firstClear">+{{ Math.floor(receipt.reward.credits) }} кредитов · +{{ Math.floor(receipt.reward.heroXp) }} опыта · +{{ receipt.reward.crystals }} кристаллов<span v-if="receipt.freeSummons"> · +1 призыв</span></p>
     <p v-else>Наград нет.</p>
+    <EquipmentRewards v-if="receipt.firstClear" :drops="state.equipment.lastDrops" />
     <button v-if="receipt.firstClear" class="ship-button" @click="$emit('back')">Дальше</button>
     <button v-else class="ship-button" :disabled="busy||working" @click="again">Повторить</button>
     <p v-if="notice" role="status">{{ notice }}</p>

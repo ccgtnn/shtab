@@ -111,7 +111,7 @@ const mark=(done:boolean)=>done?'✓':'—'
       <template v-if="game.view.state">
         <CurrencyBar :balances="game.view.state.balances" />
         <NeurosyncBadge :bonus="neuroBonus" />
-        <ShipPanel :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" />
+        <ShipPanel :day="day" :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" />
         <ChosenChest :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" />
       </template>
       <section class="ship-placeholder ship-home-card">

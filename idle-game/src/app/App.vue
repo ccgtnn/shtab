@@ -27,6 +27,13 @@ const CrewView=defineAsyncComponent(()=>import('./crew/CrewView.vue'))
 const SummonView=defineAsyncComponent(()=>import('./summon/SummonView.vue'))
 const CampaignView=defineAsyncComponent(()=>import('./campaign/CampaignView.vue'))
 const BattleView=defineAsyncComponent(()=>import('./campaign/BattleView.vue'))
+const rewardToast=ref('')
+let toastTimer:ReturnType<typeof globalThis.setTimeout>|undefined
+watch(()=>game.view.rewardToast,toast=>{
+  globalThis.clearTimeout(toastTimer)
+  rewardToast.value=toast?.message??''
+  if(toast)toastTimer=globalThis.setTimeout(()=>{rewardToast.value=''},6000)
+})
 const summonBack=ref<'crew'|'campaign'>('crew')
 const trainingBack=ref<'home'|'training-hub'>('home')
 const now=ref(systemClock.nowMs())
@@ -48,6 +55,7 @@ onMounted(()=>{
 onBeforeUnmount(()=>{
   globalThis.removeEventListener('online',sync)
   document.removeEventListener('visibilitychange',visible)
+  globalThis.clearTimeout(toastTimer)
   globalThis.clearInterval(timer);globalThis.clearInterval(dayTimer);game.stop()
 })
 const mark=(done:boolean)=>done?'✓':'—'
@@ -117,9 +125,17 @@ const mark=(done:boolean)=>done?'✓':'—'
       <p v-if="game.view.state?.clockRollback" class="ship-warning">Обнаружен откат часов. Доход за интервал не начислен.</p>
       <p v-if="game.view.notice" class="ship-warning" role="status">{{ game.view.notice }}</p>
     </template>
+    <aside v-if="rewardToast" class="game-reward-toast" role="status">
+      <span>{{ rewardToast }}</span><button type="button" aria-label="Закрыть уведомление" @click="rewardToast=''">×</button>
+    </aside>
     <aside v-if="needRefresh" class="ship-update" role="status">
       <p>Доступно обновление</p>
       <button type="button" @click="updateServiceWorker(true)">Обновить</button>
     </aside>
   </main>
 </template>
+
+<style scoped>
+.game-reward-toast { position:fixed; inset:auto 12px calc(16px + env(safe-area-inset-bottom)); z-index:40; margin:auto; max-width:420px; padding:12px; display:flex; align-items:center; justify-content:space-between; gap:12px; background:var(--ship-bg); color:inherit; border:1px solid #eac66a; border-radius:12px; box-shadow:0 4px 20px #0008; }
+.game-reward-toast button { color:inherit; background:transparent; border:0; font-size:1.4rem; cursor:pointer; }
+</style>

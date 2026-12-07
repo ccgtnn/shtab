@@ -11,3 +11,5 @@ export * from './summon'
 export * from './battle'
 export * from './campaign'
 export * from './neurosync'
+
+export { sleepStreakReward } from './shtab'

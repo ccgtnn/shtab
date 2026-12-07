@@ -22,6 +22,8 @@ export function availableClaims(state:SaveState|null,feed:GameFeed|null){
 }
 export function dayClaimed(state:SaveState|null,feed:GameFeed,day:FeedDay){
  if(!state)return false
+ const received=['sleep','bedtime','barbell','barbell-pr','habits','main-task'].some(key=>(state.localClaims[key+':'+day.day]??0)>0)||(state.chest.log[day.day]?.length??0)>0
+ if(!received)return false
  const result=applyCommand(state,{type:'CLAIM_SHTAB_DAY',day:day.day,feedDay:day,serverToday:feed.today.day,claimed:[]},state.lastSeenNowMs)
  return result.ok&&result.value.claims.length===0
 }

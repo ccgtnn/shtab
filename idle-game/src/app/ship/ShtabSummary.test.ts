@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { expect,it } from 'vitest'
 import { applyCommand,createInitialState,economyConfig,type FeedDay } from '../../meta'
-import { activityStatus,availableClaims } from './shtab-summary'
+import { activityStatus,availableClaims,dayClaimed } from './shtab-summary'
 import ShtabSummary from './ShtabSummary.vue'
 import RewardsInfo from './RewardsInfo.vue'
 const yesterday:FeedDay={day:'2026-12-06',sleep_logged:true,bed_before_target:true,workout_done:true,workout_is_pr:false,habits_done:0,habits_total:0,habits_points_done:0,habits_points_total:0,main_task_done:false}
@@ -37,4 +37,9 @@ it('opens reward amounts from the economy config',async()=>{
  expect(info.text()).toContain(economyConfig.sleepStreak.short.crystals.toLocaleString('ru-RU').replace(/\u00a0/g,' '))
  expect(info.text()).toContain('Отбой — время, когда ты лёг спать')
  w.unmount()
+})
+
+it('does not label an empty day as already claimed',()=>{
+ const empty={...today,sleep_logged:false,bed_before_target:false}
+ expect(dayClaimed(createInitialState(1,0),{today:empty,yesterday,server_now_ms:0},empty)).toBe(false)
 })

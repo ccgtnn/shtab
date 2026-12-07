@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatInteger } from '../format-number'
 import { computed } from 'vue'
 import { resonanceCap,resonanceUpgrade,type Command,type EconomyConfig,type SaveState } from '../../meta'
 import ScreenHeader from '../ScreenHeader.vue'
@@ -9,7 +10,7 @@ defineEmits<{back:[]}>()
 const cap=computed(()=>resonanceCap(props.state,props.config))
 const upgrades=computed(()=>([1,10] as const).map(count=>({count,quote:resonanceUpgrade(props.state,count,props.config)})))
 const currencies=[['credits','Кредиты'],['heroXp','Опыт героинь'],['essence','Эссенция']] as const
-const format=(n:number)=>n.toLocaleString('ru-RU')
+const format=(n:number)=>formatInteger(n)
 </script>
 
 <template>

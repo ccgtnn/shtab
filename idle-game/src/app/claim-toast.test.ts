@@ -8,7 +8,7 @@ it('labels yesterday rewards and uses the credited barbell streak multiplier',()
  if(!result.ok)throw Error(result.error)
  const message=claimToast(result.value.state,result.value.claims,[{...cmd,claimed:[]}],'2026-12-07')
  expect(message).toContain('Сундук +2: штанга (вчера)')
- expect(message).toContain('+1030 💎 за штангу (вчера)')
+ expect(message).toContain('+1 030 💎 за штангу (вчера)')
  expect(claimToast(result.value.state,result.value.claims,[{...cmd,claimed:[]}],feedDay.day)).not.toContain('(вчера)')
 })
 

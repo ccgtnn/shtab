@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatDecimal } from '../format-number'
 import ScreenHeader from '../ScreenHeader.vue'
 import { computed,nextTick,ref,shallowRef } from 'vue'
 import { nbackEngine,nbackDistance,nbackActiveChannels,nbackRankNames,nbackLetters,nbackColors,type NbackChannel,type NbackEvent,type NbackRound,type NbackStats,type BrainResult } from '../../engines'
@@ -119,7 +120,7 @@ async function finish(token:number){
           </dl>
         </div>
         <dl class="ship-feed">
-          <dt>q</dt><dd>{{ Math.round(result.q*100) }}%</dd>
+          <dt>q</dt><dd>{{ formatDecimal(result.q*100) }}%</dd>
           <dt>Ранг</dt><dd>{{ before.rank }} → {{ saving?'…':after.rank }}</dd>
           <dt>Сложность</dt><dd>{{ before.difficulty }} → {{ saving?'…':after.difficulty }}</dd>
         </dl>

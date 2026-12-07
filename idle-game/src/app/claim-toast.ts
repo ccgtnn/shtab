@@ -1,3 +1,4 @@
+import { formatInteger } from './format-number'
 import { economyConfig,sleepStreakReward,cloneState,streakMultiplier,type SaveState,type Claim,type Command } from '../meta'
 import { dayOrdinal,type GameDay } from '../core'
 export function claimToast(state:SaveState,claims:Claim[],commands:Command[],today:GameDay,wireSchemaVersion:number=state.schemaVersion){
@@ -13,14 +14,14 @@ export function claimToast(state:SaveState,claims:Claim[],commands:Command[],tod
   // v19 and older in-flight writes can acknowledge chest points without the crystal bonus.
   if(wireSchemaVersion>=20&&has('chest-ideal-sleep')&&!idealSleepDays.has(command.day)){
    idealSleepDays.add(command.day)
-   lines.push('Идеальный сон +'+economyConfig.idealSleep.crystals+' 💎'+suffix)
+   lines.push('Идеальный сон +'+formatInteger(economyConfig.idealSleep.crystals)+' 💎'+suffix)
   }
   const b=economyConfig.barbell,multiplier=streakMultiplier(cloneState(state),'barbell',command.day,b.streakRate,b.streakCap,b.maxGapDays)
-  if(has('barbell'))lines.push('+'+Math.floor(economyConfig.barbell.crystals*multiplier)+' 💎 за штангу'+suffix)
-  if(has('barbell-pr'))lines.push('+'+Math.floor(economyConfig.barbell.prCrystals*multiplier)+' 💎 за рекорд'+suffix)
+  if(has('barbell'))lines.push('+'+formatInteger(Math.floor(economyConfig.barbell.crystals*multiplier))+' 💎 за штангу'+suffix)
+  if(has('barbell-pr'))lines.push('+'+formatInteger(Math.floor(economyConfig.barbell.prCrystals*multiplier))+' 💎 за рекорд'+suffix)
   if(has('sleep-streak')){
    const streak=command.feedDay.sleep_streak??0
-   lines.push('Идеальный сон '+streak+' дней подряд: +'+sleepStreakReward(streak,economyConfig)+' 💎'+suffix)
+   lines.push('Идеальный сон '+streak+' дней подряд: +'+formatInteger(sleepStreakReward(streak,economyConfig))+' 💎'+suffix)
   }
  }
  return lines.join(' · ')

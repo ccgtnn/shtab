@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatDecimal } from '../format-number'
 import ScreenHeader from '../ScreenHeader.vue'
 import { computed } from 'vue'
 import { cognitiveIndex,gameLevels,weeklyChange,trainingStreak,sparkline,type SaveState,type ProfileHistory } from '../../meta'
@@ -33,7 +34,7 @@ const cards=computed(()=>gameLevels(props.state).map(g=>({...g,stats:props.histo
       <dl class="ship-feed">
         <dt>Сложность d</dt><dd>{{ card.difficulty }}</dd>
         <dt>Уровень L</dt><dd>{{ card.level }}</dd>
-        <dt>Средний q (7 сессий)</dt><dd>{{ card.stats?Math.round(card.stats.recent_avg_q*100)+'%':'—' }}</dd>
+        <dt>Средний q (7 сессий)</dt><dd>{{ card.stats?formatDecimal(card.stats.recent_avg_q*100)+'%':'—' }}</dd>
         <dt>Всего сессий</dt><dd>{{ history?card.stats?.total_sessions??0:'—' }}</dd>
       </dl>
       <template v-if="history">

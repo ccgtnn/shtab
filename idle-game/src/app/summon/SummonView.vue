@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatInteger } from '../format-number'
 import ScreenHeader from '../ScreenHeader.vue'
 import { computed,ref,watch,onBeforeUnmount } from 'vue'
 import { economyConfig,heroDefinition,type SaveState,type Command } from '../../meta'
@@ -51,7 +52,7 @@ function toggle(id:string){
 <template>
   <section class="summon-view" :style="{backgroundImage:'linear-gradient(to bottom, transparent, #111722 60%), url('+artUrl('summon-bg')+')'}">
     <ScreenHeader title="Призыв" :disabled="working" @back="$emit('back')" />
-    <p>Кристаллы: {{ state.balances.crystals }} · Осколки: {{ state.shards }}</p>
+    <p>Кристаллы: {{ formatInteger(state.balances.crystals) }} · Осколки: {{ formatInteger(state.shards) }}</p>
     <div class="summon-tabs" aria-label="Разделы призыва">
       <button class="ship-button" :aria-pressed="tab==='summon'" @click="tab='summon'">Призыв</button>
       <button class="ship-button" :aria-pressed="tab==='shop'" @click="skip();tab='shop'">Лавка Осколков</button>
@@ -62,8 +63,8 @@ function toggle(id:string){
       <button v-if="!state.starterSummonUsed" class="ship-button" :disabled="locked" @click="act({type:'summon-starter'})">Бесплатный стартовый призыв ×10</button>
       <button v-if="state.freeSummons>0" class="ship-button" :disabled="locked" @click="act({type:'summon-free'})">Бесплатный призыв · {{ state.freeSummons }}</button>
       <div class="summon-tabs">
-        <button class="ship-button" :disabled="locked||state.balances.crystals<c.singleCost" @click="act({type:'summon-1'})">×1 · {{ c.singleCost }}</button>
-        <button class="ship-button" :disabled="locked||state.balances.crystals<c.batchCost" @click="act({type:'summon-10'})">×10 · {{ c.batchCost }}</button>
+        <button class="ship-button" :disabled="locked||state.balances.crystals<c.singleCost" @click="act({type:'summon-1'})">×1 · {{ formatInteger(c.singleCost) }}</button>
+        <button class="ship-button" :disabled="locked||state.balances.crystals<c.batchCost" @click="act({type:'summon-10'})">×10 · {{ formatInteger(c.batchCost) }}</button>
       </div>
       <section class="ship-placeholder summon-wishlist">
         <h3>Список желаемых ({{ state.wishlist.length }}/{{ c.wishlistLimit }})</h3>
@@ -86,7 +87,7 @@ function toggle(id:string){
       <p v-if="!wishes.length">Добавьте SSR в список желаемых, чтобы открыть покупку.</p>
       <article v-for="hero in wishes" :key="hero.id" class="ship-placeholder summon-wishlist">
         <strong>{{ hero.name }} · SSR</strong>
-        <button class="ship-button" :disabled="locked||state.shards<c.shardCost" @click="act({type:'shard-buy',id:hero.id})">Купить · {{ c.shardCost }} Осколков</button>
+        <button class="ship-button" :disabled="locked||state.shards<c.shardCost" @click="act({type:'shard-buy',id:hero.id})">Купить · {{ formatInteger(c.shardCost) }} Осколков</button>
       </article>
     </template>
     <p v-if="message||notice" role="status">{{ message||notice }}</p>

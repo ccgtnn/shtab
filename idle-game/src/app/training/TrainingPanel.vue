@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatDecimal } from '../format-number'
 import { computed,ref,onMounted,onBeforeUnmount } from 'vue'
 import { bonusBoardAvailable,dailyGames,economyConfig,trainingZone,trainingHour,trainingAttempt,trainingScale,trainingZones,trainingPreview,type TrainingZone } from '../../meta'
 import { randomKey,systemClock } from '../../infra'
@@ -20,7 +21,7 @@ const hour=computed(()=>trainingHour(clock.value.correctedNowMs))
 const active=computed(()=>{const t=game.view.state?.training;return t&&t.rounds.length<t.games.length?t:null})
 const attempt=computed(()=>active.value?.attempt??(game.view.state?trainingAttempt(game.view.state,clock.value.day,zone.value):1))
 const rewardZone=computed(()=>active.value?.zone??zone.value)
-const percent=computed(()=>Math.round(trainingScale(rewardZone.value,attempt.value)*100))
+const percent=computed(()=>trainingScale(rewardZone.value,attempt.value)*100)
 const reward=computed(()=>game.view.state?trainingPreview(game.view.state,rewardZone.value,attempt.value,undefined,clock.value.day):null)
 function zoneState(z:TrainingZone){
   if(game.view.state&&trainingAttempt(game.view.state,clock.value.day,z)>1)return 'done'
@@ -54,7 +55,7 @@ async function open(){
     </div>
     <p v-if="zone==='free'&&!active">Наград до утра нет. Свободная тренировка может улучшить Нейросинхрон.</p>
     <template v-else>
-      <p>{{ zoneNames[rewardZone] }} · {{ attempt===1?'Первый заход':attempt===2?'Второй заход':'Заход '+attempt }}: {{ percent }}%</p>
+      <p>{{ zoneNames[rewardZone] }} · {{ attempt===1?'Первый заход':attempt===2?'Второй заход':'Заход '+attempt }}: {{ formatDecimal(percent) }}%</p>
       <p class="ship-small">Максимальная награда</p>
       <TrainingRewards v-if="reward" :reward="reward"/>
     </template>

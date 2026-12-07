@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatInteger,formatDecimal } from '../format-number'
 import ScreenHeader from '../ScreenHeader.vue'
 import { computed, nextTick, ref, shallowRef } from 'vue'
 import { stroopEngine, stroopPalette, stroopDisplayMs, stroopRankNames, type StroopRound, type StroopEvent, type StroopColor, type StroopStats } from '../../engines'
@@ -133,9 +134,9 @@ async function finish(token:number){
         <h3>Результат</h3>
         <p v-if="after.rank>before.rank">Поздравляем! Новый ранг: {{ rankName(after.rank) }}</p>
         <dl class="ship-feed">
-          <dt>Точность</dt><dd>{{ Math.round(outcome.stats.accuracy*100) }}%</dd>
-          <dt>Медианная реакция</dt><dd>{{ outcome.stats.medianRT===null?'—':Math.round(outcome.stats.medianRT)+' мс' }}</dd>
-          <dt>q</dt><dd>{{ Math.round(outcome.q*100) }}%</dd>
+          <dt>Точность</dt><dd>{{ formatDecimal(outcome.stats.accuracy*100) }}%</dd>
+          <dt>Медианная реакция</dt><dd>{{ outcome.stats.medianRT===null?'—':formatInteger(outcome.stats.medianRT)+' мс' }}</dd>
+          <dt>q</dt><dd>{{ formatDecimal(outcome.q*100) }}%</dd>
           <template v-if="outcome.stats.redCount!==undefined"><dt>Красных слов</dt><dd>{{ outcome.stats.redCount }} · ответ {{ outcome.stats.countAnswer }}</dd></template>
           <dt>Ранг</dt><dd>{{ before.rank }} → {{ saving?'…':after.rank }}</dd>
           <dt>Сложность</dt><dd>{{ before.difficulty }} → {{ saving?'…':after.difficulty }}</dd>

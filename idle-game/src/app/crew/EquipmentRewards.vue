@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatInteger } from '../format-number'
 import type { EquipmentDrop } from '../../meta'
 import { rarityNames,slotNames } from './equipment-ui'
 import EquipmentIcon from './EquipmentIcon.vue'
@@ -8,7 +9,7 @@ defineProps<{drops:EquipmentDrop[];revealDelayMs?:number}>()
   <div v-if="drops.length" class="equip-rewards">
     <div v-for="(drop,index) in drops" :key="drop.item.id" class="equip-row" :class="{'equip-reveal':revealDelayMs!==undefined}" :style="revealDelayMs===undefined?undefined:{'--drop-delay':(revealDelayMs+index*90)+'ms'}">
       <EquipmentIcon :item="drop.item" />
-      <div>{{ slotNames[drop.item.slot] }} · {{ rarityNames[drop.item.rarity] }}<p v-if="drop.salvaged">Хранилище заполнено: разобрано +{{ drop.equipXp }} опыта</p></div>
+      <div>{{ slotNames[drop.item.slot] }} · {{ rarityNames[drop.item.rarity] }}<p v-if="drop.salvaged">Хранилище заполнено: разобрано +{{ formatInteger(drop.equipXp) }} опыта</p></div>
     </div>
   </div>
 </template>

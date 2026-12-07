@@ -1,20 +1,40 @@
 import { mount } from '@vue/test-utils'
 import { expect,it } from 'vitest'
-import { applyCommand,createInitialState,type FeedDay } from '../../meta'
+import { applyCommand,createInitialState,economyConfig,type FeedDay } from '../../meta'
+import { activityStatus,availableClaims } from './shtab-summary'
 import ShtabSummary from './ShtabSummary.vue'
-it('renders yesterday and today independently and marks acknowledged days',()=>{
- const yesterday:FeedDay={day:'2026-12-06',sleep_logged:true,bed_before_target:true,workout_done:true,workout_is_pr:false,habits_done:0,habits_total:0,habits_points_done:0,habits_points_total:0,main_task_done:false}
- const today={...yesterday,day:'2026-12-07',workout_done:false}
- const result=applyCommand(createInitialState(1,0),{type:'CLAIM_SHTAB_DAY',day:yesterday.day,feedDay:yesterday,serverToday:today.day,claimed:[]},0)
+import RewardsInfo from './RewardsInfo.vue'
+const yesterday:FeedDay={day:'2026-12-06',sleep_logged:true,bed_before_target:true,workout_done:true,workout_is_pr:false,habits_done:0,habits_total:0,habits_points_done:0,habits_points_total:0,main_task_done:false}
+const today={...yesterday,day:'2026-12-07',workout_done:false}
+it('renders columns compactly, marks claims and labels every status',()=>{
+ const state=createInitialState(1,0)
+ const result=applyCommand(state,{type:'CLAIM_SHTAB_DAY',day:yesterday.day,feedDay:yesterday,serverToday:today.day,claimed:[]},0)
  if(!result.ok)throw Error(result.error)
- const w=mount(ShtabSummary,{props:{feed:{today,yesterday,server_now_ms:0},state:result.value.state}})
- const columns=w.findAll('.shtab-columns section')
- expect(columns[0]?.text()).toContain('Вчера')
- expect(columns[0]?.text()).toContain('забрано')
- expect(columns[0]?.text()).toContain('Идеальный сон +250 💎')
- expect(columns[1]?.text()).toContain('Идеальный сон +250 💎')
- expect(columns[1]?.text()).toContain('Сегодня')
- expect(columns[1]?.text()).not.toContain('забрано')
- expect(columns[0]?.findAll('dd')[2]?.text()).toBe('✓')
- expect(columns[1]?.findAll('dd')[2]?.text()).toBe('—')
+ const feed={today,yesterday,server_now_ms:0}
+ const w=mount(ShtabSummary,{props:{feed,state:result.value.state}})
+ expect(w.findAll('thead th').map(h=>h.text())).toEqual(['Дела','ВчераЗабрано','Сегодня'])
+ expect(w.findAll('tbody tr')).toHaveLength(6)
+ expect(w.get('[aria-label="Сон, вчера: Сделано"] .activity-dot').classes()).toContain('green')
+ expect(w.get('[aria-label="Дело дня, вчера: Упущено"] .activity-dot').classes()).toContain('red')
+ expect(w.get('[aria-label="Штанга, сегодня: Не отмечено"] .activity-dot').classes()).toContain('gray')
+ expect(availableClaims(result.value.state,feed)).toBe(true)
+ w.unmount()
+})
+it('distinguishes a missed bedtime from today’s still available activities',()=>{
+ const missing={...today,sleep_logged:false,bed_before_target:false,habits_done:0,habits_total:1}
+ expect(activityStatus(missing,true,'sleep').color).toBe('gray')
+ expect(activityStatus(missing,false,'sleep').color).toBe('red')
+ expect(activityStatus({...missing,sleep_logged:true},true,'bedtime').color).toBe('red')
+ expect(activityStatus({...missing,habits_done:1},true,'habits').color).toBe('green')
+ expect(activityStatus(missing,false,'workout').color).toBe('gray')
+})
+it('opens reward amounts from the economy config',async()=>{
+ const w=mount(ShtabSummary,{props:{feed:null,state:null},global:{stubs:{teleport:true}}})
+ await w.get('button[aria-label="За что награды"]').trigger('click')
+ const info=w.getComponent(RewardsInfo)
+ expect(info.text()).toContain('Идеальный сон')
+ expect(info.text()).toContain(economyConfig.idealSleep.crystals+' 💎')
+ expect(info.text()).toContain(economyConfig.sleepStreak.short.crystals.toLocaleString('ru-RU').replace(/\u00a0/g,' '))
+ expect(info.text()).toContain('Отбой — время, когда ты лёг спать')
+ w.unmount()
 })

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatDecimal } from '../format-number'
 import ScreenHeader from '../ScreenHeader.vue'
 import { computed,nextTick,ref,shallowRef } from 'vue'
 import {towerMove,type TowerState } from '../../core'
@@ -88,7 +89,7 @@ async function next(){
       <p class="ship-small brain-reminder">Башня · задача {{ Math.min(projection.index+1,round.tasks.length) }}/{{ round.tasks.length }}</p>
       <template v-if="between">
         <div class="ship-placeholder"><h3>{{ projection.results.at(-1)?.solved?'Решено!':'Задача не решена' }}</h3>
-          <p>Оптимум: {{ projection.results.at(-1)?.optimal }} · q {{ Math.round((projection.results.at(-1)?.q??0)*100) }}%</p>
+          <p>Оптимум: {{ projection.results.at(-1)?.optimal }} · q {{ formatDecimal((projection.results.at(-1)?.q??0)*100) }}%</p>
         </div>
         <button class="ship-button" @click="next">{{ projection.ended?'Итог':'Следующая задача' }}</button>
       </template>
@@ -113,7 +114,7 @@ async function next(){
       <section class="ship-placeholder">
         <h3>Результат</h3>
         <RankCelebration v-if="after.rank>before.rank" :rank="after.rank" :mode-name="rankName(after.rank)" />
-        <dl class="ship-feed"><dt>Решено</dt><dd>{{ result.stats.solved }}/6</dd><dt>q</dt><dd>{{ Math.round(result.q*100) }}%</dd><dt>Ранг</dt><dd>{{ before.rank }} → {{ saving?'…':after.rank }}</dd><dt>Сложность</dt><dd>{{ before.difficulty }} → {{ saving?'…':after.difficulty }}</dd></dl>
+        <dl class="ship-feed"><dt>Решено</dt><dd>{{ result.stats.solved }}/6</dd><dt>q</dt><dd>{{ formatDecimal(result.q*100) }}%</dd><dt>Ранг</dt><dd>{{ before.rank }} → {{ saving?'…':after.rank }}</dd><dt>Сложность</dt><dd>{{ before.difficulty }} → {{ saving?'…':after.difficulty }}</dd></dl>
         <p v-if="saveError" role="alert">Не удалось сохранить раунд.</p>
       </section>
       <div class="ship-actions"><button class="ship-button" :disabled="saving" @click="phase='rules'">Ещё раз</button></div>

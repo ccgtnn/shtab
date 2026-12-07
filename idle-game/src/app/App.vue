@@ -13,17 +13,17 @@ import { useGameStore } from './store'
 import CurrencyBar from './ship/CurrencyBar.vue'
 import ShipPanel from './ship/ShipPanel.vue'
 import { artUrl } from './ship/layout'
+import { availableClaims } from './ship/shtab-summary'
 import ShtabSummary from './ship/ShtabSummary.vue'
 import ChosenChest from './ship/ChosenChest.vue'
 import TrainingPanel from './training/TrainingPanel.vue'
 import { gameIcons } from './brain/game-icons'
-import { availableGames,neurosyncBonus } from '../meta'
+import { availableGames } from '../meta'
 import { gameNames, rankLabel } from './training/labels'
 import { rankIcon } from './brain/rank-icons'
 import { profileArt } from './profile/profile-art'
 import { systemClock } from '../infra'
 import { trainingClock } from './training/clock'
-import NeurosyncBadge from './training/NeurosyncBadge.vue'
 const { needRefresh, updateServiceWorker } = useRegisterSW()
 const game=useGameStore()
 const StroopView=defineAsyncComponent(()=>import('./brain/StroopView.vue'))
@@ -37,6 +37,7 @@ const TrainingView=defineAsyncComponent(()=>import('./training/TrainingView.vue'
 const RiftTower=defineAsyncComponent(()=>import('./rift/RiftTower.vue'))
 const TowerBoardBattle=defineAsyncComponent(()=>import('./rift/TowerBoardBattle.vue'))
 const CargoView=defineAsyncComponent(()=>import('./cargo/CargoView.vue'))
+const canClaim=computed(()=>availableClaims(game.view.state,game.view.feed))
 const cargoCount=computed(()=>Object.values(game.view.state?.inventory??{}).reduce((sum,count)=>sum+count,0))
 const SeasonCalendar=defineAsyncComponent(()=>import('./SeasonCalendar.vue'))
 const CrewView=defineAsyncComponent(()=>import('./crew/CrewView.vue'))
@@ -55,14 +56,13 @@ const trainingBack=ref<'home'|'training-hub'>('home')
 const now=ref(systemClock.nowMs())
 const day=computed(()=>game.view.sandboxDay??trainingClock(now.value,game.serverOffsetMs,game.view.feed).day)
 const winter=computed(()=>activeSeason(day.value).id==='new-year')
-const neuroBonus=computed(()=>game.view.state?neurosyncBonus(game.view.state,day.value):0)
 const page=ref<'home'|'brain'|'stroop'|'memory'|'hiddenrule'|'nback'|'tower'|'training'|'profile'|'crew'|'summon'|'campaign'|'battle'|'training-hub'|'rift'|'rift-board'|'bonus-board'|'cargo'|'season-calendar'>('home')
 const boardBattle=shallowRef<{floor:number;day:typeof day.value;prepared:NonNullable<ReturnType<typeof prepareTowerBattle>>}|null>(null)
 const bonusBoard=shallowRef<{zone:TrainingZone;day:typeof day.value;chapter:number;seed:number}|null>(null)
 const bonusBack=ref<typeof page.value>('home')
 const boardRun=ref(0)
 const focusedBoard=computed(()=>page.value==='rift-board'||page.value==='bonus-board')
-const currenciesVisible=computed(()=>game.auth==='signed-in'&&game.view.state&&!focusedBoard.value&&!(page.value==='battle'&&battleBack.value==='rift'))
+const currenciesVisible=computed(()=>game.auth==='signed-in'&&game.view.state&&!focusedBoard.value&&page.value!=='campaign'&&!(page.value==='battle'&&battleBack.value==='rift'))
 function openBoardBattle(){
   const state=game.view.state
   if(!state)return false
@@ -212,22 +212,22 @@ onBeforeUnmount(()=>{
     <template v-else>
       <SeasonBanner :day="day" @calendar="page='season-calendar'" />
       <p class="ship-status" role="status">{{ game.view.offline ? 'Нет сети' : game.view.pending ? 'Ожидает отправки ('+game.view.pending+')' : game.view.busy ? 'Синхронизация…' : game.view.blocked ? 'Сохранение недоступно' : 'Синхронизировано' }}</p>
-      <template v-if="game.view.state">
-        <NeurosyncBadge :bonus="neuroBonus" />
-        <ShipPanel :day="day" :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" />
-        <ChosenChest :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" />
-      </template>
-      <section class="ship-placeholder ship-home-card">
-        <ShtabSummary :feed="game.view.feed" :state="game.view.state" />
-        <button class="ship-button" :disabled="game.view.busy||game.view.blocked||!game.view.state||!game.view.feed" @click="game.claim()">Забрать</button>
-      </section>
+      <ShipPanel v-if="game.view.state" :day="day" :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch">
+        <template #navigation>
       <nav class="home-nav" aria-label="Разделы корабля">
         <button v-for="item in homeNav" :key="item.page" class="ship-button home-nav-tile" type="button" :disabled="!game.view.state||(item.page==='brain'&&game.view.blocked)||(item.page==='rift'&&game.view.state&&!towerUnlocked(game.view.state))" @click="openHomeNav(item.page)">
           <img :src="item.icon" alt="" width="64" height="64">
-          <span>{{ item.label }}</span><small v-if="item.page==='rift'&&game.view.state&&!towerUnlocked(game.view.state)">Откроется после главы 10</small>
+          <span>{{ item.label }}</span><small v-if="item.page==='rift'&&game.view.state&&!towerUnlocked(game.view.state)">Глава 10</small>
         </button>
       </nav>
+        </template>
+      </ShipPanel>
       <TrainingPanel @bonus="openBonus" @open="trainingBack='home';page='training'" />
+      <ChosenChest v-if="game.view.state" :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" />
+      <section class="ship-placeholder ship-home-card shtab-card">
+        <ShtabSummary :feed="game.view.feed" :state="game.view.state" />
+        <button class="ship-button" :disabled="game.view.busy||game.view.blocked||!canClaim" @click="game.claim()">Забрать</button>
+      </section>
       <p v-if="game.view.state?.clockRollback" class="ship-warning">Обнаружен откат часов. Доход за интервал не начислен.</p>
       <p v-if="game.view.notice" class="ship-warning" role="status">{{ game.view.notice }}</p>
     </template>
@@ -259,7 +259,7 @@ onBeforeUnmount(()=>{
 .home-nav { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:6px; }
 .home-nav .home-nav-tile { display:grid; justify-items:center; align-content:center; gap:4px; min-width:0; min-height:84px; padding:6px 0; font-size:11px; line-height:1.15; text-align:center; }
 .home-nav-tile img { width:clamp(40px,12vw,56px); height:clamp(40px,12vw,56px); object-fit:contain; }
-.home-nav-tile span { overflow-wrap:anywhere; }
+.home-nav-tile span {max-width:100%;font-size:10px;white-space:nowrap}.home-nav-tile small{font-size:9px}
 .game-notifications { position:fixed; left:12px; right:12px; bottom:calc(12px + env(safe-area-inset-bottom)); z-index:40; margin:auto; max-width:420px; display:grid; gap:8px; pointer-events:none; }
 .with-currencies .game-notifications { bottom:calc(var(--currency-bar-height) + env(safe-area-inset-bottom) + 12px); }
 .game-notifications > aside { pointer-events:auto; }

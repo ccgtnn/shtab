@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatInteger } from '../format-number'
 import { computed,onMounted,onBeforeUnmount,ref } from 'vue'
 import { gameDayKeyFallback, type GameDay } from '../../core'
 import { activeSeason,currenciesA,type Command,type CompartmentId,type SaveState } from '../../meta'
@@ -44,12 +45,13 @@ async function collect(){
         <span class="ship-level-badge" :class="{muted:!lit.has(band.id)}">ур. {{ state.compartments[band.id] }}</span>
       </button>
     </div>
+    <slot name="navigation" />
     <button class="ship-button" :disabled="busy||!dailyReady" @click="dispatch({type:'daily-login'})">{{ dailyReady?`Забрать ${activeSeason(day??gameDayKeyFallback(now)).dailyCrystals} 💎`:'Завтра снова' }}</button>
     <div class="afk-panel">
       <div class="afk-row">
         <img class="afk-chest" :src="artUrl('afk-chest')" width="40" height="40" decoding="async" alt="">
         <div class="afk-amounts" aria-label="Предполагаемая награда AFK">
-          <span v-for="currency in currenciesA" :key="currency">+{{ afk.reward[currency].toLocaleString('ru-RU') }} <CurrencyIcon :currency="currency" /></span>
+          <span v-for="currency in currenciesA" :key="currency">+{{ formatInteger(afk.reward[currency]) }} <CurrencyIcon :currency="currency" /></span>
         </div>
         <button type="button" class="ship-button" :disabled="busy||working||afk.hours<=0" @click="collect">Собрать</button>
       </div>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatInteger,formatDecimal } from '../format-number'
 import ScreenBackdrop from '../ScreenBackdrop.vue'
 import ScreenHeader from '../ScreenHeader.vue'
 import { computed,onBeforeUnmount,onMounted,ref,watch } from 'vue'
@@ -34,7 +35,7 @@ function apply(event:BattleEvent){
     if(event.energy!==undefined)v.energy=event.energy
     if(event.type==='status-add'&&event.status)v.statuses[event.status]=event.stacks??1
     if(event.type==='status-remove'&&event.status)delete v.statuses[event.status]
-    if(!reduced()&&(event.type==='damage'||event.type==='heal')&&(event.amount??0)>0){v.float=(event.type==='damage'?'−':'+')+Math.round(event.amount!);v.floatKey++;v.flash=event.type}
+    if(!reduced()&&(event.type==='damage'||event.type==='heal')&&(event.amount??0)>0){v.float=(event.type==='damage'?'−':'+')+formatInteger(event.amount!);v.floatKey++;v.flash=event.type}
   }
   if(event.type==='ult'&&event.sourceId&&visuals.value[event.sourceId]){const actor=visuals.value[event.sourceId]!;actor.flash='ult';actor.floatKey++}
 }
@@ -66,7 +67,7 @@ const pct=(n:number,d:number)=>Math.min(100,Math.max(0,d?n/d*100:0))
 <section class="campaign-view battle-view">
   <ScreenBackdrop v-if="tower" art="bg-tower" />
   <ScreenHeader :title="tower?'Башня Разлома':`Бой ${receipt.chapter}-${receipt.stage}`" @back="$emit('back',done)" />
-  <p>{{ (time/1000).toFixed(1) }} / 90 с</p>
+  <p>{{ formatDecimal((time/1000)) }} / 90 с</p>
   <div v-if="!done" class="battle-controls"><button class="ship-button" :aria-pressed="speed===1" @click="speed=1">×1</button><button class="ship-button" :aria-pressed="speed===2" @click="speed=2">×2</button><button class="ship-button" @click="skip">Пропустить</button></div>
   <div class="battle-field">
     <div v-for="(row,index) in rows" :key="index" class="battle-row" :class="{enemy:row.enemy}">
@@ -76,7 +77,7 @@ const pct=(n:number,d:number)=>Math.min(100,Math.max(0,d?n/d*100:0))
           <span v-if="visuals[u.id]?.flash==='ult'&&!done" :key="'ult-'+visuals[u.id]?.floatKey" class="ult-flash">УЛЬТА</span>
         </div>
         <small>{{ name(u) }}</small>
-        <div class="battle-hp-row"><img v-if="!row.enemy&&receipt.neuroSync>1" class="battle-neurosync" :src="artUrl('training-complete')" :alt="'Нейросинхрон +'+Number(((receipt.neuroSync-1)*100).toFixed(1))+'%'">
+        <div class="battle-hp-row"><img v-if="!row.enemy&&receipt.neuroSync>1" class="battle-neurosync" :src="artUrl('training-complete')" :alt="'Нейросинхрон +'+formatDecimal((receipt.neuroSync-1)*100)+'%'">
         <div class="battle-bar hp" role="meter" aria-label="HP" :aria-valuenow="Math.round(visuals[u.id]?.hp??0)" :aria-valuemax="Math.round(visuals[u.id]?.maxHp??1)" aria-valuemin="0"><span :style="{width:pct(visuals[u.id]?.hp??0,visuals[u.id]?.maxHp??1)+'%'}"></span></div></div>
         <div class="battle-bar shield" aria-label="Щит"><span :style="{width:pct(visuals[u.id]?.shield??0,visuals[u.id]?.maxHp??1)+'%'}"></span></div>
         <div class="battle-bar energy" aria-label="Энергия"><span :style="{width:pct(visuals[u.id]?.energy??0,100)+'%'}"></span></div>
@@ -87,7 +88,7 @@ const pct=(n:number,d:number)=>Math.min(100,Math.max(0,d?n/d*100:0))
   <section v-if="done" class="ship-placeholder">
     <h3>{{ receipt.winner==='A'?'Победа':'Поражение' }}</h3>
     <p v-if="receipt.winner==='timeout'">Время вышло.</p>
-    <p v-if="receipt.firstClear">+{{ Math.floor(receipt.reward.credits) }} кредитов · +{{ Math.floor(receipt.reward.essence) }} эссенции · +{{ Math.floor(receipt.reward.heroXp) }} опыта · +{{ receipt.reward.crystals }} кристаллов<span v-if="receipt.freeSummons"> · +1 призыв</span></p>
+    <p v-if="receipt.firstClear">+{{ formatInteger(receipt.reward.credits) }} кредитов · +{{ formatInteger(receipt.reward.essence) }} эссенции · +{{ formatInteger(receipt.reward.heroXp) }} опыта · +{{ formatInteger(receipt.reward.crystals) }} кристаллов<span v-if="receipt.freeSummons"> · +1 призыв</span></p>
     <p v-else>Наград нет.</p>
     <p v-if="receipt.firstClear&&tower&&state.towerFloor%10===0">+1 билет призыва в Трюм<span v-if="state.towerFloor%50===0&&state.towerFloor<300"> · +1 легендарный ящик в Трюм</span></p>
     <p v-if="receipt.firstClear&&!tower&&receipt.stage===20">+1 капсула времени · 8 часов в Трюм</p>

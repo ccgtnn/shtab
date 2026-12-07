@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatInteger,formatDecimal } from '../format-number'
 import { computed,onMounted,ref } from 'vue'
 import { compartmentEffect,upgradeCost,economyConfig,type SaveState,type CompartmentId } from '../../meta'
 import { shipBands } from './layout'
@@ -8,13 +9,13 @@ const emit=defineEmits<{close:[];upgrade:[id:CompartmentId]}>()
 const title=computed(()=>shipBands.find(b=>b.id===props.id)?.label)
 const cost=computed(()=>upgradeCost(props.state,props.id,economyConfig))
 const shortfall=computed(()=>cost.value?[
-  ...(props.state.balances.credits<cost.value.credits?['кредиты: '+(cost.value.credits-props.state.balances.credits)]:[]),
-  ...(props.state.balances.essence<cost.value.essence?['эссенция: '+(cost.value.essence-props.state.balances.essence)]:[]),
+  ...(props.state.balances.credits<cost.value.credits?['кредиты: '+formatInteger(cost.value.credits-props.state.balances.credits)]:[]),
+  ...(props.state.balances.essence<cost.value.essence?['эссенция: '+formatInteger(cost.value.essence-props.state.balances.essence)]:[]),
 ]:[])
 const labels:Record<CompartmentId,string>={bridge:'Кристаллы за первое прохождение',synchronizer:'Потолок Нейросинхрона',armory:'Атака отряда',cabins:'Стоимость уровней героинь',reactor:'Стартовая энергия',storage:'Лимит AFK',engines:'Базовый AFK за сутки'}
 const format=(value:number)=>{
   const percent=props.id==='bridge'||props.id==='synchronizer'||props.id==='armory'||props.id==='cabins'
-  const n=(percent?value*100:value).toLocaleString('ru-RU',{maximumFractionDigits:2})
+  const n=formatDecimal(percent?value*100:value)
   return props.id==='cabins'?'−'+n+'%':percent?'+'+n+'%':props.id==='reactor'?'+'+n:n+' ч'
 }
 const effect=computed(()=>{
@@ -38,8 +39,8 @@ function upgrade(){if(cost.value&&!props.busy&&!shortfall.value.length)emit('upg
       <template v-if="cost">
         <p>Цена следующего уровня</p>
         <div class="compartment-price">
-          <span><CurrencyIcon currency="credits" />{{ cost.credits }} <span class="ship-small">кредитов</span></span>
-          <span v-if="cost.essence"><CurrencyIcon currency="essence" />{{ cost.essence }} <span class="ship-small">эссенции</span></span>
+          <span><CurrencyIcon currency="credits" />{{ formatInteger(cost.credits) }} <span class="ship-small">кредитов</span></span>
+          <span v-if="cost.essence"><CurrencyIcon currency="essence" />{{ formatInteger(cost.essence) }} <span class="ship-small">эссенции</span></span>
         </div>
         <p v-if="shortfall.length" class="ship-warning">Не хватает: {{ shortfall.join(', ') }}</p>
         <button type="button" class="ship-button" :disabled="busy||shortfall.length>0" @click="upgrade">Улучшить</button>

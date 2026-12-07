@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatInteger } from '../format-number'
 import { ref,watch,onBeforeUnmount } from 'vue'
 import type { Currency, Amounts } from '../../meta'
 import CurrencyIcon from './CurrencyIcon.vue'
@@ -29,9 +30,9 @@ onBeforeUnmount(()=>{for(const timer of timers.values())globalThis.clearTimeout(
 <template>
   <section class="currency-bar" aria-label="Валюты">
     <button v-for="item in items" :key="item.id" type="button" class="currency-value" :aria-label="item.label+': '+balances[item.id]" :aria-expanded="selected===item.id" @click="toggle(item.id)">
-      <CurrencyIcon :currency="item.id" /><strong>{{ balances[item.id].toLocaleString('ru-RU') }}</strong>
-      <span v-if="deltas[item.id]" :key="deltas[item.id]!.key" class="currency-delta" :class="{negative:deltas[item.id]!.amount<0}" aria-hidden="true">{{ deltas[item.id]!.amount>0?'+':'' }}{{ deltas[item.id]!.amount.toLocaleString('ru-RU') }}</span>
+      <CurrencyIcon :currency="item.id" /><strong>{{ formatInteger(balances[item.id]) }}</strong>
+      <span v-if="deltas[item.id]" :key="deltas[item.id]!.key" class="currency-delta" :class="{negative:deltas[item.id]!.amount<0}" aria-hidden="true">{{ deltas[item.id]!.amount>0?'+':'' }}{{ formatInteger(deltas[item.id]!.amount) }}</span>
     </button>
-    <p v-if="selected" class="currency-hint ship-small" role="status">{{ balances[selected].toLocaleString('ru-RU') }} · {{ items.find(i=>i.id===selected)?.hint }}</p>
+    <p v-if="selected" class="currency-hint ship-small" role="status">{{ formatInteger(balances[selected]) }} · {{ items.find(i=>i.id===selected)?.hint }}</p>
   </section>
 </template>

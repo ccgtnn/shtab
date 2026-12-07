@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatInteger,formatDecimal } from '../format-number'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import { boardEffectKinds,type BattleEvent, type GameDay } from '../../core'
 import { createMatch3Board, playMatch3Move } from '../../engines'
@@ -56,7 +57,7 @@ const tileMeters=computed(()=>boardEffectKinds.map((kind,index)=>({
 })))
 const effectArt={rage:'tile-rage',shield:'tile-shield',heal:'tile-heal',strike:'tile-meteor'} as const
 const consolation=config.consolation
-const tileAmount=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2})
+const tileAmount={format:formatDecimal}
 const moveTime=computed(()=>{
   const last=moves.value.at(-1)
   const nextTick=(Math.floor(battleElapsed.value/tick)+1)*tick
@@ -78,14 +79,14 @@ function playEvents(){
     if(event.targetId&&event.hp!==undefined)units.value[event.targetId]=event
     if(event.targetId&&event.boardEffect&&event.boardEffect!=='energy'){
       const effect=event.boardEffect
-      const label=effect==='heal'?'+'+Math.round(event.amount??0):towerTiles[boardEffectKinds.indexOf(effect)]!.label
+      const label=effect==='heal'?'+'+formatInteger(event.amount??0):towerTiles[boardEffectKinds.indexOf(effect)]!.label
       hits.value[event.targetId]={label,type:effect,event:cursor,until:screenElapsed.value+700,art:effectArt[effect]}
     }else if(event.sourceId&&event.type==='ult'){
       hits.value[event.sourceId]={label:'Ульта',type:'ult',event:cursor,until:screenElapsed.value+1000}
     }else if(event.targetId&&(event.type==='damage'||event.type==='heal')&&(event.amount??0)>0){
       const sign=event.type==='damage'?'−':'+'
       if(hits.value[event.targetId]?.type!=='ult'||hits.value[event.targetId]!.until<=screenElapsed.value)
-        hits.value[event.targetId]={label:sign+Math.round(event.amount!),type:event.type,event:cursor,until:screenElapsed.value+700}
+        hits.value[event.targetId]={label:sign+formatInteger(event.amount!),type:event.type,event:cursor,until:screenElapsed.value+700}
     }
   }
 }
@@ -160,7 +161,7 @@ onBeforeUnmount(()=>{
     <ScreenBackdrop art="bg-tower" />
     <ScreenHeader :title="'Башня Разлома · этаж '+floor" @back="emit('back')">
       <button v-if="phase==='playing'" type="button" class="screen-back rift-help-button" aria-label="Правила поля" @click="toggleHelp(true)">?</button>
-      <span class="rift-clock">{{ (Math.min(screenElapsed,screenDuration)/1000).toFixed(1) }} с</span>
+      <span class="rift-clock">{{ formatDecimal((Math.min(screenElapsed,screenDuration)/1000)) }} с</span>
     </ScreenHeader>
     <div class="rift-combat" aria-label="Ход боя">
       <div v-for="(team,index) in [prepared.receipt.teamB,prepared.receipt.teamA]" :key="index" class="rift-team" :aria-label="index===0?'Противники':'Экипаж'">
@@ -215,13 +216,13 @@ onBeforeUnmount(()=>{
         <h3>{{ receipt.winner==='A'?'Победа':'Поражение' }}</h3>
         <p v-if="receipt.winner==='timeout'">Время вышло.</p>
         <template v-if="receipt.firstClear">
-          <p>Всего · {{ Math.floor(receipt.reward.credits) }} кредитов · {{ Math.floor(receipt.reward.heroXp) }} опыта · {{ Math.floor(receipt.reward.essence) }} эссенции · {{ receipt.reward.crystals }} кристаллов</p>
+          <p>Всего · {{ formatInteger(receipt.reward.credits) }} кредитов · {{ formatInteger(receipt.reward.heroXp) }} опыта · {{ formatInteger(receipt.reward.essence) }} эссенции · {{ formatInteger(receipt.reward.crystals) }} кристаллов</p>
           <p v-if="floor%10===0">+1 билет призыва в Трюм<span v-if="floor%50===0&&floor<300"> · +1 легендарный ящик в Трюм</span></p>
           <EquipmentRewards v-if="settlement" :drops="settlement.equipment.battleDrops" />
         </template>
         <template v-else>
           <template v-if="receipt.reward.crystals">
-            <p>Отряд отступил не с пустыми руками · +{{ receipt.reward.crystals }} 💎</p>
+            <p>Отряд отступил не с пустыми руками · +{{ formatInteger(receipt.reward.crystals) }} 💎</p>
             <p>Утешительный приз {{ settlement?.towerConsolationsToday }}/{{ consolation.dailyLimit }}</p>
           </template>
           <p v-else-if="(settlement?.towerConsolationsToday??0)>=consolation.dailyLimit">Утешительные призы на сегодня закончились</p>

@@ -170,3 +170,10 @@ it('first and second upgrades open at the reachable stars of each rarity',()=>{
   expect([1,2,3,4,5].map(s=>starValue(val,s,'SSR'))).toEqual([1,1,2,2,3])
   expect([1,2,3,4,5].map(s=>starValue(val,s))).toEqual([1,1,2,2,3])
 })
+
+it('onAttacked also fires on a lethal direct hit',()=>{
+  const defender={...still('b'),stats:{hp:50,attack:0,defense:0,attackSpeed:0},skills:passive('onAttacked',[{kind:'debuff',target:'attacker',key:'last-hit',modifier:'attack',amount:-.1,durationMs:3000}])}
+  const log=run([unit('a')],[defender],1000).events
+  expect(log.find(e=>e.type==='status-add'&&e.status==='last-hit')).toMatchObject({sourceId:'b',targetId:'a'})
+  expect(log.some(e=>e.type==='death'&&e.targetId==='b')).toBe(true)
+})

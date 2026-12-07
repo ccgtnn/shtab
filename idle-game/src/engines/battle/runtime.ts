@@ -90,6 +90,11 @@ export function damage(r:Runtime,source:Unit,target:Unit,amount:number,cause:str
     emit(r,'shield',source,target,{amount:-absorbed,status:s.key})
     if(s.amount<=0)remove(r,target,s)
   }
+  // React to the connected hit even when shield absorbed all of it or it is lethal.
+  // Its incoming amount is already determined; derived damage and DoT do not trigger this.
+  if(cause==='attack'||cause==='ult'||cause==='effect'||cause==='summon')
+    r.trigger(target,'onAttacked',{target,attacker:source,damage:Math.min(target.hp,remaining),cause})
+  if(target.hp<=0)return
   const hpLoss=Math.min(target.hp,remaining)
   target.hp-=hpLoss
   emit(r,'damage',source,target,{amount:hpLoss,cause})
@@ -106,9 +111,6 @@ export function damage(r:Runtime,source:Unit,target:Unit,amount:number,cause:str
     for(const s of [...target.statuses])remove(r,target,s)
     if(source.hp>0)r.trigger(source,'onTargetDeath',{target,damage:hpLoss,cause,deadStatuses})
   }else if(hpLoss>0)r.trigger(target,'onHitTaken',{target,attacker:source,damage:hpLoss,cause})
-  // Direct hits (including zero HP loss due to a shield); not periodic or derived damage.
-  if(target.hp>0&&(cause==='attack'||cause==='ult'||cause==='effect'||cause==='summon'))
-    r.trigger(target,'onAttacked',{target,attacker:source,damage:hpLoss,cause})
   if(hpLoss>0)for(const ally of living(r,target.side))if(ally!==target)r.trigger(ally,'onAllyDamaged',{target,attacker:source,damage:hpLoss,cause})
   if(allowReflect&&source.hp>0&&source.position==='front'&&cause!=='reflect'&&cause!=='redirect'){
     const reflected=reflect*hpLoss

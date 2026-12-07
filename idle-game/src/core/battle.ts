@@ -41,7 +41,11 @@ export function calculateFactionBonus(factions:readonly (Faction|null)[],rules:F
 }
 export interface BattleRules { tickMs:number; limitMs:number; damageK:number; attackEnergy:number; damageEnergyPerPercent:number; maxEnergy:number; faction:FactionRules }
 export const defaultBattleRules:BattleRules={tickMs:100,limitMs:90_000,damageK:.6,attackEnergy:10,damageEnergyPerPercent:.5,maxEnergy:100,faction:defaultFactionRules}
+export const boardEffectKinds=['energy','rage','shield','heal','strike'] as const
+export type BoardEffectKind=typeof boardEffectKinds[number]
+export interface BoardEffect { readonly tMs:number; readonly kind:BoardEffectKind; readonly amount:number }
 export interface BattleEvent {
+  boardEffect?:BoardEffectKind
   tMs:number; type:'attack'|'damage'|'heal'|'shield'|'status-add'|'status-remove'|'energy'|'ult'|'summon'|'death'|'end'
   sourceId?:string; targetId?:string; amount?:number; hp?:number; maxHp?:number; shield?:number; energy?:number; status?:string; stacks?:number; expiresAtMs?:number; winner?:Winner; missed?:boolean; cause?:string
 }

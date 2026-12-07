@@ -57,7 +57,7 @@ it('zero scheduled habits splits the budget between sleep and bedtime, no habits
   const f = {...feed, workout_done:false,workout_is_pr:false,main_task_done:false,habits_done:0,habits_total:0,habits_points_done:0,habits_points_total:0}
   const a = run(initial(),{type:'CLAIM_SHTAB_DAY',day,feedDay:f,claimed:[],serverToday:day})
   expect(a.claims.map(c=>c.key)).toEqual(['sleep:'+day,'bedtime:'+day,'chest-ideal-sleep:'+day])
-  expect(a.reward.crystals).toBeCloseTo(30*1.02)
+  expect(a.reward.crystals).toBeCloseTo(30*1.02+250)
 })
 it('server day validation ignores local fallback; rejects older day without mutation', () => {
   const s=initial()
@@ -95,7 +95,7 @@ it('upgrade price is integer and essence due entering level 5; cap 35', () => {
 it('chains synthetic migrations and rejects future or missing versions', () => {
   const envelope={schemaVersion:1,savedAtMs:0,data:1}
   expect(migrateEnvelope(envelope,3,{1:d=>Number(d)+1,2:d=>Number(d)*3})).toEqual({ok:true,value:{schemaVersion:3,savedAtMs:0,data:6}})
-  expect(migrateEnvelope({...envelope,schemaVersion:20})).toEqual({ok:false,error:'FUTURE_SCHEMA'})
+  expect(migrateEnvelope({...envelope,schemaVersion:21})).toEqual({ok:false,error:'FUTURE_SCHEMA'})
   expect(migrateEnvelope(envelope,2,{})).toEqual({ok:false,error:'MISSING_MIGRATION'})
 })
 

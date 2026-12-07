@@ -1,13 +1,19 @@
 import { economyConfig,sleepStreakReward,cloneState,streakMultiplier,type SaveState,type Claim,type Command } from '../meta'
 import { dayOrdinal,type GameDay } from '../core'
-export function claimToast(state:SaveState,claims:Claim[],commands:Command[],today:GameDay){
+export function claimToast(state:SaveState,claims:Claim[],commands:Command[],today:GameDay,wireSchemaVersion:number=state.schemaVersion){
  const lines:string[]=[]
+ const idealSleepDays=new Set<GameDay>()
  for(const command of commands){
   if(command.type!=='CLAIM_SHTAB_DAY')continue
   const suffix=command.day===today?'':dayOrdinal(today)-dayOrdinal(command.day)===1?' (вчера)':' ('+command.day.slice(8)+'.'+command.day.slice(5,7)+')'
   const has=(prefix:string)=>claims.some(c=>c.day===command.day&&c.key===prefix+':'+command.day)
   for(const [kind,label] of [['barbell','штанга'],['ideal_sleep','идеальный сон'],['main_task','⭐ задача']] as const){
    if(has('chest-'+kind.replaceAll('_','-')))lines.push('Сундук +'+economyConfig.chest.points[kind]+': '+label+suffix)
+  }
+  // v19 and older in-flight writes can acknowledge chest points without the crystal bonus.
+  if(wireSchemaVersion>=20&&has('chest-ideal-sleep')&&!idealSleepDays.has(command.day)){
+   idealSleepDays.add(command.day)
+   lines.push('Идеальный сон +'+economyConfig.idealSleep.crystals+' 💎'+suffix)
   }
   const b=economyConfig.barbell,multiplier=streakMultiplier(cloneState(state),'barbell',command.day,b.streakRate,b.streakCap,b.maxGapDays)
   if(has('barbell'))lines.push('+'+Math.floor(economyConfig.barbell.crystals*multiplier)+' 💎 за штангу'+suffix)

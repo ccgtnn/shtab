@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, shallowRef } from 'vue'
 import { createFeedAdapter,createSaveAdapter,LocalCacheAdapter,readSession,onSessionChange,systemClock,eventAt,randomKey,randomSeed,Offline,loadGameProfile } from '../infra'
-import { createInitialState, type Command, type SaveState, type WireSaveState } from '../meta'
+import { bonusBoardKey,createInitialState,type BonusBoardCommand,type BonusBoardReward,type Command, type SaveState, type WireSaveState } from '../meta'
 import { decodeCache, decodeState } from './save-codec'
 import { SandboxSync, sandboxRequested } from './sandbox'
 import type { GameDay } from '../core'
@@ -76,6 +76,12 @@ export const useGameStore = defineStore('cognitive-ship',()=>{
     if(c instanceof GameSync)return c.submitTowerBoard(command,day)
     return c?.dispatch(command,day)?view.value.state:null
   }
+  async function submitBonusBoard(command:BonusBoardCommand):Promise<BonusBoardReward|null>{
+    const c=controller
+    if(c instanceof GameSync)return c.submitBonusBoard(command)
+    if(!c?.dispatch(command))return null
+    return view.value.state?.bonusBoards[bonusBoardKey(command.day,command.zone)]??null
+  }
   async function claim() {
     const c=controller, feed=view.value.feed
     if (!c || !feed || c instanceof SandboxSync) return
@@ -92,5 +98,5 @@ export const useGameStore = defineStore('cognitive-ship',()=>{
   }
   function setSandboxDay(day:string) {return controller instanceof SandboxSync?controller.setDay(day):false}
   function stop() { generation++; unsubscribe?.(); unsubscribe=undefined; reset() }
-  return { sandbox,setSandboxDay,view,auth,serverOffsetMs,start,sync,dispatch,submitTowerBoard,claim,profile,stop }
+  return { sandbox,setSandboxDay,view,auth,serverOffsetMs,start,sync,dispatch,submitTowerBoard,submitBonusBoard,claim,profile,stop }
 })

@@ -11,6 +11,8 @@ it('renders yesterday and today independently and marks acknowledged days',()=>{
  const columns=w.findAll('.shtab-columns section')
  expect(columns[0]?.text()).toContain('Вчера')
  expect(columns[0]?.text()).toContain('забрано')
+ expect(columns[0]?.text()).toContain('Идеальный сон +250 💎')
+ expect(columns[1]?.text()).toContain('Идеальный сон +250 💎')
  expect(columns[1]?.text()).toContain('Сегодня')
  expect(columns[1]?.text()).not.toContain('забрано')
  expect(columns[0]?.findAll('dd')[2]?.text()).toBe('✓')

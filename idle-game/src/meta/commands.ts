@@ -25,7 +25,9 @@ import { applyItemAction,type ItemAction } from './items'
 import { applyTowerBattle } from './tower'
 import type { TowerMatch3Move } from './tower-match3'
 import { applySandboxAction, type SandboxAction } from './sandbox'
+import { applyBonusBoard,type BonusBoardCommand } from './bonus-board'
 export type Command =
+  | BonusBoardCommand
   | {type:'claim-advent';day:number}
   | ItemAction
   | SandboxAction
@@ -99,6 +101,11 @@ export function applyCommand(state: SaveState, cmd: Command, nowMs: number, conf
       break
     case 'open-item': {
       const result=applyItemAction(draft,cmd,config,bonusDay)
+      if(!result)return err('INVALID_COMMAND')
+      reward=result;break
+    }
+    case 'bonus-board': {
+      const result=applyBonusBoard(draft,cmd,bonusDay,config,allowDevHeroGrant)
       if(!result)return err('INVALID_COMMAND')
       reward=result;break
     }

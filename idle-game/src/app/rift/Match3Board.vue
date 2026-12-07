@@ -7,18 +7,18 @@ import { artUrl } from '../ship/layout'
 const props=defineProps<{
   initial:readonly Match3Tile[]
   disabled:boolean
+  tiles:readonly {art:string;label:string}[]
   move:(from:number,to:number)=>readonly Match3Step[]|null|undefined
 }>()
 
-const art=['tile-energy','cur-credits','cur-xp','cur-essence','equip-weapon']
-const labels=['Энергия','Кредиты','Опыт героинь','Эссенция','Опыт экипировки']
+const emit=defineEmits<{animation:[boolean]}>()
 const cells=shallowRef(props.initial)
 const selected=ref<number|null>(null)
 const animating=ref(false)
-const tiles=new Map<number,HTMLButtonElement>()
+const tileElements=new Map<number,HTMLButtonElement>()
 function setTile(index:number,element:unknown){
-  if(element instanceof HTMLButtonElement)tiles.set(index,element)
-  else tiles.delete(index)
+  if(element instanceof HTMLButtonElement)tileElements.set(index,element)
+  else tileElements.delete(index)
 }
 let active:Animation[]=[]
 let disposed=false
@@ -31,7 +31,7 @@ onBeforeUnmount(()=>{
 
 async function animate(indices:readonly number[],frames:(index:number)=>Keyframe[],duration:number) {
   active=indices.flatMap(index=>{
-    const tile=tiles.get(index)
+    const tile=tileElements.get(index)
     return tile?[tile.animate(frames(index),{duration,easing:'ease-out'})]:[]
   })
   await Promise.allSettled(active.map(animation=>animation.finished))
@@ -49,10 +49,11 @@ async function swap(from:number,to:number){
     return
   }
 
-  const a=tiles.get(from)?.getBoundingClientRect(),b=tiles.get(to)?.getBoundingClientRect()
+  const a=tileElements.get(from)?.getBoundingClientRect(),b=tileElements.get(to)?.getBoundingClientRect()
   if(!a||!b)return
   const dx=b.x-a.x,dy=b.y-a.y
   animating.value=true
+  if(steps)emit('animation',true)
   try {
     const swapFrames=(i:number):Keyframe[]=>{
       const direction=i===from?1:-1
@@ -73,7 +74,10 @@ async function swap(from:number,to:number){
         await animate(entering,()=>[{opacity:.35,transform:'translateY(-7px)'},{opacity:1,transform:'none'}],65)
       }
     }
-  } finally {animating.value=false}
+  } finally {
+    animating.value=false
+    if(steps&&!disposed)emit('animation',false)
+  }
 }
 
 function tap(index:number){
@@ -105,9 +109,9 @@ function end(event:PointerEvent){
     <button v-for="(tile,index) in cells" :key="index"
       :ref="el=>setTile(index,el)"
       type="button" class="rift-tile" :class="'rift-tile-'+tile" :aria-pressed="selected===index"
-      :aria-label="labels[tile]+' · '+(Math.floor(index/MATCH3_SIZE)+1)+', '+(index%MATCH3_SIZE+1)"
+      :aria-label="props.tiles[tile]!.label+' · '+(Math.floor(index/MATCH3_SIZE)+1)+', '+(index%MATCH3_SIZE+1)"
       :disabled="disabled" @pointerdown="start($event,index)" @click="event=>{if(event.detail===0)tap(index)}">
-      <img :src="artUrl(art[tile]!)" alt="" draggable="false">
+      <img :src="artUrl(props.tiles[tile]!.art)" alt="" draggable="false">
     </button>
   </div>
 </template>

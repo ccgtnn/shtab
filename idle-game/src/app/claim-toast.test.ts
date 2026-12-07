@@ -11,3 +11,15 @@ it('labels yesterday rewards and uses the credited barbell streak multiplier',()
  expect(message).toContain('+1030 💎 за штангу (вчера)')
  expect(claimToast(result.value.state,result.value.claims,[{...cmd,claimed:[]}],feedDay.day)).not.toContain('(вчера)')
 })
+
+it('notifies once about the ideal-sleep crystals and omits them for a legacy receipt',()=>{
+ const day='2026-12-06'
+ const feedDay:FeedDay={day,sleep_logged:true,bed_before_target:true,workout_done:false,workout_is_pr:false,
+   habits_done:0,habits_total:0,habits_points_done:0,habits_points_total:0,main_task_done:false}
+ const command={type:'CLAIM_SHTAB_DAY' as const,day,feedDay,serverToday:'2026-12-07',claimed:[]}
+ const result=applyCommand(createInitialState(42,0),command,0)
+ if(!result.ok)throw Error(result.error)
+ const {state,claims}=result.value
+ expect(claimToast(state,claims,[command,command],command.serverToday).match(/Идеальный сон \+250 💎 \(вчера\)/g)).toHaveLength(1)
+ expect(claimToast(state,claims,[command],command.serverToday,19)).not.toContain('Идеальный сон +250')
+})

@@ -1,3 +1,4 @@
+import { boardEffectKinds } from '../core'
 import { z } from 'zod'
 import { itemDefinition, validGift, migrateEnvelope, CURRENT_SCHEMA, validWishlist, equipmentLevelCap, economyConfig, type SaveState, type Command, type WireSaveState } from '../meta'
 import { afkStatusSchema, FutureSchema, uint, ratio, daySchema, cachedFeedDaySchema, claimSchema, claimedSchema, sessionSchema, type CacheRecord } from '../infra'
@@ -93,14 +94,26 @@ const battleReceiptV18=battleReceiptV9.extend({neuroSync:z.number().min(1).max(1
 const stateV18Base=stateV17Base.extend({schemaVersion:z.literal(18),lastBattle:battleReceiptV18.nullable(),adventClaimed:z.record(z.string().regex(/^[0-9]{4}$/),z.array(uint.min(1).max(14)).max(14).refine(days=>new Set(days).size===days.length)),afkStoredHours:z.number().nonnegative()})
 const stateV18Schema=stateV18Base.refine(validInventory)
 const match3Move=z.object({from:uint.max(35),to:uint.max(35),tMs:uint.positive().max(economyConfig.battle.limitMs)})
-const stateSchema=stateV18Base.extend({
-  schemaVersion:z.literal(19),
-  lastBattle:battleReceiptV18.extend({
-    energyInjections:z.array(z.object({tMs:match3Move.shape.tMs,amount:uint.positive().max(economyConfig.tower.match3.energyCap)})).max(economyConfig.tower.match3.maxMoves).optional(),
-    boardReward:amounts(z.number().nonnegative()).omit({crystals:true}).extend({equipXp:uint.max(economyConfig.tower.match3.equipXpCap)}).optional(),
+const boardZone=z.enum(['morning','day','evening'])
+const battleReceiptV19=battleReceiptV18.extend({
+  energyInjections:z.array(z.object({tMs:match3Move.shape.tMs,amount:uint.positive().max(100)})).max(200).optional(),
+  boardReward:amounts(z.number().nonnegative()).omit({crystals:true}).extend({equipXp:uint.max(20)}).optional(),
+})
+const stateV19Base=stateV18Base.extend({schemaVersion:z.literal(19),lastBattle:battleReceiptV19.nullable()})
+const stateV19Schema=stateV19Base.refine(validInventory)
+const stateSchema=stateV19Base.extend({
+  schemaVersion:z.literal(20),
+  lastBattle:battleReceiptV19.extend({
+    boardEffects:z.array(z.object({tMs:match3Move.shape.tMs,kind:z.enum(boardEffectKinds),amount:z.number().positive().multipleOf(.25)}))
+      .max(economyConfig.tower.match3.maxMoves*boardEffectKinds.length).optional(),
+    boardMoves:uint.max(economyConfig.tower.match3.maxMoves).optional(),
   }).nullable(),
+  towerConsolationsToday:uint.max(economyConfig.tower.match3.consolation.dailyLimit),
+  bonusBoards:z.record(z.string().refine(key=>daySchema.safeParse(key.slice(0,10)).success&&/^\d{4}-\d{2}-\d{2}:(morning|day|evening)$/.test(key)),
+    amounts(z.number().nonnegative()).extend({crystals:z.literal(0),equipXp:uint.max(economyConfig.bonusBoard.equipXpCap)})),
 }).refine(validInventory)
-const wireSchema = z.union([stateV1Schema,stateV2Schema,stateV3Schema,stateV4Schema,stateV5Schema,stateV6Schema,stateV7Schema,stateV8Schema,stateV9Schema,stateV10Schema,stateV11Schema,stateV12Schema,stateV13Schema,stateV14Schema,stateV15Base.refine(s=>validAssignments(s)&&(s.resonanceLevel!==null)===(s.maxReachedChapter>=economyConfig.resonance.chapter)),stateV16Base.refine(s=>validAssignments(s)&&(s.resonanceLevel!==null)===(s.maxReachedChapter>=economyConfig.resonance.chapter)),stateV17Schema,stateV18Schema,stateSchema])
+
+const wireSchema = z.union([stateV1Schema,stateV2Schema,stateV3Schema,stateV4Schema,stateV5Schema,stateV6Schema,stateV7Schema,stateV8Schema,stateV9Schema,stateV10Schema,stateV11Schema,stateV12Schema,stateV13Schema,stateV14Schema,stateV15Base.refine(s=>validAssignments(s)&&(s.resonanceLevel!==null)===(s.maxReachedChapter>=economyConfig.resonance.chapter)),stateV16Base.refine(s=>validAssignments(s)&&(s.resonanceLevel!==null)===(s.maxReachedChapter>=economyConfig.resonance.chapter)),stateV17Schema,stateV18Schema,stateV19Schema,stateSchema])
 export function decodeState(data: unknown, version: number): SaveState {
   if (version > CURRENT_SCHEMA) throw new FutureSchema()
   const validated = wireSchema.parse(data)
@@ -110,6 +123,9 @@ export function decodeState(data: unknown, version: number): SaveState {
   return stateSchema.parse(migrated.value.data)
 }
 const commandSchema = z.discriminatedUnion('type', [
+  z.object({type:z.literal('bonus-board'),day:daySchema,zone:boardZone,moves:z.array(match3Move.extend({
+    tMs:uint.max(economyConfig.bonusBoard.baseMs+economyConfig.bonusBoard.extraMsCap),
+  })).max(economyConfig.bonusBoard.maxMoves)}),
   z.object({type:z.literal('claim-advent'),day:uint.min(1).max(14)}),
   z.object({type:z.literal('open-item'),itemId:inventoryId,count:uint.positive().optional(),heroId:heroId.optional()}),
   z.object({type:z.literal('tower-battle'),floor:uint.positive(),moves:z.array(match3Move).max(economyConfig.tower.match3.maxMoves).optional()}),

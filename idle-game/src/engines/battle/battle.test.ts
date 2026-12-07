@@ -196,3 +196,46 @@ it('injections use the normal energy ceiling and affect only living allies',()=>
   const r=simulateBattle(a,b,42,short,[{tMs,amount:100},{tMs:tMs*2,amount:20}])
   expect(r.events.filter(e=>e.type==='energy'&&e.tMs>0).map(e=>[e.targetId,e.amount,e.energy])).toEqual([['a',5,100],['c',100,100]])
 })
+
+it('applies all board effects in tile order before normal actions and preserves the earlier log',()=>{
+  const a=[unit('a'),still('ally')],b=[unit('b')]
+  const tMs=1100,base=run(a,b)
+  const result=simulateBattle({units:a},{units:b},42,short,[],[
+    {tMs,kind:'strike',amount:15},{tMs,kind:'heal',amount:3},{tMs,kind:'shield',amount:30},
+    {tMs,kind:'rage',amount:25},{tMs,kind:'energy',amount:10},
+  ])
+  expect(result.events.filter(e=>e.tMs<tMs)).toEqual(base.events.filter(e=>e.tMs<tMs))
+  const effects=result.events.filter(e=>e.tMs===tMs)
+  expect(effects.filter(e=>e.type==='energy').map(e=>e.amount)).toEqual([10,10])
+  expect(effects.filter(e=>e.boardEffect).map(e=>e.boardEffect)).toEqual(['rage','rage','shield','shield','heal','strike'])
+  expect(effects.find(e=>e.boardEffect==='shield')?.shield).toBeCloseTo(300)
+  expect(effects.find(e=>e.boardEffect==='heal')).toMatchObject({targetId:'ally',amount:30})
+  expect(effects.find(e=>e.boardEffect==='strike')).toMatchObject({targetId:'b',amount:150})
+  expect(result.events.find(e=>e.tMs>tMs&&e.cause==='attack'&&e.sourceId==='a')?.amount).toBeCloseTo(125)
+})
+
+it('board strike consumes shield and can kill without incoming, death or damage-energy reactions',()=>{
+  const b=unit('b',{ult:[],passive:[
+    {trigger:'always',effects:[{kind:'shield',target:'self',amount:.06,scale:'maxHp'}]},
+    {trigger:'onAttacked',effects:[{kind:'shield',target:'self',amount:.5,scale:'maxHp'}]},
+  ]},{stats:{hp:1000,attack:0,defense:800,attackSpeed:0}})
+  const a=unit('a',passive('onTargetDeath',[{kind:'shield',target:'self',amount:1,scale:'maxHp'}]),{stats:{hp:1000,attack:0,defense:0,attackSpeed:0}})
+  const effects=Array.from({length:8},(_,i)=>({tMs:100+i*100,kind:'strike' as const,amount:15}))
+  const result=simulateBattle({units:[a]},{units:[b]},42,short,[],effects)
+  expect(result.events.find(e=>e.type==='shield'&&e.tMs===100)?.amount).toBe(-60)
+  expect(result.events.find(e=>e.boardEffect==='strike')?.amount).toBe(90)
+  expect(result.events.filter(e=>e.tMs>0&&(e.type==='energy'||e.type==='status-add'))).toEqual([])
+  expect(result.events.find(e=>e.type==='death')).toMatchObject({tMs:800,targetId:'b'})
+  expect(result.winner).toBe('A')
+  expect(result.durationMs).toBe(800)
+})
+
+it('board healing never brings back a fallen ally',()=>{
+  const ally={...still('ally'),position:'back' as const}
+  const fragile=unit('fragile',empty,{stats:{hp:10,attack:0,defense:0,attackSpeed:0}})
+  const result=simulateBattle({units:[fragile,ally]},{units:[unit('b')]},42,short,[],
+    [{tMs:1100,kind:'heal',amount:30},{tMs:2100,kind:'heal',amount:30}])
+  expect(result.events.find(e=>e.type==='death')).toMatchObject({targetId:'fragile',tMs:1000})
+  expect(result.events.filter(e=>e.boardEffect==='heal').map(e=>e.targetId)).toEqual(['ally'])
+  expect(simulateBattle({units:[fragile,ally]},{units:[unit('b')]},42,short,[],[])).toEqual(run([fragile,ally],[unit('b')]))
+})

@@ -34,7 +34,7 @@ export class SandboxSync {
     if(this.stopped||day&&!Number.isFinite(dayOrdinal(day)))return false
     this.day=day||null
     this.state.lastDailyLogin=null
-    this.state.towerDay=null;this.state.towerWinsToday=0
+    this.state.towerDay=null;this.state.towerWinsToday=0;this.state.towerConsolationsToday=0
     this.state.neurosync={day:null,bestQ:0}
     this.render()
     return true

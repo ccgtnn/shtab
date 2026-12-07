@@ -1,12 +1,12 @@
 import { claimToast } from './claim-toast'
 import { gameDayKeyFallback,type Clock,type GameDay } from '../core'
-import { afkStatus, economyConfig, applyCommand, createInitialState, CURRENT_SCHEMA, type Command, type SaveState, type WireSaveState,type TowerMatch3Move } from '../meta'
+import { afkStatus, economyConfig, applyCommand, bonusBoardKey, createInitialState, CURRENT_SCHEMA, type BonusBoardCommand,type BonusBoardReward,type Command, type SaveState, type WireSaveState,type TowerMatch3Move } from '../meta'
 import { ClaimRejected, VersionConflict, Offline, FutureSchema, SessionChanged, type FeedAdapter, type SaveAdapter, type LocalCache, type GameFeed } from '../infra'
 import { mergeClaims, replay, type GameRecord } from './replay'
 import { decodeState } from './save-codec'
 import { trainingClock } from './training/clock'
 export type TowerBoardCommand = {type:'tower-battle';floor:number;moves:TowerMatch3Move[]}
-export type TowerBattleSettlement = Pick<SaveState,'lastBattle'|'equipment'|'towerFloor'>
+export type TowerBattleSettlement = Pick<SaveState,'lastBattle'|'equipment'|'towerFloor'|'towerConsolationsToday'>
 export interface SyncDeps {
   clock: Clock; seed: () => number; key: () => string; eventAt: (ms:number)=>string
   feed: FeedAdapter; save: SaveAdapter<SaveState,WireSaveState>; cache: LocalCache<SaveState,Command,WireSaveState>
@@ -24,6 +24,7 @@ export class GameSync {
   private stopped = false
   private serverOffsetMs=0
   private towerSettlements = new WeakMap<Command,TowerBattleSettlement>()
+  private bonusSettlements = new WeakMap<Command,BonusBoardReward>()
   constructor(private deps: SyncDeps, private publish: (view: SyncView)=>void) {}
   private update(patch: Partial<SyncView>) {
     this.view = {...this.view,...patch}
@@ -70,15 +71,21 @@ export class GameSync {
       return true
     } catch { this.update({notice:'Не удалось записать действие на устройство.'}); return false }
   }
-  async submitTowerBoard(command:TowerBoardCommand,day:GameDay):Promise<TowerBattleSettlement|null> {
+  private async submitBoard<T>(command:Command,settlements:WeakMap<Command,T>,day?:GameDay):Promise<T|null>{
     if(this.running)await this.running
     if(this.stopped)return null
-    const acknowledged=this.towerSettlements.get(command)
+    const acknowledged=settlements.get(command)
     if(acknowledged)return acknowledged
     // Retry through the same queue and idempotency key after an unknown write outcome.
     if(!this.record?.pendingCommands.some(p=>p.command===command)&&!this.dispatch(command,day))return null
     await this.sync()
-    return this.stopped?null:this.towerSettlements.get(command)??null
+    return this.stopped?null:settlements.get(command)??null
+  }
+  submitTowerBoard(command:TowerBoardCommand,day:GameDay){
+    return this.submitBoard(command,this.towerSettlements,day)
+  }
+  submitBonusBoard(command:BonusBoardCommand){
+    return this.submitBoard(command,this.bonusSettlements)
   }
   sync(): Promise<void> {
     if (this.stopped || this.view.blocked) return Promise.resolve()
@@ -126,13 +133,18 @@ export class GameSync {
     for(const [index,command] of commands.entries()){
       if(command.type!=='tower-battle'||command.moves===undefined)continue
       const state=index===commands.length-1?acknowledgedState:replay(current,null,index+1).state
-      settlements.push([command,{lastBattle:state.lastBattle,equipment:state.equipment,towerFloor:state.towerFloor}])
+      settlements.push([command,{lastBattle:state.lastBattle,equipment:state.equipment,towerFloor:state.towerFloor,towerConsolationsToday:state.towerConsolationsToday}])
     }
     this.persist({...current,snapshot:{version,schemaVersion:CURRENT_SCHEMA,state:acknowledgedState,claims:mergeClaims(current.snapshot.claims,attempt.payload.claims)},
       pendingCommands:current.pendingCommands.slice(attempt.count),attempt:null})
     for(const [command,settlement] of settlements)this.towerSettlements.set(command,settlement)
+    for(const command of commands){
+      if(command.type!=='bonus-board')continue
+      const reward=acknowledgedState.bonusBoards[bonusBoardKey(command.day,command.zone)]
+      if(reward)this.bonusSettlements.set(command,reward)
+    }
     const sourceToday=this.view.feed?.today.day??gameDayKeyFallback(this.deps.clock.nowMs())
-    const message=claimToast(acknowledgedState,attempt.payload.claims,commands,sourceToday)
+    const message=claimToast(acknowledgedState,attempt.payload.claims,commands,sourceToday,attempt.payload.schema_version)
     if(message)this.update({rewardToast:{key:attempt.key,message}})
   }
   private async rebase() {

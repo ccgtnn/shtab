@@ -20,6 +20,7 @@ it('awards all three kinds once per day, independent of ordinary claims and PR',
   const first=claim(state,{},prior)
   expect(first.state.chest).toEqual({history:[],points:7,log:{[day]:['barbell','ideal_sleep','main_task']}})
   expect(first.claims.map(c=>c.key)).toEqual(['chest-barbell:'+day,'chest-ideal-sleep:'+day,'chest-main-task:'+day])
+  expect(first.reward.crystals).toBe(250)
   expect(state.chest.points).toBe(0)
   expect(claim(first.state,{},prior).state.chest.points).toBe(7)
   expect(claim(initial(),{},first.claims).state.chest.points).toBe(0)
@@ -60,7 +61,7 @@ it('pays only the long reward on six-day multiples and never repeats a day',()=>
 it('migrates v9 through v10 to v11 and initializes chest without losing state',()=>{
   const state=initial(),{chest,...old}=state
   const result=migrateEnvelope({schemaVersion:9,savedAtMs:0,data:{...old,schemaVersion:9}})
-  expect(result).toEqual({ok:true,value:{schemaVersion:19,savedAtMs:0,data:{...state,chest}}})
+  expect(result).toEqual({ok:true,value:{schemaVersion:20,savedAtMs:0,data:{...state,chest}}})
 })
 
 it('records openings atomically and retains exactly 90 source days on writes',()=>{
@@ -81,5 +82,32 @@ it('adds empty opening history when migrating v14',()=>{
  const current=initial()
  const old={...current,schemaVersion:14,chest:{points:17,log:{[day]:['barbell']}}}
  const result=migrateEnvelope({schemaVersion:14,savedAtMs:0,data:old})
- expect(result).toEqual({ok:true,value:{schemaVersion:19,savedAtMs:0,data:{...old,schemaVersion:19,chest:{...old.chest,history:[]}}}})
+ expect(result).toEqual({ok:true,value:{schemaVersion:20,savedAtMs:0,data:{...old,schemaVersion:20,towerConsolationsToday:0,bonusBoards:{},chest:{...old.chest,history:[]}}}})
+})
+
+it('adds 250 crystals to yesterday’s eligible night once, independent of streak and season',()=>{
+  const day='2026-12-20',serverToday='2026-12-21'
+  const feedDay={...feed,day,workout_done:false,workout_is_pr:false,main_task_done:false}
+  for(const sleep_streak of [1,3,6]){
+    const prior=['sleep','bedtime'].map(key=>({key:key+':'+day}))
+    const cmd={type:'CLAIM_SHTAB_DAY' as const,day,serverToday,feedDay:{...feedDay,sleep_streak},claimed:prior}
+    const result=applyCommand(initial(),cmd,0)
+    if(!result.ok)throw Error(result.error)
+    const streak=sleep_streak===3?1000:sleep_streak===6?3000:0
+    expect(result.value.reward.crystals).toBe(250+streak)
+    expect(result.value.claims.map(c=>c.key)).toEqual([...(streak?['sleep-streak:'+day]:[]),'chest-ideal-sleep:'+day])
+    expect(result.value.state.chest.points).toBe(4)
+    expect(applyCommand(result.value.state,cmd,0)).toMatchObject({ok:true,value:{reward:{crystals:0},claims:[]}})
+    expect(applyCommand(initial(),{...cmd,claimed:[...prior,...result.value.claims]},0)).toMatchObject({ok:true,value:{reward:{crystals:0},claims:[]}})
+  }
+})
+
+it('requires recorded sleep and target bedtime, and skips already received chest claims',()=>{
+  const prior=['barbell','barbell-pr','sleep','bedtime','main-task'].map(k=>({key:k+':'+day}))
+  expect(claim(initial(),{sleep_logged:false},prior).reward.crystals).toBe(0)
+  expect(claim(initial(),{bed_before_target:false},prior).reward.crystals).toBe(0)
+  expect(claim(initial(),{},[...prior,{key:'chest-ideal-sleep:'+day}]).reward.crystals).toBe(0)
+  const state=initial()
+  state.chest.log[day]=['ideal_sleep']
+  expect(claim(state,{},prior).reward.crystals).toBe(0)
 })

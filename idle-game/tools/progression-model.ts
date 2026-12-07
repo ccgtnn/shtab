@@ -85,6 +85,18 @@ export const variants:Record<string,Variant>={
  u10:{credit:0.6,xp:1.4,breakHours:25,log:17,scale:9,relief:0.85,endless:1.0003,cost:1.08,hours:1.55,normalize:1,boss:1.15,chapterBoss:1.3},
  u11:{credit:0.7,xp:1.35,breakHours:25,log:17,scale:9,relief:0.85,endless:1.0003,cost:1.08,hours:1.55,normalize:1,boss:1.15,chapterBoss:1.3},
  u12:{credit:0.8,xp:1.35,breakHours:25,log:17,scale:9,relief:0.85,endless:1.0003,cost:1.08,hours:1.55,normalize:1,boss:1.15,chapterBoss:1.3},
+ v1:{credit:0.7,xp:1.4,breakHours:10,log:14,scale:9,relief:0.9,endless:1.0004,cost:1.09,hours:1.55,normalize:1,boss:1.15,chapterBoss:1.3},
+ v2:{credit:0.75,xp:1.45,breakHours:10,log:13,scale:9,relief:0.9,endless:1.0005,cost:1.1,hours:1.55,normalize:1,boss:1.15,chapterBoss:1.3},
+ v3:{credit:0.75,xp:1.45,breakHours:10,log:15,scale:12,relief:0.9,endless:1.0004,cost:1.09,hours:1.55,normalize:1,boss:1.15,chapterBoss:1.3},
+ v4:{credit:0.7,xp:1.4,breakHours:8,log:13,scale:8,relief:0.9,endless:1.0005,cost:1.09,hours:1.7,normalize:1,boss:1.15,chapterBoss:1.3},
+ v5:{credit:0.8,xp:1.6,breakHours:10,log:12,scale:8,relief:0.85,endless:1.0006,cost:1.1,hours:1.4,normalize:1,boss:1.15,chapterBoss:1.3},
+ v6:{credit:0.7,xp:1.5,breakHours:8,log:14,scale:14,relief:0.8,endless:1.0005,cost:1.095,hours:1.5,normalize:1,boss:1.15,chapterBoss:1.3},
+ v7:{credit:0.7,xp:1.4,breakHours:8,log:15,scale:15,relief:0.9,endless:1.0004,cost:1.09,hours:1.5,normalize:1,boss:1.15,chapterBoss:1.3},
+ v8:{credit:0.7,xp:1.5,breakHours:10,log:12,scale:6,relief:0.9,endless:1.0006,cost:1.1,hours:1.4,normalize:1,boss:1.15,chapterBoss:1.3},
+ v9:{credit:0.75,xp:1.4,breakHours:9,log:13,scale:5,relief:0.95,endless:1.0004,cost:1.09,hours:1.55,normalize:1,boss:1.15,chapterBoss:1.3},
+ v10:{credit:0.75,xp:1.45,breakHours:10,log:14,scale:9,relief:0.95,endless:1.0003,cost:1.085,hours:1.6,normalize:1,boss:1.15,chapterBoss:1.3},
+ v11:{credit:0.7,xp:1.4,breakHours:8,log:13,scale:8,relief:0.9,endless:1.0006,cost:1.08,hours:1.7,normalize:1,boss:1.15,chapterBoss:1.3},
+ v12:{credit:0.65,xp:1.45,breakHours:10,log:12,scale:6,relief:0.9,endless:1.0006,cost:1.09,hours:1.6,normalize:1,boss:1.15,chapterBoss:1.3},
 }
 export function scenario(name:string):EconomyConfig{
  if(name==='current')return economyConfig

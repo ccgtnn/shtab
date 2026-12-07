@@ -13,4 +13,6 @@ export interface CampaignBattleReceiptV7 {
 
 export interface CampaignBattleReceiptV8 extends CampaignBattleReceiptV7 { neuroSync:number }
 
-export interface CampaignBattleReceipt extends CampaignBattleReceiptV8 { attackMultiplier:number; startingEnergy:number }
+export interface CampaignBattleReceiptV9 extends CampaignBattleReceiptV8 { attackMultiplier:number; startingEnergy:number }
+export type SkillRulesVersion = 'legacy'|'rarity'
+export interface CampaignBattleReceipt extends CampaignBattleReceiptV9 { skillRules:SkillRulesVersion }

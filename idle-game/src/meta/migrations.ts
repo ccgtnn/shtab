@@ -1,7 +1,7 @@
 import { err, ok, type Result, type SaveEnvelope } from '../core'
 import { initialBrain, initialCrew, initialSummon, initialCampaign } from './state'
 import { initialNeurosync } from './neurosync'
-export const CURRENT_SCHEMA = 9
+export const CURRENT_SCHEMA = 10
 export type Migration = (data: unknown) => unknown
 export type MigrationRegistry = Readonly<Record<number, Migration>>
 export type MigrationError = 'FUTURE_SCHEMA' | 'INVALID_SCHEMA' | 'MISSING_MIGRATION' | 'MIGRATION_FAILED'
@@ -42,6 +42,12 @@ export const migrations: MigrationRegistry = {
     const battle=data.lastBattle
     if(battle!==null&&(!battle||typeof battle!=='object'))throw Error('Invalid v8 battle')
     return {...data,schemaVersion:9,lastBattle:battle===null?null:{...battle,attackMultiplier:1,startingEnergy:0}}
+  },
+  9: data => {
+    if (!data || typeof data!=='object' || !('schemaVersion' in data) || data.schemaVersion!==9 || !('lastBattle' in data)) throw Error('Invalid v9 state')
+    const battle=data.lastBattle
+    if(battle!==null&&(!battle||typeof battle!=='object'))throw Error('Invalid v9 battle')
+    return {...data,schemaVersion:10,lastBattle:battle===null?null:{...battle,skillRules:'legacy'}}
   },
 }
 // Registry key = source version, every step advances exactly one version.

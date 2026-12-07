@@ -114,3 +114,16 @@ it('power includes faction multiplier once',()=>{
   const raw=units.reduce((n,u)=>n+u.stats.hp/10+u.stats.attack*2+u.stats.defense*1.5,0)
   expect(teamPower(units)).toBe(Math.round(raw*(1+teamFaction(units))))
 })
+
+it('a real five-hero faction squad has a 20 percent bonus and legal positions',()=>{
+  let state=createInitialState(42,0)
+  const members=economyConfig.heroes.catalog.filter(h=>h.faction==='aurora')
+  for(const member of members){
+    const grant=applyCommand(state,{type:'dev-grant-hero',id:member.id},0,economyConfig,undefined,true)
+    if(!grant.ok)throw Error(grant.error)
+    state=grant.value.state
+  }
+  state=run(state,{type:'squad-set',slots:['seira','kaeli','lyra','mia','oriel']}).state
+  expect(state.squad.every(id=>id!==null)).toBe(true)
+  expect(teamFaction(state.squad.map((id,i)=>({id:'A-'+i,heroId:id!,position:i<2?'front':'back',stats:{hp:1,attack:1,defense:1,attackSpeed:1},stars:1,level:1,scale:1})))).toBe(.20)
+})

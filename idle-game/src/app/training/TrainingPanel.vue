@@ -14,14 +14,14 @@ const now=ref(systemClock.nowMs()),starting=ref(false)
 let timer:ReturnType<typeof globalThis.setInterval>|undefined
 onMounted(()=>{timer=globalThis.setInterval(()=>{now.value=systemClock.nowMs()},1000)})
 onBeforeUnmount(()=>{if(timer!==undefined)globalThis.clearInterval(timer)})
-const clock=computed(()=>trainingClock(now.value,game.serverOffsetMs,game.view.feed))
+const clock=computed(()=>trainingClock(now.value,game.serverOffsetMs,game.view.feed,game.view.sandboxDay))
 const zone=computed(()=>trainingZone(clock.value.correctedNowMs))
 const hour=computed(()=>trainingHour(clock.value.correctedNowMs))
 const active=computed(()=>{const t=game.view.state?.training;return t&&t.rounds.length<t.games.length?t:null})
 const attempt=computed(()=>active.value?.attempt??(game.view.state?trainingAttempt(game.view.state,clock.value.day,zone.value):1))
 const rewardZone=computed(()=>active.value?.zone??zone.value)
 const percent=computed(()=>Math.round(trainingScale(rewardZone.value,attempt.value)*100))
-const reward=computed(()=>game.view.state?trainingPreview(game.view.state,rewardZone.value,attempt.value):null)
+const reward=computed(()=>game.view.state?trainingPreview(game.view.state,rewardZone.value,attempt.value,undefined,clock.value.day):null)
 function zoneState(z:TrainingZone){
   if(game.view.state&&trainingAttempt(game.view.state,clock.value.day,z)>1)return 'done'
   if(zone.value===z)return 'ready'
@@ -35,7 +35,7 @@ async function open(){
   if(active.value){emit('open');return}
   starting.value=true
   try{
-    const time=trainingClock(systemClock.nowMs(),game.serverOffsetMs,game.view.feed)
+    const time=trainingClock(systemClock.nowMs(),game.serverOffsetMs,game.view.feed,game.view.sandboxDay)
     const id=randomKey(),slot=trainingZone(time.correctedNowMs)
     const saved=await game.dispatch({type:'START_TRAINING',id,...time,games:dailyGames(time.day),attempt:trainingAttempt(game.view.state,time.day,slot)})
     if(saved&&game.view.state?.training?.id===id)emit('open')

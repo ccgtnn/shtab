@@ -1,4 +1,5 @@
-import { next, type HeroIdentity, type Rarity, type HeroGrantOutcome } from '../core'
+import { activeSeason } from './seasons'
+import { next, type GameDay,type HeroIdentity, type Rarity, type HeroGrantOutcome } from '../core'
 import { economyConfig, type EconomyConfig } from './economy/config'
 import { grant, heroDefinition } from './heroes'
 import type { SaveState } from './state'
@@ -13,7 +14,7 @@ export const baseRarity=(roll:number,config:EconomyConfig=economyConfig):Rarity=
   const {R,SR}=config.summon.chances
   return roll<R?'R':roll<R+SR?'SR':'SSR'
 }
-export function drawSummon(cursor:SummonCursor,wishlist:readonly string[],config:EconomyConfig=economyConfig) {
+export function drawSummon(cursor:SummonCursor,wishlist:readonly string[],config:EconomyConfig=economyConfig,day?:GameDay) {
   let rng=cursor.rng
   const roll=()=>{const draw=next(rng);rng=draw.nextState;return draw.value}
   const rarity=cursor.pity>=config.summon.pityLimit-1?'SSR':baseRarity(roll(),config)
@@ -21,7 +22,10 @@ export function drawSummon(cursor:SummonCursor,wishlist:readonly string[],config
   const wishes=rarity==='SSR'?pool.filter(h=>wishlist.includes(h.id)):[]
   const wishlistSelected=wishes.length>0&&roll()<config.summon.wishlistChance
   const candidates=wishlistSelected?wishes:pool
-  const hero=candidates[Math.floor(roll()*candidates.length)]
+  const season=activeSeason(day,config)
+  const weights=candidates.map(hero=>rarity==='SSR'&&hero.faction===season.faction?season.ssrWeight:1)
+  let selection=roll()*weights.reduce((sum,weight)=>sum+weight,0)
+  const hero=candidates.find((_,index)=>{selection-=weights[index]!;return selection<0})
   if(!hero)throw Error('Empty summon rarity pool')
   return {hero,wishlistSelected,cursor:{rng,pity:rarity==='SSR'?0:cursor.pity+1}}
 }
@@ -76,7 +80,7 @@ export function repairStarter(draws:readonly HeroIdentity[],config:EconomyConfig
   return result
 }
 // Mutates only the private applyCommand draft; nothing is committed on error.
-export function applySummonAction(draft:SaveState,cmd:SummonAction,config:EconomyConfig):SummonError|undefined {
+export function applySummonAction(draft:SaveState,cmd:SummonAction,config:EconomyConfig,day?:GameDay):SummonError|undefined {
   const c=config.summon
   if(cmd.type==='wishlist-set'){
     if(!validWishlist(cmd.ids,config))return 'INVALID_COMMAND'
@@ -101,7 +105,7 @@ export function applySummonAction(draft:SaveState,cmd:SummonAction,config:Econom
   let cursor={rng:draft.summonRng,pity:draft.summonPity}
   const draws:HeroIdentity[]=[]
   for(let i=0;i<count;i++){
-    const drawn=drawSummon(cursor,draft.wishlist,config)
+    const drawn=drawSummon(cursor,draft.wishlist,config,day)
     cursor=drawn.cursor;draws.push(drawn.hero)
   }
   const final=starter?repairStarter(draws,config):draws

@@ -1,3 +1,4 @@
+import { activeSeason } from './seasons'
 import type { SaveState, Claim, Claimed, FeedDay, LegacyFeedDay, StreakKind, ChestKind } from './state'
 import { zeroAmounts, type EconomyConfig } from './economy/config'
 import { allReward, bagReward, mergeReward, addHours, drawSlot } from './economy/rewards'
@@ -81,7 +82,7 @@ export function shtabReward(state: SaveState, feed: FeedDay, claimed: Claimed[],
   for(const [kind,active] of kinds){
     const key='chest-'+kind.replaceAll('_','-')
     if(!active||previous(key)||(state.chest.log[day]??[]).includes(kind))continue
-    const points=config.chest.points[kind]
+    const points=config.chest.points[kind]*(kind==='ideal_sleep'?activeSeason(day,config).sleepChestMultiplier:1)
     if(!Number.isSafeInteger(state.chest.points+points))continue
     state.chest.points+=points
     const log=state.chest.log[day]??=[]

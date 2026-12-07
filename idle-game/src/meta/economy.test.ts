@@ -68,13 +68,13 @@ it('server day validation ignores local fallback; rejects older day without muta
 it('AFK caps by storage and settles at old rate before engines/storage upgrade', () => {
   const s=initial(); s.balances.credits=100000
   const a=run(s,{type:'UPGRADE_COMPARTMENT',id:'engines'},DAY_MS/2)
-  expect(a.state.afkBank).toBe(2)
+  expect(a.state.afkBank).toBe(4)
   const b=run(a.state,{type:'UPGRADE_COMPARTMENT',id:'storage'},DAY_MS)
-  expect(b.state.afkBank).toBeCloseTo(2 + 1/34)
+  expect(b.state.afkBank).toBeCloseTo(4 + 2/34)
   const collected=run(b.state,{type:'COLLECT_AFK'},DAY_MS)
-  expect(collected.reward.credits).toBeCloseTo((2+1/34)*120)
+  expect(collected.reward.credits).toBeCloseTo((4+2/34)*120)
   expect(collected.state.afkBank).toBe(0)
-  expect(run(initial(),{type:'COLLECT_AFK'},DAY_MS*3).reward.credits).toBe(240)
+  expect(run(initial(),{type:'COLLECT_AFK'},DAY_MS*3).reward.credits).toBe(480)
 })
 it('clock rollback skips interval and never double counts, errors leave input unchanged', () => {
   const s=initial(), a=run(s,{type:'COLLECT_AFK'},DAY_MS)
@@ -95,7 +95,7 @@ it('upgrade price is integer and essence due entering level 5; cap 35', () => {
 it('chains synthetic migrations and rejects future or missing versions', () => {
   const envelope={schemaVersion:1,savedAtMs:0,data:1}
   expect(migrateEnvelope(envelope,3,{1:d=>Number(d)+1,2:d=>Number(d)*3})).toEqual({ok:true,value:{schemaVersion:3,savedAtMs:0,data:6}})
-  expect(migrateEnvelope({...envelope,schemaVersion:18})).toEqual({ok:false,error:'FUTURE_SCHEMA'})
+  expect(migrateEnvelope({...envelope,schemaVersion:19})).toEqual({ok:false,error:'FUTURE_SCHEMA'})
   expect(migrateEnvelope(envelope,2,{})).toEqual({ok:false,error:'MISSING_MIGRATION'})
 })
 

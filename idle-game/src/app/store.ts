@@ -84,6 +84,7 @@ export const useGameStore = defineStore('cognitive-ship',()=>{
       return controller===c&&owner===userId?result:null
     } catch { return null }
   }
+  function setSandboxDay(day:string) {return controller instanceof SandboxSync?controller.setDay(day):false}
   function stop() { generation++; unsubscribe?.(); unsubscribe=undefined; reset() }
-  return { sandbox,view,auth,serverOffsetMs,start,sync,dispatch,claim,profile,stop }
+  return { sandbox,setSandboxDay,view,auth,serverOffsetMs,start,sync,dispatch,claim,profile,stop }
 })

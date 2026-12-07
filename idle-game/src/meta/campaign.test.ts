@@ -109,7 +109,7 @@ it('AFK bonus starts at zero, caps at +300%, settles old rate before advancement
   expect(campaignAfkMultiplier({chapter:6,stage:1})).toBe(4)
   expect(campaignAfkMultiplier({chapter:20,stage:1})).toBe(4)
   const s=strong(),r=fight(s,1,1,3600000)
-  expect(r.state.afkBank).toBeCloseTo(afkRate(s,economyConfig)/24)
+  expect(r.state.afkBank).toBeCloseTo(afkRate(s,economyConfig,'1970-01-01')/24)
   expect(afkRate(r.state,economyConfig)).toBeCloseTo(afkRate(s,economyConfig)*1.03)
 })
 it('rejects locked stage, insufficient roster and defeat has no rewards',()=>{

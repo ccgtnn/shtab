@@ -1,10 +1,10 @@
-import { dayOrdinal, gameDayKeyFallback, ok, err, type GameDay, type Result } from '../core'
+import { dayOrdinal, ok, err, type GameDay, type Result } from '../core'
 import { cloneState, compartmentIds, type SaveState, type CompartmentId, type FeedDay, type LegacyFeedDay, type Claimed, type Claim } from './state'
 import { economyConfig, zeroAmounts, type Amounts, type EconomyConfig } from './economy/config'
 import { allReward, creditReward } from './economy/rewards'
 import { beginTraining,recordTrainingRound,type TrainingRound,type GameSession,type TrainingStart,type TrainingRecord } from './training'
 import { shtabReward, validFeed } from './shtab'
-import { observeClock, settleAfk, upgradeCost } from './ship'
+import { baseAfkRate, observeClock, settleAfk, upgradeCost } from './ship'
 import { pruneClaimHistory } from './claim-history'
 
 import { recordPractice, validPractice, type PracticeRound } from './practice'
@@ -20,10 +20,12 @@ import { applyEquipmentAction,campaignEquipment,collectEquipment,type EquipmentA
 
 import { applyResonanceAction,type ResonanceAction } from './resonance'
 
+import { activeSeason,claimAdvent,seasonGameDay } from './seasons'
 import { applyItemAction,type ItemAction } from './items'
 import { applyTowerBattle } from './tower'
 import { applySandboxAction, type SandboxAction } from './sandbox'
 export type Command =
+  | {type:'claim-advent';day:number}
   | ItemAction
   | SandboxAction
   | {type:'tower-battle';floor:number}
@@ -53,7 +55,7 @@ export function applyCommand(state: SaveState, cmd: Command, nowMs: number, conf
     if (!validFeed(cmd.feedDay) || cmd.claimed.some(c => c.ratio != null && (!Number.isFinite(c.ratio) || c.ratio < 0 || c.ratio > 1))) return err('INVALID_COMMAND')
   }
   if (cmd.type === 'UPGRADE_COMPARTMENT' && !compartmentIds.includes(cmd.id)) return err('INVALID_COMMAND')
-  const today=currentDay??(cmd.type==='CLAIM_SHTAB_DAY'||cmd.type==='TRAINING_ROUND'?cmd.serverToday:cmd.type==='START_TRAINING'?cmd.day:undefined)??gameDayKeyFallback(nowMs)
+  const today=currentDay??(cmd.type==='CLAIM_SHTAB_DAY'||cmd.type==='TRAINING_ROUND'?cmd.serverToday:cmd.type==='START_TRAINING'?cmd.day:undefined)??seasonGameDay(nowMs,config)
   const bonusDay=neurosyncDay??today
   const noOp=()=>{
     const draft=cloneState(state);pruneClaimHistory(draft,today)
@@ -76,7 +78,7 @@ export function applyCommand(state: SaveState, cmd: Command, nowMs: number, conf
       if(!beginTraining(draft,cmd,config))return err('INVALID_COMMAND')
       break
     case 'TRAINING_ROUND': {
-      const result=recordTrainingRound(draft,cmd,cmd.serverToday??gameDayKeyFallback(nowMs),config,bonusDay)
+      const result=recordTrainingRound(draft,cmd,cmd.serverToday??seasonGameDay(nowMs,config),config,bonusDay)
       if(!result)return err('INVALID_COMMAND')
       if(cmd.round.interrupted)return noOp()
       reward=result.reward;claims=result.claims;sessions=result.sessions
@@ -91,8 +93,11 @@ export function applyCommand(state: SaveState, cmd: Command, nowMs: number, conf
     case 'sandbox-chapter': case 'sandbox-level': case 'sandbox-resources': case 'sandbox-equipment':
       if(!allowDevHeroGrant||!applySandboxAction(draft,cmd,config))return err('INVALID_COMMAND')
       break
+    case 'claim-advent':
+      if(!claimAdvent(draft,cmd.day,bonusDay,config))return err('INVALID_COMMAND')
+      break
     case 'open-item': {
-      const result=applyItemAction(draft,cmd,config)
+      const result=applyItemAction(draft,cmd,config,bonusDay)
       if(!result)return err('INVALID_COMMAND')
       reward=result;break
     }
@@ -103,7 +108,7 @@ export function applyCommand(state: SaveState, cmd: Command, nowMs: number, conf
     }
     case 'daily-login':
       if(!Number.isFinite(dayOrdinal(bonusDay))||(draft.lastDailyLogin!==null&&dayOrdinal(bonusDay)<=dayOrdinal(draft.lastDailyLogin)))return err('INVALID_DAY')
-      draft.lastDailyLogin=bonusDay;reward.crystals=config.dailyLogin.crystals
+      draft.lastDailyLogin=bonusDay;reward.crystals=activeSeason(bonusDay,config).dailyCrystals
       break
     case 'equip': case 'unequip': case 'upgrade-equipment': case 'refine-equipment': case 'dismantle': case 'equip-best-squad': case 'equip-best-hero': {
       const error=applyEquipmentAction(draft,cmd,config)
@@ -116,19 +121,21 @@ export function applyCommand(state: SaveState, cmd: Command, nowMs: number, conf
       break
     }
     case 'COLLECT_AFK':
-      settleAfk(draft, nowMs, config)
+      settleAfk(draft, nowMs, config,bonusDay)
       reward = allReward(draft, draft.afkBank, config)
       draft.equipment.lastDrops=[]
       collectEquipment(draft,config)
-      draft.afkBank = 0
+      draft.afkBank = 0; draft.afkStoredHours=0
       break
     case 'UPGRADE_COMPARTMENT': {
       const cost = upgradeCost(draft, cmd.id, config)
       if (!cost) return err('MAX_LEVEL')
       if (draft.balances.credits < cost.credits || draft.balances.essence < cost.essence) return err('INSUFFICIENT_RESOURCES')
-      if (cmd.id === 'engines' || cmd.id === 'storage') settleAfk(draft, nowMs, config)
+      if (cmd.id === 'engines' || cmd.id === 'storage') settleAfk(draft, nowMs, config,bonusDay)
       draft.balances.credits -= cost.credits; draft.balances.essence -= cost.essence
+      const oldRate=baseAfkRate(draft,config)
       draft.compartments[cmd.id]++
+      if(cmd.id==='engines')draft.afkStoredHours*=oldRate/baseAfkRate(draft,config)
       break
     }
     case 'claim-chest': {
@@ -156,7 +163,7 @@ export function applyCommand(state: SaveState, cmd: Command, nowMs: number, conf
       if(!result)return err('INVALID_COMMAND')
       if(cmd.type!=='squad-set'){
         draft.equipment.lastDrops=[]
-        if(draft.lastBattle?.firstClear)campaignEquipment(draft,cmd.chapter,cmd.stage,config)
+        if(draft.lastBattle?.firstClear)campaignEquipment(draft,cmd.chapter,cmd.stage,config,bonusDay)
         draft.equipment.battleDrops=draft.equipment.lastDrops.map(d=>({...d,item:{...d.item}}))
       }
       reward=result;break
@@ -167,7 +174,7 @@ export function applyCommand(state: SaveState, cmd: Command, nowMs: number, conf
     case 'summon-starter':
     case 'wishlist-set':
     case 'shard-buy': {
-      const error=applySummonAction(draft,cmd,config)
+      const error=applySummonAction(draft,cmd,config,bonusDay)
       if(error)return err(error)
       break
     }

@@ -7,7 +7,7 @@ const props=defineProps<{notice?:string;state:SaveState;day:GameDay;busy:boolean
 const emit=defineEmits<{back:[];battle:[]}>()
 const floor=computed(()=>props.state.towerFloor+1)
 const wins=computed(()=>props.state.towerDay===props.day?props.state.towerWinsToday:0)
-const reward=computed(()=>towerReward(floor.value,props.state.maxReachedChapter))
+const reward=computed(()=>towerReward(floor.value,props.state.maxReachedChapter,undefined,props.day))
 async function fight() {
   if(await props.dispatch({type:'tower-battle',floor:floor.value}))emit('battle')
 }

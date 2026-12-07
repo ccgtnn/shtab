@@ -45,3 +45,5 @@
 - Башня Разлома и песочница Cognitive Ship: idle-game/src/meta/tower.ts, meta/sandbox.ts, app/rift/RiftTower.vue, app/sandbox.ts, app/SandboxPanel.vue. Проверки tower.test.ts, sandbox.test.ts и App.test.ts.
 
 - Трюм Cognitive Ship: meta/items.ts и item-catalog.ts, app/cargo/CargoView.vue, общий app/crew/SsrPicker.vue. Арт и маски — scripts/prepare-game-art.py и test_prepare_game_art.py.
+
+- Сезоны и Новый год Cognitive Ship: meta/seasons.ts, season-calendar.ts, app/SeasonBanner.vue, SeasonCalendar.vue, SeasonSnow.vue. Проверки meta/seasons.test.ts и app/seasons.test.ts.

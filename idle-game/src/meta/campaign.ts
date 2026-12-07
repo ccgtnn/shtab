@@ -1,3 +1,4 @@
+import { activeSeason } from './seasons'
 import { grantItems } from './items'
 import { next, type Squad,type BattleUnitInput,type CampaignUnit,type CampaignBattleReceipt,type SkillRulesVersion,type GameDay } from '../core'
 import { simulateBattle } from '../engines'
@@ -8,7 +9,7 @@ import { heroDefinition, factionBonus } from './heroes'
 import { battleUnit,positionFor } from './battle'
 import { chapterLocation } from './campaign-locations'
 import { neurosyncBonus } from './neurosync'
-import { settleAfk,compartmentEffect,shipBattleBonuses } from './ship'
+import { baseAfkRate,settleAfk,compartmentEffect,shipBattleBonuses } from './ship'
 import { globalStage } from './campaign-progress'
 export { globalStage,completedStages,campaignAfkMultiplier } from './campaign-progress'
 import type { SaveState } from './state'
@@ -28,13 +29,18 @@ export function validSquad(state:Pick<SaveState,'heroes'>,slots:readonly (string
   return true
 }
 const snapshot=(u:BattleUnitInput,level:number,scale=1):CampaignUnit=>({id:u.id,heroId:u.heroId!,position:u.position,stats:{hp:u.stats.hp*scale,attack:u.stats.attack*scale,defense:u.stats.defense*scale,attackSpeed:u.stats.attackSpeed*scale},stars:u.stars,level,scale})
-export function playerTeam(state:SaveState,config:EconomyConfig=economyConfig):CampaignUnit[]{
-  return state.squad.flatMap((id,i)=>{
+export function playerTeam(state:SaveState,config:EconomyConfig=economyConfig,day?:GameDay):CampaignUnit[]{
+  const team=state.squad.flatMap((id,i)=>{
     const h=id&&Object.hasOwn(state.heroes,id)?state.heroes[id]:undefined
     if(!id||!h||!heroDefinition(id,config)?.skills)return []
     const level=effectiveHeroLevel(state,id),speed=equipmentSpeedBonus(state,id,config)
     return [{...snapshot(battleUnit(id,level,h.stars,'A-'+i,config,state),level),...(speed?{equipmentSpeedBonus:speed}:{})}]
   })
+  const season=activeSeason(day,config)
+  for(const unit of team)if(heroDefinition(unit.heroId,config)?.faction===season.faction){
+    for(const key of ['hp','attack','defense','attackSpeed'] as const)unit.stats[key]*=season.statMultiplier
+  }
+  return team
 }
 export function enemyGrowth(g:number,config:EconomyConfig){
   const c=config.campaign,first=Math.max(0,Math.min(g,c.endlessLateStart)-200),late=Math.max(0,g-c.endlessLateStart)
@@ -129,7 +135,7 @@ export function applyCampaignAction(draft:SaveState,cmd:CampaignAction,nowMs:num
   const g=globalStage(cmd.chapter,cmd.stage),current=globalStage(draft.campaign.chapter,draft.campaign.stage)
   if(g>current)return null
   if(!Number.isFinite(enemyGrowth(g,config)))return null
-  const teamA=playerTeam(draft,config),teamB=enemyTeam(cmd.chapter,cmd.stage,config)
+  const teamA=playerTeam(draft,config,day),teamB=enemyTeam(cmd.chapter,cmd.stage,config)
   if(teamA.length<enemyCount(cmd.chapter,cmd.stage))return null
   const draw=next(draft.campaignRng),seed=Math.floor(draw.value*4294967296)
   const neuroSync=1+neurosyncBonus(draft,day,config)
@@ -142,13 +148,15 @@ export function applyCampaignAction(draft:SaveState,cmd:CampaignAction,nowMs:num
   const freeSummons=firstClear&&cmd.stage===20?1:0
   if(firstClear){
     // Accrued AFK is settled under the old rate before advancing.
-    settleAfk(draft,nowMs,config)
+    settleAfk(draft,nowMs,config,day)
+    const oldRate=baseAfkRate(draft,config)
     const oldChapter=draft.maxReachedChapter
     draft.campaign=cmd.stage===20?{chapter:cmd.chapter+1,stage:1}:{chapter:cmd.chapter,stage:cmd.stage+1}
     draft.maxReachedChapter=draft.campaign.chapter
     draft.resonanceLevel??=initialResonanceLevel(draft,config)
     // Bank is stored in equivalent reward-hours; preserve earned currency when B(C) rises.
     draft.afkBank*=hourlyRate('credits',oldChapter,config)/hourlyRate('credits',draft.maxReachedChapter,config)
+    draft.afkStoredHours*=oldRate/baseAfkRate(draft,config)*hourlyRate('credits',oldChapter,config)/hourlyRate('credits',draft.maxReachedChapter,config)
     draft.freeSummons+=freeSummons
     if(cmd.stage===20&&!grantItems(draft,[{itemId:'capsule-8',count:1}],config))return null
   }

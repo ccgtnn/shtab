@@ -58,8 +58,8 @@ it('tapping compartment opens sheet; upgrade dispatches existing command',async(
 })
 it('AFK preview uses settlement without mutating state',()=>{
   const state=createInitialState(1,0)
-  expect(afkPreview(state,6*3600000)).toMatchObject({hours:1,cap:2,percent:50,reward:{credits:120,heroXp:80,essence:12}})
-  expect(afkPreview(state,24*3600000)).toMatchObject({hours:2,cap:2,percent:100,reward:{credits:240,heroXp:160,essence:24}})
+  expect(afkPreview(state,6*3600000)).toMatchObject({hours:2,cap:4,percent:50,reward:{credits:240,heroXp:160,essence:24}})
+  expect(afkPreview(state,24*3600000)).toMatchObject({hours:4,cap:4,percent:100,reward:{credits:480,heroXp:320,essence:48}})
   expect(state.afkBank).toBe(0)
 })
 
@@ -103,11 +103,11 @@ it('compartment sheet previews current and next effect, omits arrow at maximum',
 it('daily login button dispatches once and re-enables on the next game day',async()=>{
  const state=createInitialState(1,0),dispatch=vi.fn(async()=>true)
  const w=mount(ShipPanel,{props:{state,day:'1970-01-01',busy:false,dispatch}})
- await w.findAll('button').find(b=>b.text()==='Забрать 50 💎')!.trigger('click')
+ await w.findAll('button').find(b=>b.text()==='Забрать 200 💎')!.trigger('click')
  expect(dispatch).toHaveBeenCalledWith({type:'daily-login'})
  await w.setProps({state:{...state,lastDailyLogin:'1970-01-01'}})
  expect(w.findAll('button').find(b=>b.text()==='Завтра снова')!.attributes('disabled')).toBeDefined()
  await w.setProps({day:'1970-01-02'})
- expect(w.findAll('button').find(b=>b.text()==='Забрать 50 💎')!.attributes('disabled')).toBeUndefined()
+ expect(w.findAll('button').find(b=>b.text()==='Забрать 200 💎')!.attributes('disabled')).toBeUndefined()
  w.unmount()
 })

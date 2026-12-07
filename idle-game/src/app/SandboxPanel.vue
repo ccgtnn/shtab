@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import type { Command } from '../meta'
-defineProps<{dispatch:(command:Command)=>Promise<boolean>}>()
+defineProps<{setDay?:(day:string)=>boolean;dispatch:(command:Command)=>Promise<boolean>}>()
 const level=ref(60)
 function exit() {
   const url=new globalThis.URL(globalThis.location.href)
@@ -13,6 +13,7 @@ function exit() {
   <aside class="sandbox-panel">
     <strong>ПЕСОЧНИЦА — прогресс не сохраняется</strong>
     <button @click="exit">Выйти</button>
+    <label>Игровой день <input type="date" @change="setDay?.(($event.target as HTMLInputElement).value)"></label>
     <label>Максимальная пройденная глава
       <select @change="dispatch({type:'sandbox-chapter',chapter:Number(($event.target as HTMLSelectElement).value)})">
         <option disabled selected>Выберите</option>
@@ -29,4 +30,5 @@ function exit() {
 .sandbox-panel {position:sticky;top:0;z-index:50;display:flex;flex-wrap:wrap;gap:8px;background:#ffdf00;color:#171100;padding:12px}
 .sandbox-panel strong {width:100%}
 input {width:60px}
+input[type="date"] {width:auto;max-width:100%}
 </style>

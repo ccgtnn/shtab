@@ -143,3 +143,22 @@ it('shows personal auto-equip only inside heroine equipment and returns from sto
  expect(w.get('.screen-header h2').text()).toBe('Экипаж')
  w.unmount()
 })
+
+it('shows the Resonance level only for boosted squad members and dispatches both purchases',async()=>{
+ const state=roster(),dispatch=vi.fn(async()=>true)
+ state.maxReachedChapter=25;state.resonanceLevel=40
+ state.balances={credits:1e6,heroXp:1e6,essence:1e6,crystals:0}
+ const w=mount(CrewView,{props:{state,busy:false,dispatch}})
+ expect(w.get('[data-hero-id="seira"]').text()).toContain('Ур. 40 (Резонанс)')
+ expect(w.get('[data-hero-id="lyra"]').text()).toContain('Ур. 1')
+ expect(w.get('[data-hero-id="lyra"]').text()).not.toContain('Резонанс')
+ await w.findAll('button').find(b=>b.text()==='Резонанс · 40')!.trigger('click')
+ expect(w.get('.screen-header h2').text()).toBe('Резонанс')
+ expect(w.text()).toContain('Уровень 40 / 105')
+ await w.findAll('button').find(b=>b.text()==='Повысить')!.trigger('click')
+ await w.findAll('button').find(b=>b.text()==='Повысить ×10')!.trigger('click')
+ expect(dispatch.mock.calls).toEqual([[{type:'resonance-upgrade',levels:1}],[{type:'resonance-upgrade',levels:10}]])
+ await w.get('.screen-back').trigger('click')
+ expect(w.get('.screen-header h2').text()).toBe('Экипаж')
+ w.unmount()
+})

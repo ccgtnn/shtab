@@ -2,6 +2,7 @@ import { next, type Squad,type BattleUnitInput,type CampaignUnit,type CampaignBa
 import { simulateBattle } from '../engines'
 import { economyConfig, hourlyRate, zeroAmounts,type EconomyConfig,type Amounts } from './economy/config'
 import { equipmentSpeedBonus } from './equipment'
+import { effectiveHeroLevel,initialResonanceLevel } from './resonance'
 import { heroDefinition, factionBonus } from './heroes'
 import { battleUnit,positionFor } from './battle'
 import { chapterLocation } from './campaign-locations'
@@ -29,7 +30,9 @@ const snapshot=(u:BattleUnitInput,level:number,scale=1):CampaignUnit=>({id:u.id,
 export function playerTeam(state:SaveState,config:EconomyConfig=economyConfig):CampaignUnit[]{
   return state.squad.flatMap((id,i)=>{
     const h=id&&Object.hasOwn(state.heroes,id)?state.heroes[id]:undefined
-    return id&&h&&heroDefinition(id,config)?.skills?[{...snapshot(battleUnit(id,h.level,h.stars,'A-'+i,config,state),h.level),...(equipmentSpeedBonus(state,id,config)?{equipmentSpeedBonus:equipmentSpeedBonus(state,id,config)}:{})}]:[]
+    if(!id||!h||!heroDefinition(id,config)?.skills)return []
+    const level=effectiveHeroLevel(state,id),speed=equipmentSpeedBonus(state,id,config)
+    return [{...snapshot(battleUnit(id,level,h.stars,'A-'+i,config,state),level),...(speed?{equipmentSpeedBonus:speed}:{})}]
   })
 }
 export function enemyGrowth(g:number,config:EconomyConfig){
@@ -140,6 +143,7 @@ export function applyCampaignAction(draft:SaveState,cmd:CampaignAction,nowMs:num
     const oldChapter=draft.maxReachedChapter
     draft.campaign=cmd.stage===20?{chapter:cmd.chapter+1,stage:1}:{chapter:cmd.chapter,stage:cmd.stage+1}
     draft.maxReachedChapter=draft.campaign.chapter
+    draft.resonanceLevel??=initialResonanceLevel(draft,config)
     // Bank is stored in equivalent reward-hours; preserve earned currency when B(C) rises.
     draft.afkBank*=hourlyRate('credits',oldChapter,config)/hourlyRate('credits',draft.maxReachedChapter,config)
     draft.freeSummons+=freeSummons

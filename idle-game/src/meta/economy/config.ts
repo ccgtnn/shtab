@@ -39,6 +39,10 @@ export const economyConfig = {
     levelHours:2.4,levelCreditsFactor:.65,levelXpFactor:1.45,breakthroughHours:20,costGrowth:1.05,shardsPerDuplicate:1,
     factionBonus:{...defaultFactionRules},
   },
+  resonance:{
+    chapter:25,capBase:100,capOwned:1,capMaxStars:2,capMaxSsr:3,
+    priceAnchor:40,prices:{credits:6000,heroXp:4000,essence:12000},growth:1.09,
+  },
   neurosync:{minBonus:.15,maxBonus:.25},
   campaign:{enemyLevelLinear:.025,enemyLevelLog:20,enemyLevelLogScale:10,enemyLevelEarlyRelief:.95,enemyLevelReliefStages:110,enemyLevelLateStart:540,enemyLevelLateLinear:.008,enemyLevelLateLog:12,enemyPowerNormalization:1,enemyCatalogIds:undefined as readonly string[]|undefined,endlessLateGrowth:1.00012,endlessLateStart:900,bossSpeedExponent:0,stageBossScale:1.15,chapterBossScale:1.3,endlessGrowth:1.00065,afkPerStage:.03,afkCap:3,hours:{normal:.5,stageBoss:1,chapterBoss:2},crystals:{normal:10,stageBoss:30,chapterBoss:50}},
   battle:{...defaultBattleRules},

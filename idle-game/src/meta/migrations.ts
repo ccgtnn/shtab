@@ -1,8 +1,9 @@
 import { err, ok, type Result, type SaveEnvelope } from '../core'
-import { initialBrain, initialCrew, initialSummon, initialCampaign, initialChest, type SaveStateV12 } from './state'
+import { initialBrain, initialCrew, initialSummon, initialCampaign, initialChest, type SaveStateV12, type SaveStateV13 } from './state'
 import { initialNeurosync } from './neurosync'
 import { initialEquipment, migrateEquipment } from './equipment'
-export const CURRENT_SCHEMA = 13
+import { initialResonanceLevel } from './resonance'
+export const CURRENT_SCHEMA = 14
 export type Migration = (data: unknown) => unknown
 export type MigrationRegistry = Readonly<Record<number, Migration>>
 export type MigrationError = 'FUTURE_SCHEMA' | 'INVALID_SCHEMA' | 'MISSING_MIGRATION' | 'MIGRATION_FAILED'
@@ -61,6 +62,10 @@ export const migrations: MigrationRegistry = {
   12: data => {
     if (!data || typeof data!=='object'||!('schemaVersion' in data)||data.schemaVersion!==12||!('equipment' in data))throw Error('Invalid v12 state')
     return {...data,schemaVersion:13,equipment:migrateEquipment((data as SaveStateV12).equipment)}
+  },
+  13: data => {
+    if (!data || typeof data!=='object'||!('schemaVersion' in data)||data.schemaVersion!==13||!('heroes' in data)||!('maxReachedChapter' in data))throw Error('Invalid v13 state')
+    return {...data,schemaVersion:14,resonanceLevel:initialResonanceLevel(data as SaveStateV13)}
   },
 }
 // Registry key = source version, every step advances exactly one version.

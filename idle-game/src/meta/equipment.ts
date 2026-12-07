@@ -2,6 +2,7 @@ import { next,type Faction,type HeroStats } from '../core'
 import { economyConfig,type EconomyConfig } from './economy/config'
 import { heroDefinition,heroStats } from './heroes'
 import type { SaveState } from './state'
+import { effectiveHeroLevel } from './resonance'
 export const equipmentSlots=['weapon','armor','shield','booster'] as const
 export const equipmentRarities=['common','rare','epic','legendary','mythic'] as const
 export const equipmentFactions=['aurora','abyss','forge','nebula'] as const
@@ -145,7 +146,7 @@ export function equipBestSquad(state:SaveState,config:EconomyConfig){
          const id=heroes[i]!
          if(!equipmentCanEquip(item,id))continue
          const def=heroDefinition(id,config)!
-         const stats=heroStats(def,state.heroes[id]!,config)
+         const stats=heroStats(def,{...state.heroes[id]!,level:effectiveHeroLevel(state,id)},config)
          const weight=slot==='weapon'?stats.attack*2:slot==='armor'?stats.defense*1.5:slot==='shield'?stats.hp/10:stats.attack*2
          const score=plan.score+weight*equipmentBonus(item,def.faction,config)
          const key=mask|(1<<i)

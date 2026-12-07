@@ -15,3 +15,7 @@
 .training-progress span { height:4px; border-radius:4px; background:var(--ship-card); }
 .training-progress span.done { background:var(--ship-accent); }
 .training-progress span.current { outline:1px solid var(--ship-accent); }
+
+.training-zone { position:relative; }
+.training-zone.missed img { filter:grayscale(1); opacity:.4; }
+.training-zone-check { position:absolute; top:4px; right:4px; width:18px; height:18px; display:grid; place-items:center; border-radius:50%; background:var(--brain-green); color:var(--brain-button-text); font-size:12px; font-weight:700; }

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ScreenHeader from '../ScreenHeader.vue'
 import { computed,nextTick,ref,shallowRef } from 'vue'
 import { nbackEngine,nbackDistance,nbackActiveChannels,nbackRankNames,nbackLetters,nbackColors,type NbackChannel,type NbackEvent,type NbackRound,type NbackStats,type BrainResult } from '../../engines'
 import { practiceSeed, type PracticeRound } from '../../meta'
@@ -68,8 +69,10 @@ async function finish(token:number){
 </script>
 <template>
   <section class="brain-field nback-field" aria-label="N-Back">
-    <BrainRules v-if="phase==='rules'" game="nback" title="N-Back" :rank="progress.rank" :rank-name="rankName(progress.rank)"
-      :rule="'Жми кнопку, если сейчас то же, что было '+rulesN+' шагов назад. Каналы: '+rulesChannels.map(c=>reminder[c]).join(', ')+'.'" @start="start()" @back="emit('back')">
+    <ScreenHeader title="N-Back" :disabled="saving" :confirm-exit="!['rules','result','interrupted'].includes(phase)" @back="emit('back')" />
+    <slot name="header-extra" />
+    <BrainRules v-if="phase==='rules'" game="nback" :rank="progress.rank" :rank-name="rankName(progress.rank)"
+      :rule="'Жми кнопку, если сейчас то же, что было '+rulesN+' шагов назад. Каналы: '+rulesChannels.map(c=>reminder[c]).join(', ')+'.'" @start="start()">
       <p>Пример при N = 2:</p>
       <div class="nback-example">
         <div v-for="(cell,k) in [0,4,0]" :key="k" class="nback-mini">
@@ -84,7 +87,7 @@ async function finish(token:number){
       <label v-if="speechAvailable" class="nback-setting"><input v-model="speechEnabled" type="checkbox"> Озвучивать буквы</label>
     </BrainRules>
     <template v-else-if="phase==='playing'&&round">
-      <h2>N-Back · {{ rankName(round.rank) }}</h2>
+      <p class="ship-small brain-reminder">N-Back · {{ rankName(round.rank) }}</p>
       <p class="ship-small brain-reminder">N = {{ round.n }}: {{ round.channels.map(c=>reminder[c]).join(', ') }}</p>
       <p class="ship-small">{{ index+1 }} / {{ round.stimuli.length }} <span v-if="index<round.n"> · Запоминай</span></p>
       <div class="nback-grid" aria-label="Поле 3 на 3">
@@ -101,7 +104,7 @@ async function finish(token:number){
     <template v-else-if="phase==='interrupted'">
       <div class="brain-center"><h3>Раунд прерван</h3></div>
       <button class="ship-button" @click="phase='rules'">Ещё раз</button>
-      <button class="ship-button" @click="emit('back')">Назад</button>
+      
     </template>
     <template v-else-if="phase==='result'&&result&&round">
       <section class="ship-placeholder nback-result">
@@ -125,7 +128,7 @@ async function finish(token:number){
       </section>
       <div class="ship-actions">
         <button class="ship-button" :disabled="saving" @click="phase='rules'">Ещё раз</button>
-        <button class="ship-button" :disabled="saving" @click="emit('back')">Назад</button>
+        
       </div>
     </template>
   </section>

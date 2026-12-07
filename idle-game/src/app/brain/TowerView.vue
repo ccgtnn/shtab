@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ScreenHeader from '../ScreenHeader.vue'
 import { computed,nextTick,ref,shallowRef } from 'vue'
 import {towerMove,type TowerState } from '../../core'
 import { towerEngine,projectTower,towerRankNames,TOWER_PREVIEW_MS,type TowerRound,type TowerEvent,type TowerProjection,type TowerStats,type BrainResult } from '../../engines'
@@ -77,12 +78,14 @@ async function next(){
 </script>
 <template>
   <section class="brain-field tower-field" aria-label="Башня">
-    <BrainRules v-if="phase==='rules'" game="tower" title="Башня" :rank="progress.rank" :rank-name="rankName(progress.rank)" :rule="rule" @start="start()" @back="emit('back')">
+    <ScreenHeader title="Башня" :disabled="saving" :confirm-exit="!['rules','result','interrupted'].includes(phase)" @back="emit('back')" />
+    <slot name="header-extra" />
+    <BrainRules v-if="phase==='rules'" game="tower" :rank="progress.rank" :rank-name="rankName(progress.rank)" :rule="rule" @start="start()">
       <TowerBoard :board="example" :capacity="[3,2,1]" mini/>
       <p>Тапни по штырю с шаром, затем по свободному месту другого штыря. Шесть задач; чем ближе к оптимуму, тем выше q.</p>
     </BrainRules>
     <template v-else-if="phase==='playing'&&round&&projection">
-      <h2>Башня · задача {{ Math.min(projection.index+1,round.tasks.length) }}/{{ round.tasks.length }}</h2>
+      <p class="ship-small brain-reminder">Башня · задача {{ Math.min(projection.index+1,round.tasks.length) }}/{{ round.tasks.length }}</p>
       <template v-if="between">
         <div class="ship-placeholder"><h3>{{ projection.results.at(-1)?.solved?'Решено!':'Задача не решена' }}</h3>
           <p>Оптимум: {{ projection.results.at(-1)?.optimal }} · q {{ Math.round((projection.results.at(-1)?.q??0)*100) }}%</p>
@@ -105,7 +108,7 @@ async function next(){
         <p v-else>Ходы: {{ projection.moves }} · осталось {{ task.optimal+3-projection.moves }}</p>
       </template>
     </template>
-    <template v-else-if="phase==='interrupted'"><div class="brain-center">Раунд прерван</div><button class="ship-button" @click="phase='rules'">Ещё раз</button><button class="ship-button" @click="emit('back')">Назад</button></template>
+    <template v-else-if="phase==='interrupted'"><div class="brain-center">Раунд прерван</div><button class="ship-button" @click="phase='rules'">Ещё раз</button></template>
     <template v-else-if="phase==='result'&&result">
       <section class="ship-placeholder">
         <h3>Результат</h3>
@@ -113,7 +116,7 @@ async function next(){
         <dl class="ship-feed"><dt>Решено</dt><dd>{{ result.stats.solved }}/6</dd><dt>q</dt><dd>{{ Math.round(result.q*100) }}%</dd><dt>Ранг</dt><dd>{{ before.rank }} → {{ saving?'…':after.rank }}</dd><dt>Сложность</dt><dd>{{ before.difficulty }} → {{ saving?'…':after.difficulty }}</dd></dl>
         <p v-if="saveError" role="alert">Не удалось сохранить раунд.</p>
       </section>
-      <div class="ship-actions"><button class="ship-button" :disabled="saving" @click="phase='rules'">Ещё раз</button><button class="ship-button" :disabled="saving" @click="emit('back')">Назад</button></div>
+      <div class="ship-actions"><button class="ship-button" :disabled="saving" @click="phase='rules'">Ещё раз</button></div>
     </template>
   </section>
 </template>

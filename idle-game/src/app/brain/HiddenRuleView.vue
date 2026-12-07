@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ScreenHeader from '../ScreenHeader.vue'
 import { nextTick,ref,shallowRef } from 'vue'
 import { hiddenEngine,projectHiddenRule,hiddenRankNames,HIDDEN_TURNS,type HiddenRound,type HiddenEvent,type HiddenProjection,type HiddenStats,type BrainResult,type ProceduralFace } from '../../engines'
 import { practiceSeed, type PracticeRound } from '../../meta'
@@ -67,13 +68,15 @@ async function finish(token:number){
 </script>
 <template>
   <section class="brain-field hidden-field" aria-label="Скрытое правило">
-    <BrainRules v-if="phase==='rules'" game="hiddenrule" title="Скрытое правило" :rank="progress.rank" :rank-name="rankName(progress.rank)" :rule="rule" @start="start()" @back="emit('back')">
+    <ScreenHeader title="Скрытое правило" :disabled="saving" :confirm-exit="!['rules','result','interrupted'].includes(phase)" @back="emit('back')" />
+    <slot name="header-extra" />
+    <BrainRules v-if="phase==='rules'" game="hiddenrule" :rank="progress.rank" :rank-name="rankName(progress.rank)" :rule="rule" @start="start()">
       <div class="memory-example"><MemoryFace :face="example" uid="hidden-example-1"/><MemoryFace :face="exampleOther" uid="hidden-example-2"/></div>
       <p>Например, эти карты совпадают по цвету.</p>
       <p class="ship-small">Признаки: цвет, форма, количество{{ progress.rank>1?', узор':'' }}. {{ progress.rank>=4?'Иногда ответ не сопровождается подсказкой.':'' }}</p>
     </BrainRules>
     <template v-else-if="phase==='playing'&&round">
-      <h2>Скрытое правило · {{ rankName(round.rank) }}</h2>
+      <p class="ship-small brain-reminder">Скрытое правило · {{ rankName(round.rank) }}</p>
       <p class="ship-small brain-reminder">Найди совпадение. Замечай смену правила.</p>
       <p class="ship-small">{{ step+1 }} / {{ HIDDEN_TURNS }}</p>
       <div class="hidden-references" :style="{'--hidden-columns':round.references.length}">
@@ -88,7 +91,7 @@ async function finish(token:number){
     </template>
     <template v-else-if="phase==='interrupted'">
       <div class="brain-center"><h3>Раунд прерван</h3></div>
-      <button class="ship-button" @click="phase='rules'">Ещё раз</button><button class="ship-button" @click="emit('back')">Назад</button>
+      <button class="ship-button" @click="phase='rules'">Ещё раз</button>
     </template>
     <template v-else-if="phase==='result'&&result">
       <section class="ship-placeholder">
@@ -109,7 +112,7 @@ async function finish(token:number){
       </section>
       <div class="ship-actions">
         <button class="ship-button" :disabled="saving" @click="phase='rules'">Ещё раз</button>
-        <button class="ship-button" :disabled="saving" @click="emit('back')">Назад</button>
+        
       </div>
     </template>
   </section>

@@ -47,6 +47,7 @@ async function open(){
     <div class="training-zones">
       <span v-for="z in trainingZones" :key="z" class="training-zone" :class="zoneState(z)" role="img" :aria-label="zoneLabel(z)" :title="zoneLabel(z)">
         <img :src="artUrl('zone-'+z)" width="48" height="48" decoding="async" alt="">
+        <span v-if="zoneState(z)==='done'" class="training-zone-check" aria-hidden="true">✓</span>
       </span>
     </div>
     <p v-if="zone==='free'&&!active">Наград до утра нет. Свободная тренировка может улучшить Нейросинхрон.</p>

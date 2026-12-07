@@ -2,14 +2,13 @@
 import { gameIcons,type GameIconId } from './game-icons'
 import { rankLabel } from '../training/labels'
 import { rankIcon } from './rank-icons'
-defineProps<{title:string;game:GameIconId;rank:number;rankName:string;rule:string}>()
-defineEmits<{start:[];back:[]}>()
+defineProps<{game:GameIconId;rank:number;rankName:string;rule:string}>()
+defineEmits<{start:[]}>()
 const robot=import.meta.env.BASE_URL+'art/rules-robot.webp'
 </script>
 <template>
   <section class="ship-placeholder brain-rules">
     <img class="brain-rule-icon" :src="gameIcons[game]" width="96" height="96" decoding="async" alt="">
-    <h2>{{ title }}</h2>
     <div class="brain-rule-text">
       <img :src="robot" width="96" height="96" alt="">
       <div>
@@ -20,7 +19,6 @@ const robot=import.meta.env.BASE_URL+'art/rules-robot.webp'
     <div class="brain-example"><slot /></div>
     <div class="ship-actions">
       <button class="ship-button" @click="$emit('start')">Начать</button>
-      <button class="ship-button" @click="$emit('back')">Назад</button>
     </div>
   </section>
 </template>

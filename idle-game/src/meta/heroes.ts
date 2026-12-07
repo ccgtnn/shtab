@@ -38,7 +38,7 @@ export function needsHeroBreakthrough(hero:HeroProgress,config:EconomyConfig=eco
 function costScale(level:number,config:EconomyConfig) {return config.heroes.costGrowth**(level-1)}
 export function heroLevelCost(state:SaveState,hero:HeroProgress,config:EconomyConfig=economyConfig):HeroInvestment {
   const scale=config.heroes.levelHours*costScale(hero.level,config)*(1-compartmentEffect('cabins',state.compartments.cabins,config))
-  return {heroXp:Math.ceil(hourlyRate('heroXp',state.maxReachedChapter,config)*scale),credits:Math.ceil(hourlyRate('credits',state.maxReachedChapter,config)*scale),essence:0}
+  return {heroXp:Math.ceil(hourlyRate('heroXp',state.maxReachedChapter,config)*scale*config.heroes.levelXpFactor),credits:Math.ceil(hourlyRate('credits',state.maxReachedChapter,config)*scale*config.heroes.levelCreditsFactor),essence:0}
 }
 export function heroBreakthroughCost(state:SaveState,hero:HeroProgress,config:EconomyConfig=economyConfig):HeroInvestment {
   return {heroXp:0,credits:0,essence:Math.ceil(hourlyRate('essence',state.maxReachedChapter,config)*config.heroes.breakthroughHours*costScale(hero.level,config))}

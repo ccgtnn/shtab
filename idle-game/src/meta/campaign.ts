@@ -31,28 +31,56 @@ export function playerTeam(state:SaveState,config:EconomyConfig=economyConfig):C
     return id&&h&&heroDefinition(id,config)?.skills?[snapshot(battleUnit(id,h.level,h.stars,'A-'+i,config),h.level)]:[]
   })
 }
+export function enemyGrowth(g:number,config:EconomyConfig){
+  const c=config.campaign,first=Math.max(0,Math.min(g,c.endlessLateStart)-200),late=Math.max(0,g-c.endlessLateStart)
+  return c.endlessGrowth**first*c.endlessLateGrowth**late
+}
 export function enemyTeam(chapter:number,stage:number,config:EconomyConfig=economyConfig):CampaignUnit[]{
   if(!validStage(chapter,stage))throw Error('Invalid campaign stage')
-  const g=globalStage(chapter,stage),level=1+Math.floor(g*.5),count=enemyCount(chapter,stage)
+  const g=globalStage(chapter,stage),level=1+Math.floor((g*config.campaign.enemyLevelLinear+config.campaign.enemyLevelLog*Math.log1p(g/config.campaign.enemyLevelLogScale))*(1-config.campaign.enemyLevelEarlyRelief*Math.max(0,1-g/config.campaign.enemyLevelReliefStages))),count=enemyCount(chapter,stage)
   // Continue scaling beyond the player cap; use finite numbers only.
-  const growth=config.campaign.endlessGrowth**Math.max(0,g-200)
+  const growth=enemyGrowth(g,config)
   if(!Number.isFinite(growth))throw Error('Campaign stat overflow')
   let rng=g>>>0
   const pick=(pool:string[])=>{const d=next(rng);rng=d.nextState;return pool.splice(Math.floor(d.value*pool.length),1)[0]!}
-  const front=config.heroes.catalog.filter(h=>positionFor(h)==='front').map(h=>h.id)
-  const back=config.heroes.catalog.filter(h=>positionFor(h)==='back').map(h=>h.id)
+  const catalog=config.heroes.catalog.filter(h=>!config.campaign.enemyCatalogIds||config.campaign.enemyCatalogIds.includes(h.id))
+  const front=catalog.filter(h=>positionFor(h)==='front').map(h=>h.id)
+  const back=catalog.filter(h=>positionFor(h)==='back').map(h=>h.id)
   const layout=count===1?['front']:count===2?['front','back']:count===3?['front','back','back']:count===4?['front','front','back','back']:['front','front','back','back','back']
   const units=layout.map((row,i)=>{
     const id=pick(row==='front'?front:back)
-    const boss=i===0&&stage%5===0,scale=growth*(boss?(stage===20?config.campaign.chapterBossScale:config.campaign.stageBossScale):1)
+    const boss=i===0&&stage%5===0,scale=growth
     const u=snapshot(battleUnit(id,level,1,'B-'+i,config),level,scale)
     if(boss&&stage===20){
       const loc=chapterLocation(chapter)
       u.bossId=loc.bossId;u.bossName=loc.bossName
-      u.ultimateHeroId=config.heroes.catalog[(chapter-1)%config.heroes.catalog.length]!.id
+      u.ultimateHeroId=catalog[(chapter-1)%catalog.length]!.id
     }else if(boss){u.bossName='Элитный противник'}
     return u
   })
+  const normalize=config.campaign.enemyPowerNormalization
+  if(normalize>0&&count===5){
+    const baseline=catalog.map(h=>snapshot(battleUnit(h.id,level,1,h.id,config),level))
+    const raw=(u:CampaignUnit)=>u.stats.hp/10+u.stats.attack*2+u.stats.defense*1.5
+    const average=(row:'front'|'back')=>{
+      const pool=baseline.filter(u=>u.position===row)
+      return pool.reduce((n,u)=>n+raw(u),0)/pool.length
+    }
+    const expected=(2*average('front')+3*average('back'))*1.04
+    const actual=units.reduce((n,u)=>n+raw(u)/u.scale,0)*(1+teamFaction(units,config))
+    const factor=(expected/actual)**normalize
+    for(const u of units){
+      u.scale*=factor
+      u.stats.hp*=factor;u.stats.attack*=factor;u.stats.defense*=factor;u.stats.attackSpeed*=factor
+    }
+  }
+  // Apply boss premium after composition normalization, never normalize it away.
+  const boss=units[0]
+  if(boss&&stage%5===0){
+    const factor=stage===20?config.campaign.chapterBossScale:config.campaign.stageBossScale
+    boss.scale*=factor
+    boss.stats.hp*=factor;boss.stats.attack*=factor;boss.stats.defense*=factor;boss.stats.attackSpeed*=factor**config.campaign.bossSpeedExponent
+  }
   return units
 }
 export function teamFaction(units:readonly CampaignUnit[],config:EconomyConfig=economyConfig){
@@ -86,7 +114,7 @@ export function applyCampaignAction(draft:SaveState,cmd:CampaignAction,nowMs:num
   if(!validStage(cmd.chapter,cmd.stage)||cmd.seed!==draft.campaignRng||!validSquad(draft,draft.squad,config))return null
   const g=globalStage(cmd.chapter,cmd.stage),current=globalStage(draft.campaign.chapter,draft.campaign.stage)
   if(g>current)return null
-  if(!Number.isFinite(config.campaign.endlessGrowth**Math.max(0,g-200)))return null
+  if(!Number.isFinite(enemyGrowth(g,config)))return null
   const teamA=playerTeam(draft,config),teamB=enemyTeam(cmd.chapter,cmd.stage,config)
   if(teamA.length<enemyCount(cmd.chapter,cmd.stage))return null
   const draw=next(draft.campaignRng),seed=Math.floor(draw.value*4294967296)

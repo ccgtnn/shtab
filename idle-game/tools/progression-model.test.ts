@@ -1,0 +1,41 @@
+import { describe,expect,it } from 'vitest'
+import { economyConfig,enemyTeam,heroDefinition,heroStats } from '../src/meta'
+import { runProgression,summarize,waveConfig } from './progression-model'
+
+describe('progression simulator',()=>{
+  it('smoke: 30 days on two seeds with real commands and campaign battles',()=>{
+    const runs=[1,2].map(seed=>runProgression('current',seed,30,true))
+    const summary=summarize(runs)
+    expect(summary.points.map(p=>p.day)).toEqual([1,7,30])
+    for(const run of runs){
+      expect(run.truncated).toBe(false)
+      expect(run.firstChapterDay).toBeLessThanOrEqual(2)
+      expect(run.battles).toBeGreaterThan(0)
+      const last=run.checkpoints.at(-1)!
+      expect(last.day).toBe(30)
+      expect(last.chapter).toBeGreaterThan(1)
+      expect(last.catalog).toBe(20)
+      expect(last.summons).toBeGreaterThan(10)
+      expect(last.power).toBeGreaterThan(run.checkpoints[0]!.power)
+      expect(last.newPulls+last.starPulls+last.shardPulls).toBe(last.summons)
+      expect(last.credits).toBeGreaterThanOrEqual(0)
+    }
+  },30000)
+  it('releases eight exact clones per 90 days without changing campaign enemies or the real catalog',()=>{
+    const base=economyConfig,expanded=waveConfig(base,91,true)
+    expect(waveConfig(base,90,true).heroes.catalog.length).toBe(20)
+    expect(expanded.heroes.catalog.length).toBe(28)
+    expect(waveConfig(base,730,true).heroes.catalog.length).toBe(84)
+    expect(waveConfig(base,730,false).heroes.catalog.length).toBe(20)
+    expect(base.heroes.catalog.length).toBe(20)
+    const clones=expanded.heroes.catalog.filter(h=>h.id.startsWith('wave-1-'))
+    for(const clone of clones){
+      const original=heroDefinition(clone.id.slice('wave-1-'.length),base)!
+      const def=heroDefinition(clone.id,expanded)!
+      expect(def.skills).toEqual(original.skills)
+      expect(def.baseStats).toEqual(original.baseStats)
+      expect(heroStats(def,{level:20,stars:3,breakthroughs:[],invested:{credits:0,heroXp:0,essence:0}},expanded)).toEqual(heroStats(original,{level:20,stars:3,breakthroughs:[],invested:{credits:0,heroXp:0,essence:0}},base))
+    }
+    expect(enemyTeam(15,20,expanded)).toEqual(enemyTeam(15,20,base))
+  })
+})

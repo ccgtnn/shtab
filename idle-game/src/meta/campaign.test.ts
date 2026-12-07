@@ -2,7 +2,7 @@ import { expect,it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { cwd } from 'node:process'
-import { applyCommand,createInitialState,globalStage,enemyCount,enemyTeam,teamPower,teamFaction,chapterLocation,locations,campaignAfkMultiplier,campaignReward,afkRate,economyConfig,replayCampaignBattle,zeroAmounts,type SaveState,type Command } from './index'
+import { applyCommand,createInitialState,globalStage,enemyCount,enemyTeam,enemyGrowth,teamPower,teamFaction,chapterLocation,locations,campaignAfkMultiplier,campaignReward,afkRate,economyConfig,replayCampaignBattle,zeroAmounts,type SaveState,type Command } from './index'
 import type { Squad } from '../core'
 const run=(s:SaveState,cmd:Command,now=0)=>{
   const r=applyCommand(s,cmd,now)
@@ -29,25 +29,36 @@ it('stages are deterministic, level follows g and early lineup sizes are correct
   expect(globalStage(10,20)).toBe(200)
   expect([1,2,3,4,5,20].map(s=>enemyCount(1,s))).toEqual([1,2,3,4,5,5])
   expect(enemyCount(2,1)).toBe(5)
-  expect(enemyTeam(10,20).every(u=>u.level===101)).toBe(true)
+  expect(enemyTeam(10,20).every(u=>u.level===60)).toBe(true)
+  expect(enemyTeam(1,1)[0]!.level).toBe(1)
+  expect(enemyTeam(1,20)[0]!.level).toBe(5)
   const team=enemyTeam(2,7)
   expect(team).toEqual(enemyTeam(2,7))
   expect(team.map(u=>u.position)).toEqual(['front','front','back','back','back'])
   expect(new Set(team.map(u=>u.heroId)).size).toBe(5)
 })
 it('boosts one enemy at each boss stage, chapter boss gets approved name and cyclic ult',()=>{
-  for(const stage of [5,10,15])expect(enemyTeam(2,stage).map(u=>u.scale)).toEqual([1.3,1,1,1,1])
+  for(const stage of [5,10,15]){
+    const units=enemyTeam(2,stage)
+    expect(units[0]!.bossName).toBe('Элитный противник')
+    expect(units[0]!.scale/units[1]!.scale).toBeCloseTo(economyConfig.campaign.stageBossScale)
+    expect(units.slice(1).every(u=>u.scale===units[1]!.scale)).toBe(true)
+  }
   const team=enemyTeam(1,20)
-  expect(team[0]).toMatchObject({scale:1.6,bossName:'Капитан рейдеров',bossId:'aurora-harbor',ultimateHeroId:'lyra'})
+  expect(team[0]).toMatchObject({bossName:'Капитан рейдеров',bossId:'aurora-harbor',ultimateHeroId:'lyra'})
   expect(enemyTeam(2,20)[0]?.ultimateHeroId).toBe('seira')
-  expect(enemyTeam(1,19).every(u=>u.scale===1)).toBe(true)
+  expect(team[0]!.scale/team[1]!.scale).toBeCloseTo(1.3)
+  const normal=enemyTeam(1,19)
+  expect(normal.every(u=>u.scale===normal[0]!.scale&&!u.bossName)).toBe(true)
 })
 it('repeats location after act I and scales endless enemies',()=>{
   expect(chapterLocation(11)).toMatchObject({id:'aurora-harbor',name:'Пристань Авроры — Эхо Разлома',loop:1,hue:35})
   expect(chapterLocation(20).id).toBe('rift-heart')
   expect(chapterLocation(21).hue).toBe(70)
-  expect(enemyTeam(11,1)[0]?.scale).toBeCloseTo(1.03)
-  expect(enemyTeam(12,20)[1]?.scale).toBeCloseTo(1.03**40)
+  expect(enemyGrowth(200,economyConfig)).toBe(1)
+  expect(enemyGrowth(201,economyConfig)).toBeCloseTo(1.0004,10)
+  expect(enemyGrowth(240,economyConfig)).toBeCloseTo(1.0004**40,10)
+  expect(enemyGrowth(901,economyConfig)).toBeCloseTo(1.0004**701,10)
   expect(teamPower(enemyTeam(12,20))).toBeGreaterThan(teamPower(enemyTeam(10,20)))
 })
 it('squad validation rejects unowned, duplicate and wrong row',()=>{
@@ -126,4 +137,35 @@ it('a real five-hero faction squad has a 20 percent bonus and legal positions',(
   state=run(state,{type:'squad-set',slots:['seira','kaeli','lyra','mia','oriel']}).state
   expect(state.squad.every(id=>id!==null)).toBe(true)
   expect(teamFaction(state.squad.map((id,i)=>({id:'A-'+i,heroId:id!,position:i<2?'front':'back',stats:{hp:1,attack:1,defense:1,attackSpeed:1},stars:1,level:1,scale:1})))).toBe(.20)
+})
+
+it('normalizes whole enemy squads without changing templates or relative stats',()=>{
+  const plain={...economyConfig,campaign:{...economyConfig.campaign,enemyPowerNormalization:0}}
+  for(const stage of [1,5,20]){
+    const before=enemyTeam(9,stage,plain),after=enemyTeam(9,stage)
+    const factor=after[0]!.scale/before[0]!.scale
+    expect(factor).toBeGreaterThan(0)
+    for(let i=0;i<before.length;i++){
+      const a=after[i]!,b=before[i]!
+      expect(a.heroId).toBe(b.heroId)
+      expect(a.level).toBe(b.level)
+      expect(a.scale/b.scale).toBeCloseTo(factor,10)
+      for(const key of ['hp','attack','defense','attackSpeed'] as const)expect(a.stats[key]).toBeCloseTo(b.stats[key]*factor,8)
+    }
+  }
+})
+
+it('applies full boss HP attack and defense premiums after normalization, without multiplying attack speed again',()=>{
+  const plain={...economyConfig,campaign:{...economyConfig.campaign,stageBossScale:1,chapterBossScale:1}}
+  expect(economyConfig.campaign.stageBossScale).toBe(1.15)
+  expect(economyConfig.campaign.chapterBossScale).toBe(1.3)
+  for(const [chapter,stage,ratio] of [[1,5,1.15],[10,20,1.3],[30,20,1.3]] as const){
+    const before=enemyTeam(chapter,stage,plain),after=enemyTeam(chapter,stage)
+    expect(after.slice(1)).toEqual(before.slice(1))
+    expect(after[0]!.scale).toBeCloseTo(before[0]!.scale*ratio,10)
+    for(const key of ['hp','attack','defense'] as const)expect(after[0]!.stats[key]).toBeCloseTo(before[0]!.stats[key]*ratio,8)
+    expect(after[0]!.stats.attackSpeed).toBe(before[0]!.stats.attackSpeed)
+    expect(after[0]!.bossName).toBe(before[0]!.bossName)
+    expect(after[0]!.ultimateHeroId).toBe(before[0]!.ultimateHeroId)
+  }
 })

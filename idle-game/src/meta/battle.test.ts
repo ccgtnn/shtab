@@ -1,5 +1,7 @@
 import { expect,it } from 'vitest'
-import { runBalance } from './battle'
+import { battleUnit, runBalance } from './battle'
+import { simulateBattle } from '../engines'
+import { createHash } from 'node:crypto'
 import { economyConfig } from './economy/config'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -28,3 +30,19 @@ it('balance gates: solo SSR loses, random lineups 30–70%, mirrors finish >=95%
 },60_000)
 
 
+
+it('golden event logs of original twelve heroes at one star match main 19e0b6c',()=>{
+  // SHA-256 of JSON.stringify(result.events), recorded on the original main and
+  // independently checked on the wave-two branch before committing these fixtures.
+  const fixtures=[
+    {seed:17,a:['seira','vale','lyra','mia','nox'],b:['gretta','echo','selena','tara','airi'],winner:'A',durationMs:3900,sha256:'5e75bd4a0ea91c577ccf5ba201bd56a59c12ac832f7248544617c4b78bc32a14'},
+    {seed:42,a:['gretta','echo','pix','runa','airi'],b:['seira','vale','lyra','nox','selena'],winner:'B',durationMs:8800,sha256:'375116b451ee075ba3b81d236900772e92332b8c0b846e96d8cc0b60e17b9626'},
+    {seed:20261207,a:['seira','echo','mia','tara','runa'],b:['gretta','vale','lyra','pix','nox'],winner:'B',durationMs:5800,sha256:'f55a13d8302b8d8e42cdd13ea38419c10c82a2f23a4017607f7ddf50494521d9'},
+  ]
+  for(const {seed,a,b,winner,durationMs,sha256} of fixtures){
+    const result=simulateBattle({units:a.map((id,i)=>battleUnit(id,30,1,'A-'+i))},{units:b.map((id,i)=>battleUnit(id,30,1,'B-'+i))},seed)
+    expect(result.winner,String(seed)).toBe(winner)
+    expect(result.durationMs,String(seed)).toBe(durationMs)
+    expect(createHash('sha256').update(JSON.stringify(result.events)).digest('hex'),String(seed)).toBe(sha256)
+  }
+})

@@ -327,7 +327,10 @@ it('round-trips v20 with board moves and effects; caps the command at 200 moves'
   const raw={snapshot:{version:1,schemaVersion:20,state:initial,claims:[]},initial,
     pendingCommands:[{command,nowMs:towerTestNow}],attempt}
   expect(decodeCache(JSON.parse(JSON.stringify(raw)))).toEqual(raw)
-  expect(decodeState(JSON.parse(JSON.stringify(state)),20)).toEqual(state)
+  const restored=decodeState(JSON.parse(JSON.stringify(state)),20)
+  expect(restored).toEqual(state)
+  expect(restored.lastBattle?.boardEffects?.some(effect=>!Number.isInteger(effect.amount))).toBe(true)
+  expect(replayCampaignBattle(restored.lastBattle!)).toEqual(replayCampaignBattle(state.lastBattle!))
   const oversized={...raw,pendingCommands:[{command:{...command,moves:towerTestMoves(1,201)},nowMs:towerTestNow}]}
   expect(()=>decodeCache(oversized)).toThrow()
 })

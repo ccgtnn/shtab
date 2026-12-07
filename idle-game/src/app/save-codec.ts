@@ -104,7 +104,7 @@ const stateV19Schema=stateV19Base.refine(validInventory)
 const stateSchema=stateV19Base.extend({
   schemaVersion:z.literal(20),
   lastBattle:battleReceiptV19.extend({
-    boardEffects:z.array(z.object({tMs:match3Move.shape.tMs,kind:z.enum(boardEffectKinds),amount:uint.positive()}))
+    boardEffects:z.array(z.object({tMs:match3Move.shape.tMs,kind:z.enum(boardEffectKinds),amount:z.number().positive().multipleOf(.25)}))
       .max(economyConfig.tower.match3.maxMoves*boardEffectKinds.length).optional(),
     boardMoves:uint.max(economyConfig.tower.match3.maxMoves).optional(),
   }).nullable(),

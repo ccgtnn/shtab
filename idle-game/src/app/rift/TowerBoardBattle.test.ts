@@ -113,7 +113,7 @@ it('keeps the opening playback scale when energy shortens the fight',async()=>{
   const tiles=wrapper.findAll('.rift-tile')
   await tiles[move!.from]!.trigger('click')
   await tiles[move!.to]!.trigger('click')
-  expect(wrapper.get('.rift-meters label').text()).toContain('6/100')
+  expect(wrapper.get('.rift-meters label').text()).toContain('3/50')
   vi.advanceTimersByTime(32_800)
   expect(submit).not.toHaveBeenCalled()
   vi.advanceTimersByTime(80)

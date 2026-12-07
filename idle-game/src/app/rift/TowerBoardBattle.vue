@@ -56,6 +56,7 @@ const tileMeters=computed(()=>boardEffectKinds.map((kind,index)=>({
 })))
 const effectArt={rage:'tile-rage',shield:'tile-shield',heal:'tile-heal',strike:'tile-meteor'} as const
 const consolation=config.consolation
+const tileAmount=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2})
 const moveTime=computed(()=>{
   const last=moves.value.at(-1)
   const nextTick=(Math.floor(battleElapsed.value/tick)+1)*tick
@@ -179,7 +180,7 @@ onBeforeUnmount(()=>{
         <div class="rift-meters">
           <label v-for="tile in tileMeters" :key="tile.kind" :title="tile.label" :aria-label="tile.label">
             <img :src="artUrl(tile.art)" alt=""><progress :value="tile.total" :max="tile.cap" :aria-label="tile.label" />
-            <span>{{ tile.total }}/{{ tile.cap }}</span>
+            <span>{{ tileAmount.format(tile.total) }}/{{ tileAmount.format(tile.cap) }}</span>
           </label>
         </div>
         <p v-if="paused" role="status">Пауза</p>
@@ -193,11 +194,11 @@ onBeforeUnmount(()=>{
           <li v-for="(tile,i) in tileMeters" :key="tile.kind">
             <img :src="artUrl(tile.art)" alt="">
             <span><strong>{{ tile.label }}</strong> · {{ [
-              '+'+config.tiles.energy.perTile+' энергии всем живым',
-              '+'+config.tiles.rage.perTile+'% атаки до конца боя',
-              'щит '+config.tiles.shield.perTile+'% макс. HP всем живым',
-              '+'+config.tiles.heal.perTile+'% макс. HP самой раненой',
-              'урон '+config.tiles.strike.perTile+'% макс. HP всем врагам',
+              '+'+tileAmount.format(config.tiles.energy.perTile)+' энергии всем живым',
+              '+'+tileAmount.format(config.tiles.rage.perTile)+'% атаки до конца боя',
+              'щит '+tileAmount.format(config.tiles.shield.perTile)+'% макс. HP всем живым',
+              '+'+tileAmount.format(config.tiles.heal.perTile)+'% макс. HP самой раненой',
+              'урон '+tileAmount.format(config.tiles.strike.perTile)+'% макс. HP всем врагам',
             ][i] }}</span>
           </li>
         </ul>

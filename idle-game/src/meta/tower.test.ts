@@ -85,7 +85,7 @@ it('applies board effects, keeps only floor rewards and replays the receipt',()=
 })
 
 it('grants consolation for ten legal moves, only on the first five qualified defeats each day',()=>{
-  let state=strong(10,1)
+  let state=strong(15,1)
   const day='2026-12-16',tomorrow='2026-12-17'
   function lose(length:number|undefined,date=day){
     const result=applyCommand(state,{type:'tower-battle',floor:1,...(length===undefined?{}:{moves:towerTestMoves(1,length)})},now,undefined,date)

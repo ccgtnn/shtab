@@ -54,8 +54,10 @@ it('caps every effect, preserving tick and tile order',()=>{
   const before=JSON.stringify(moves)
   const effects=match3BoardEffects(1,moves)!
   const totals=boardEffectKinds.map(kind=>effects.filter(e=>e.kind===kind).reduce((sum,effect)=>sum+effect.amount,0))
-  expect(totals).toEqual([100,25,30,90,15])
+  expect(totals).toEqual([50,12.5,15,45,7.5])
+  expect(boardEffectKinds.map(kind=>config.tower.match3.tiles[kind].cap/config.tower.match3.tiles[kind].perTile))
+    .toEqual([50,25,30,30,15])
   expect(effects).toEqual([...effects].sort((a,b)=>a.tMs-b.tMs||boardEffectKinds.indexOf(a.kind)-boardEffectKinds.indexOf(b.kind)))
-  expect(effects.filter(effect=>effect.kind==='heal').every(effect=>effect.amount===3)).toBe(true)
+  expect(effects.filter(effect=>effect.kind==='heal').every(effect=>effect.amount===1.5)).toBe(true)
   expect(JSON.stringify(moves)).toBe(before)
 })

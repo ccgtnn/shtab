@@ -49,6 +49,7 @@ select set_config('request.jwt.claim.sub','b2262222-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
 select set_config('request.jwt.claims','{"sub":"b2262222-bbbb-4bbb-8bbb-bbbbbbbbbbbb","role":"authenticated"}',true);
 select is(public.game_feed()->'today'->>'sleep_streak','0','foreign sleep invisible');
 select is(public.game_feed()->'yesterday'->>'sleep_streak','0','foreign yesterday invisible');
+reset role;
 select ok(not has_function_privilege('authenticated','private.game_sleep_streak(date,text,integer,time without time zone)','execute'),'private streak helper inaccessible');
 select * from finish();
 rollback;

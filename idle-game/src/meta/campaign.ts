@@ -36,9 +36,16 @@ export function enemyGrowth(g:number,config:EconomyConfig){
   const c=config.campaign,first=Math.max(0,Math.min(g,c.endlessLateStart)-200),late=Math.max(0,g-c.endlessLateStart)
   return c.endlessGrowth**first*c.endlessLateGrowth**late
 }
+// Piecewise level curve continuous at the late-stage pivot; no calendar gates.
+export function enemyLevel(g:number,config:EconomyConfig){
+ const c=config.campaign,p=Math.min(g,c.enemyLevelLateStart),d=Math.max(0,g-p)
+ const early=p*c.enemyLevelLinear+c.enemyLevelLog*Math.log1p(p/c.enemyLevelLogScale)
+ const late=d*c.enemyLevelLateLinear+c.enemyLevelLateLog*Math.log((g+c.enemyLevelLogScale)/(p+c.enemyLevelLogScale))
+ return 1+Math.floor((early+late)*(1-c.enemyLevelEarlyRelief*Math.max(0,1-g/c.enemyLevelReliefStages)))
+}
 export function enemyTeam(chapter:number,stage:number,config:EconomyConfig=economyConfig):CampaignUnit[]{
   if(!validStage(chapter,stage))throw Error('Invalid campaign stage')
-  const g=globalStage(chapter,stage),level=1+Math.floor((g*config.campaign.enemyLevelLinear+config.campaign.enemyLevelLog*Math.log1p(g/config.campaign.enemyLevelLogScale))*(1-config.campaign.enemyLevelEarlyRelief*Math.max(0,1-g/config.campaign.enemyLevelReliefStages))),count=enemyCount(chapter,stage)
+  const g=globalStage(chapter,stage),level=enemyLevel(g,config),count=enemyCount(chapter,stage)
   // Continue scaling beyond the player cap; use finite numbers only.
   const growth=enemyGrowth(g,config)
   if(!Number.isFinite(growth))throw Error('Campaign stat overflow')

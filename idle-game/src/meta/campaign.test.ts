@@ -29,9 +29,9 @@ it('stages are deterministic, level follows g and early lineup sizes are correct
   expect(globalStage(10,20)).toBe(200)
   expect([1,2,3,4,5,20].map(s=>enemyCount(1,s))).toEqual([1,2,3,4,5,5])
   expect(enemyCount(2,1)).toBe(5)
-  expect(enemyTeam(10,20).every(u=>u.level===60)).toBe(true)
+  expect(enemyTeam(10,20).every(u=>u.level===66)).toBe(true)
   expect(enemyTeam(1,1)[0]!.level).toBe(1)
-  expect(enemyTeam(1,20)[0]!.level).toBe(5)
+  expect(enemyTeam(1,20)[0]!.level).toBe(6)
   const team=enemyTeam(2,7)
   expect(team).toEqual(enemyTeam(2,7))
   expect(team.map(u=>u.position)).toEqual(['front','front','back','back','back'])
@@ -56,9 +56,9 @@ it('repeats location after act I and scales endless enemies',()=>{
   expect(chapterLocation(20).id).toBe('rift-heart')
   expect(chapterLocation(21).hue).toBe(70)
   expect(enemyGrowth(200,economyConfig)).toBe(1)
-  expect(enemyGrowth(201,economyConfig)).toBeCloseTo(1.0004,10)
-  expect(enemyGrowth(240,economyConfig)).toBeCloseTo(1.0004**40,10)
-  expect(enemyGrowth(901,economyConfig)).toBeCloseTo(1.0004**701,10)
+  expect(enemyGrowth(201,economyConfig)).toBeCloseTo(1.00065,10)
+  expect(enemyGrowth(240,economyConfig)).toBeCloseTo(1.00065**40,10)
+  expect(enemyGrowth(901,economyConfig)).toBeCloseTo(1.00065**700*1.00012,10)
   expect(teamPower(enemyTeam(12,20))).toBeGreaterThan(teamPower(enemyTeam(10,20)))
 })
 it('squad validation rejects unowned, duplicate and wrong row',()=>{
@@ -168,4 +168,17 @@ it('applies full boss HP attack and defense premiums after normalization, withou
     expect(after[0]!.bossName).toBe(before[0]!.bossName)
     expect(after[0]!.ultimateHeroId).toBe(before[0]!.ultimateHeroId)
   }
+})
+
+it('late curve is continuous, monotone and leaves boss premiums intact',()=>{
+  const c=economyConfig.campaign
+  expect(c.enemyLevelLateStart).toBe(540)
+  expect(c.endlessLateStart).toBe(900)
+  const at=(g:number)=>enemyTeam(Math.floor((g-1)/20)+1,(g-1)%20+1)[0]!.level
+  for(const g of [539,540,541,899,900,901,1400,1900]){
+    expect(at(g+1)).toBeGreaterThanOrEqual(at(g))
+    expect(at(g+1)-at(g)).toBeLessThanOrEqual(1)
+    expect(enemyGrowth(g+1,economyConfig)).toBeGreaterThan(enemyGrowth(g,economyConfig))
+  }
+  expect(enemyGrowth(901,economyConfig)/enemyGrowth(900,economyConfig)).toBeCloseTo(c.endlessLateGrowth,10)
 })

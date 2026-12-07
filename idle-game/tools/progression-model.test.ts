@@ -1,6 +1,6 @@
 import { describe,expect,it } from 'vitest'
 import { economyConfig,enemyTeam,heroDefinition,heroStats } from '../src/meta'
-import { runProgression,summarize,waveConfig } from './progression-model'
+import { runProgression,summarize,waveConfig,scenario } from './progression-model'
 
 describe('progression simulator',()=>{
   it('smoke: 30 days on two seeds with real commands and campaign battles',()=>{
@@ -19,6 +19,11 @@ describe('progression simulator',()=>{
       expect(last.power).toBeGreaterThan(run.checkpoints[0]!.power)
       expect(last.newPulls+last.starPulls+last.shardPulls).toBe(last.summons)
       expect(last.credits).toBeGreaterThanOrEqual(0)
+      expect(last.loginCrystals).toBe(1500)
+      expect(last.gearDrops).toBeGreaterThan(0)
+      expect(last.gearCount).toBeGreaterThan(0)
+      expect(last.gearBonus).toBeGreaterThan(0)
+      expect(last.equipXp).toBeGreaterThanOrEqual(0)
     }
   },30000)
   it('releases eight exact clones per 90 days without changing campaign enemies or the real catalog',()=>{
@@ -38,4 +43,12 @@ describe('progression simulator',()=>{
     }
     expect(enemyTeam(15,20,expanded)).toEqual(enemyTeam(15,20,base))
   })
+})
+
+it('production coefficients match the measured b1 curve; historical controls retain original difficulty',()=>{
+  expect(scenario('current').campaign).toEqual(scenario('b1').campaign)
+  expect(scenario('no-gear').campaign.enemyLevelLog).toBe(18)
+  expect(scenario('gear').campaign.enemyLevelLog).toBe(18)
+  expect(scenario('no-gear').campaign.endlessGrowth).toBe(1.0004)
+  expect(scenario('current').equipment).toEqual(scenario('no-gear').equipment)
 })

@@ -1,3 +1,4 @@
+import { authFetch } from './auth-fetch'
 import { createClient } from '@supabase/supabase-js'
 import { Offline, SessionChanged } from './contracts'
 // Only the game RPC surface is declared; no direct table operations or web types.
@@ -21,7 +22,7 @@ export function getGameClient() {
   const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
   const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
   if (!url || !key) throw new Error('Подключение не настроено.')
-  client = createClient<GameDatabase>(url, key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } })
+  client = createClient<GameDatabase>(url, key, { global:{fetch:authFetch}, auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } })
   return client
 }
 export async function readSession() {
@@ -29,7 +30,7 @@ export async function readSession() {
   if (error) {
     if (error.name === 'AuthSessionMissingError') return null
     if (error.name === 'AuthRetryableFetchError' || !error.status || error.status >= 500) throw new Offline()
-    return null
+    throw new Error('Не удалось проверить вход.')
   }
   return data.session
 }
@@ -39,6 +40,8 @@ export async function authorization(userId: string) {
   return 'Bearer ' + session.access_token
 }
 export function onSessionChange(callback: (userId: string | null) => void) {
-  const { data } = getGameClient().auth.onAuthStateChange((_event, session) => callback(session?.user.id ?? null))
+  const { data } = getGameClient().auth.onAuthStateChange((event, session) => {
+    if(session||event==='SIGNED_OUT')queueMicrotask(()=>callback(session?.user.id??null))
+  })
   return () => data.subscription.unsubscribe()
 }

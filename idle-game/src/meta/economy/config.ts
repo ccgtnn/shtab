@@ -38,7 +38,7 @@ export const economyConfig = {
     factionBonus:{...defaultFactionRules},
   },
   neurosync:{minBonus:.15,maxBonus:.25},
-  campaign:{enemyLevelLinear:0,enemyLevelLog:18,enemyLevelLogScale:9,enemyLevelEarlyRelief:.85,enemyPowerNormalization:1,enemyCatalogIds:undefined as readonly string[]|undefined,endlessLateGrowth:1.0003,endlessLateStart:900,bossSpeedExponent:1,stageBossScale:1,chapterBossScale:1.02,endlessGrowth:1.0003,afkPerStage:.03,afkCap:3,hours:{normal:.5,stageBoss:1,chapterBoss:2},crystals:{normal:10,stageBoss:30,chapterBoss:50}},
+  campaign:{enemyLevelLinear:0,enemyLevelLog:18,enemyLevelLogScale:9,enemyLevelEarlyRelief:.85,enemyLevelReliefStages:60,enemyPowerNormalization:1,enemyCatalogIds:undefined as readonly string[]|undefined,endlessLateGrowth:1.0003,endlessLateStart:900,bossSpeedExponent:1,stageBossScale:1,chapterBossScale:1.02,endlessGrowth:1.0003,afkPerStage:.03,afkCap:3,hours:{normal:.5,stageBoss:1,chapterBoss:2},crystals:{normal:10,stageBoss:30,chapterBoss:50}},
   battle:{...defaultBattleRules},
   summon:{singleCost:150,batchCost:1350,batchSize:10,chances:{R:.655,SR:.30,SSR:.045},pityLimit:30,wishlistLimit:2,wishlistChance:.75,starterUnique:5,starterBalanced:true,shardCost:30},
   rollbackToleranceMs: 60_000,

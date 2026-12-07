@@ -66,7 +66,7 @@ function closeRewards(){showRewards.value=false;selected.value=null}
       </div>
       <h3>Получено</h3>
       <p v-for="(line,index) in lines" :key="line" class="cargo-reward" :style="{'--reward-delay':(550+index*90)+'ms'}">{{ line }}</p>
-      <EquipmentRewards :drops="drops" />
+      <EquipmentRewards :drops="drops" :reveal-delay-ms="550+lines.length*90" />
       <button class="ship-button" @click="closeRewards">Готово</button>
     </section>
   </div>

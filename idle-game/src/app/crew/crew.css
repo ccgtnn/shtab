@@ -10,3 +10,24 @@
 .crew-card .ship-button { background:var(--ship-bg); text-align:center; }
 
 .crew-portrait{object-fit:cover}.crew-emblem{width:24px;height:24px;vertical-align:middle;margin-right:4px}.crew-splash{width:100%;max-width:320px;height:auto;aspect-ratio:2/3;object-fit:cover;border-radius:12px;justify-self:center}
+
+.crew-row { display:grid; grid-template-columns:64px minmax(0,1fr) auto; align-items:center; gap:8px; width:100%; text-align:left; color:inherit; cursor:pointer; font:inherit; padding:10px; }
+.crew-row .crew-portrait,.hero-page-portrait { width:64px; height:64px; box-sizing:border-box; border:2px solid; }
+.crew-portrait.crew-rarity-R { border-color:#9ca3af; }
+.crew-portrait.crew-rarity-SR { border-color:#b789e8; }
+.crew-portrait.crew-rarity-SSR { border-color:#eac66a; }
+.crew-row-info { display:grid; gap:3px; min-width:0; overflow-wrap:anywhere; }
+.crew-row-meta { font-size:.8rem; }
+.crew-row-meta .crew-emblem { width:18px; height:18px; }
+.crew-squad-mark { color:#80d5a2; font-size:.85em; }
+.crew-power { font-size:1.2rem; font-variant-numeric:tabular-nums; text-align:right; }
+.hero-navigation { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:8px; text-align:center; }
+.hero-navigation h2 { margin:0; }
+.hero-navigation button { min-width:44px; font-size:1.5rem; }
+.hero-tabs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+.hero-tabs .hero-tab { display:grid; justify-items:center; align-content:center; gap:3px; padding:8px 2px; font-size:.8rem; }
+.hero-tab[aria-pressed="true"] { outline:2px solid var(--brain-blue); outline-offset:-2px; }
+.hero-tab span { font-size:1.25rem; }
+.hero-skills h3 { margin:0; }
+.hero-upgrade { display:grid; gap:6px; padding-top:12px; border-top:1px solid currentColor; }
+.hero-unlocked { color:#80d5a2; }

@@ -40,7 +40,7 @@ it('rebases commands once after VersionConflict',async()=>{
 it('replays a rejected claim against the already issued server claim',async()=>{
   const h=harness(),s=h.make();await s.sync();s.dispatch(claim)
   h.write.mockImplementationOnce(async()=>{
-    h.setCurrent({...snapshot(2),claims:[{key:'main-task:'+today,ratio:null}]})
+    h.setCurrent({...snapshot(2),claims:[{key:'main-task:'+today,ratio:null},{key:'chest-main-task:'+today,ratio:null}]})
     throw new ClaimRejected()
   })
   await s.sync()

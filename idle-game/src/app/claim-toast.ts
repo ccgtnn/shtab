@@ -1,0 +1,21 @@
+import { economyConfig,sleepStreakReward,cloneState,streakMultiplier,type SaveState,type Claim,type Command } from '../meta'
+import { dayOrdinal,type GameDay } from '../core'
+export function claimToast(state:SaveState,claims:Claim[],commands:Command[],today:GameDay){
+ const lines:string[]=[]
+ for(const command of commands){
+  if(command.type!=='CLAIM_SHTAB_DAY')continue
+  const suffix=command.day===today?'':dayOrdinal(today)-dayOrdinal(command.day)===1?' (вчера)':' ('+command.day.slice(8)+'.'+command.day.slice(5,7)+')'
+  const has=(prefix:string)=>claims.some(c=>c.day===command.day&&c.key===prefix+':'+command.day)
+  for(const [kind,label] of [['barbell','штанга'],['ideal_sleep','идеальный сон'],['main_task','⭐ задача']] as const){
+   if(has('chest-'+kind.replaceAll('_','-')))lines.push('Сундук +'+economyConfig.chest.points[kind]+': '+label+suffix)
+  }
+  const b=economyConfig.barbell,multiplier=streakMultiplier(cloneState(state),'barbell',command.day,b.streakRate,b.streakCap,b.maxGapDays)
+  if(has('barbell'))lines.push('+'+Math.floor(economyConfig.barbell.crystals*multiplier)+' 💎 за штангу'+suffix)
+  if(has('barbell-pr'))lines.push('+'+Math.floor(economyConfig.barbell.prCrystals*multiplier)+' 💎 за рекорд'+suffix)
+  if(has('sleep-streak')){
+   const streak=command.feedDay.sleep_streak??0
+   lines.push('Идеальный сон '+streak+' дней подряд: +'+sleepStreakReward(streak,economyConfig)+' 💎'+suffix)
+  }
+ }
+ return lines.join(' · ')
+}

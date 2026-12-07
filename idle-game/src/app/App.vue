@@ -6,6 +6,7 @@ import { useGameStore } from './store'
 import CurrencyBar from './ship/CurrencyBar.vue'
 import ShipPanel from './ship/ShipPanel.vue'
 import { artUrl } from './ship/layout'
+import ShtabSummary from './ship/ShtabSummary.vue'
 import ChosenChest from './ship/ChosenChest.vue'
 import TrainingPanel from './training/TrainingPanel.vue'
 import { gameIcons } from './brain/game-icons'
@@ -71,7 +72,6 @@ onBeforeUnmount(()=>{
   globalThis.clearTimeout(toastTimer)
   globalThis.clearInterval(timer);globalThis.clearInterval(dayTimer);game.stop()
 })
-const mark=(done:boolean)=>done?'✓':'—'
 </script>
 <template>
   <main class="ship-shell" :class="{'with-currencies':game.auth==='signed-in'&&game.view.state}">
@@ -115,16 +115,7 @@ const mark=(done:boolean)=>done?'✓':'—'
         <ChosenChest :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" />
       </template>
       <section class="ship-placeholder ship-home-card">
-        <h2>Сегодня из Штаба</h2>
-        <dl v-if="game.view.feed" class="ship-feed">
-          <dt>Сон</dt><dd>{{ mark(game.view.feed.today.sleep_logged) }}</dd>
-          <dt>Отбой</dt><dd>{{ mark(game.view.feed.today.bed_before_target) }}</dd>
-          <dt>Штанга</dt><dd>{{ mark(game.view.feed.today.workout_done) }}</dd>
-          <dt>Рекорд</dt><dd>{{ mark(game.view.feed.today.workout_is_pr) }}</dd>
-          <dt>Привычки</dt><dd>{{ game.view.feed.today.habits_done }}/{{ game.view.feed.today.habits_total }} · {{ game.view.feed.today.habits_points_done }} из {{ game.view.feed.today.habits_points_total }} очков</dd>
-          <dt>Дело дня</dt><dd>{{ mark(game.view.feed.today.main_task_done) }}</dd>
-        </dl>
-        <p v-else>Сводка пока недоступна.</p>
+        <ShtabSummary :feed="game.view.feed" :state="game.view.state" />
         <button class="ship-button" :disabled="game.view.busy||game.view.blocked||!game.view.state||!game.view.feed" @click="game.claim()">Забрать</button>
       </section>
       <nav class="home-nav" aria-label="Разделы корабля">

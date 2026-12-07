@@ -1,0 +1,28 @@
+name: Temporary navigation art conversion
+on:
+  push:
+    branches: [feat/icon-navigation]
+permissions:
+  contents: read
+jobs:
+  convert:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install Pillow
+      - run: python scripts/prepare-game-art.py --navigation-only
+      - name: Export only generated public icons
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import base64
+          for p in sorted(Path('idle-game/public/art').glob('nav-*.webp')):
+              data = base64.b64encode(p.read_bytes()).decode()
+              for i in range(0,len(data),3000):
+                  print(f'NAVART:{p.name}:{i//3000}:{data[i:i+3000]}')
+          PY

@@ -17,7 +17,7 @@ it('renders accessible back arrow and emits the existing route callback',async()
 it('does not leave an active round until explicitly confirmed',async()=>{
  const w=mount(ScreenHeader,{props:{title:'Мемори',confirmExit:true}})
  await w.get('.screen-back').trigger('click')
- expect(w.get('[role=alertdialog]').exists()).toBe(true)
+ expect(w.find('[role=alertdialog]').exists()).toBe(true)
  expect(w.emitted('back')).toBeUndefined()
  await w.findAll('button').find(b=>b.text()==='Продолжить')!.trigger('click')
  expect(w.find('[role=alertdialog]').exists()).toBe(false)

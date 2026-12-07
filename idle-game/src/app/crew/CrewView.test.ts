@@ -136,7 +136,7 @@ it('shows personal auto-equip only inside heroine equipment and returns from sto
  expect(w.findAll('.equip-slot')).toHaveLength(4)
  expect(w.findAll('.equip-empty')).toHaveLength(4)
  expect(w.findAll('.equip-slot').every(b=>b.text()==='')).toBe(true)
- expect(w.get('.equip-xp img').exists()).toBe(true)
+ expect(w.find('.equip-xp img').exists()).toBe(true)
  await w.findAll('button').find(b=>b.text()==='Надеть лучшее')!.trigger('click')
  expect(dispatch).toHaveBeenCalledWith({type:'equip-best-hero',heroId:'mia'})
  await w.get('.screen-back').trigger('click')

@@ -8,7 +8,7 @@
   --ship-radius: .75rem;
   --ship-max-width: 430px;
   --ship-tap: 48px;
-  --currency-icon:24px; --currency-bar-height:56px; --ship-light-duration:600ms;
+  --currency-icon:24px; --currency-bar-height:58px; --ship-light-duration:600ms;
   --ship-overlay:rgba(0,0,0,.72); --ship-badge-bg:rgba(17,23,34,.55);
   --ship-sheet-z:20;
   --brain-tap: 64px;

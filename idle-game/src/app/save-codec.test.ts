@@ -188,3 +188,9 @@ it('migrates v11 and preserves exact in-flight v11 payload; validates equipped r
  expect(decodeCache({snapshot:{version:1,schemaVersion:11,state:legacy,claims:[]},initial:legacy,pendingCommands:[{command:{type:'COLLECT_AFK'},nowMs:0}],attempt}).attempt).toEqual(attempt)
  expect(()=>decodeState({...current,equipment:{...current.equipment,equipped:{mia:{weapon:'eq-1'}}}},12)).toThrow()
 })
+
+it('preserves personal auto-equip in the offline command queue without changing v12',()=>{
+ const cmd={type:'equip-best-hero',heroId:'seira'} as const
+ const raw={snapshot:{version:1,schemaVersion:12,state:current,claims:[]},initial:current,pendingCommands:[{command:cmd,nowMs:0}],attempt:null}
+ expect(decodeCache(JSON.parse(JSON.stringify(raw))).pendingCommands[0]?.command).toEqual(cmd)
+})

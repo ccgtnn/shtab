@@ -8,6 +8,7 @@ import { zoneNames } from './labels'
 import { artUrl } from '../ship/layout'
 import TrainingRewards from './TrainingRewards.vue'
 import './training.css'
+defineProps<{hideTitle?:boolean}>()
 const emit=defineEmits<{open:[]}>(),game=useGameStore()
 const now=ref(systemClock.nowMs()),starting=ref(false)
 let timer:ReturnType<typeof globalThis.setInterval>|undefined
@@ -43,7 +44,7 @@ async function open(){
 </script>
 <template>
   <section class="ship-placeholder ship-home-card training-panel">
-    <h2>Тренировка дня</h2>
+    <h2 v-if="!hideTitle">Тренировка дня</h2>
     <div class="training-zones">
       <span v-for="z in trainingZones" :key="z" class="training-zone" :class="zoneState(z)" role="img" :aria-label="zoneLabel(z)" :title="zoneLabel(z)">
         <img :src="artUrl('zone-'+z)" width="48" height="48" decoding="async" alt="">

@@ -97,7 +97,7 @@ async function finish(token:number){
       <strong class="brain-word" :class="{'stroop-frame':progress.rank>=3}" style="color:var(--brain-blue)">КРАСНЫЙ</strong><p>Ответ: синий</p>
       <template v-if="progress.rank>=3"><strong class="brain-word stroop-frame dashed" style="color:var(--brain-blue)">КРАСНЫЙ</strong><p>Ответ: красный</p></template>
     </BrainRules>
-    
+    <p v-if="phase!=='rules'" class="ship-small brain-reminder">Сложность: {{ before.difficulty }}</p>
     <template v-if="phase==='countdown'||phase==='playing'">
       <p v-if="before.rank<3" class="ship-small brain-reminder">Жми цвет букв, а не слово</p>
       <div v-else class="stroop-legend ship-small"><span class="stroop-legend-solid">Цвет букв</span><span class="stroop-legend-dashed">Значение слова</span></div>

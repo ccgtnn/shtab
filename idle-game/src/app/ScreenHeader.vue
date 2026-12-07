@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref,watch } from 'vue'
 const props=defineProps<{title:string;disabled?:boolean;confirmExit?:boolean}>()
 const emit=defineEmits<{back:[]}>()
 const confirming=ref(false)
+watch(()=>props.confirmExit,active=>{if(!active)confirming.value=false})
 function back(){if(props.disabled)return;if(props.confirmExit)confirming.value=true;else emit('back')}
 </script>
 <template>

@@ -106,7 +106,7 @@ const mark=(done:boolean)=>done?'✓':'—'
     <NbackView v-else-if="page==='nback'" @back="page='brain'" />
     <TowerView v-else-if="page==='tower'" @back="page='brain'" />
     <TrainingView v-else-if="page==='training'" :day="day" @back="page=trainingBack" />
-    <template v-else-if="page==='training-hub'"><ScreenHeader title="Тренировка дня" @back="page='campaign'" /><TrainingPanel @open="trainingBack='training-hub';page='training'" /></template>
+    <template v-else-if="page==='training-hub'"><ScreenHeader title="Тренировка дня" @back="page='campaign'" /><TrainingPanel hide-title @open="trainingBack='training-hub';page='training'" /></template>
     <template v-else>
       <p class="ship-status" role="status">{{ game.view.offline ? 'Нет сети' : game.view.pending ? 'Ожидает отправки ('+game.view.pending+')' : game.view.busy ? 'Синхронизация…' : game.view.blocked ? 'Сохранение недоступно' : 'Синхронизировано' }}</p>
       <template v-if="game.view.state">

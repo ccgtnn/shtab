@@ -20,6 +20,8 @@ export const economyConfig = {
     utcOffsetHours:5, zones:{morning:[4,12],day:[12,18],evening:[18,23]} },
   barbell: { hours: 5, slots: 3, crystals: 1000, prHours: 2, prSlots: 1, prCrystals: 500, streakRate: 0.03, streakCap: 0.30, maxGapDays: 3 },
   sleepStreak: { short: { every: 3, crystals: 1000 }, long: { every: 6, crystals: 3000 } },
+  dailyLogin:{crystals:50},
+  equipment:{maxItems:200,maxLevel:10,base:{common:.04,rare:.07,epic:.11,legendary:.16,mythic:.22},levelStep:.1,boosterFactor:.5,factionFactor:1.3,normalChance:.2,afkHours:8,rarityBands:[{chapter:1,weights:[75,25,0,0,0]},{chapter:4,weights:[60,32,8,0,0]},{chapter:10,weights:[45,38,17,0,0]},{chapter:15,weights:[30,40,27,3,0]},{chapter:30,weights:[20,35,33,10,2]}],legendaryStep:.3,mythicStep:.1,mythicMax:6,commonMin:10,chapterLegendary:20,xpBase:100,xpGrowth:1.35,creditBase:200,creditGrowth:1.3,salvage:{common:30,rare:90,epic:300,legendary:1000,mythic:3000},refund:.8},
   chest: { threshold: 60, points: { barbell: 2, ideal_sleep: 2, main_task: 1 } },
   wellbeing: { hours: 5, crystals: 30, streakRate: 0.02, streakCap: 0.25 },
   mainTask: { hours: 1, crystals: 20 },

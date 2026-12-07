@@ -1,6 +1,6 @@
 import { next,type Faction,type HeroStats } from '../core'
 import { economyConfig,type EconomyConfig } from './economy/config'
-import { heroDefinition } from './heroes'
+import { heroDefinition,heroStats } from './heroes'
 import type { SaveState } from './state'
 export const equipmentSlots=['weapon','armor','shield','booster'] as const
 export const equipmentRarities=['common','rare','epic','legendary','mythic'] as const
@@ -10,11 +10,11 @@ export type EquipmentRarity=typeof equipmentRarities[number]
 export interface EquipmentItem {id:string;slot:EquipmentSlot;rarity:EquipmentRarity;level:number;faction?:Faction}
 export interface EquipmentDrop {item:EquipmentItem;salvaged:boolean;equipXp:number}
 export interface EquipmentState {
- items:EquipmentItem[];equipped:Record<string,Partial<Record<EquipmentSlot,string>>>;equipXp:number;rng:number;serial:number;afkHours:number;lastDrops:EquipmentDrop[]
+ items:EquipmentItem[];equipped:Record<string,Partial<Record<EquipmentSlot,string>>>;equipXp:number;rng:number;serial:number;afkHours:number;lastDrops:EquipmentDrop[];battleDrops:EquipmentDrop[]
 }
 export type EquipmentAction={type:'equip';heroId:string;itemId:string}|{type:'unequip';heroId:string;slot:EquipmentSlot}|{type:'upgrade-equipment';itemId:string}|{type:'dismantle';ids:string[]}|{type:'equip-best-squad'}
 export function initialEquipment(seed:number):EquipmentState{
- return {items:[],equipped:{},equipXp:0,rng:next((seed^0x51ed270b)>>>0).nextState,serial:0,afkHours:0,lastDrops:[]}
+ return {items:[],equipped:{},equipXp:0,rng:next((seed^0x51ed270b)>>>0).nextState,serial:0,afkHours:0,lastDrops:[],battleDrops:[]}
 }
 export function equipmentBonus(item:EquipmentItem,faction:Faction,config:EconomyConfig=economyConfig){
  const c=config.equipment
@@ -36,6 +36,10 @@ export function equipmentStats(stats:HeroStats,state:SaveState,heroId:string,con
    if(item){const key=statKey[slot];result[key]*=1+equipmentBonus(item,faction,config)}
  }
  return result
+}
+export function equipmentSpeedBonus(state:SaveState,heroId:string,config:EconomyConfig=economyConfig){
+ const item=equippedItem(state,heroId,'booster'),faction=heroDefinition(heroId,config)?.faction
+ return item&&faction?equipmentBonus(item,faction,config):0
 }
 export function equipmentWeights(chapter:number,config:EconomyConfig=economyConfig){
  const c=config.equipment,band=[...c.rarityBands].reverse().find(b=>chapter>=b.chapter)??c.rarityBands[0]!
@@ -67,8 +71,12 @@ export function salvageValue(item:EquipmentItem,config:EconomyConfig=economyConf
 }
 function addDrop(state:SaveState,item:EquipmentItem,config:EconomyConfig){
  const e=state.equipment
- // A full bag never displaces equipped or existing items. Overflow is salvaged
- // at its full base value (including higher rarities) and reported explicitly.
+ // Preserve valuable drops by recycling an unused, unupgraded common first.
+ // If no such slot can be freed, salvage the incoming drop and report it.
+ if(e.items.length>=config.equipment.maxItems&&item.rarity!=='common'){
+   const spare=e.items.find(i=>i.rarity==='common'&&i.level===0&&!equipmentOwner(state,i.id))
+   if(spare){const equipXp=salvageValue(spare,config);e.equipXp+=equipXp;e.items=e.items.filter(i=>i.id!==spare.id);e.lastDrops.push({item:{...spare},salvaged:true,equipXp})}
+ }
  const salvaged=e.items.length>=config.equipment.maxItems,equipXp=salvaged?salvageValue(item,config):0
  if(salvaged)e.equipXp+=equipXp
  else e.items.push(item)
@@ -104,7 +112,9 @@ export function equipBestSquad(state:SaveState,config:EconomyConfig){
        for(let i=0;i<heroes.length;i++){
          if(mask&(1<<i))continue
          const id=heroes[i]!,def=heroDefinition(id,config)!
-         const score=plan.score+equipmentBonus(item,def.faction,config)
+         const stats=heroStats(def,state.heroes[id]!,config)
+         const weight=slot==='weapon'?stats.attack*2:slot==='armor'?stats.defense*1.5:slot==='shield'?stats.hp/10:stats.attack*2
+         const score=plan.score+weight*equipmentBonus(item,def.faction,config)
          const key=mask|(1<<i)
          if(score>(dp.get(key)?.score??-1))dp.set(key,{score,items:[...plan.items,item],indices:[...plan.indices,i]})
        }

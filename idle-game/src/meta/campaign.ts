@@ -1,6 +1,7 @@
 import { next, type Squad,type BattleUnitInput,type CampaignUnit,type CampaignBattleReceipt,type SkillRulesVersion,type GameDay } from '../core'
 import { simulateBattle } from '../engines'
 import { economyConfig, hourlyRate, zeroAmounts,type EconomyConfig,type Amounts } from './economy/config'
+import { equipmentSpeedBonus } from './equipment'
 import { heroDefinition, factionBonus } from './heroes'
 import { battleUnit,positionFor } from './battle'
 import { chapterLocation } from './campaign-locations'
@@ -28,7 +29,7 @@ const snapshot=(u:BattleUnitInput,level:number,scale=1):CampaignUnit=>({id:u.id,
 export function playerTeam(state:SaveState,config:EconomyConfig=economyConfig):CampaignUnit[]{
   return state.squad.flatMap((id,i)=>{
     const h=id&&Object.hasOwn(state.heroes,id)?state.heroes[id]:undefined
-    return id&&h&&heroDefinition(id,config)?.skills?[snapshot(battleUnit(id,h.level,h.stars,'A-'+i,config,state),h.level)]:[]
+    return id&&h&&heroDefinition(id,config)?.skills?[{...snapshot(battleUnit(id,h.level,h.stars,'A-'+i,config,state),h.level),...(equipmentSpeedBonus(state,id,config)?{equipmentSpeedBonus:equipmentSpeedBonus(state,id,config)}:{})}]:[]
   })
 }
 export function enemyGrowth(g:number,config:EconomyConfig){
@@ -87,7 +88,7 @@ export function teamFaction(units:readonly CampaignUnit[],config:EconomyConfig=e
   return factionBonus(units.map(u=>heroDefinition(u.heroId,config)?.faction??null),config)
 }
 export function teamPower(units:readonly CampaignUnit[],config:EconomyConfig=economyConfig,neuroSync=1,attackMultiplier=1){
-  return Math.round(units.reduce((n,u)=>n+u.stats.hp/10+u.stats.attack*attackMultiplier*2+u.stats.defense*1.5,0)*(1+teamFaction(units,config))*neuroSync)
+  return Math.round(units.reduce((n,u)=>n+u.stats.hp/10+u.stats.attack*attackMultiplier*2*(1+(u.equipmentSpeedBonus??0))+u.stats.defense*1.5,0)*(1+teamFaction(units,config))*neuroSync)
 }
 function engineTeam(units:readonly CampaignUnit[],config:EconomyConfig,skillRules:SkillRulesVersion){
   return {units:units.map(u=>{

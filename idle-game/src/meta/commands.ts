@@ -126,8 +126,11 @@ export function applyCommand(state: SaveState, cmd: Command, nowMs: number, conf
     case 'battle-resolve': {
       const result=applyCampaignAction(draft,cmd,nowMs,config,bonusDay)
       if(!result)return err('INVALID_COMMAND')
-      draft.equipment.lastDrops=[]
-      if(draft.lastBattle?.firstClear)campaignEquipment(draft,cmd.chapter,cmd.stage,config)
+      if(cmd.type!=='squad-set'){
+        draft.equipment.lastDrops=[]
+        if(draft.lastBattle?.firstClear)campaignEquipment(draft,cmd.chapter,cmd.stage,config)
+        draft.equipment.battleDrops=draft.equipment.lastDrops.map(d=>({...d,item:{...d.item}}))
+      }
       reward=result;break
     }
     case 'summon-free':

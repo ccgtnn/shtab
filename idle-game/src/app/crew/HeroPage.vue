@@ -1,0 +1,66 @@
+<script setup lang="ts">
+import { computed,ref } from 'vue'
+import { upgradeThresholds } from '../../core'
+import { heroStats,heroLevelCap,heroLevelCost,heroBreakthroughCost,needsHeroBreakthrough,type SaveState,type Command,type EconomyConfig } from '../../meta'
+import { artUrl } from '../ship/layout'
+import { factions,roles,type CrewEntry } from './crew-model'
+
+const props=defineProps<{entry:CrewEntry;state:SaveState;config:EconomyConfig;busy:boolean;dispatch:(command:Command)=>Promise<boolean>;hasPrevious:boolean;hasNext:boolean}>()
+defineEmits<{back:[];previous:[];next:[]}>()
+const tabs=[{id:'hero',label:'Героиня',icon:'♟'},{id:'skill',label:'Навык',icon:'✦'},{id:'equipment',label:'Экипировка',icon:'⚙'}] as const
+const tab=ref<(typeof tabs)[number]['id']>('hero')
+const def=computed(()=>props.entry.def)
+const hero=computed(()=>props.entry.hero)
+const stats=computed(()=>heroStats(def.value,hero.value,props.config))
+const cap=computed(()=>heroLevelCap(hero.value,props.config))
+const levelCost=computed(()=>heroLevelCost(props.state,hero.value,props.config))
+const breakCost=computed(()=>heroBreakthroughCost(props.state,hero.value,props.config))
+const needsBreak=computed(()=>needsHeroBreakthrough(hero.value,props.config))
+const thresholds=computed(()=>upgradeThresholds(def.value.rarity))
+const upgrades=computed(()=>[
+  {stars:thresholds.value[0],text:def.value.skillDetails?.firstUpgrade??'—'},
+  {stars:thresholds.value[1],text:def.value.skillDetails?.secondUpgrade??'—'},
+])
+</script>
+<template>
+  <section class="crew-view hero-page">
+    <button class="ship-button" @click="$emit('back')">← Экипаж</button>
+    <nav class="hero-navigation" aria-label="Переключение героинь">
+      <button type="button" class="ship-button" aria-label="Предыдущая героиня" :disabled="!hasPrevious" @click="$emit('previous')">‹</button>
+      <h2>{{ def.name }}</h2>
+      <button type="button" class="ship-button" aria-label="Следующая героиня" :disabled="!hasNext" @click="$emit('next')">›</button>
+    </nav>
+    <div class="hero-tabs" aria-label="Разделы героини">
+      <button v-for="item in tabs" :key="item.id" type="button" class="ship-button hero-tab" :aria-pressed="tab===item.id" @click="tab=item.id">
+        <span aria-hidden="true">{{ item.icon }}</span>{{ item.label }}
+      </button>
+    </div>
+    <article v-if="tab==='hero'" class="ship-placeholder crew-card">
+      <header class="crew-heading">
+        <img class="crew-portrait hero-page-portrait" :class="'crew-rarity-'+def.rarity" :src="artUrl('hero-'+def.id+'-face')" alt="" width="64" height="64">
+        <div><p><img class="crew-emblem" :src="artUrl('faction-'+def.faction)" alt="">{{ factions[def.faction] }} · {{ roles[def.role] }} · {{ def.rarity }}</p><p>Сила: {{ entry.power.toLocaleString('ru-RU') }}</p></div>
+      </header>
+      <img class="crew-splash" :src="artUrl('hero-'+def.id)" :alt="def.name" loading="lazy" width="720" height="1080">
+      <p>{{ hero.stars }}★ · Уровень {{ hero.level }} / {{ cap }}</p>
+      <dl class="ship-feed">
+        <dt>HP</dt><dd>{{ stats.hp }}</dd>
+        <dt>Атака</dt><dd>{{ stats.attack }}</dd>
+        <dt>Защита</dt><dd>{{ stats.defense }}</dd>
+        <dt>Скорость атаки</dt><dd>{{ stats.attackSpeed }}</dd>
+      </dl>
+      <button class="ship-button" :disabled="busy||needsBreak||hero.level>=cap" @click="dispatch({type:'hero-level-up',id:def.id})">Улучшить · {{ levelCost.heroXp }} опыта / {{ levelCost.credits }} кредитов</button>
+      <button class="ship-button" :disabled="busy||!needsBreak" @click="dispatch({type:'hero-breakthrough',id:def.id})">Прорыв · {{ breakCost.essence }} эссенции</button>
+      <button class="ship-button" :disabled="busy||hero.level===1" @click="dispatch({type:'hero-reset',id:def.id})">Сбросить</button>
+    </article>
+    <article v-else-if="tab==='skill'" class="ship-placeholder crew-card hero-skills">
+      <h3>Пассивка</h3><p>{{ def.skillDetails?.passive??'—' }}</p>
+      <h3>Ульта</h3><p>{{ def.skillDetails?.ult??def.skillText }}</p>
+      <section v-for="(upgrade,i) in upgrades" :key="i" class="hero-upgrade">
+        <h3>{{ i+1 }}-е усиление · {{ upgrade.stars }}★</h3>
+        <p>{{ upgrade.text }}</p>
+        <p class="ship-small" :class="{'hero-unlocked':hero.stars>=upgrade.stars}">{{ hero.stars>=upgrade.stars?'✓ Открыто':'🔒 Закрыто' }}</p>
+      </section>
+    </article>
+    <article v-else class="ship-placeholder crew-card"><h3>Экипировка</h3><p>Скоро</p></article>
+  </section>
+</template>

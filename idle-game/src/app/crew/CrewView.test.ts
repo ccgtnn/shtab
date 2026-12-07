@@ -1,8 +1,10 @@
 import { mount } from '@vue/test-utils'
 import { expect,it,vi } from 'vitest'
-import { createInitialState,economyConfig,applyCommand } from '../../meta'
+import { createInitialState,economyConfig,applyCommand,heroDefinition,heroStats,positionFor,teamPower,zeroInvestment,type SaveState } from '../../meta'
 import type { HeroIdentity } from '../../core'
 import CrewView from './CrewView.vue'
+import { crewEntries } from './crew-model'
+
 it('shows an empty collection, shards and summon entry',async()=>{
   const w=mount(CrewView,{props:{state:createInitialState(42,0),busy:false,dispatch:vi.fn(async()=>true)}})
   expect(w.text()).toContain('Экипаж пока пуст')
@@ -20,9 +22,103 @@ it('renders a collected heroine and routes actions without doing economy in UI',
   const dispatch=vi.fn(async()=>true)
   const w=mount(CrewView,{props:{state:result.value.state,busy:false,dispatch,config}})
   expect(w.text()).toContain('Аврора · Танк · SSR')
-  expect(w.text()).toContain('Тестовый навык')
   expect(w.get('.crew-portrait').attributes('src')).toContain('hero-test-hero-face.webp')
+  expect(w.find('.crew-splash').exists()).toBe(false)
+  expect(w.find('dl').exists()).toBe(false)
+  await w.get('.crew-row').trigger('click')
+  expect(w.get('.hero-page h2').text()).toBe('Тест')
+  await w.findAll('button').find(b=>b.text().includes('Навык'))!.trigger('click')
+  expect(w.text()).toContain('Тестовый навык')
+  await w.findAll('button').find(b=>b.text().includes('Героиня'))!.trigger('click')
   await w.findAll('button').find(b=>b.text().startsWith('Улучшить'))!.trigger('click')
   expect(dispatch).toHaveBeenCalledWith({type:'hero-level-up',id:'test-hero'})
+  w.unmount()
+})
+const progress=(level=1,stars=1)=>({level,stars,breakthroughs:[],invested:zeroInvestment()})
+function roster():SaveState{
+  const state=createInitialState(42,0)
+  state.heroes={mia:progress(25,3),lyra:progress(),seira:progress()}
+  state.squad=['seira',null,'mia',null,null]
+  return state
+}
+it('sorts by single-unit campaign power, then rarity and name, marking only squad members',async()=>{
+  const identity=(id:string,name:string,rarity:HeroIdentity['rarity']):HeroIdentity=>({id,name,rarity,faction:'aurora',role:'tank',skillText:'—',portraitCrop:{cx:.5,cy:.5,size:.3}})
+  const catalog=[identity('z','Яна','SR'),identity('a','Анна','SR'),identity('r','Ада','R'),identity('top','Зоя','R'),identity('ssr','Элла','SSR')]
+  const config={...economyConfig,heroes:{...economyConfig.heroes,catalog,rarityMultiplier:{R:1,SR:1,SSR:1}}}
+  const state=createInitialState(42,0)
+  state.heroes={z:progress(),a:progress(),r:progress(),top:progress(2,2),ssr:progress()}
+  state.squad=['a',null,null,null,null]
+  const entries=crewEntries(state,config)
+  expect(entries.map(e=>e.def.id)).toEqual(['top','ssr','a','z','r'])
+  expect(entries.slice(1).every(e=>e.power===entries[1]!.power)).toBe(true)
+  for(const entry of entries){
+    const def=heroDefinition(entry.def.id,config)!
+    const hero=state.heroes[def.id]!
+    expect(entry.power).toBe(teamPower([{id:def.id,heroId:def.id,position:positionFor(def),stats:heroStats(def,hero,config),level:hero.level,stars:hero.stars,scale:1}],config))
+  }
+  const w=mount(CrewView,{props:{state,config,busy:false,dispatch:vi.fn(async()=>true)}})
+  expect(w.findAll('.crew-row').map(row=>row.attributes('data-hero-id'))).toEqual(['top','ssr','a','z','r'])
+  expect(w.findAll('.crew-squad-mark')).toHaveLength(1)
+  expect(w.get('[data-hero-id="a"] .crew-squad-mark').attributes('aria-label')).toBe('В отряде')
+  expect(w.get('[data-hero-id="top"] .crew-power').text()).toBe(entries[0]!.power.toLocaleString('ru-RU'))
+  w.unmount()
+})
+it('opens the selected heroine, navigates in list order and retains the active tab only while paging',async()=>{
+  const state=roster()
+  const w=mount(CrewView,{props:{state,busy:false,dispatch:vi.fn(async()=>true)}})
+  const ids=w.findAll('.crew-row').map(row=>row.attributes('data-hero-id'))
+  const next='[aria-label="Следующая героиня"]',prev='[aria-label="Предыдущая героиня"]'
+  await w.get('[data-hero-id="'+ids[0]+'"]').trigger('click')
+  expect(w.get('.hero-page h2').text()).toBe(heroDefinition(ids[0]!)!.name)
+  expect(w.get(prev).attributes('disabled')).toBeDefined()
+  expect(w.get('.hero-tab[aria-pressed="true"]').text()).toContain('Героиня')
+  await w.findAll('.hero-tab').find(b=>b.text().includes('Навык'))!.trigger('click')
+  expect(w.text()).toContain('Пассивка')
+  expect(w.text()).toContain('Ульта')
+  await w.get(next).trigger('click')
+  expect(w.get('.hero-page h2').text()).toBe(heroDefinition(ids[1]!)!.name)
+  expect(w.get('.hero-tab[aria-pressed="true"]').text()).toContain('Навык')
+  await w.get(next).trigger('click')
+  expect(w.get('.hero-page h2').text()).toBe(heroDefinition(ids[2]!)!.name)
+  expect(w.get(next).attributes('disabled')).toBeDefined()
+  await w.get(prev).trigger('click')
+  expect(w.get('.hero-page h2').text()).toBe(heroDefinition(ids[1]!)!.name)
+  await w.findAll('.hero-tab').find(b=>b.text().includes('Экипировка'))!.trigger('click')
+  expect(w.text()).toContain('Скоро')
+  await w.findAll('button').find(b=>b.text()==='← Экипаж')!.trigger('click')
+  await w.get('[data-hero-id="mia"]').trigger('click')
+  expect(w.get('.hero-tab[aria-pressed="true"]').text()).toContain('Героиня')
+  await w.findAll('.hero-tab').find(b=>b.text().includes('Навык'))!.trigger('click')
+  expect(w.text()).toContain('1-е усиление · 2★')
+  expect(w.text()).toContain('2-е усиление · 3★')
+  expect(w.findAll('.hero-unlocked')).toHaveLength(2)
+  await w.findAll('button').find(b=>b.text()==='← Экипаж')!.trigger('click')
+  await w.get('[data-hero-id="lyra"]').trigger('click')
+  await w.findAll('.hero-tab').find(b=>b.text().includes('Навык'))!.trigger('click')
+  expect(w.text()).toContain('1-е усиление · 3★')
+  expect(w.text()).toContain('2-е усиление · 5★')
+  expect(w.findAll('.hero-unlocked')).toHaveLength(0)
+  w.unmount()
+})
+it('preserves progression commands and disabled states on the detail screen',async()=>{
+  const state=roster()
+  state.heroes.seira=progress(10,1)
+  const dispatch=vi.fn(async()=>true)
+  const w=mount(CrewView,{props:{state,busy:false,dispatch}})
+  await w.get('[data-hero-id="seira"]').trigger('click')
+  const button=(label:string)=>w.findAll('button').find(b=>b.text().startsWith(label))!
+  expect(button('Улучшить').attributes('disabled')).toBeDefined()
+  expect(button('Прорыв').attributes('disabled')).toBeUndefined()
+  await button('Прорыв').trigger('click')
+  expect(dispatch).toHaveBeenCalledWith({type:'hero-breakthrough',id:'seira'})
+  await button('Сбросить').trigger('click')
+  expect(dispatch).toHaveBeenCalledWith({type:'hero-reset',id:'seira'})
+  await w.setProps({state:{...state,heroes:{...state.heroes,seira:{...state.heroes.seira!,breakthroughs:[10]}}}})
+  expect(button('Улучшить').attributes('disabled')).toBeUndefined()
+  expect(button('Прорыв').attributes('disabled')).toBeDefined()
+  await button('Улучшить').trigger('click')
+  expect(dispatch).toHaveBeenCalledWith({type:'hero-level-up',id:'seira'})
+  await w.setProps({busy:true})
+  for(const label of ['Улучшить','Прорыв','Сбросить'])expect(button(label).attributes('disabled')).toBeDefined()
   w.unmount()
 })

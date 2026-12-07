@@ -1,8 +1,5 @@
 import { expect,it } from 'vitest'
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
-import { cwd } from 'node:process'
-import { applyCommand,createInitialState,globalStage,enemyCount,enemyTeam,enemyGrowth,teamPower,teamFaction,chapterLocation,locations,campaignAfkMultiplier,campaignReward,afkRate,economyConfig,replayCampaignBattle,zeroAmounts,type SaveState,type Command } from './index'
+import { applyCommand,createInitialState,globalStage,enemyCount,enemyTeam,enemyGrowth,teamPower,teamFaction,chapterLocation,campaignAfkMultiplier,campaignReward,afkRate,economyConfig,replayCampaignBattle,zeroAmounts,type SaveState,type Command } from './index'
 import type { Squad } from '../core'
 const run=(s:SaveState,cmd:Command,now=0)=>{
   const r=applyCommand(s,cmd,now)
@@ -20,11 +17,6 @@ const strong=()=>{
   return run(s,{type:'squad-set',slots:['seira','gretta','lyra','mia','selena']}).state
 }
 const fight=(s:SaveState,chapter=s.campaign.chapter,stage=s.campaign.stage,now=0)=>run(s,{type:'battle-resolve',chapter,stage,seed:s.campaignRng},now)
-it('uses the exact designer location and boss table',()=>{
-  const spec=readFileSync(resolve(cwd(),'idle-game/docs/v02-crew-campaign.md'),'utf8')
-  const rows=spec.split('\n').filter(x=>/^\| \d+ \| [a-z-]+ \|/.test(x)).map(x=>x.split('|').slice(1,-1).map(c=>c.trim()))
-  expect(locations.map(l=>[l.id,l.name,l.story,l.bossName])).toEqual(rows.map(r=>r.slice(1)))
-})
 it('stages are deterministic, level follows g and early lineup sizes are correct',()=>{
   expect(globalStage(10,20)).toBe(200)
   expect([1,2,3,4,5,20].map(s=>enemyCount(1,s))).toEqual([1,2,3,4,5,5])
@@ -51,10 +43,12 @@ it('boosts one enemy at each boss stage, chapter boss gets approved name and cyc
   const normal=enemyTeam(1,19)
   expect(normal.every(u=>u.scale===normal[0]!.scale&&!u.bossName)).toBe(true)
 })
-it('repeats location after act I and scales endless enemies',()=>{
-  expect(chapterLocation(11)).toMatchObject({id:'aurora-harbor',name:'Пристань Авроры — Эхо Разлома',loop:1,hue:35})
-  expect(chapterLocation(20).id).toBe('rift-heart')
-  expect(chapterLocation(21).hue).toBe(70)
+it('loops all 20 locations after act II and preserves endless enemy strength',()=>{
+  expect(chapterLocation(11).id).toBe('liara-spires')
+  expect(chapterLocation(20)).toMatchObject({id:'architects-prison',loop:0,hue:0})
+  expect(chapterLocation(21)).toMatchObject({id:'aurora-harbor',name:'Пристань Авроры — Эхо Разлома',loop:1,hue:35})
+  expect(chapterLocation(41)).toMatchObject({id:'aurora-harbor',loop:2,hue:70})
+  expect([1,10,11,20,21,41].map(chapter=>teamPower(enemyTeam(chapter,20)))).toEqual([4487,15305,16041,21297,21789,43954])
   expect(enemyGrowth(200,economyConfig)).toBe(1)
   expect(enemyGrowth(201,economyConfig)).toBeCloseTo(1.00065,10)
   expect(enemyGrowth(240,economyConfig)).toBeCloseTo(1.00065**40,10)

@@ -1,13 +1,16 @@
 <script setup lang="ts">
 import ScreenHeader from '../ScreenHeader.vue'
 import { computed,nextTick,onMounted,ref,watch } from 'vue'
-import { chapterLocation,enemyTeam,enemyCount,playerTeam,teamPower,teamFaction,heroDefinition,positionFor,campaignReward,neurosyncBonus,shipBattleBonuses,economyConfig,type SaveState,type Command } from '../../meta'
+import { chapterLocation,chapterStory,storyActs,enemyTeam,enemyCount,playerTeam,teamPower,teamFaction,heroDefinition,positionFor,campaignReward,neurosyncBonus,shipBattleBonuses,economyConfig,type SaveState,type Command,type StoryScene } from '../../meta'
 import type { Squad,GameDay } from '../../core'
 import { artUrl } from '../ship/layout'
 import NeurosyncBadge from '../training/NeurosyncBadge.vue'
 import BattlePortrait from './BattlePortrait.vue'
+import StoryOverlay from './StoryOverlay.vue'
+import CaptainsJournal from './CaptainsJournal.vue'
+import type { StorySession } from './story-session'
 import './campaign.css'
-const props=defineProps<{state:SaveState;day:GameDay;busy:boolean;dispatch:(command:Command)=>Promise<boolean>;notice?:string}>()
+const props=defineProps<{state:SaveState;day:GameDay;busy:boolean;dispatch:(command:Command)=>Promise<boolean>;notice?:string;story?:StorySession}>()
 const emit=defineEmits<{back:[];summon:[];battle:[];training:[]}>()
 const chapter=ref(props.state.campaign.chapter),stage=ref(props.state.campaign.stage)
 const selected=ref<number|null>(null),working=ref(false),error=ref('')
@@ -30,6 +33,31 @@ const candidates=computed(()=>selected.value===null?[]:Object.keys(props.state.h
   return hero&&positionFor(hero)===(selected.value!<2?'front':'back')&&(!props.state.squad.includes(id)||props.state.squad[selected.value!]===id)?[hero]:[]
 }))
 const missing=ref<string[]>([])
+const journal=ref(false)
+const cards=ref<StoryScene[]>([])
+const intro=ref<StoryScene|null>(null)
+const title=computed(()=>storyActs[Math.floor((chapter.value-1)/10)]?.name??'Эхо Разлома')
+watch([chapter,()=>props.story],([number,session])=>{
+  cards.value=session&&number<=props.state.campaign.chapter
+    ? chapterStory(number).filter(scene=>(scene.kind==='arrival'||scene.kind==='prologue')&&!session.has(scene)):[]
+},{immediate:true})
+function nextCard(){
+  const scene=cards.value[0]
+  if(scene)props.story?.mark(scene)
+  cards.value=cards.value.slice(1)
+}
+function startFight(){
+  if(working.value||intro.value||cards.value.length||!unlocked(chapter.value,stage.value)||players.value.length<required.value||props.busy)return
+  const boss=stage.value===20&&!cleared(chapter.value,20)?chapterStory(chapter.value).find(scene=>scene.kind==='boss'):undefined
+  if(boss&&props.story&&!props.story.has(boss))intro.value=boss
+  else void fight()
+}
+function finishIntro(){
+  if(!intro.value)return
+  props.story?.mark(intro.value)
+  intro.value=null
+  void fight()
+}
 watch(stage,()=>{void nextTick(()=>center(stages.value))})
 function center(root:HTMLElement|null){
   root?.querySelector<HTMLElement>('[aria-current="true"]')?.scrollIntoView?.({block:'nearest',inline:'center',behavior:'instant'})
@@ -61,16 +89,18 @@ async function fight(){
 }
 </script>
 <template>
-<section class="campaign-view">
+<CaptainsJournal v-if="journal&&story" :chapter="state.campaign.chapter" :session="story" @back="journal=false" />
+<section v-else class="campaign-view">
   <ScreenHeader title="Кампания" @back="$emit('back')" />
-  <p class="ship-small">{{ chapter<=10?'Акт I — След Разлома':'Акт II — Эхо Разлома' }}</p>
+  <p class="ship-small">{{ title }}</p>
+  <button v-if="story" class="ship-button" @click="journal=true">Журнал капитана</button>
   <div ref="carousel" class="location-carousel" aria-label="Главы">
     <button v-for="loc in chapters" :key="loc.chapter" class="location-card" :aria-current="loc.chapter===chapter" @click="selectChapter(loc.chapter)">
-      <img v-if="!missing.includes(loc.id)" :src="artUrl('loc-'+loc.id)" :style="{filter:'hue-rotate('+loc.hue+'deg)'}" alt="" @error="missing.push(loc.id)">
+      <img v-if="!missing.includes(loc.id)" :src="artUrl('loc-'+loc.id)" :style="{filter:'hue-rotate('+loc.hue+'deg)'}" loading="lazy" alt="" @error="missing.push(loc.id)">
       <span class="location-label">Глава {{ loc.chapter }} · {{ loc.name }}</span>
     </button>
   </div>
-  <h3>{{ chapterInfo.name }}</h3><p class="ship-small">{{ chapterInfo.story }}</p>
+  <h3>{{ chapterInfo.name }}</h3>
   <div ref="stages" class="stage-strip" aria-label="Этапы">
     <button v-for="n in 20" :key="n" class="stage-dot" :class="{boss:n%5===0,chosen:n===stage}" :aria-current="n===stage" :disabled="!unlocked(chapter,n)" :aria-label="'Этап '+chapter+'-'+n" @click="stage=n">{{ n%5===0?'♛ ':'' }}{{ n }}<span>{{ cleared(chapter,n)?'✓':unlocked(chapter,n)?'●':'🔒' }}</span></button>
   </div>
@@ -89,7 +119,7 @@ async function fight(){
     <p v-if="players.length<required">Нужно героинь: {{ required }}. <button class="ship-button" @click="$emit('summon')">Призовите героинь</button></p>
     <p v-if="cleared(chapter,stage)">Повторный бой — без наград.</p>
     <p v-else-if="unlocked(chapter,stage)" class="ship-small">Награда: {{ Math.floor(reward.credits) }} кредитов · {{ Math.floor(reward.heroXp) }} опыта · {{ reward.crystals }} кристаллов<span v-if="stage===20"> · 1 призыв</span></p>
-    <button class="ship-button" :disabled="busy||working||!unlocked(chapter,stage)||players.length<required" @click="fight">В бой</button>
+    <button class="ship-button" :disabled="busy||working||!unlocked(chapter,stage)||players.length<required" @click="startFight">В бой</button>
     <button v-if="state.lastBattle" class="ship-button" @click="$emit('battle')">Последний бой</button>
   </section>
   <section v-if="selected!==null" class="ship-placeholder squad-picker">
@@ -100,5 +130,7 @@ async function fight(){
     <button class="ship-button" @click="selected=null">Закрыть</button>
   </section>
   <p v-if="error||notice" role="status">{{ error||notice }}</p>
+  <StoryOverlay v-if="cards[0]" :key="cards[0].key" :scene="cards[0]" @done="nextCard" />
+  <StoryOverlay v-else-if="intro" :key="intro.key" :scene="intro" intro @done="finishIntro" />
 </section>
 </template>

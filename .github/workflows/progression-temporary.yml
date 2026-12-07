@@ -1,17 +1,17 @@
-name: One-off currency calibration
+name: One-off currency diagnosis
 on:
   pull_request:
 permissions:
   contents: read
 jobs:
-  calibrate:
+  measure:
     if: github.head_ref == 'feat/progression-sim' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 12
     strategy:
       fail-fast: false
       matrix:
-        variant: [z1, z2, z3, z4, z5, z6, z7, z8, z9, z10, z11, z12]
+        variant: [t3, current]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -21,4 +21,4 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
-      - run: npm run sim:progression -- ${{ matrix.variant }} 90 20 fixed
+      - run: npm run sim:progression -- ${{ matrix.variant }} 365 20 waves

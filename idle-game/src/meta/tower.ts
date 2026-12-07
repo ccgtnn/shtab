@@ -1,0 +1,64 @@
+import { dayOrdinal, next, type GameDay } from '../core'
+import { enemyGrowth, enemyTeam, playerTeam, replayCampaignBattle, validSquad } from './campaign'
+import { economyConfig, hourlyRate, zeroAmounts, type EconomyConfig } from './economy/config'
+import { addDrop, rollEquipment } from './equipment'
+import { neurosyncBonus } from './neurosync'
+import { shipBattleBonuses } from './ship'
+import type { SaveState } from './state'
+
+export const towerUnlocked = (state: SaveState, config = economyConfig) => state.maxReachedChapter > config.tower.unlockChapter
+export const towerSeed = (floor: number) => next((floor ^ 0x746f7765) >>> 0).nextState
+export function towerEnemies(floor: number, config: EconomyConfig = economyConfig) {
+  const global = 180 + 2 * floor
+  const chapter = Math.floor((global - 1) / 20) + 1
+  const stage = (global - 1) % 20 + 1
+  // Tower milestones own the boss premium, independently of campaign stages.
+  const enemies = enemyTeam(chapter, stage, {...config, campaign:{...config.campaign,stageBossScale:1,chapterBossScale:1}})
+  for (const enemy of enemies) {
+    delete enemy.bossId
+    delete enemy.bossName
+    delete enemy.ultimateHeroId
+  }
+  if (floor % 10 === 0) {
+    const boss = enemies[0]!
+    boss.bossName = 'Страж Разлома'
+    boss.scale *= config.campaign.stageBossScale
+    boss.stats.hp *= config.campaign.stageBossScale
+    boss.stats.attack *= config.campaign.stageBossScale
+    boss.stats.defense *= config.campaign.stageBossScale
+  }
+  return enemies
+}
+export function towerReward(floor: number, chapter: number, config: EconomyConfig = economyConfig) {
+  return {...zeroAmounts(),
+    essence:hourlyRate('essence',chapter,config)*config.tower.towerEssenceHours,
+    credits:hourlyRate('credits',chapter,config)*config.tower.creditHours,
+    crystals:floor%10===0?config.tower.bossCrystals:0}
+}
+export function applyTowerBattle(state: SaveState, floor: number, config: EconomyConfig, day: GameDay) {
+  if (!towerUnlocked(state,config) || !Number.isSafeInteger(floor) || floor!==state.towerFloor+1 ||
+      !validSquad(state,state.squad,config)) return null
+  if(!Number.isFinite(dayOrdinal(day)) || state.towerDay!==null&&dayOrdinal(day)<dayOrdinal(state.towerDay) ||
+      !Number.isSafeInteger(180+2*floor) || !Number.isFinite(enemyGrowth(180+2*floor,config)))return null
+  const wins=state.towerDay===day?state.towerWinsToday:0
+  if(wins>=config.tower.dailyWins)return null
+  const teamA=playerTeam(state,config)
+  if(teamA.length!==5)return null
+  const seed=towerSeed(floor),teamB=towerEnemies(floor,config)
+  const neuroSync=1+neurosyncBonus(state,day,config),bonuses=shipBattleBonuses(state,config)
+  const receipt={seed,teamA,teamB,neuroSync,...bonuses,skillRules:'rarity' as const}
+  const result=replayCampaignBattle(receipt,config)
+  const won=result.winner==='A'
+  const reward=won?towerReward(floor,state.maxReachedChapter,config):zeroAmounts()
+  if(Object.values(reward).some(n=>!Number.isFinite(n)||n>Number.MAX_SAFE_INTEGER))return null
+  state.towerDay=day
+  state.towerWinsToday=wins+Number(won)
+  state.equipment.lastDrops=[]
+  if(won) {
+    state.towerFloor=floor
+    if(floor%50===0)addDrop(state,rollEquipment(state.equipment,state.maxReachedChapter,floor>=300?'mythic':'legendary',config),config)
+  }
+  state.equipment.battleDrops=state.equipment.lastDrops.map(d=>({...d,item:{...d.item}}))
+  state.lastBattle={...receipt,chapter:Math.floor((180+2*floor-1)/20)+1,stage:(180+2*floor-1)%20+1,winner:result.winner,durationMs:result.durationMs,firstClear:won,reward,freeSummons:0}
+  return reward
+}

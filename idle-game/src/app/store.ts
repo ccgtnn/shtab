@@ -1,15 +1,17 @@
 import { defineStore } from 'pinia'
 import { ref, shallowRef } from 'vue'
 import { createFeedAdapter,createSaveAdapter,LocalCacheAdapter,readSession,onSessionChange,systemClock,eventAt,randomKey,randomSeed,Offline,loadGameProfile } from '../infra'
-import { type Command, type SaveState, type WireSaveState } from '../meta'
+import { createInitialState, type Command, type SaveState, type WireSaveState } from '../meta'
 import { decodeCache, decodeState } from './save-codec'
+import { SandboxSync, sandboxRequested } from './sandbox'
 import { GameSync, type SyncView } from './sync'
 
 export const useGameStore = defineStore('cognitive-ship',()=>{
   const view = shallowRef<SyncView>({state:null,feed:null,pending:0,busy:false,offline:false,notice:'',blocked:false,sessionLost:false})
   const serverOffsetMs=ref(0)
   const auth = ref<'loading'|'signed-out'|'signed-in'|'error'>('loading')
-  let controller: GameSync | null = null, owner: string | null = null
+  const sandbox=sandboxRequested(globalThis.location?.search??'')
+  let controller: GameSync | SandboxSync | null = null, owner: string | null = null
   let unsubscribe: (()=>void) | undefined
   let generation=0
   function reset() {
@@ -30,6 +32,14 @@ export const useGameStore = defineStore('cognitive-ship',()=>{
     })
     controller.hydrate()
     if (cache.recovered) view.value={...view.value,notice:'Повреждённый кэш восстановлен; неподтверждённые действия могли потеряться.'}
+    if(sandbox) {
+      const active=controller
+      const snapshot=view.value.state??(await createSaveAdapter<SaveState,WireSaveState>(userId,decodeState).load()).state??createInitialState(randomSeed(),systemClock.nowMs())
+      if(controller!==active||owner!==userId)return
+      active.dispose()
+      controller=new SandboxSync(snapshot,next=>{view.value=next})
+      return
+    }
     await controller?.sync()
   }
   async function start() {
@@ -62,18 +72,18 @@ export const useGameStore = defineStore('cognitive-ship',()=>{
   }
   async function claim() {
     const c=controller, feed=view.value.feed
-    if (!c || !feed) return
+    if (!c || !feed || c instanceof SandboxSync) return
     for (const day of [feed.yesterday,feed.today]) c.dispatch({type:'CLAIM_SHTAB_DAY',day:day.day,feedDay:day,serverToday:feed.today.day,claimed:[]})
     await c.sync()
   }
   async function profile() {
     const userId=owner, c=controller
-    if(!userId||!c)return null
+    if(!userId||!c||sandbox)return null
     try {
       const result=await loadGameProfile(userId)
       return controller===c&&owner===userId?result:null
     } catch { return null }
   }
   function stop() { generation++; unsubscribe?.(); unsubscribe=undefined; reset() }
-  return { view,auth,serverOffsetMs,start,sync,dispatch,claim,profile,stop }
+  return { sandbox,view,auth,serverOffsetMs,start,sync,dispatch,claim,profile,stop }
 })

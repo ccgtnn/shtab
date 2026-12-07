@@ -20,7 +20,11 @@ import { applyEquipmentAction,campaignEquipment,collectEquipment,type EquipmentA
 
 import { applyResonanceAction,type ResonanceAction } from './resonance'
 
+import { applyTowerBattle } from './tower'
+import { applySandboxAction, type SandboxAction } from './sandbox'
 export type Command =
+  | SandboxAction
+  | {type:'tower-battle';floor:number}
   | ResonanceAction
   | EquipmentAction
   | {type:'daily-login'}
@@ -81,6 +85,14 @@ export function applyCommand(state: SaveState, cmd: Command, nowMs: number, conf
       const result = shtabReward(draft, cmd.feedDay, cmd.claimed, config)
       reward = result.reward; claims = result.claims
       break
+    }
+    case 'sandbox-chapter': case 'sandbox-level': case 'sandbox-resources': case 'sandbox-equipment':
+      if(!allowDevHeroGrant||!applySandboxAction(draft,cmd,config))return err('INVALID_COMMAND')
+      break
+    case 'tower-battle': {
+      const result=applyTowerBattle(draft,cmd.floor,config,bonusDay)
+      if(!result)return err('INVALID_COMMAND')
+      reward=result;break
     }
     case 'daily-login':
       if(!Number.isFinite(dayOrdinal(bonusDay))||(draft.lastDailyLogin!==null&&dayOrdinal(bonusDay)<=dayOrdinal(draft.lastDailyLogin)))return err('INVALID_DAY')

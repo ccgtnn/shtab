@@ -150,7 +150,7 @@ export const LATE_VARIANTS:Record<string,number>={gear:0.0004,late06:0.0006,late
 export const GEAR_CURVES:Record<string,readonly [number,number,number,number,number,number]> = {"a1":[20,110,540,0.015,15,0.00025],"a2":[20,110,540,0.01,12,0.0002],"a3":[21,115,540,0.01,10,0.0002],"a4":[21,115,540,0.005,10,0.0002],"a5":[22,120,540,0.005,8,0.00015],"a6":[21,120,580,0.005,8,0.0002],"a7":[20.5,115,560,0.01,12,0.00015],"a8":[21,120,560,0,8,0.0002],"a9":[21,115,540,0.01,12,0.0001],"a10":[22,125,540,0,8,0.0001],"a11":[20,115,540,0.005,10,0.00025],"a12":[21,115,560,0.015,15,0.0001]}
 export const MID_CURVES:Record<string,readonly [number,number,number,number,number,number,number,number]> = {"b1":[20,110,540,0.008,12,0.00065,900,0.00012],"b2":[20,110,540,0.005,10,0.00075,850,0.00009],"b3":[21,115,540,0.006,10,0.00065,900,0.00009],"b4":[21,115,540,0.005,8,0.00075,850,0.00007],"b5":[21,115,540,0.003,8,0.0008,850,0.00005],"b6":[20,115,540,0.004,10,0.0008,900,0.00004],"b7":[20,110,560,0.008,15,0.00065,800,0.00008],"b8":[21,120,580,0.008,12,0.0006,850,0.00008],"b9":[22,120,540,0.005,10,0.0006,850,0.00008],"b10":[20,110,540,0,5,0.00075,900,0.00008],"b11":[21,115,540,0,5,0.0007,900,0.00005],"b12":[21,115,540,0.01,12,0.0006,850,0.00005],"c1":[22,125,600,0.012,12,0.00065,850,0.00025],"c2":[22,125,600,0.01,12,0.0007,900,0.00025],"c3":[21,120,580,0.012,12,0.0008,850,0.00025],"c4":[22,130,580,0.008,10,0.0007,850,0.0003],"c5":[23,135,600,0.008,10,0.00065,850,0.00025],"c6":[21,120,580,0.015,12,0.00075,900,0.0002],"c7":[22,125,600,0.01,10,0.0007,800,0.0002],"c8":[23,130,580,0.01,12,0.0006,850,0.00025]}
 export function scenario(name:string):EconomyConfig{
- if(name==='current')return economyConfig
+ if(name==='current'||name==='tower'||name==='pre-tower')return economyConfig
  const oldCampaign={...economyConfig.campaign,endlessMidGrowth:undefined}
  if(name==='no-gear'||name==='login-only')return {...economyConfig,campaign:{...oldCampaign,enemyLevelLinear:.025,enemyLevelLog:18,enemyLevelReliefStages:100,enemyLevelLateStart:1000000000,enemyLevelLateLinear:.025,enemyLevelLateLog:18,endlessLateStart:900,endlessGrowth:1.0004,endlessLateGrowth:1.0004}}
  if(Object.hasOwn(MID_CURVES,name)){
@@ -215,10 +215,11 @@ const emptyWallet=():Wallet=>({credits:0,heroXp:0,essence:0})
 export interface Row {day:number;chapter:number;stage:number;level:number;stars:number;crystals:number;summons:number;ssr:number;chests:number;attempts:number;maxWall:number;caps:number;credits:number;heroXp:number;essence:number;power:number;enemyPower:number;catalog:number;owned:number;ownedStars:number;newPulls:number;starPulls:number;shardPulls:number;reserveDays:Record<keyof Wallet,number|null>;spent30:Wallet;blockedDays:Wallet;equipXp:number;gearPower:number;gearBonus:number;legendary:number;mythic:number;equippedLegendary:number;equippedMythic:number;gearCount:number;gearLevel:number;gearDrops:number;gearSalvaged:number;gearCreditSpend:number;loginCrystals:number;resonance:number;resonanceCap:number;resonancePower:number;resonanceSpend:Wallet;mythicTiers:number[];equippedMythicTiers:number[]}
 type Cause='cap'|'resources'|'power'|'roster'
 interface Wall {chapter:number;stage:number;from:number;to:number;days:number;open:boolean;causes:Record<Cause,number>;cause:Cause;resources:Record<'credits'|'heroXp'|'essence',number>}
-export function runProgression(variant='current',seed=42,days=PLAYER.days,waves=true,features?:'full'|'none'|'login',settings=scenario(variant)){
-  const mode=features??(variant==='current'||(Object.hasOwn(LATE_VARIANTS,variant)||Object.hasOwn(GEAR_CURVES,variant)||Object.hasOwn(MID_CURVES,variant))?'full':variant==='login-only'?'login':'none')
+export function runProgression(variant='current',seed=42,days=PLAYER.days,waves=true,features?:'full'|'none'|'login',settings=scenario(variant),towerHours:number|undefined=(variant==='current'||variant==='tower')?economyConfig.tower.towerEssenceHours:undefined){
+  const mode=features??(variant==='current'||variant==='tower'||variant==='pre-tower'||(Object.hasOwn(LATE_VARIANTS,variant)||Object.hasOwn(GEAR_CURVES,variant)||Object.hasOwn(MID_CURVES,variant))?'full':variant==='login-only'?'login':'none')
   const gearEnabled=mode==='full',loginEnabled=mode!=='none'
-  const base=gearEnabled?settings:{...settings,resonance:{...settings.resonance,chapter:Infinity}}
+  const configured={...settings,tower:{...settings.tower,...(towerHours===undefined?{}:{towerEssenceHours:towerHours})}}
+  const base=gearEnabled?configured:{...configured,resonance:{...configured.resonance,chapter:Infinity}}
   let config=base
   const started=Date.now()
   let state=createInitialState(seed,START),now=START,day=gameDayKeyFallback(now),sleepStreak=0,summons=0,chests=0,crystals=0,battles=0,maxWall=0
@@ -404,6 +405,12 @@ export function runProgression(variant='current',seed=42,days=PLAYER.days,waves=
       step({type:'TRAINING_ROUND',id,index:i,game,serverToday:day,round:{rank:p.rank,difficulty:p.difficulty,q:PLAYER.quality,passedAntiAfk:true,durationMs:1000,interrupted:false}})
     }
     selectSquad();spend()
+    if(towerHours!==undefined)for(let attempt=0;attempt<config.tower.dailyWins;attempt++){
+      const floor=state.towerFloor
+      step({type:'tower-battle',floor:floor+1},false)
+      if(state.towerFloor===floor)break
+      prepareGear();spend()
+    }
     now=offset+(PLAYER.eveningHour-config.training.utcOffsetHours)*HOUR
     step({type:'COLLECT_AFK'});spend()
     while(globalStage(state.campaign.chapter,state.campaign.stage)<=PLAYER.safetyStage){

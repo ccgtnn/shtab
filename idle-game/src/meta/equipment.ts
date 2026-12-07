@@ -101,7 +101,7 @@ export function equipmentRefinement(state:SaveState,item:EquipmentItem,config:Ec
 export function equipmentSacrifices(state:SaveState,item:EquipmentItem){
  return state.equipment.items.filter(i=>i.id!==item.id&&i.rarity==='mythic'&&i.slot===item.slot&&!equipmentOwner(state,i.id))
 }
-function addDrop(state:SaveState,item:EquipmentItem,config:EconomyConfig){
+export function addDrop(state:SaveState,item:EquipmentItem,config:EconomyConfig){
  const e=state.equipment
  // Preserve valuable drops by recycling an unused, unupgraded common first.
  // If no such slot can be freed, salvage the incoming drop and report it.

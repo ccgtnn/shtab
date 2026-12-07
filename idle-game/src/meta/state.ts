@@ -77,16 +77,20 @@ export interface SaveStateV13 extends Omit<SaveStateV12,'schemaVersion'|'equipme
 export interface SaveStateV14 extends Omit<SaveStateV13,'schemaVersion'> {
   schemaVersion:14; resonanceLevel:number|null
 }
-export interface SaveState extends Omit<SaveStateV14,'schemaVersion'|'chest'> {
+export interface SaveStateV15 extends Omit<SaveStateV14,'schemaVersion'|'chest'> {
  schemaVersion:15; chest:ChestState&{history:ChestOpening[]}
 }
+export interface SaveState extends Omit<SaveStateV15,'schemaVersion'> {
+ schemaVersion:16; towerFloor:number; towerWinsToday:number; towerDay:GameDay|null
+}
+export const initialTower = () => ({towerFloor:0,towerWinsToday:0,towerDay:null})
 export const initialCampaign=(seed:number):Pick<SaveState,'campaign'|'campaignRng'|'freeSummons'|'lastBattle'>=>({
   campaign:{chapter:1,stage:1},campaignRng:Math.floor(next((seed^0x85ebca6b)>>>0).value*4294967296),freeSummons:0,lastBattle:null
 })
-export type WireSaveState = SaveStateV1 | SaveStateV2 | SaveStateV3 | SaveStateV4 | SaveStateV5 | SaveStateV6 | SaveStateV7 | SaveStateV8 | SaveStateV9 | SaveStateV10 | SaveStateV11 | SaveStateV12 | SaveStateV13 | SaveStateV14 | SaveState
+export type WireSaveState = SaveStateV1 | SaveStateV2 | SaveStateV3 | SaveStateV4 | SaveStateV5 | SaveStateV6 | SaveStateV7 | SaveStateV8 | SaveStateV9 | SaveStateV10 | SaveStateV11 | SaveStateV12 | SaveStateV13 | SaveStateV14 | SaveStateV15 | SaveState
 export function createInitialState(seed: number, nowMs: number): SaveState {
   return {
-    schemaVersion: 15, resonanceLevel:null,equipment:initialEquipment(seed),lastDailyLogin:null,chest:{...initialChest(),history:[]}, neurosync:initialNeurosync(), ...initialCrew(), ...initialSummon(seed), ...initialCampaign(seed), training:null, zoneCounts:{}, brain: initialBrain(), configVersion: economyConfig.configVersion,
+    schemaVersion: 16, ...initialTower(), resonanceLevel:null,equipment:initialEquipment(seed),lastDailyLogin:null,chest:{...initialChest(),history:[]}, neurosync:initialNeurosync(), ...initialCrew(), ...initialSummon(seed), ...initialCampaign(seed), training:null, zoneCounts:{}, brain: initialBrain(), configVersion: economyConfig.configVersion,
     balances: zeroAmounts(), pendingFractions: zeroAmounts(), rng: createRngStates(seed), bag: [],
     compartments: { bridge: 1, synchronizer: 1, reactor: 1, armory: 1, cabins: 1, storage: 1, engines: 1 },
     afkBank: 0, afkLastSettledAtMs: nowMs, lastSeenNowMs: nowMs, clockRollback: false,

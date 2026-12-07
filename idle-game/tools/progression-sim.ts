@@ -9,8 +9,10 @@ try{
  if(!Number.isInteger(days)||days<1||days>730||!Number.isInteger(count)||count<1||count>20)throw Error('Usage: npm run sim:progression -- [variant] [days 1..730] [seeds 1..20] [waves|fixed] [full|none|login]')
  const features=process.argv[6] as 'full'|'none'|'login'|undefined
  if(features&&!['full','none','login'].includes(features))throw Error('Features: full|none|login')
+ const towerHours=process.argv[7]===undefined?undefined:Number(process.argv[7])
+ if(towerHours!==undefined&&(!Number.isFinite(towerHours)||towerHours<0))throw Error('Tower hours must be finite and nonnegative')
  const runs=SEEDS.slice(0,count).map(seed=>{
-  const run=runProgression(variant,seed,days,waves,features)
+  const run=runProgression(variant,seed,days,waves,features,undefined,towerHours)
   console.error(`Seed ${seed}/${count} · ${(run.elapsedMs/1000).toFixed(1)} с · глава ${run.checkpoints.at(-1)?.chapter}`)
   return run
  })

@@ -41,7 +41,7 @@ it('initializes unlocked old saves and keeps locked old saves at null',()=>{
   for(const [chapter,level] of [[24,null],[25,40]] as const){
     const old={...s,maxReachedChapter:chapter,schemaVersion:13}
     const result=migrateEnvelope({schemaVersion:13,savedAtMs:0,data:old})
-    expect(result).toEqual({ok:true,value:{schemaVersion:15,savedAtMs:0,data:{...old,schemaVersion:15,resonanceLevel:level,chest:{...old.chest,history:[]}}}})
+    expect(result).toEqual({ok:true,value:{schemaVersion:16,savedAtMs:0,data:{...old,schemaVersion:16,resonanceLevel:level,chest:{...old.chest,history:[]}}}})
   }
 })
 
@@ -83,7 +83,7 @@ it('applies max of personal level and Resonance only in the squad and snapshots 
   const team=playerTeam(s)
   expect(team.map(u=>u.level)).toEqual([108,108,108,108,108])
   expect(team[3]?.stats).toEqual(heroStats(heroDefinition('mia')!,{...s.heroes.mia!,level:108}))
-  expect(teamPower(team)).toBeGreaterThan(teamPower(playerTeam({...s,resonanceLevel:null})))
+  expect(teamPower(team)).toBeGreaterThan(teamPower(playerTeam({...s,resonanceLevel:null,towerFloor:0,towerWinsToday:0,towerDay:null})))
   const command={type:'battle-resolve',chapter:1,stage:1,seed:s.campaignRng} as const
   const played=run(s,command)
   expect(played.lastBattle?.teamA).toEqual(team)

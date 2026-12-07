@@ -41,3 +41,5 @@
 - Тесты: ищи describe/it по сценарию, затем нужные fixtures.
 - gym-design.md, mcp-design.md, v3-5-design.md — исторические проектные документы; открывай конкретный раздел только при необходимости. ARCHIVE.md — история.
 - Узкий фронтенд-тест: `npx vitest run --config web/vite.config.ts web/src/путь/файл.test.ts`. SQL: `supabase test db` после локального старта. Финально один полный check согласно AGENTS.md, CI не отключать.
+
+- Башня Разлома и песочница Cognitive Ship: idle-game/src/meta/tower.ts, meta/sandbox.ts, app/rift/RiftTower.vue, app/sandbox.ts, app/SandboxPanel.vue. Проверки tower.test.ts, sandbox.test.ts и App.test.ts.

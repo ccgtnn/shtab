@@ -1,0 +1,45 @@
+import { expect,it,vi } from 'vitest'
+import { createPinia,setActivePinia } from 'pinia'
+import { SandboxSync,sandboxRequested } from './sandbox'
+import { createInitialState,applyCommand,type SaveState } from '../meta'
+const mocks=vi.hoisted(()=>({write:vi.fn(),cacheSave:vi.fn(),feedLoad:vi.fn(),load:vi.fn(),cacheLoad:vi.fn()}))
+vi.mock('../infra',async original=>{
+  const actual=await original<typeof import('../infra')>()
+  return {...actual,readSession:async()=>({user:{id:'sandbox-owner'}}),onSessionChange:()=>()=>{},
+    createSaveAdapter:()=>({load:mocks.load,write:mocks.write}),
+    createFeedAdapter:()=>({load:mocks.feedLoad}),
+    LocalCacheAdapter:class {load=mocks.cacheLoad;save=mocks.cacheSave}}
+})
+import { useGameStore } from './store'
+it('activates only for sandbox=1 and isolates deep copies',()=>{
+  expect(sandboxRequested('?sandbox=1')).toBe(true)
+  expect(sandboxRequested('?sandbox=0')).toBe(false)
+  const state=createInitialState(42,0)
+  let copy:SaveState|null=null
+  const sandbox=new SandboxSync(state,v=>{copy=v.state},()=>0)
+  sandbox.dispatch({type:'sandbox-resources'})
+  expect(state.balances.essence).toBe(0)
+  expect(copy!.balances.essence).toBe(100000)
+  expect(applyCommand(state,{type:'sandbox-resources'},0).ok).toBe(false)
+})
+it('store replaces persistence and synchronization, including claims and periodic sync',async()=>{
+  history.replaceState({},'', '/?sandbox=1')
+  const state=createInitialState(42,0)
+  mocks.cacheLoad.mockReturnValue({snapshot:{version:1,schemaVersion:16,state,claims:[]},initial:state,pendingCommands:[],attempt:null})
+  setActivePinia(createPinia())
+  const store=useGameStore()
+  await store.start()
+  await store.dispatch({type:'sandbox-chapter',chapter:55})
+  await store.dispatch({type:'sandbox-resources'})
+  await store.dispatch({type:'sandbox-equipment'})
+  await store.sync();await store.claim()
+  expect(store.view.state?.maxReachedChapter).toBe(56)
+  expect(store.view.state?.equipment.items).toHaveLength(20)
+  expect(mocks.write).not.toHaveBeenCalled()
+  expect(mocks.cacheSave).not.toHaveBeenCalled()
+  expect(mocks.feedLoad).not.toHaveBeenCalled()
+  expect(mocks.load).not.toHaveBeenCalled()
+  expect(state.maxReachedChapter).toBe(1)
+  store.stop()
+  history.replaceState({},'','/')
+})

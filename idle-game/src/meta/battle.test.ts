@@ -18,7 +18,7 @@ it('matches the approved text of all twenty skill rows and provides declarative 
   }
 })
 it('balance gates: solo SSR loses, random lineups 30–70%, mirrors finish >=95%',()=>{
-  const reports=[20261207,20261208,20261209].map(seed=>({seed,report:runBalance(economyConfig,seed)}))
+  const reports=[20261207,20261208,20261209,20261210,20261211,20261212].map(seed=>({seed,report:runBalance(economyConfig,seed)}))
   for(const {seed,report} of reports){
     console.log('BATTLE_BALANCE '+JSON.stringify({seed,...report}))
   }

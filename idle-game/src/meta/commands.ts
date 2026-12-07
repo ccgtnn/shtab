@@ -9,7 +9,7 @@ import { pruneClaimHistory } from './claim-history'
 
 import { recordPractice, validPractice, type PracticeRound } from './practice'
 
-import { applyHeroAction, type HeroAction, type HeroError } from './heroes'
+import { applyHeroAction, grant, heroDefinition, type HeroAction, type HeroError } from './heroes'
 
 import { applySummonAction, type SummonAction, type SummonError } from './summon'
 
@@ -17,6 +17,7 @@ import { resetNeurosync } from './neurosync'
 import { applyCampaignAction,type CampaignAction } from './campaign'
 
 export type Command =
+  | {type:'claim-chest';heroId:string}
   | CampaignAction
   | SummonAction
   | HeroAction
@@ -86,6 +87,15 @@ export function applyCommand(state: SaveState, cmd: Command, nowMs: number, conf
       if (cmd.id === 'engines' || cmd.id === 'storage') settleAfk(draft, nowMs, config)
       draft.balances.credits -= cost.credits; draft.balances.essence -= cost.essence
       draft.compartments[cmd.id]++
+      break
+    }
+    case 'claim-chest': {
+      const def=heroDefinition(cmd.heroId,config)
+      if(!def||def.rarity!=='SSR')return err('INVALID_COMMAND')
+      if(draft.chest.points<config.chest.threshold)return err('INSUFFICIENT_RESOURCES')
+      const result=grant(draft,def,config)
+      if(!result.ok)return err(result.error)
+      draft.chest.points-=config.chest.threshold
       break
     }
     case 'hero-level-up':

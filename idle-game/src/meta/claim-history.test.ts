@@ -23,6 +23,7 @@ it('retains today/yesterday claims, including training attempts, and never pays 
   const s=createInitialState(42,now)
   for(const day of [today,yesterday]){
     s.localClaims['main-task:'+day]=1
+    s.localClaims['chest-main-task:'+day]=1
     s.localClaims['training-morning:'+day]=1
     s.localClaims['training-morning-2:'+day]=1
     s.zoneCounts[day+':morning']=2
@@ -37,6 +38,7 @@ it('retains today/yesterday claims, including training attempts, and never pays 
   }
   expect(state.localClaims['main-task:1970-01-01']).toBeUndefined()
   expect(state.balances).toEqual(s.balances)
+  expect(state.chest.points).toBe(0)
 })
 it('uses supplied corrected day rather than raw clock date',()=>{
   const s=createInitialState(42,now)

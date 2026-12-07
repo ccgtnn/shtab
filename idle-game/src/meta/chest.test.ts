@@ -1,0 +1,64 @@
+import { expect,it } from 'vitest'
+import { applyCommand,createInitialState,economyConfig,migrateEnvelope,type SaveState,type FeedDay,type Claimed } from './index'
+const day='1970-01-01'
+const feed:FeedDay={day,sleep_logged:true,bed_before_target:true,sleep_streak:1,workout_done:true,workout_is_pr:true,habits_done:0,habits_total:0,habits_points_done:0,habits_points_total:0,main_task_done:true}
+const initial=()=>createInitialState(42,0)
+function claim(state:SaveState,delta:Partial<FeedDay>={},claimed:Claimed[]=[]){
+  const f={...feed,...delta}
+  const r=applyCommand(state,{type:'CLAIM_SHTAB_DAY',day:f.day,feedDay:f,claimed,serverToday:f.day},0)
+  if(!r.ok)throw Error(r.error)
+  return r.value
+}
+function open(state:SaveState,heroId='lyra'){
+  const r=applyCommand(state,{type:'claim-chest',heroId},0)
+  if(!r.ok)throw Error(r.error)
+  return r.value.state
+}
+it('awards all three kinds once per day, independent of ordinary claims and PR',()=>{
+  const state=initial()
+  const prior=['barbell','barbell-pr','sleep','bedtime','main-task'].map(k=>({key:k+':'+day}))
+  const first=claim(state,{},prior)
+  expect(first.state.chest).toEqual({points:5,log:{[day]:['barbell','ideal_sleep','main_task']}})
+  expect(first.claims.map(c=>c.key)).toEqual(['chest-barbell:'+day,'chest-ideal-sleep:'+day,'chest-main-task:'+day])
+  expect(state.chest.points).toBe(0)
+  expect(claim(first.state,{},prior).state.chest.points).toBe(5)
+  expect(claim(initial(),{},first.claims).state.chest.points).toBe(0)
+  expect(claim(first.state,{day:'1970-01-02'}).state.chest.points).toBe(10)
+  expect(claim(initial(),{bed_before_target:false}).state.chest.points).toBe(3)
+})
+it('keeps overflow, grants new SSR and duplicates using the same cap and shards',()=>{
+  const state=initial();state.chest.points=125
+  const first=open(state)
+  expect(first.chest.points).toBe(65);expect(first.heroes.lyra?.stars).toBe(1)
+  const second=open(first)
+  expect(second.chest.points).toBe(5);expect(second.heroes.lyra?.stars).toBe(2)
+  expect(state.chest.points).toBe(125)
+  second.chest.points=60;second.heroes.lyra!.stars=5
+  const max=open(second)
+  expect(max.heroes.lyra?.stars).toBe(5);expect(max.shards).toBe(1)
+  expect(max.summonRng).toBe(state.summonRng)
+  expect(max.summonPity).toBe(state.summonPity)
+})
+it('rejects low points and non-SSR or unknown IDs',()=>{
+  const state=initial();state.chest.points=59
+  expect(applyCommand(state,{type:'claim-chest',heroId:'lyra'},0)).toEqual({ok:false,error:'INSUFFICIENT_RESOURCES'})
+  state.chest.points=60
+  for(const heroId of ['mia','seira','missing'])expect(applyCommand(state,{type:'claim-chest',heroId},0)).toEqual({ok:false,error:'INVALID_COMMAND'})
+})
+it('pays only the long reward on six-day multiples and never repeats a day',()=>{
+  const baseline=claim(initial(),{sleep_streak:1})
+  for(const [streak,bonus] of [[0,0],[3,1000],[6,3000],[7,0],[9,1000],[12,3000]] as const){
+    const first=claim(initial(),{sleep_streak:streak})
+    expect(first.reward.crystals-baseline.reward.crystals).toBeCloseTo(bonus)
+    expect(first.claims.some(c=>c.key==='sleep-streak:'+day)).toBe(bonus>0)
+    expect(claim(first.state,{sleep_streak:streak}).reward.crystals).toBe(0)
+    expect(claim(initial(),{sleep_streak:streak},first.claims).reward.crystals).toBe(0)
+  }
+  expect(economyConfig.barbell.crystals).toBe(1000)
+  expect(economyConfig.barbell.prCrystals).toBe(500)
+})
+it('migrates v9 through v10 to v11 and initializes chest without losing state',()=>{
+  const state=initial(),{chest,...old}=state
+  const result=migrateEnvelope({schemaVersion:9,savedAtMs:0,data:{...old,schemaVersion:9}})
+  expect(result).toEqual({ok:true,value:{schemaVersion:11,savedAtMs:0,data:{...state,chest}}})
+})

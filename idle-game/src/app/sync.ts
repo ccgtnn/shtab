@@ -1,5 +1,5 @@
 import type { Clock } from '../core'
-import { afkStatus, economyConfig, applyCommand, createInitialState, CURRENT_SCHEMA, type Command, type SaveState, type WireSaveState } from '../meta'
+import { afkStatus, economyConfig, sleepStreakReward, applyCommand, createInitialState, CURRENT_SCHEMA, type Command, type SaveState, type WireSaveState } from '../meta'
 import { ClaimRejected, VersionConflict, Offline, FutureSchema, SessionChanged, type FeedAdapter, type SaveAdapter, type LocalCache, type GameFeed } from '../infra'
 import { mergeClaims, replay, type GameRecord } from './replay'
 import { decodeState } from './save-codec'
@@ -11,6 +11,7 @@ export interface SyncDeps {
 export interface SyncView {
   state: SaveState | null; feed: GameFeed | null; pending: number; busy: boolean; offline: boolean
   notice: string; blocked: boolean; sessionLost: boolean
+  rewardToast?: {key:string;message:string}
 }
 export class GameSync {
   private record: GameRecord | null = null
@@ -106,6 +107,15 @@ export class GameSync {
     const current = this.record!
     this.persist({...current,snapshot:{version,schemaVersion:CURRENT_SCHEMA,state:decodeState(attempt.payload.state,attempt.payload.schema_version),claims:mergeClaims(current.snapshot.claims,attempt.payload.claims)},
       pendingCommands:current.pendingCommands.slice(attempt.count),attempt:null})
+    // Only show a reward after the exact claim has been acknowledged by the server.
+    const sleepClaim=attempt.payload.claims.find(c=>c.key==='sleep-streak:'+c.day)
+    if(sleepClaim){
+      const command=current.pendingCommands.slice(0,attempt.count).map(p=>p.command).find(c=>c.type==='CLAIM_SHTAB_DAY'&&c.day===sleepClaim.day)
+      if(command?.type==='CLAIM_SHTAB_DAY'){
+        const streak=command.feedDay.sleep_streak??0,bonus=sleepStreakReward(streak,economyConfig)
+        if(bonus)this.update({rewardToast:{key:sleepClaim.key,message:'Идеальный сон '+streak+' дней подряд: +'+bonus+' 💎'}})
+      }
+    }
   }
   private async rebase() {
     // Called only after an explicit transactional rejection, never an ambiguous network failure.

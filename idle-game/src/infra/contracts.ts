@@ -3,7 +3,7 @@ export const daySchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 export const uint = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)
 export const ratio = z.number().min(0).max(1)
 const feedDayBase = z.object({
-  day: daySchema, sleep_logged: z.boolean(), bed_before_target: z.boolean(),
+  day: daySchema, sleep_streak:uint.optional(), sleep_logged: z.boolean(), bed_before_target: z.boolean(),
   workout_done: z.boolean(), workout_is_pr: z.boolean(), habits_done: uint, habits_total: uint, main_task_done: z.boolean(),
 })
 export const feedDaySchema = feedDayBase.extend({habits_points_done:uint,habits_points_total:uint})

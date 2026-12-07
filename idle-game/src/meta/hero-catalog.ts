@@ -23,4 +23,8 @@ export const heroCatalog: readonly HeroIdentity[] = [
   {id:"volta",name:"Вольта",faction:"forge",role:"mage",rarity:"SR",skillText:"цепная молния 140% атаки по 3 различным случайным врагам + −25% скорости атаки на 3 с",portraitCrop:{cx:0.53,cy:0.26,size:0.28},skills:heroSkills.volta!.skills,skillDetails:heroSkills.volta!.text},
   {id:"tea",name:"Тэа",faction:"nebula",role:"tank",rarity:"R",skillText:"щит союзницам переднего ряда 20% maxHp на 4 с",portraitCrop:{cx:0.49,cy:0.22,size:0.25},skills:heroSkills.tea!.skills,skillDetails:heroSkills.tea!.text},
   {id:"astrid",name:"Астрид",faction:"nebula",role:"shooter",rarity:"SR",skillText:"звёздный дождь 70% атаки по всем врагам",portraitCrop:{cx:0.58,cy:0.30,size:0.28},skills:heroSkills.astrid!.skills,skillDetails:heroSkills.astrid!.text},
+  {id:"ingrid",name:"Ингрид",faction:"aurora",role:"tank",rarity:"SSR",skillText:heroSkills.ingrid!.text.ult,portraitCrop:{cx:0.47,cy:0.20,size:0.26},skills:heroSkills.ingrid!.skills,skillDetails:heroSkills.ingrid!.text,lore:"Слепая паладинша — не видит врагов, чувствует, кого нужно защитить"},
+  {id:"kira",name:"Кира",faction:"abyss",role:"fighter",rarity:"SSR",skillText:heroSkills.kira!.text.ult,portraitCrop:{cx:0.46,cy:0.23,size:0.28},skills:heroSkills.kira!.skills,skillDetails:heroSkills.kira!.text},
+  {id:"ferra",name:"Ферра",faction:"forge",role:"support",rarity:"SSR",skillText:heroSkills.ferra!.text.ult,portraitCrop:{cx:0.54,cy:0.24,size:0.30},skills:heroSkills.ferra!.skills,skillDetails:heroSkills.ferra!.text},
+  {id:"snezhana",name:"Снежана",faction:"nebula",role:"shooter",rarity:"SSR",skillText:heroSkills.snezhana!.text.ult,portraitCrop:{cx:0.53,cy:0.22,size:0.28},skills:heroSkills.snezhana!.skills,skillDetails:heroSkills.snezhana!.text},
 ]

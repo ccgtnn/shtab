@@ -12,6 +12,7 @@ export function targets(r:Runtime,u:Unit,target:Target,ctx:Context):Unit[]{
   const lowestEnergy=(count:number)=>allies.filter(a=>a!==u).sort((a,b)=>a.energy-b.energy||
     Number(a.position==='back')-Number(b.position==='back')).slice(0,count)
   if(typeof target==='object'){
+    if('nearestEnemies' in target)return [...front,...back].slice(0,value(target.nearestEnemies))
     if('lowestEnergyAlly' in target)return lowestEnergy(value(target.lowestEnergyAlly))
     if('randomEnemies' in target)return Array.from({length:value(target.randomEnemies)},()=>nearest()).filter((x):x is Unit=>!!x)
     const group=target.group
@@ -32,6 +33,7 @@ export function targets(r:Runtime,u:Unit,target:Target,ctx:Context):Unit[]{
     case 'frontRowAllies':return allies.filter(x=>x.position==='front')
     case 'lowestEnergyAlly':return lowestEnergy(1)
     case 'allEnemies':return enemies
+    case 'lowestHpEnemy':return one(least(enemies,x=>x.hp/x.maxHp))
     case 'lowestHpAlly':return one(least(allies,x=>x.hp/x.maxHp))
     case 'highestEnergyAlly':return one(least(allies.filter(a=>a!==u&&a.energy<r.rules.maxEnergy),x=>-x.energy))
     case 'lowestEnergyAllies':{
@@ -78,7 +80,7 @@ export function executeEffect(r:Runtime,u:Unit,e:Effect,ctx:Context){
           if(gained&&gained.kind==='buff')add(r,u,target,{...gained,sourceId:u.id},gained.stacks)
           break
         }
-        add(r,u,target,{...status(e.kind,e.key,e.durationMs,starValue(e.stacks??1,u.stars,u.rarity)),modifier:e.modifier,lowHpBonus:e.lowHpBonus},e.maxStacks??1)
+        add(r,u,target,{...status(e.kind,e.key,e.durationMs,starValue(e.stacks??1,u.stars,u.rarity)),modifier:e.modifier,lowHpBonus:e.lowHpBonus,targetHpBelow:e.targetHpBelow},e.maxStacks??1)
         break
       }
       case 'control':add(r,u,target,{...status('control',e.key,e.durationMs),modifier:e.control==='stun'?'stun':'miss'},e.maxStacks??1,false);break

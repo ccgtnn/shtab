@@ -27,7 +27,7 @@ for (const path of ['art/ship-on.webp','art/ship-off.webp','art/space-bg.webp','
   await readFile(new URL('idle-game/' + path, root))
   assert.ok(gameSW.includes(path), path + ' must be precached')
 }
-for(const id of ['lyra','seira','mia','nox','vale','tara','airi','gretta','pix','selena','echo','runa','kaeli','oriel','morra','sirin','bronnie','volta','tea','astrid']) {
+for(const id of ['lyra','seira','mia','nox','vale','tara','airi','gretta','pix','selena','echo','runa','kaeli','oriel','morra','sirin','bronnie','volta','tea','astrid','ingrid','kira','ferra','snezhana']) {
   for(const suffix of ['', '-face']) {
     const path='art/hero-'+id+suffix+'.webp'
     const bytes=await readFile(new URL('idle-game/'+path,root))

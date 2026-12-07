@@ -14,7 +14,7 @@ describe('progression simulator',()=>{
       const last=run.checkpoints.at(-1)!
       expect(last.day).toBe(30)
       expect(last.chapter).toBeGreaterThan(1)
-      expect(last.catalog).toBe(20)
+      expect(last.catalog).toBe(24)
       expect(last.summons).toBeGreaterThan(10)
       expect(last.power).toBeGreaterThan(run.checkpoints[0]!.power)
       expect(last.newPulls+last.starPulls+last.shardPulls).toBe(last.summons)
@@ -28,11 +28,11 @@ describe('progression simulator',()=>{
   },30000)
   it('releases eight exact clones per 90 days without changing campaign enemies or the real catalog',()=>{
     const base=economyConfig,expanded=waveConfig(base,91,true)
-    expect(waveConfig(base,90,true).heroes.catalog.length).toBe(20)
-    expect(expanded.heroes.catalog.length).toBe(28)
-    expect(waveConfig(base,730,true).heroes.catalog.length).toBe(84)
-    expect(waveConfig(base,730,false).heroes.catalog.length).toBe(20)
-    expect(base.heroes.catalog.length).toBe(20)
+    expect(waveConfig(base,90,true).heroes.catalog.length).toBe(24)
+    expect(expanded.heroes.catalog.length).toBe(32)
+    expect(waveConfig(base,730,true).heroes.catalog.length).toBe(88)
+    expect(waveConfig(base,730,false).heroes.catalog.length).toBe(24)
+    expect(base.heroes.catalog.length).toBe(24)
     const clones=expanded.heroes.catalog.filter(h=>h.id.startsWith('wave-1-'))
     for(const clone of clones){
       const original=heroDefinition(clone.id.slice('wave-1-'.length),base)!

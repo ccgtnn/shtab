@@ -12,34 +12,32 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - variant: n1
+          - variant: p1
             seed: 42
-          - variant: n2
+          - variant: p2
             seed: 42
-          - variant: n3
+          - variant: p3
             seed: 42
-          - variant: n4
+          - variant: p4
             seed: 42
-          - variant: n5
+          - variant: p5
             seed: 42
-          - variant: n6
+          - variant: p6
             seed: 42
-          - variant: n7
-            seed: 42
-          - variant: n8
-            seed: 42
-          - variant: n9
-            seed: 42
-          - variant: n10
-            seed: 42
-          - variant: n11
-            seed: 42
-          - variant: z5
+          - variant: p1
             seed: 7
-          - variant: z5
+          - variant: p1
             seed: 123
-          - variant: z5
+          - variant: p1
             seed: 20261207
+          - variant: p4
+            seed: 7
+          - variant: p4
+            seed: 123
+          - variant: p4
+            seed: 20261207
+          - variant: z5
+            seed: 42
     steps:
       - uses: actions/checkout@v6
         with:

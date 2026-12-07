@@ -70,6 +70,12 @@ export const variants:Record<string,{linear:number;log:number;scale:number;endle
   n9:{linear:0,log:24,scale:10,endless:1.0006,late:1.00025,lateStart:900,relief:.5,normalize:0.5,income:1.5,boss:1.02,chapterBoss:1.05,cost:1.1,hours:1.35},
   n10:{linear:0,log:24,scale:10,endless:1.0006,late:1.00025,lateStart:900,relief:.5,normalize:0,income:1.5,boss:1.02,chapterBoss:1.05,cost:1.1,hours:1.35},
   n11:{linear:0,log:24,scale:10,endless:1.0006,late:1.00025,lateStart:900,relief:.5,normalize:0,income:0.7,boss:1.02,chapterBoss:1.05,cost:1.1,hours:1.35},
+  p1:{linear:0,log:24,scale:10,endless:1.00065,late:1.00025,lateStart:900,relief:0.65,normalize:1,boss:1,chapterBoss:1.01,cost:1.1,hours:1.35},
+  p2:{linear:0,log:24,scale:10,endless:1.00065,late:1.00025,lateStart:900,relief:0.8,normalize:1,boss:1,chapterBoss:1.01,cost:1.1,hours:1.35},
+  p3:{linear:0,log:24,scale:10,endless:1.0006,late:1.00025,lateStart:900,relief:0.65,normalize:1,boss:1.02,chapterBoss:1.05,cost:1.1,hours:1.35},
+  p4:{linear:0,log:24,scale:10,endless:1.0006,late:1.00025,lateStart:900,relief:0.65,normalize:0,boss:1.02,chapterBoss:1.05,cost:1.1,hours:1.35},
+  p5:{linear:0,log:24,scale:10,endless:1.00065,late:1.00025,lateStart:900,relief:0.7,normalize:1,boss:1,chapterBoss:1.01,cost:1.095,hours:1.45},
+  p6:{linear:0,log:24,scale:10,endless:1.00065,late:1.00025,lateStart:900,relief:0.65,normalize:1,boss:1,chapterBoss:1.01,cost:1.09,hours:1.6},
 }
 function scenario(name:string):EconomyConfig{
   if(name==='current')return economyConfig
@@ -208,5 +214,5 @@ export function runProgression(variant='current',seed=42,days=PLAYER.days){
   }
   closeWall(days,true)
   const score=checkpoints.reduce((sum,r)=>{const t=targets[r.day];if(!t)return sum;const mid=(t[0]+t[1])/2;return sum+Math.abs(Math.log(r.chapter/mid))},0)
-  return {variant,seed,firstChapterDay,checkpoints,walls,maxWall,battles,score,elapsedMs:Date.now()-started,truncated:globalStage(state.campaign.chapter,state.campaign.stage)>PLAYER.safetyStage,config:{campaign:config.campaign,costGrowth:config.heroes.costGrowth,levelHours:config.heroes.levelHours,baseHourly:config.baseHourly}}
+  return {variant,seed,firstChapterDay,finalTeam:state.squad.map(id=>id?{id,...state.heroes[id]}:null),finalShip:state.compartments,checkpoints,walls,maxWall,battles,score,elapsedMs:Date.now()-started,truncated:globalStage(state.campaign.chapter,state.campaign.stage)>PLAYER.safetyStage,config:{campaign:config.campaign,costGrowth:config.heroes.costGrowth,levelHours:config.heroes.levelHours,baseHourly:config.baseHourly}}
 }

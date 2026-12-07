@@ -3,9 +3,9 @@ import SeasonBanner from './SeasonBanner.vue'
 import SeasonSnow from './SeasonSnow.vue'
 import { activeSeason } from '../meta'
 import SandboxPanel from './SandboxPanel.vue'
-import { towerUnlocked } from '../meta'
+import { prepareTowerBattle,towerUnlocked } from '../meta'
 import ScreenHeader from './ScreenHeader.vue'
-import { onMounted, onBeforeUnmount, defineAsyncComponent, ref, watch, computed } from 'vue'
+import { onMounted, onBeforeUnmount, defineAsyncComponent, ref, shallowRef, watch, computed } from 'vue'
 import { useRegisterSW } from 'virtual:pwa-register/vue'
 import { useGameStore } from './store'
 import CurrencyBar from './ship/CurrencyBar.vue'
@@ -32,6 +32,7 @@ const TowerView=defineAsyncComponent(()=>import('./brain/TowerView.vue'))
 const ProfileView=defineAsyncComponent(()=>import('./profile/ProfileRoute.vue'))
 const TrainingView=defineAsyncComponent(()=>import('./training/TrainingView.vue'))
 const RiftTower=defineAsyncComponent(()=>import('./rift/RiftTower.vue'))
+const TowerBoardBattle=defineAsyncComponent(()=>import('./rift/TowerBoardBattle.vue'))
 const CargoView=defineAsyncComponent(()=>import('./cargo/CargoView.vue'))
 const cargoCount=computed(()=>Object.values(game.view.state?.inventory??{}).reduce((sum,count)=>sum+count,0))
 const SeasonCalendar=defineAsyncComponent(()=>import('./SeasonCalendar.vue'))
@@ -52,7 +53,23 @@ const now=ref(systemClock.nowMs())
 const day=computed(()=>game.view.sandboxDay??trainingClock(now.value,game.serverOffsetMs,game.view.feed).day)
 const winter=computed(()=>activeSeason(day.value).id==='new-year')
 const neuroBonus=computed(()=>game.view.state?neurosyncBonus(game.view.state,day.value):0)
-const page=ref<'home'|'brain'|'stroop'|'memory'|'hiddenrule'|'nback'|'tower'|'training'|'profile'|'crew'|'summon'|'campaign'|'battle'|'training-hub'|'rift'|'cargo'|'season-calendar'>('home')
+const page=ref<'home'|'brain'|'stroop'|'memory'|'hiddenrule'|'nback'|'tower'|'training'|'profile'|'crew'|'summon'|'campaign'|'battle'|'training-hub'|'rift'|'rift-board'|'cargo'|'season-calendar'>('home')
+const boardBattle=shallowRef<{floor:number;chapter:number;day:typeof day.value;prepared:NonNullable<ReturnType<typeof prepareTowerBattle>>}|null>(null)
+const currenciesVisible=computed(()=>game.auth==='signed-in'&&game.view.state&&page.value!=='rift-board'&&!(page.value==='battle'&&battleBack.value==='rift'))
+function openBoardBattle(){
+  const state=game.view.state
+  if(!state)return false
+  const floor=state.towerFloor+1
+  const prepared=prepareTowerBattle(state,floor,day.value)
+  if(!prepared)return false
+  boardBattle.value={floor,day:day.value,chapter:state.maxReachedChapter,prepared}
+  page.value='rift-board'
+  return true
+}
+function closeBoardBattle(){
+  page.value='rift'
+  boardBattle.value=null
+}
 const battleBack=ref<'campaign'|'rift'>('campaign')
 const homeNav=[
   {page:'campaign',label:'Кампания',icon:artUrl('nav-campaign')},
@@ -67,7 +84,8 @@ function openHomeNav(target:(typeof homeNav)[number]['page']){
   if(target==='summon')summonBack.value='home'
   page.value=target
 }
-watch(()=>game.auth, auth=>{if(auth!=='signed-in')page.value='home'})
+watch(()=>game.auth, auth=>{if(auth!=='signed-in'){page.value='home';boardBattle.value=null}})
+watch(()=>game.view.state,state=>{if(!state&&page.value==='rift-board'){page.value='home';boardBattle.value=null}},{flush:'sync'})
 let dayTimer:ReturnType<typeof globalThis.setInterval>
 let timer: ReturnType<typeof globalThis.setInterval>
 const sync=()=>{void game.sync()}
@@ -87,9 +105,9 @@ onBeforeUnmount(()=>{
 })
 </script>
 <template>
-  <SandboxPanel v-if="game.sandbox" :dispatch="game.dispatch" :set-day="game.setSandboxDay" />
+  <SandboxPanel v-if="game.sandbox&&page!=='rift-board'" :dispatch="game.dispatch" :set-day="game.setSandboxDay" />
   <SeasonSnow v-if="winter&&game.auth==='signed-in'" />
-  <main class="ship-shell" :class="{'in-sandbox':game.sandbox,'winter-theme':winter,'with-currencies':game.auth==='signed-in'&&game.view.state}">
+  <main class="ship-shell" :class="{'in-sandbox':game.sandbox&&page!=='rift-board','winter-theme':winter,'with-currencies':currenciesVisible}">
     <header v-if="page==='home'||game.auth!=='signed-in'" :class="{'home-header':page==='home'&&game.auth==='signed-in'}">
       <a v-if="page==='home'&&game.auth==='signed-in'" class="hq-link" href="/shtab/" aria-label="Вернуться в Штаб"><img :src="artUrl('nav-hq')" alt="" width="36" height="36"></a>
       <h1>Cognitive Ship RPG</h1>
@@ -118,7 +136,8 @@ onBeforeUnmount(()=>{
     <CrewView v-else-if="page==='crew'&&game.view.state" :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" @back="page='home'" @summon="summonBack='crew';page='summon'" />
     <SummonView v-else-if="page==='summon'&&game.view.state" :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" :notice="game.view.notice" @back="page=summonBack" />
     <CampaignView v-else-if="page==='campaign'&&game.view.state" :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" :notice="game.view.notice" @back="page='home'" @summon="summonBack='campaign';page='summon'" @battle="battleBack='campaign';page='battle'" :day="day" @training="page='training-hub'" />
-    <RiftTower :notice="game.view.notice" v-else-if="page==='rift'&&game.view.state" :state="game.view.state" :day="day" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" @back="page='home'" @battle="battleBack='rift';page='battle'" />
+    <RiftTower :notice="game.view.notice" v-else-if="page==='rift'&&game.view.state" :state="game.view.state" :day="day" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" :open-board="openBoardBattle" @back="page='home'" @battle="battleBack='rift';page='battle'" />
+    <TowerBoardBattle v-else-if="page==='rift-board'&&boardBattle" v-bind="boardBattle" :submit="game.submitTowerBoard" @back="closeBoardBattle" />
     <BattleView v-else-if="page==='battle'&&game.view.state?.lastBattle" :state="game.view.state" :receipt="game.view.state.lastBattle" :tower="battleBack==='rift'" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" @back="page=battleBack" />
     <ProfileView v-else-if="page==='profile'" @back="page='brain'" />
     <StroopView v-else-if="page==='stroop'" @back="page='brain'" />
@@ -150,7 +169,7 @@ onBeforeUnmount(()=>{
       <p v-if="game.view.state?.clockRollback" class="ship-warning">Обнаружен откат часов. Доход за интервал не начислен.</p>
       <p v-if="game.view.notice" class="ship-warning" role="status">{{ game.view.notice }}</p>
     </template>
-    <CurrencyBar v-if="game.auth==='signed-in'&&game.view.state" :balances="game.view.state.balances" />
+    <CurrencyBar v-if="currenciesVisible&&game.view.state" :balances="game.view.state.balances" />
     <div v-if="rewardToast||needRefresh" class="game-notifications">
     <aside v-if="rewardToast" class="game-reward-toast" role="status">
       <span>{{ rewardToast }}</span><button type="button" aria-label="Закрыть уведомление" @click="rewardToast=''">×</button>

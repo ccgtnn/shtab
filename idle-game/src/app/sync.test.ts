@@ -4,18 +4,19 @@ import { VersionConflict, ClaimRejected, Offline, type GameFeed, type ServerSnap
 import { GameSync, type SyncView } from './sync'
 import { replay } from './replay'
 import { decodeState, decodeCache } from './save-codec'
+import { towerTestState,towerTestMoves } from '../../tools/tower-test-fixture'
 const now=86_400_000, today='1970-01-02', yesterday='1970-01-01'
 const blank=(day:string)=>({day,sleep_logged:false,bed_before_target:false,workout_done:false,workout_is_pr:false,habits_done:0,habits_total:0,habits_points_done:0,habits_points_total:0,main_task_done:false})
 const feed:GameFeed={server_now_ms:now,today:{...blank(today),main_task_done:true},yesterday:blank(yesterday)}
 const claim:Command={type:'CLAIM_SHTAB_DAY',day:today,feedDay:feed.today,serverToday:today,claimed:[]}
 const initial=createInitialState(42,0)
-const snapshot=(version=1,state=initial):ServerSnapshot<SaveState>=>({version,schemaVersion:18,state,claims:[]})
+const snapshot=(version=1,state=initial):ServerSnapshot<SaveState>=>({version,schemaVersion:19,state,claims:[]})
 function harness() {
   let cached:CacheRecord<SaveState,Command,WireSaveState>|null=null, current=snapshot(), view!:SyncView, id=0
   const load=vi.fn(async()=>current)
   const write=vi.fn(async(payload:CommitPayload<WireSaveState>,_key:string,_at:string)=>{
     void _key; void _at
-    current={version:payload.expected_version+1,schemaVersion:18,state:decodeState(payload.state,payload.schema_version),claims:payload.claims.map(c=>({key:c.key,ratio:c.ratio??null}))}
+    current={version:payload.expected_version+1,schemaVersion:19,state:decodeState(payload.state,payload.schema_version),claims:payload.claims.map(c=>({key:c.key,ratio:c.ratio??null}))}
     return current.version
   })
   const cache={load:()=>cached,save:(record:CacheRecord<SaveState,Command,WireSaveState>)=>{cached=JSON.parse(JSON.stringify(record)) as CacheRecord<SaveState,Command,WireSaveState>}}
@@ -104,11 +105,11 @@ it('retries an old v1 uncertain attempt without changing its wire payload, then 
   h.cache.save(decodeCache({snapshot:{version:1,schemaVersion:1,state:old,claims:[]},initial:old,pendingCommands:[{command:{type:'COLLECT_AFK'},nowMs:now}],attempt}))
   const s=h.make();s.hydrate();await s.sync()
   expect(h.write.mock.calls[0]).toEqual([attempt.payload,attempt.key,attempt.eventAt])
-  expect(h.view.state?.schemaVersion).toBe(18)
+  expect(h.view.state?.schemaVersion).toBe(19)
   expect(h.view.pending).toBe(0)
   expect(s.dispatch({type:'RECORD_PRACTICE',day:today,game:'stroop',round:{difficulty:10,q:1,passedAntiAfk:true,durationMs:1000,interrupted:false}})).toBe(true)
   await s.sync()
-  expect(h.write.mock.calls[1]?.[0].schema_version).toBe(18)
+  expect(h.write.mock.calls[1]?.[0].schema_version).toBe(19)
   expect(h.write.mock.calls[1]?.[0].sessions).toHaveLength(1)
 })
 
@@ -197,4 +198,23 @@ it('preserves the bonus for queued battle after midnight, even with an earlier u
   expect(online.state.lastBattle?.neuroSync).toBeCloseTo(1.12)
   expect(online.state.lastBattle).toEqual(offline.state.lastBattle)
   expect(online.kept.map(p=>p.currentDay)).toEqual([today,today])
+})
+
+it('retries a completed tower board with the same payload and idempotency key, then returns its receipt once',async()=>{
+  const h=harness(),sync=h.make()
+  h.setCurrent(snapshot(1,towerTestState(35)))
+  await sync.sync()
+  const command={type:'tower-battle' as const,floor:1,moves:towerTestMoves()}
+  h.write.mockRejectedValueOnce(new Offline())
+  expect(await sync.submitTowerBoard(command,today)).toBeNull()
+  expect(h.view.pending).toBe(1)
+  const receipt=await sync.submitTowerBoard(command,today)
+  expect(h.write).toHaveBeenCalledTimes(2)
+  expect(h.write.mock.calls[1]).toEqual(h.write.mock.calls[0])
+  expect(receipt?.lastBattle).toEqual(h.view.state?.lastBattle)
+  expect(receipt?.lastBattle?.winner).toBe('A')
+  expect(h.view.state?.towerWinsToday).toBe(1)
+  expect(h.view.pending).toBe(0)
+  expect(await sync.submitTowerBoard(command,today)).toEqual(receipt)
+  expect(h.write).toHaveBeenCalledTimes(2)
 })

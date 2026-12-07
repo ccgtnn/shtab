@@ -1,19 +1,7 @@
 import { expect,it } from 'vitest'
-import { applyCommand,createInitialState,economyConfig,towerEnemies,towerSeed,towerReward,towerUnlocked,type SaveState } from './index'
+import { applyCommand,match3Rewards,replayCampaignBattle,economyConfig,towerEnemies,towerSeed,towerReward,towerUnlocked,type SaveState } from './index'
 import { migrateEnvelope } from './migrations'
-const now=1796601600000
-function strong() {
-  let state=createInitialState(42,now)
-  for(const id of ['seira','gretta','lyra','mia','selena']){
-    const result=applyCommand(state,{type:'dev-grant-hero',id},now,undefined,undefined,true)
-    if(!result.ok)throw Error(result.error)
-    state=result.value.state
-    state.heroes[id]!.level=100;state.heroes[id]!.stars=5
-  }
-  state.squad=['seira','gretta','lyra','mia','selena']
-  state.maxReachedChapter=11
-  return state
-}
+import { towerTestState as strong,towerTestNow as now,towerTestMoves } from '../../tools/tower-test-fixture'
 function fight(state:SaveState,time=now) {
   const result=applyCommand(state,{type:'tower-battle',floor:state.towerFloor+1},time)
   if(!result.ok)throw Error(result.error)
@@ -73,6 +61,64 @@ it('migrates v15 without losing resonance or chest history',()=>{
   const result=migrateEnvelope({schemaVersion:15,savedAtMs:now,data:old})
   if(!result.ok)throw Error(result.error)
   const state=result.value.data as SaveState
-  expect([state.schemaVersion,state.towerFloor,state.towerWinsToday,state.towerDay]).toEqual([18,0,0,null])
+  expect([state.schemaVersion,state.towerFloor,state.towerWinsToday,state.towerDay]).toEqual([19,0,0,null])
   expect(state.balances).toEqual(old.balances)
+})
+
+it('grants the board resources and equipment XP once, without mutating the input',()=>{
+  const state=strong(35),previous=structuredClone(state)
+  const moves=towerTestMoves(),originalMoves=structuredClone(moves)
+  const base=fight(state)
+  const result=applyCommand(state,{type:'tower-battle',floor:1,moves},now)
+  if(!result.ok)throw Error(result.error)
+  const {state:next,reward}=result.value
+  const receipt=next.lastBattle!
+  const board=receipt.boardReward!
+  expect(receipt.winner).toBe('A')
+  expect(receipt.energyInjections?.length).toBeGreaterThan(0)
+  expect(board.equipXp).toBeGreaterThan(0)
+  expect(board.credits+board.heroXp+board.essence).toBeGreaterThan(0)
+  expect(match3Rewards(1,moves,receipt.durationMs,11)).toEqual({...board,crystals:0})
+  expect(reward).toEqual({...base.reward,credits:base.reward.credits+board.credits,
+    heroXp:board.heroXp,essence:base.reward.essence+board.essence})
+  expect(next.equipment.equipXp).toBe(state.equipment.equipXp+board.equipXp)
+  for(const currency of ['credits','heroXp','essence'] as const){
+    expect(next.balances[currency]+next.pendingFractions[currency]).toBeCloseTo(reward[currency])
+  }
+  expect(replayCampaignBattle(receipt)).toMatchObject({winner:receipt.winner,durationMs:receipt.durationMs})
+  expect(applyCommand(next,{type:'tower-battle',floor:1,moves},now).ok).toBe(false)
+  expect(state).toEqual(previous)
+  expect(moves).toEqual(originalMoves)
+})
+it('keeps board rewards at zero after defeat, with no win spent',()=>{
+  const state=strong(1,1)
+  const result=applyCommand(state,{type:'tower-battle',floor:1,moves:towerTestMoves(1,1)},now)
+  if(!result.ok)throw Error(result.error)
+  expect(result.value.state.lastBattle).toMatchObject({winner:'B',boardReward:{credits:0,heroXp:0,essence:0,equipXp:0}})
+  expect(result.value.state.towerWinsToday).toBe(0)
+  expect(result.value.state.equipment.equipXp).toBe(state.equipment.equipXp)
+  expect(result.value.state.balances).toEqual(state.balances)
+})
+it('rejects impossible swaps, off-tick and repeated times, moves after battle, and an eleventh win',()=>{
+  const state=strong(),[first,second]=towerTestMoves()
+  const duration=fight(state).state.lastBattle!.durationMs
+  for(const moves of [
+    [{...first!,to:first!.from}],
+    [{...first!,tMs:first!.tMs+1}],
+    [first!,{...second!,tMs:first!.tMs}],
+    [{...first!,tMs:duration+economyConfig.battle.tickMs}],
+    towerTestMoves(1,201),
+  ])expect(applyCommand(state,{type:'tower-battle',floor:1,moves},now).ok).toBe(false)
+  let capped=state
+  for(let i=0;i<10;i++)capped=fight(capped).state
+  expect(applyCommand(capped,{type:'tower-battle',floor:11,moves:towerTestMoves(11,1)},now).ok).toBe(false)
+})
+it('keeps quick battle receipts and rewards equivalent to an empty board',()=>{
+  const state=strong(),quick=fight(state)
+  const board=applyCommand(state,{type:'tower-battle',floor:1,moves:[]},now)
+  if(!board.ok)throw Error(board.error)
+  expect(quick.state.lastBattle).not.toHaveProperty('energyInjections')
+  expect(quick.state.lastBattle).not.toHaveProperty('boardReward')
+  expect(board.value.state.lastBattle).toEqual({...quick.state.lastBattle,energyInjections:[],boardReward:{credits:0,heroXp:0,essence:0,equipXp:0}})
+  expect(quick.reward).toEqual(board.value.reward)
 })

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { migrateEnvelope, CURRENT_SCHEMA, validWishlist, equipmentLevelCap, economyConfig, type SaveState, type Command, type WireSaveState } from '../meta'
+import { itemDefinition, validGift, migrateEnvelope, CURRENT_SCHEMA, validWishlist, equipmentLevelCap, economyConfig, type SaveState, type Command, type WireSaveState } from '../meta'
 import { afkStatusSchema, FutureSchema, uint, ratio, daySchema, cachedFeedDaySchema, claimSchema, claimedSchema, sessionSchema, type CacheRecord } from '../infra'
 const currencyA = z.enum(['credits','heroXp','essence'])
 const amounts = <T extends z.ZodType>(value: T) => z.object({ credits:value, heroXp:value, essence:value, crystals:value })
@@ -80,8 +80,14 @@ const stateV13Schema=stateV13Base.refine(validAssignments)
 const stateV14Base=stateV13Base.extend({schemaVersion:z.literal(14),resonanceLevel:uint.positive().nullable()})
 const stateV14Schema=stateV14Base.refine(s=>validAssignments(s)&&(s.resonanceLevel!==null)===(s.maxReachedChapter>=economyConfig.resonance.chapter))
 const stateV15Base=stateV14Base.extend({schemaVersion:z.literal(15),chest:chestSchema.extend({history:z.array(z.object({kind:z.literal('open'),day:daySchema,heroId,points:uint.positive()}))})})
-const stateSchema=stateV15Base.extend({schemaVersion:z.literal(16),towerFloor:uint,towerWinsToday:uint.max(10),towerDay:daySchema.nullable()}).refine(s=>validAssignments(s)&&(s.resonanceLevel!==null)===(s.maxReachedChapter>=economyConfig.resonance.chapter))
-const wireSchema = z.union([stateV1Schema,stateV2Schema,stateV3Schema,stateV4Schema,stateV5Schema,stateV6Schema,stateV7Schema,stateV8Schema,stateV9Schema,stateV10Schema,stateV11Schema,stateV12Schema,stateV13Schema,stateV14Schema,stateV15Base.refine(s=>validAssignments(s)&&(s.resonanceLevel!==null)===(s.maxReachedChapter>=economyConfig.resonance.chapter)),stateSchema])
+const stateV16Base=stateV15Base.extend({schemaVersion:z.literal(16),towerFloor:uint,towerWinsToday:uint.max(10),towerDay:daySchema.nullable()})
+const inventoryId=z.string().regex(/^(gift|gift-[1-9][0-9]*|ticket|ssr-token|capsule-8|capsule-24|gear-box-epic|gear-box-legendary)$/)
+const giftRewardsSchema=z.object({resources:amounts(uint),items:z.record(z.string(),uint.positive()),equipment:z.array(baseItem.pick({slot:true,rarity:true,faction:true}))})
+const stateSchema=stateV16Base.extend({schemaVersion:z.literal(17),inventory:z.record(inventoryId,uint.positive()),inventorySerial:uint,inventoryGifts:z.record(inventoryId,giftRewardsSchema)})
+ .refine(s=>validAssignments(s)&&(s.resonanceLevel!==null)===(s.maxReachedChapter>=economyConfig.resonance.chapter)&&
+   Object.entries(s.inventory).every(([id])=>Boolean(itemDefinition(id))&&(id!=='gift'&&!id.startsWith('gift-')||Object.hasOwn(s.inventoryGifts,id)))&&
+   Object.entries(s.inventoryGifts).every(([id,gift])=>(id==='gift'||id.startsWith('gift-')&&Number(id.slice(5))<=s.inventorySerial)&&Object.hasOwn(s.inventory,id)&&validGift(gift)))
+const wireSchema = z.union([stateV1Schema,stateV2Schema,stateV3Schema,stateV4Schema,stateV5Schema,stateV6Schema,stateV7Schema,stateV8Schema,stateV9Schema,stateV10Schema,stateV11Schema,stateV12Schema,stateV13Schema,stateV14Schema,stateV15Base.refine(s=>validAssignments(s)&&(s.resonanceLevel!==null)===(s.maxReachedChapter>=economyConfig.resonance.chapter)),stateV16Base.refine(s=>validAssignments(s)&&(s.resonanceLevel!==null)===(s.maxReachedChapter>=economyConfig.resonance.chapter)),stateSchema])
 export function decodeState(data: unknown, version: number): SaveState {
   if (version > CURRENT_SCHEMA) throw new FutureSchema()
   const validated = wireSchema.parse(data)
@@ -91,6 +97,7 @@ export function decodeState(data: unknown, version: number): SaveState {
   return stateSchema.parse(migrated.value.data)
 }
 const commandSchema = z.discriminatedUnion('type', [
+  z.object({type:z.literal('open-item'),itemId:inventoryId,count:uint.positive().optional(),heroId:heroId.optional()}),
   z.object({type:z.literal('tower-battle'),floor:uint.positive()}),
   z.object({type:z.literal('daily-login')}),
   z.object({type:z.literal('resonance-upgrade'),levels:z.union([z.literal(1),z.literal(10)])}),

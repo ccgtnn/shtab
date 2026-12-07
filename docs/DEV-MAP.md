@@ -43,3 +43,5 @@
 - Узкий фронтенд-тест: `npx vitest run --config web/vite.config.ts web/src/путь/файл.test.ts`. SQL: `supabase test db` после локального старта. Финально один полный check согласно AGENTS.md, CI не отключать.
 
 - Башня Разлома и песочница Cognitive Ship: idle-game/src/meta/tower.ts, meta/sandbox.ts, app/rift/RiftTower.vue, app/sandbox.ts, app/SandboxPanel.vue. Проверки tower.test.ts, sandbox.test.ts и App.test.ts.
+
+- Трюм Cognitive Ship: meta/items.ts и item-catalog.ts, app/cargo/CargoView.vue, общий app/crew/SsrPicker.vue. Арт и маски — scripts/prepare-game-art.py и test_prepare_game_art.py.

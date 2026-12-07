@@ -25,7 +25,7 @@ it('activates only for sandbox=1 and isolates deep copies',()=>{
 it('store replaces persistence and synchronization, including claims and periodic sync',async()=>{
   history.replaceState({},'', '/?sandbox=1')
   const state=createInitialState(42,0)
-  mocks.cacheLoad.mockReturnValue({snapshot:{version:1,schemaVersion:16,state,claims:[]},initial:state,pendingCommands:[],attempt:null})
+  mocks.cacheLoad.mockReturnValue({snapshot:{version:1,schemaVersion:17,state,claims:[]},initial:state,pendingCommands:[],attempt:null})
   setActivePinia(createPinia())
   const store=useGameStore()
   await store.start()

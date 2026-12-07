@@ -12,13 +12,31 @@ ART = PUBLIC / "art"
 RESAMPLE = Image.Resampling.LANCZOS
 
 
-def currency(name, destination=ART, size=128, clean_chest=False, dome=None):
+def keyed_image(rgb, key_color="#00FF00"):
+    rgb = rgb.convert("RGB")
+    r, g, b = rgb.split()
+    rb = ImageChops.lighter(r, b)
+    if key_color == "#00FF00":
+        key = ImageChops.subtract(g, rb)
+        channels = (r, ImageChops.darker(g, rb), b)
+    elif key_color == "#FF00FF":
+        key = ImageChops.subtract(ImageChops.darker(r, b), g)
+        mask = key.point([0] + [255] * 255)
+        red = ImageChops.lighter(g, ImageChops.subtract(r, key))
+        blue = ImageChops.lighter(g, ImageChops.subtract(b, key))
+        channels = (Image.composite(red, r, mask), g, Image.composite(blue, b, mask))
+    else:
+        raise ValueError(f"Unsupported key color: {key_color}")
+    alpha = key.point([round(255 * max(0, min(1, 1 - (k - 60) / 80))) for k in range(256)])
+    return Image.merge("RGBA", (*channels, alpha))
+
+
+def currency(name, destination=ART, size=128, clean_chest=False, dome=None, key_color="#00FF00"):
     destination.mkdir(parents=True, exist_ok=True)
     rgb = Image.open(SOURCE / f"{name}.jpg").convert("RGB")
     r, g, b = rgb.split()
-    rb = ImageChops.lighter(r, b)
-    key = ImageChops.subtract(g, rb)
-    alpha = key.point([round(255 * max(0, min(1, 1 - (k - 60) / 80))) for k in range(256)])
+    image = keyed_image(rgb, key_color)
+    alpha = image.getchannel("A")
     if clean_chest:
         # Use original RGB, before despill removes the green predicate.
         low_alpha = alpha.point([255 if a / 255 < .85 else 0 for a in range(256)])
@@ -31,8 +49,7 @@ def currency(name, destination=ART, size=128, clean_chest=False, dome=None):
         assert ImageChops.multiply(changed, solid).getbbox() is None
         assert ImageChops.multiply(changed, ImageChops.invert(remove)).getbbox() is None
         print(f"{name}: removed {sum(changed.histogram()[1:])} semi-transparent green pixels; opaque silhouette unchanged")
-    # min(G, max(R,B)) removes spill only where the green key is positive.
-    image = Image.merge("RGBA", (r, ImageChops.darker(g, rb), b, alpha))
+    image.putalpha(alpha)
     if dome is not None:
         mask = alpha.point([255 if .05 < a/255 < .9 else 0 for a in range(256)])
         before = image.copy()
@@ -174,7 +191,15 @@ if __name__ == "__main__":
     parser.add_argument("--heroes-only", action="store_true")
     parser.add_argument("--act1-only", action="store_true")
     parser.add_argument("--equipment-only", action="store_true")
+    parser.add_argument("--item-art", nargs="+")
+    parser.add_argument("--key-color", choices=["#00FF00", "#FF00FF"], default="#00FF00")
     args = parser.parse_args()
+    if args.item_art:
+        for name in args.item_art:
+            if not re.fullmatch(r"[a-z0-9-]+", name):
+                parser.error("Invalid art name")
+            currency(name, size=256, key_color=args.key_color)
+        raise SystemExit(0)
     if args.equipment_only:
         equipment_art()
         raise SystemExit(0)

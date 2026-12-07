@@ -11,4 +11,6 @@ export interface CampaignBattleReceiptV7 {
   reward:{credits:number;heroXp:number;essence:number;crystals:number}
 }
 
-export interface CampaignBattleReceipt extends CampaignBattleReceiptV7 { neuroSync:number }
+export interface CampaignBattleReceiptV8 extends CampaignBattleReceiptV7 { neuroSync:number }
+
+export interface CampaignBattleReceipt extends CampaignBattleReceiptV8 { attackMultiplier:number; startingEnergy:number }

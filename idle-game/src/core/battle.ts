@@ -25,7 +25,7 @@ export interface Passive {
 export interface SkillSet { passive:readonly Passive[]; ult:readonly Effect[] }
 export interface SkillTextDetail { passive:string; ult:string; star3:string; star5:string }
 export interface BattleUnitInput { id:string; heroId?:string; faction:Faction; position:Position; stats:HeroStats; stars:number; skills:SkillSet; energy?:number }
-export interface BattleTeam { units:readonly BattleUnitInput[]; neuroSync?:number }
+export interface BattleTeam { units:readonly BattleUnitInput[]; neuroSync?:number; attackMultiplier?:number; startingEnergy?:number }
 export interface FactionRules { minCount:number; bonus:number; fullCount:number; fullBonus:number }
 export const defaultFactionRules:FactionRules={minCount:3,bonus:.10,fullCount:5,fullBonus:.20}
 export function calculateFactionBonus(factions:readonly (Faction|null)[],rules:FactionRules=defaultFactionRules):number {

@@ -7,7 +7,7 @@ it('migrates a complete v1 save preserving every existing field',()=>{
   void brain;void training;void zoneCounts;void heroes;void squad;void shards;void lastHeroResetDay;void summonPity;void wishlist;void starterSummonUsed;void summonRng;void lastSummon;void campaign;void campaignRng;void freeSummons;void lastBattle;void neurosync
   const old:SaveStateV1={...rest,schemaVersion:1,balances:{credits:123,heroXp:45,essence:6,crystals:7},bag:['credits','essence'],localClaims:{'sleep:1970-01-01':1}}
   const result=migrateEnvelope({schemaVersion:1,savedAtMs:12,data:old})
-  expect(result).toEqual({ok:true,value:{schemaVersion:8,savedAtMs:12,data:{...old,schemaVersion:8,brain:initial.brain,training:null,zoneCounts:{},...initialCrew(),...initialSummon(old.sessionSeed),...initialCampaign(old.sessionSeed),neurosync:initialNeurosync()}}})
+  expect(result).toEqual({ok:true,value:{schemaVersion:9,savedAtMs:12,data:{...old,schemaVersion:9,brain:initial.brain,training:null,zoneCounts:{},...initialCrew(),...initialSummon(old.sessionSeed),...initialCampaign(old.sessionSeed),neurosync:initialNeurosync()}}})
 })
 it('records sessions without rewards; advances only puzzles RNG and staircase history',()=>{
   const a=applyCommand(initial,cmd,0)
@@ -33,7 +33,7 @@ it('migrates real v2 brain records without resetting difficulty or lastBand',()=
   const {brain,training,zoneCounts,heroes,squad,shards,lastHeroResetDay,summonPity,wishlist,starterSummonUsed,summonRng,lastSummon,campaign,campaignRng,freeSummons,lastBattle,neurosync,...rest}=initial
   void brain;void training;void zoneCounts;void heroes;void squad;void shards;void lastHeroResetDay;void summonPity;void wishlist;void starterSummonUsed;void summonRng;void lastSummon;void campaign;void campaignRng;void freeSummons;void lastBattle;void neurosync
   const old:SaveStateV2={...rest,schemaVersion:2,brain:{stroop:{difficulty:97,lastBand:'excellent'}}}
-  expect(migrateEnvelope({schemaVersion:2,savedAtMs:0,data:old})).toEqual({ok:true,value:{schemaVersion:8,savedAtMs:0,data:{...old,schemaVersion:8,training:null,zoneCounts:{},...initialCrew(),...initialSummon(old.sessionSeed),...initialCampaign(old.sessionSeed),neurosync:initialNeurosync(),brain:{...initial.brain,stroop:{rank:1,difficulty:97,lastBand:'excellent',highStreak:0}}}}})
+  expect(migrateEnvelope({schemaVersion:2,savedAtMs:0,data:old})).toEqual({ok:true,value:{schemaVersion:9,savedAtMs:0,data:{...old,schemaVersion:9,training:null,zoneCounts:{},...initialCrew(),...initialSummon(old.sessionSeed),...initialCampaign(old.sessionSeed),neurosync:initialNeurosync(),brain:{...initial.brain,stroop:{rank:1,difficulty:97,lastBand:'excellent',highStreak:0}}}}})
 })
 it('promotes memory after three qualifying sessions and resets difficulty to 40',()=>{
   const state=createInitialState(42,0)

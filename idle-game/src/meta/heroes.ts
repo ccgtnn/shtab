@@ -1,5 +1,6 @@
 import { calculateFactionBonus, dayOrdinal, ok, err, type Result, type HeroGrantKind, type Faction, type HeroDef, type HeroStats, type HeroProgress, type HeroInvestment, type GameDay } from '../core'
 import { economyConfig, hourlyRate, type EconomyConfig } from './economy/config'
+import { compartmentEffect } from './ship'
 import type { SaveState } from './state'
 export type HeroAction = { type:'hero-level-up'|'hero-breakthrough'|'hero-reset'|'dev-grant-hero'; id:string }
 export type HeroError = 'INVALID_COMMAND'|'INVALID_DAY'|'INSUFFICIENT_RESOURCES'|'MAX_LEVEL'|'BREAKTHROUGH_REQUIRED'|'RESET_LIMIT'
@@ -36,7 +37,7 @@ export function needsHeroBreakthrough(hero:HeroProgress,config:EconomyConfig=eco
 }
 function costScale(level:number,config:EconomyConfig) {return config.heroes.costGrowth**(level-1)}
 export function heroLevelCost(state:SaveState,hero:HeroProgress,config:EconomyConfig=economyConfig):HeroInvestment {
-  const scale=config.heroes.levelHours*costScale(hero.level,config)
+  const scale=config.heroes.levelHours*costScale(hero.level,config)*(1-compartmentEffect('cabins',state.compartments.cabins,config))
   return {heroXp:Math.ceil(hourlyRate('heroXp',state.maxReachedChapter,config)*scale),credits:Math.ceil(hourlyRate('credits',state.maxReachedChapter,config)*scale),essence:0}
 }
 export function heroBreakthroughCost(state:SaveState,hero:HeroProgress,config:EconomyConfig=economyConfig):HeroInvestment {

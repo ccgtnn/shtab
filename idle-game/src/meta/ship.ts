@@ -1,9 +1,25 @@
 import type { CompartmentId, SaveState } from './state'
-import type { EconomyConfig } from './economy/config'
+import { economyConfig,type EconomyConfig } from './economy/config'
 import { campaignAfkMultiplier } from './campaign-progress'
 const HOUR_MS = 3_600_000
 const interpolate = (level: number, min: number, max: number, config: EconomyConfig) =>
   min + (max - min) * (level - config.ship.minLevel) / (config.ship.maxLevel - config.ship.minLevel)
+/** Base compartment effect; percentages are fractions, energy and hours absolute. */
+export function compartmentEffect(id:CompartmentId,level:number,config:EconomyConfig=economyConfig):number {
+  const c=config.ship
+  switch(id){
+    case 'bridge':return interpolate(level,0,c.bridgeCrystalMax,config)
+    case 'synchronizer':return interpolate(level,config.neurosync.minBonus,config.neurosync.maxBonus,config)
+    case 'armory':return interpolate(level,0,c.armoryAttackMax,config)
+    case 'cabins':return interpolate(level,0,c.cabinsDiscountMax,config)
+    case 'reactor':return interpolate(level,0,c.reactorEnergyMax,config)
+    case 'storage':return interpolate(level,c.storageMin,c.storageMax,config)
+    case 'engines':return interpolate(level,c.afkMin,c.afkMax,config)
+  }
+}
+export function shipBattleBonuses(state:Pick<SaveState,'compartments'>,config:EconomyConfig=economyConfig){
+  return {attackMultiplier:1+compartmentEffect('armory',state.compartments.armory,config),startingEnergy:compartmentEffect('reactor',state.compartments.reactor,config)}
+}
 export function afkRate(state: SaveState, config: EconomyConfig) {
   return interpolate(state.compartments.engines, config.ship.afkMin, config.ship.afkMax, config)*campaignAfkMultiplier(state.campaign,config)
 }

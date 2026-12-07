@@ -18,12 +18,13 @@ function trigger(r:Runtime,u:Unit,kind:Trigger,ctx:Context){
   if(u.hp<=0)return
   for(const [i,p] of u.skills.passive.entries()){
     if(p.trigger!==kind||(p.cause&&p.cause!==ctx.cause))continue
-    if(kind==='onAttack'&&u.attacks%(p.every??1)!==0)continue
-    if(kind==='onTick'&&(r.tMs===0||r.tMs%starValue(p.intervalMs??r.rules.tickMs,u.stars)!==0))continue
-    const cooldown=starValue(p.cooldownMs??0,u.stars)
+    if(kind==='onAttack'&&((ctx.attackConnected===false&&!p.includeMissOrKill)||u.attacks%starValue(p.every??1,u.stars,u.rarity)!==0))continue
+    if(kind==='onTick'&&(r.tMs===0||r.tMs%starValue(p.intervalMs??r.rules.tickMs,u.stars,u.rarity)!==0))continue
+    const cooldown=starValue(p.cooldownMs??0,u.stars,u.rarity)
     if((u.cooldowns.get(i)??0)>r.tMs)continue
     if(cooldown>0)u.cooldowns.set(i,r.tMs+cooldown)
-    for(const e of p.effects)r.effect(u,e,kind==='onTargetDeath'?{...ctx,cause:'death-trigger'}:ctx)
+    const effectContext:Context={...ctx,selections:new Map(),...(kind==='onTargetDeath'?{cause:'death-trigger'}:{})}
+    for(const e of p.effects)r.effect(u,e,effectContext)
   }
 }
 function tickStatuses(r:Runtime,u:Unit){
@@ -48,15 +49,16 @@ function act(r:Runtime,u:Unit){
     if(u.energy>=r.rules.maxEnergy&&u.skills.ult.length){
       u.energy=0;emit(r,'energy',u,u,{amount:-r.rules.maxEnergy})
       emit(r,'ult',u,target)
-      for(const e of u.skills.ult)r.effect(u,e,{target,cause:'ult'})
+      const ctx:Context={target,cause:'ult',selections:new Map()}
+      for(const e of u.skills.ult)r.effect(u,e,ctx)
     }else{
       u.attacks++
       const missed=modifier(u,'miss')>0&&r.roll()<Math.min(1,modifier(u,'miss'))
       emit(r,'attack',u,target,{missed})
       if(!missed){
         damage(r,u,target,mitigatedDamage(attack(u),defense(target),r.rules.damageK),'attack')
-        if(target.hp>0)r.trigger(u,'onAttack',{target,cause:'attack'})
       }
+      r.trigger(u,'onAttack',{target,cause:'attack',attackConnected:!missed&&target.hp>0})
       energy(r,u,u,r.rules.attackEnergy)
       for(const s of u.statuses.filter(s=>s.kind==='summon')){
         const victim=target.hp>0?target:targets(r,u,'frontEnemy',{})[0]

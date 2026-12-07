@@ -50,13 +50,13 @@ def cognitive_profile_art():
         currency(name, size=size)
 
 
-def campaign_art():
+def hero_art():
     ART.mkdir(parents=True, exist_ok=True)
     # Read the approved coordinates from the catalog; no second hard-coded table.
     catalog = (ROOT / "src/meta/hero-catalog.ts").read_text(encoding="utf-8")
     crops = re.findall(r'id:"([a-z]+)"[^\n]*?portraitCrop:\{cx:([\d.]+),cy:([\d.]+),size:([\d.]+)\}', catalog)
-    if len(crops) != 12:
-        raise ValueError("Expected 12 portrait crops in hero catalog")
+    if len(crops) != 20:
+        raise ValueError("Expected 20 portrait crops in hero catalog")
     for hero_id, cx, cy, side in crops:
         name = f"hero-{hero_id}"
         image = ImageOps.exif_transpose(Image.open(SOURCE / f"{name}.jpg")).convert("RGB")
@@ -67,6 +67,8 @@ def campaign_art():
             raise ValueError(f"Crop outside image: {name}")
         image.resize((128, 128), RESAMPLE, box=box).save(ART / f"{name}-face.webp", "WEBP", quality=90, method=6)
         ImageOps.fit(image, (720, 1080), RESAMPLE).save(ART / f"{name}.webp", "WEBP", quality=85, method=6)
+def campaign_art():
+    hero_art()
     for faction in ("aurora", "abyss", "forge", "nebula"):
         currency(f"faction-{faction}")
     image = ImageOps.exif_transpose(Image.open(SOURCE / "summon-bg.jpg")).convert("RGB")
@@ -126,8 +128,12 @@ if __name__ == "__main__":
     parser.add_argument("--ranks-only", action="store_true")
     parser.add_argument("--profile-art-only", action="store_true")
     parser.add_argument("--campaign-art-only", action="store_true")
+    parser.add_argument("--heroes-only", action="store_true")
     parser.add_argument("--act1-only", action="store_true")
     args = parser.parse_args()
+    if args.heroes_only:
+        hero_art()
+        raise SystemExit(0)
     if args.act1_only:
         act1_art()
         raise SystemExit(0)

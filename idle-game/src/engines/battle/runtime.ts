@@ -8,7 +8,7 @@ export interface Unit extends BattleUnitInput {
   side:Side; maxHp:number; hp:number; energy:number; clock:number; attacks:number; statuses:Status[]; cooldowns:Map<number,number>
 }
 export interface Context {
-  target?:Unit; attacker?:Unit; damage?:number; cause?:string; deadStatuses?:readonly Status[]; gained?:Status
+  target?:Unit; attacker?:Unit; damage?:number; cause?:string; deadStatuses?:readonly Status[]; gained?:Status; attackConnected?:boolean; selections?:Map<string,Unit[]>
 }
 export interface Runtime {
   units:Unit[]; tMs:number; rules:BattleRules; events:BattleEvent[]; roll:()=>number
@@ -67,6 +67,11 @@ function weakest(r:Runtime,allies:Unit[]){
 }
 export function damage(r:Runtime,source:Unit,target:Unit,amount:number,cause:string,allowRedirect=true,allowReflect=true){
   if(target.hp<=0||amount<=0)return
+  // The conditional multiplier is evaluated before any shield is consumed.
+  if(cause!=='redirect'&&cause!=='reflect'&&shieldTotal(target)>0){
+    const bonus=modifier(source,'shieldDamage')
+    if(bonus!==0)amount*=Math.max(0,1+bonus)
+  }
   // Redirect before shield/HP, once per hit. Strongest available guard wins.
   if(allowRedirect){
     const guards=living(r,target.side).filter(u=>u!==target&&modifier(u,'redirect')>0&&
@@ -101,6 +106,9 @@ export function damage(r:Runtime,source:Unit,target:Unit,amount:number,cause:str
     for(const s of [...target.statuses])remove(r,target,s)
     if(source.hp>0)r.trigger(source,'onTargetDeath',{target,damage:hpLoss,cause,deadStatuses})
   }else if(hpLoss>0)r.trigger(target,'onHitTaken',{target,attacker:source,damage:hpLoss,cause})
+  // Direct hits (including zero HP loss due to a shield); not periodic or derived damage.
+  if(target.hp>0&&(cause==='attack'||cause==='ult'||cause==='effect'||cause==='summon'))
+    r.trigger(target,'onAttacked',{target,attacker:source,damage:hpLoss,cause})
   if(hpLoss>0)for(const ally of living(r,target.side))if(ally!==target)r.trigger(ally,'onAllyDamaged',{target,attacker:source,damage:hpLoss,cause})
   if(allowReflect&&source.hp>0&&source.position==='front'&&cause!=='reflect'&&cause!=='redirect'){
     const reflected=reflect*hpLoss

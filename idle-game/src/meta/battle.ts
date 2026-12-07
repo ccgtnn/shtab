@@ -14,7 +14,7 @@ export const positionFor=(hero:HeroIdentity):Position=>hero.role==='tank'||hero.
 export function battleUnit(id:string,level:number,stars:number,combatId:string,config:EconomyConfig=economyConfig):BattleUnitInput {
   const hero=heroDefinition(id,config)
   if(!hero?.skills)throw Error('Missing battle skills: '+id)
-  return {id:combatId,heroId:id,faction:hero.faction,position:positionFor(hero),stats:heroStats(hero,{level,stars,breakthroughs:[],invested:zeroInvestment()},config),stars,skills:hero.skills}
+  return {id:combatId,heroId:id,rarity:hero.rarity,faction:hero.faction,position:positionFor(hero),stats:heroStats(hero,{level,stars,breakthroughs:[],invested:zeroInvestment()},config),stars,skills:hero.skills}
 }
 export function runBalance(config:EconomyConfig=economyConfig,seed=20261207):BalanceReport{
   const catalog=config.heroes.catalog
@@ -30,9 +30,10 @@ export function runBalance(config:EconomyConfig=economyConfig,seed=20261207):Bal
   const rare=catalog.filter(h=>h.rarity==='R').map(h=>h.id)
   const solo=catalog.filter(h=>h.rarity==='SSR').map(h=>{
     const record={id:h.id,wins:0,losses:0,timeouts:0}
-    // Four distinct R exist; cycle which one fills the fifth slot. Test 16 seeds each.
-    for(const repeat of rare)for(let i=0;i<16;i++){
-      const result=simulateBattle(team([h.id],'A'),team([...rare,repeat],'B'),word(),rules)
+    // Exactly five different R heroes on each of 64 seeded trials.
+    if(rare.length<5)throw Error('Balance requires at least five distinct R heroes')
+    for(let i=0;i<64;i++){
+      const result=simulateBattle(team([h.id],'A'),team(shuffle(rare).slice(0,5),'B'),word(),rules)
       if(result.winner==='A')record.wins++
       else if(result.winner==='B')record.losses++
       else record.timeouts++

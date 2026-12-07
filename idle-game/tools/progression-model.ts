@@ -1,87 +1,48 @@
 import { DAY_MS,gameDayKeyFallback } from '../src/core'
 import type { Squad,CampaignUnit } from '../src/core'
-import { applyCommand,createInitialState,economyConfig,heroDefinition,heroStats,heroLevelCost,heroBreakthroughCost,heroLevelCap,needsHeroBreakthrough,positionFor,teamPower,globalStage,enemyCount,upgradeCost,compartmentIds,trainingAttempt,trainingZone,type EconomyConfig,type SaveState,type Command,type FeedDay } from '../src/meta'
+import { applyCommand,createInitialState,economyConfig,heroDefinition,heroStats,heroLevelCost,heroBreakthroughCost,heroLevelCap,needsHeroBreakthrough,positionFor,teamPower,globalStage,enemyCount,upgradeCost,compartmentIds,trainingAttempt,trainingZone,playerTeam,enemyTeam,shipBattleBonuses,neurosyncBonus,type EconomyConfig,type SaveState,type Command,type FeedDay } from '../src/meta'
 
 // Monday-start synthetic calendar. No real user data, no dev grants.
-export const PLAYER={days:730,quality:.7,workoutDays:[0,2,4],idealDays:[0,1,2,3,4],taskDays:[0,1,2,3,4,5],morningHour:8,eveningHour:20,maxAttempts:3,checkpoints:[1,7,30,90,180,365,730],safetyStage:2400}
+export const PLAYER={days:730,quality:.7,workoutDays:[0,2,4],idealDays:[0,1,2,3,4],taskDays:[0,1,2,3,4,5],morningHour:8,eveningHour:20,maxAttempts:3,checkpoints:[1,7,30,90,180,365,730],safetyStage:5000}
 const HOUR=3600000,START=Date.UTC(2026,0,5)
-const targets:Record<number,[number,number]>={7:[3,4],30:[9,11],90:[25,28],180:[40,44],365:[62,66],730:[85,90]}
-const baseCampaign={enemyLevelLinear:.5,enemyLevelLog:0,enemyLevelLogScale:25,stageBossScale:1.3,chapterBossScale:1.6,endlessGrowth:1.03}
-export const variants:Record<string,{linear:number;log:number;scale:number;endless:number;boss:number;chapterBoss:number;cost:number;hours:number;late?:number;lateStart?:number;relief?:number;normalize?:number;income?:number}> = {
-  baseline:{linear:.5,log:0,scale:25,endless:1.03,boss:1.3,chapterBoss:1.6,cost:1.04,hours:1},
-  a:{linear:0,log:18,scale:22,endless:1.00005,boss:1.10,chapterBoss:1.20,cost:1.10,hours:1},
-  b:{linear:0,log:15,scale:22,endless:1.00008,boss:1.10,chapterBoss:1.20,cost:1.12,hours:1},
-  c:{linear:0,log:12,scale:18,endless:1.00010,boss:1.05,chapterBoss:1.12,cost:1.14,hours:1},
-  d:{linear:0,log:20,scale:35,endless:1.00003,boss:1.05,chapterBoss:1.12,cost:1.08,hours:1},
-  e:{linear:0,log:10,scale:12,endless:1.00015,boss:1.05,chapterBoss:1.12,cost:1.15,hours:1},
-  f:{linear:.025,log:8,scale:20,endless:1.00005,boss:1.05,chapterBoss:1.12,cost:1.10,hours:1},
-  g:{linear:0,log:22,scale:5,endless:1.00005,boss:1.02,chapterBoss:1.05,cost:1.1,hours:1},
-  h:{linear:0,log:24,scale:5,endless:1.00005,boss:1.02,chapterBoss:1.05,cost:1.1,hours:1},
-  i:{linear:0,log:20,scale:5,endless:1.00005,boss:1.02,chapterBoss:1.05,cost:1.12,hours:1},
-  j:{linear:0,log:22,scale:7,endless:1.00005,boss:1.02,chapterBoss:1.05,cost:1.12,hours:1},
-  k:{linear:0,log:22,scale:10,endless:1.00005,boss:1.02,chapterBoss:1.05,cost:1.14,hours:1},
-  l:{linear:0,log:24,scale:10,endless:1.00005,boss:1.02,chapterBoss:1.05,cost:1.12,hours:1},
-  m:{linear:0,log:18,scale:3,endless:1.00005,boss:1.02,chapterBoss:1.05,cost:1.13,hours:1},
-  n:{linear:0,log:22,scale:5,endless:1.00005,boss:1.02,chapterBoss:1.05,cost:1.14,hours:1},
-  o:{linear:0,log:18,scale:5,endless:1.00005,boss:1.02,chapterBoss:1.05,cost:1.13,hours:1},
-  p:{linear:0,log:20,scale:5,endless:1.00005,boss:1.02,chapterBoss:1.05,cost:1.15,hours:1},
-  q:{linear:0,log:20,scale:3,endless:1.00005,boss:1.02,chapterBoss:1.05,cost:1.12,hours:1},
-  r:{linear:0,log:25,scale:5,endless:1.00001,boss:1.02,chapterBoss:1.05,cost:1.08,hours:1},
-  s:{linear:0,log:18,scale:3,endless:1.0002,boss:1.02,chapterBoss:1.05,cost:1.1,hours:1},
-  t:{linear:0,log:20,scale:5,endless:1.0002,boss:1.02,chapterBoss:1.05,cost:1.1,hours:1},
-  u1:{linear:0,log:22,scale:10,endless:1.0003,boss:1.02,chapterBoss:1.05,cost:1.14,hours:1},
-  u2:{linear:0,log:22,scale:10,endless:1.0005,boss:1.02,chapterBoss:1.05,cost:1.14,hours:1},
-  u3:{linear:0,log:22,scale:10,endless:1.0007,boss:1.02,chapterBoss:1.05,cost:1.14,hours:1},
-  u4:{linear:0,log:22,scale:10,endless:1.001,boss:1.02,chapterBoss:1.05,cost:1.14,hours:1},
-  v1:{linear:0,log:24,scale:10,endless:1.0003,boss:1.02,chapterBoss:1.05,cost:1.12,hours:1},
-  v2:{linear:0,log:24,scale:10,endless:1.0005,boss:1.02,chapterBoss:1.05,cost:1.12,hours:1},
-  v3:{linear:0,log:24,scale:10,endless:1.0007,boss:1.02,chapterBoss:1.05,cost:1.12,hours:1},
-  v4:{linear:0,log:24,scale:10,endless:1.001,boss:1.02,chapterBoss:1.05,cost:1.12,hours:1},
-  w1:{linear:0,log:22,scale:13,endless:1.0005,boss:1.02,chapterBoss:1.05,cost:1.15,hours:1},
-  w2:{linear:0,log:22,scale:13,endless:1.0007,boss:1.02,chapterBoss:1.05,cost:1.15,hours:1},
-  w3:{linear:0,log:24,scale:15,endless:1.0005,boss:1.02,chapterBoss:1.05,cost:1.15,hours:1},
-  w4:{linear:0,log:24,scale:15,endless:1.0007,boss:1.02,chapterBoss:1.05,cost:1.15,hours:1},
-  x1:{linear:0,log:22,scale:12,endless:1.0007,boss:1.02,chapterBoss:1.05,cost:1.12,hours:1},
-  x2:{linear:0,log:22,scale:12,endless:1.001,boss:1.02,chapterBoss:1.05,cost:1.12,hours:1},
-  x3:{linear:0,log:24,scale:15,endless:1.0007,boss:1.02,chapterBoss:1.05,cost:1.12,hours:1},
-  x4:{linear:0,log:24,scale:15,endless:1.001,boss:1.02,chapterBoss:1.05,cost:1.12,hours:1},
-  y1:{linear:0,log:24,scale:10,endless:1.0005,late:1.00015,lateStart:900,relief:0.45,boss:1.02,chapterBoss:1.05,cost:1.12,hours:1},
-  y2:{linear:0,log:24,scale:10,endless:1.0005,late:1.00005,lateStart:900,relief:0.35,boss:1.02,chapterBoss:1.05,cost:1.12,hours:1},
-  y3:{linear:0,log:24,scale:10,endless:1.0005,late:1.00025,lateStart:800,relief:0.45,boss:1.02,chapterBoss:1.05,cost:1.12,hours:1},
-  y4:{linear:0,log:24,scale:10,endless:1.0005,late:1.0002,lateStart:1000,relief:0.45,boss:1.02,chapterBoss:1.05,cost:1.12,hours:1},
-  y5:{linear:0,log:24,scale:10,endless:1.0005,late:1.0001,lateStart:800,relief:0.45,boss:1.02,chapterBoss:1.05,cost:1.12,hours:1},
-  y6:{linear:0,log:24,scale:10,endless:1.00055,late:1.00015,lateStart:900,relief:0.45,boss:1.02,chapterBoss:1.05,cost:1.105,hours:1.25},
-  z1:{linear:0,log:25,scale:12,endless:1.00055,late:1.00025,lateStart:900,relief:0.45,boss:1.02,chapterBoss:1.05,cost:1.1,hours:1.2},
-  z2:{linear:0,log:24,scale:10,endless:1.0006,late:1.00025,lateStart:900,relief:0.5,boss:1.02,chapterBoss:1.05,cost:1.09,hours:1.45},
-  z3:{linear:0,log:24,scale:10,endless:1.0006,late:1.00035,lateStart:900,relief:0.5,boss:1.02,chapterBoss:1.05,cost:1.09,hours:1.6},
-  z4:{linear:0,log:24,scale:10,endless:1.0007,late:1.00025,lateStart:900,relief:0.5,boss:1.02,chapterBoss:1.05,cost:1.09,hours:1.6},
-  z5:{linear:0,log:24,scale:10,endless:1.0006,late:1.00025,lateStart:900,relief:0.5,boss:1.02,chapterBoss:1.05,cost:1.1,hours:1.35},
-  z6:{linear:0,log:24,scale:10,endless:1.0005,late:1.00035,lateStart:900,relief:0.5,boss:1.02,chapterBoss:1.05,cost:1.1,hours:1.35},
-  z7:{linear:0,log:24,scale:10,endless:1.0005,late:1.0002,lateStart:900,relief:0.5,boss:1.02,chapterBoss:1.05,cost:1.1,hours:1.35},
-  z8:{linear:0,log:24,scale:10,endless:1.00065,late:1.00035,lateStart:900,relief:0.5,boss:1.02,chapterBoss:1.05,cost:1.085,hours:1.7},
-  n1:{linear:0,log:24,scale:10,endless:1.0006,late:1.00025,lateStart:900,relief:.5,normalize:0.5,income:1,boss:1.02,chapterBoss:1.05,cost:1.1,hours:1.35},
-  n2:{linear:0,log:24,scale:10,endless:1.0006,late:1.00025,lateStart:900,relief:.5,normalize:1,income:1,boss:1.02,chapterBoss:1.05,cost:1.1,hours:1.35},
-  n3:{linear:0,log:24,scale:10,endless:1.00065,late:1.00025,lateStart:900,relief:.5,normalize:0.5,income:1,boss:1,chapterBoss:1.01,cost:1.1,hours:1.35},
-  n4:{linear:0,log:24,scale:10,endless:1.00065,late:1.00025,lateStart:900,relief:.5,normalize:1,income:1,boss:1,chapterBoss:1.01,cost:1.1,hours:1.35},
-  n5:{linear:0,log:24,scale:10,endless:1.00065,late:1.0002,lateStart:900,relief:.5,normalize:0,income:1,boss:1,chapterBoss:1.01,cost:1.1,hours:1.35},
-  n6:{linear:0,log:24,scale:10,endless:1.00055,late:1.0003,lateStart:900,relief:.5,normalize:0,income:1,boss:1,chapterBoss:1.01,cost:1.095,hours:1.45},
-  n7:{linear:0,log:24,scale:10,endless:1.00065,late:1.0003,lateStart:900,relief:.5,normalize:0.5,income:1,boss:1,chapterBoss:1.01,cost:1.095,hours:1.45},
-  n8:{linear:0,log:24,scale:10,endless:1.00065,late:1.0003,lateStart:900,relief:.5,normalize:1,income:1,boss:1,chapterBoss:1.01,cost:1.095,hours:1.45},
-  n9:{linear:0,log:24,scale:10,endless:1.0006,late:1.00025,lateStart:900,relief:.5,normalize:0.5,income:1.5,boss:1.02,chapterBoss:1.05,cost:1.1,hours:1.35},
-  n10:{linear:0,log:24,scale:10,endless:1.0006,late:1.00025,lateStart:900,relief:.5,normalize:0,income:1.5,boss:1.02,chapterBoss:1.05,cost:1.1,hours:1.35},
-  n11:{linear:0,log:24,scale:10,endless:1.0006,late:1.00025,lateStart:900,relief:.5,normalize:0,income:0.7,boss:1.02,chapterBoss:1.05,cost:1.1,hours:1.35},
-  p1:{linear:0,log:24,scale:10,endless:1.00065,late:1.00025,lateStart:900,relief:0.65,normalize:1,boss:1,chapterBoss:1.01,cost:1.1,hours:1.35},
-  p2:{linear:0,log:24,scale:10,endless:1.00065,late:1.00025,lateStart:900,relief:0.8,normalize:1,boss:1,chapterBoss:1.01,cost:1.1,hours:1.35},
-  p3:{linear:0,log:24,scale:10,endless:1.0006,late:1.00025,lateStart:900,relief:0.65,normalize:1,boss:1.02,chapterBoss:1.05,cost:1.1,hours:1.35},
-  p4:{linear:0,log:24,scale:10,endless:1.0006,late:1.00025,lateStart:900,relief:0.65,normalize:0,boss:1.02,chapterBoss:1.05,cost:1.1,hours:1.35},
-  p5:{linear:0,log:24,scale:10,endless:1.00065,late:1.00025,lateStart:900,relief:0.7,normalize:1,boss:1,chapterBoss:1.01,cost:1.095,hours:1.45},
-  p6:{linear:0,log:24,scale:10,endless:1.00065,late:1.00025,lateStart:900,relief:0.65,normalize:1,boss:1,chapterBoss:1.01,cost:1.09,hours:1.6},
+export const SEEDS=Array.from({length:20},(_,i)=>i+1)
+export const TARGETS:Record<number,[number,number]>={7:[3,4],30:[9,11],90:[25,28]}
+const baseCampaign={enemyLevelLinear:.5,enemyLevelLog:0,enemyLevelLogScale:25,enemyLevelEarlyRelief:0,enemyPowerNormalization:0,endlessGrowth:1.03,endlessLateGrowth:1.03,endlessLateStart:900}
+type Variant={linear?:number;log?:number;scale?:number;relief?:number;endless?:number;late?:number;boss?:number;chapterBoss?:number;cost?:number;hours?:number;afk?:number;balanced?:boolean}
+export const variants:Record<string,Variant>={
+ baseline:{linear:.5,cost:1.04,hours:1,boss:1.3,chapterBoss:1.6,endless:1.03,late:1.03,balanced:false},
+ a:{log:18,scale:8,relief:.45,endless:1.0004,cost:1.08,hours:1.3,boss:1.02,chapterBoss:1.05},
+ b:{log:20,scale:10,relief:.5,endless:1.0004,cost:1.08,hours:1.2,boss:1.02,chapterBoss:1.05},
+ c:{log:18,scale:10,relief:.5,endless:1.0005,cost:1.09,hours:1.2,boss:1.02,chapterBoss:1.05},
+ d:{log:16,scale:8,relief:.5,endless:1.0006,cost:1.09,hours:1.2,boss:1,chapterBoss:1.02},
+ e:{log:20,scale:14,relief:.35,endless:1.0005,cost:1.08,hours:1.1,boss:1,chapterBoss:1.02},
+ f:{log:16,scale:5,relief:.65,endless:1.00035,cost:1.075,hours:1.3,boss:1,chapterBoss:1.02},
+ g:{log:16,scale:10,relief:.4,endless:1.0008,cost:1.10,hours:1.1,boss:1,chapterBoss:1.02},
+ h:{log:14,scale:7,relief:.5,endless:1.001,cost:1.08,hours:1.4,boss:1,chapterBoss:1.02},
+ i:{linear:.07,log:10,scale:10,relief:.3,endless:1.0001,cost:1.08,hours:1.2,boss:1,chapterBoss:1.02},
+ j:{log:22,scale:10,relief:.65,endless:1.0003,cost:1.06,hours:1.2,boss:1,chapterBoss:1.02},
+ k:{log:18,scale:8,relief:.55,endless:1.0006,cost:1.05,hours:1.5,boss:1,chapterBoss:1.02},
+ l:{log:16,scale:8,relief:.6,endless:1.0008,cost:1.06,hours:1.5,boss:1,chapterBoss:1.02},
 }
-function scenario(name:string):EconomyConfig{
-  if(name==='current')return economyConfig
-  const v=variants[name]
-  if(!v)throw Error('Unknown variant '+name)
-  return {...economyConfig,baseHourly:{credits:economyConfig.baseHourly.credits*(v.income??1),heroXp:economyConfig.baseHourly.heroXp*(v.income??1),essence:economyConfig.baseHourly.essence*(v.income??1)},heroes:{...economyConfig.heroes,costGrowth:v.cost,levelHours:v.hours},campaign:{...economyConfig.campaign,...baseCampaign,enemyLevelLinear:v.linear,enemyLevelLog:v.log,enemyLevelLogScale:v.scale,endlessGrowth:v.endless,endlessLateGrowth:v.late??v.endless,endlessLateStart:v.lateStart??900,enemyLevelEarlyRelief:v.relief??0,enemyPowerNormalization:v.normalize??0,stageBossScale:v.boss,chapterBossScale:v.chapterBoss}}
+export function scenario(name:string):EconomyConfig{
+ if(name==='current')return economyConfig
+ const v=variants[name]
+ if(!v)throw Error('Unknown variant '+name)
+ return {...economyConfig,summon:{...economyConfig.summon,starterBalanced:v.balanced??true},heroes:{...economyConfig.heroes,costGrowth:v.cost??1.04,levelHours:v.hours??1},campaign:{...economyConfig.campaign,...baseCampaign,enemyLevelLinear:v.linear??0,enemyLevelLog:v.log??0,enemyLevelLogScale:v.scale??25,enemyLevelEarlyRelief:v.relief??0,endlessGrowth:v.endless??1.0005,endlessLateGrowth:v.late??v.endless??1.0005,stageBossScale:v.boss??1,chapterBossScale:v.chapterBoss??1.02,afkPerStage:v.afk??economyConfig.campaign.afkPerStage}}
+}
+export function waveConfig(base:EconomyConfig,day:number,enabled:boolean):EconomyConfig{
+ const waves=enabled?Math.floor((day-1)/90):0
+ if(!waves)return base
+ const catalog=[...base.heroes.catalog],statFactors={...base.heroes.statFactors}
+ const factions=[...new Set(base.heroes.catalog.map(h=>h.faction))]
+ for(let wave=1;wave<=waves;wave++)for(const faction of factions)for(const rarity of ['SR','SSR'] as const){
+   const pool=base.heroes.catalog.filter(h=>h.faction===faction&&h.rarity===rarity)
+   const original=pool[(wave-1)%pool.length]!
+   const id='wave-'+wave+'-'+original.id
+   catalog.push({...original,id,name:original.name+' ('+wave+')'})
+   if(statFactors[original.id])statFactors[id]=statFactors[original.id]!
+ }
+ return {...base,heroes:{...base.heroes,catalog,statFactors},campaign:{...base.campaign,enemyCatalogIds:base.heroes.catalog.map(h=>h.id)}}
 }
 const raw=(u:CampaignUnit)=>u.stats.hp/10+u.stats.attack*2+u.stats.defense*1.5
 function unit(id:string,level:number,stars:number,config:EconomyConfig):CampaignUnit{
@@ -112,24 +73,37 @@ export function bestSquad(state:SaveState,config:EconomyConfig):Squad{
   const b=best.filter(u=>u.position==='back').sort(byPower).map(u=>u.heroId)
   return [f[0]??null,f[1]??null,b[0]??null,b[1]??null,b[2]??null]
 }
-interface Row {day:number;chapter:number;stage:number;level:number;stars:number;crystals:number;summons:number;ssr:number;chests:number;attempts:number;maxWall:number}
-interface Wall {chapter:number;stage:number;from:number;to:number;days:number;open:boolean}
-export function runProgression(variant='current',seed=42,days=PLAYER.days){
-  const config=scenario(variant)
+export interface Row {day:number;chapter:number;stage:number;level:number;stars:number;crystals:number;summons:number;ssr:number;chests:number;attempts:number;maxWall:number;caps:number;credits:number;heroXp:number;essence:number;power:number;enemyPower:number;catalog:number;owned:number;ownedStars:number;newPulls:number;starPulls:number;shardPulls:number}
+type Cause='cap'|'resources'|'power'|'roster'
+interface Wall {chapter:number;stage:number;from:number;to:number;days:number;open:boolean;causes:Record<Cause,number>;cause:Cause;resources:Record<string,number>}
+export function runProgression(variant='current',seed=42,days=PLAYER.days,waves=true){
+  const base=scenario(variant)
+  let config=base
   const started=Date.now()
   let state=createInitialState(seed,START),now=START,day=gameDayKeyFallback(now),sleepStreak=0,summons=0,chests=0,crystals=0,battles=0,maxWall=0
   const checkpoints:Row[]=[],walls:Wall[]=[]
-  let stalled:{chapter:number;stage:number;from:number}|null=null,firstChapterDay:number|null=null
+  let newPulls=0,starPulls=0,shardPulls=0,earlyMaxWall=0
+  let stalled:{chapter:number;stage:number;from:number;causes:Record<Cause,number>;resources:Record<string,number>}|null=null,firstChapterDay:number|null=null
   const step=(cmd:Command,required=true)=>{
     const result=applyCommand(state,cmd,now,config,day)
     if(!result.ok){if(required)throw Error(JSON.stringify({cmd,error:result.error,day}));return false}
     if(result.value.reward.crystals>0)crystals+=result.value.state.balances.crystals-state.balances.crystals
     state=result.value.state
+    if(['summon-1','summon-free','summon-starter'].includes(cmd.type))for(const pull of state.lastSummon){if(pull.kind==='new')newPulls++;else if(pull.kind==='star')starPulls++;else shardPulls++}
     return true
   }
-  // Fixed equal-level/one-star power ranking, not future knowledge of draws.
-  const ssr=config.heroes.catalog.filter(h=>h.rarity==='SSR').map(h=>unit(h.id,1,1,config)).sort(byPower)
-  step({type:'wishlist-set',ids:ssr.slice(0,config.summon.wishlistLimit).map(u=>u.heroId)})
+  const ssr=()=>config.heroes.catalog.filter(h=>h.rarity==='SSR').map(h=>unit(h.id,1,1,config)).sort(byPower)
+  function wishCandidates(){
+    const counts:Record<string,number>={}
+    for(const id of state.squad){if(!id)continue;const faction=heroDefinition(id,config)!.faction;counts[faction]=(counts[faction]??0)+1}
+    return ssr().filter(u=>(state.heroes[u.heroId]?.stars??0)<config.heroes.rarityCap.SSR)
+      .sort((a,b)=>(counts[heroDefinition(b.heroId,config)!.faction]??0)-(counts[heroDefinition(a.heroId,config)!.faction]??0)||byPower(a,b))
+  }
+  function wishlist(){
+    const ids=wishCandidates().slice(0,config.summon.wishlistLimit).map(u=>u.heroId)
+    if(ids.length!==state.wishlist.length||ids.some((id,i)=>id!==state.wishlist[i]))step({type:'wishlist-set',ids})
+  }
+  wishlist()
   step({type:'summon-starter'});summons+=config.summon.batchSize
   function selectSquad(){
     const slots=bestSquad(state,config)
@@ -137,12 +111,13 @@ export function runProgression(variant='current',seed=42,days=PLAYER.days){
   }
   function spend(){
     let changed=false
-    while(state.freeSummons>0){step({type:'summon-free'});summons++;changed=true}
+    wishlist()
+    while(state.freeSummons>0){step({type:'summon-free'});summons++;changed=true;wishlist()}
     while(state.balances.crystals>=config.summon.singleCost){step({type:'summon-1'});summons++;changed=true}
     while(state.chest.points>=config.chest.threshold){
-      const eligible=ssr.find(u=>(state.heroes[u.heroId]?.stars??0)<config.heroes.rarityCap.SSR)
+      const eligible=wishCandidates()[0]
       if(!eligible)break
-      step({type:'claim-chest',heroId:eligible.heroId});chests++;changed=true
+      step({type:'claim-chest',heroId:eligible.heroId});chests++;changed=true;wishlist()
     }
     if(changed||!state.squad.some(Boolean))selectSquad()
     // Round-robin lowest level first; breakthroughs at current cap. Exhaust
@@ -166,16 +141,17 @@ export function runProgression(variant='current',seed=42,days=PLAYER.days){
       step({type:'UPGRADE_COMPARTMENT',id:ids[0]!.id})
     }
     // Levels may alter the strongest faction lineup.
-    if(changed)selectSquad()
+    selectSquad()
   }
   function closeWall(n:number,open:boolean){
     if(!stalled)return
     const length=n-stalled.from+(open?1:0)
     maxWall=Math.max(maxWall,length)
-    if(length>3)walls.push({...stalled,to:open?n:n-1,days:length,open})
+    if(length>3){const cause=(Object.keys(stalled.causes) as Cause[]).sort((a,b)=>stalled!.causes[b]-stalled!.causes[a])[0]!;walls.push({...stalled,to:open?n:n-1,days:length,open,cause})}
     stalled=null
   }
   for(let n=1;n<=days;n++){
+    if(n===1||(n-1)%90===0)config=waveConfig(base,n,waves)
     const offset=START+(n-1)*DAY_MS
     now=offset+(PLAYER.morningHour-config.training.utcOffsetHours)*HOUR;day=gameDayKeyFallback(now)
     step({type:'COLLECT_AFK'})
@@ -203,16 +179,70 @@ export function runProgression(variant='current',seed=42,days=PLAYER.days){
           if(state.lastBattle?.firstClear){won=true;break}
         }
       }
-      if(!won){if(!stalled)stalled={chapter,stage,from:n};break}
+      if(!won){
+        if(!stalled)stalled={chapter,stage,from:n,causes:{cap:0,resources:0,power:0,roster:0},resources:{credits:0,heroXp:0,essence:0}}
+        const team=state.squad.flatMap(id=>id?[state.heroes[id]!]:[])
+        const upgradable=team.filter(h=>needsHeroBreakthrough(h,config)||h.level<heroLevelCap(h,config))
+        const costs=upgradable.map(h=>needsHeroBreakthrough(h,config)?heroBreakthroughCost(state,h,config):heroLevelCost(state,h,config))
+        const affordable=costs.some(c=>c.credits<=state.balances.credits&&c.heroXp<=state.balances.heroXp&&c.essence<=state.balances.essence)
+        const cause:Cause=team.length<enemyCount(chapter,stage)?'roster':!upgradable.length?'cap':affordable?'power':'resources'
+        stalled.causes[cause]++
+        if(cause==='resources')for(const key of ['credits','heroXp','essence'] as const)if(costs.some(c=>c[key]>state.balances[key]))stalled.resources[key]++
+        if(n<=90)earlyMaxWall=Math.max(earlyMaxWall,n-stalled.from+1)
+        break
+      }
       closeWall(n,false);if(state.campaign.chapter>1&&firstChapterDay===null)firstChapterDay=n;spend()
     }
-    if(PLAYER.checkpoints.includes(n)||n===days){
+    if(PLAYER.checkpoints.includes(n)||n%30===0||n===days){
       const team=state.squad.filter((id):id is string=>id!==null).map(id=>state.heroes[id]!)
       const avg=(key:'level'|'stars')=>Number((team.reduce((sum,h)=>sum+h[key],0)/Math.max(1,team.length)).toFixed(2))
-      checkpoints.push({day:n,...state.campaign,level:avg('level'),stars:avg('stars'),crystals,summons,ssr:ssr.filter(u=>state.heroes[u.heroId]).length,chests,attempts:battles,maxWall:Math.max(maxWall,stalled?n-stalled.from+1:0)})
+      checkpoints.push({day:n,...state.campaign,level:avg('level'),stars:avg('stars'),crystals,summons,ssr:ssr().filter(u=>state.heroes[u.heroId]).length,chests,attempts:battles,maxWall:Math.max(maxWall,stalled?n-stalled.from+1:0),caps:team.filter(h=>h.level>=heroLevelCap(h,config)&&!needsHeroBreakthrough(h,config)).length,credits:state.balances.credits,heroXp:state.balances.heroXp,essence:state.balances.essence,power:teamPower(playerTeam(state,config),config,1+neurosyncBonus(state,day,config),shipBattleBonuses(state,config).attackMultiplier),enemyPower:teamPower(enemyTeam(state.campaign.chapter,state.campaign.stage,config),config),catalog:config.heroes.catalog.length,owned:Object.keys(state.heroes).length,ownedStars:Object.values(state.heroes).reduce((sum,h)=>sum+h.stars,0)/Math.max(1,Object.keys(state.heroes).length),newPulls,starPulls,shardPulls})
     }
   }
   closeWall(days,true)
-  const score=checkpoints.reduce((sum,r)=>{const t=targets[r.day];if(!t)return sum;const mid=(t[0]+t[1])/2;return sum+Math.abs(Math.log(r.chapter/mid))},0)
-  return {variant,seed,firstChapterDay,finalTeam:state.squad.map(id=>id?{id,...state.heroes[id]}:null),finalShip:state.compartments,checkpoints,walls,maxWall,battles,score,elapsedMs:Date.now()-started,truncated:globalStage(state.campaign.chapter,state.campaign.stage)>PLAYER.safetyStage,config:{campaign:config.campaign,costGrowth:config.heroes.costGrowth,levelHours:config.heroes.levelHours,baseHourly:config.baseHourly}}
+  const score=checkpoints.reduce((sum,r)=>{const t=TARGETS[r.day];if(!t)return sum;const mid=(t[0]+t[1])/2;return sum+Math.abs(Math.log(r.chapter/mid))},0)
+  return {variant,seed,waves,firstChapterDay,earlyMaxWall,finalTeam:state.squad.map(id=>id?{id,...state.heroes[id]}:null),finalShip:state.compartments,checkpoints,walls,maxWall,battles,score,elapsedMs:Date.now()-started,truncated:globalStage(state.campaign.chapter,state.campaign.stage)>PLAYER.safetyStage,config:{campaign:config.campaign,costGrowth:config.heroes.costGrowth,levelHours:config.heroes.levelHours,baseHourly:config.baseHourly}}
+}
+
+export type Run=ReturnType<typeof runProgression>
+// Nearest-rank p10/p90; median is mean of central two (20 seeds).
+export function quantile(values:number[],p:number){
+ const a=[...values].sort((x,y)=>x-y)
+ if(!a.length)throw Error('Empty sample')
+ if(p===.5&&a.length%2===0)return (a[a.length/2-1]!+a[a.length/2]!)/2
+ return a[Math.max(0,Math.ceil(p*a.length)-1)]!
+}
+export function summarize(runs:Run[]){
+ const points=runs[0]!.checkpoints.map(row=>{
+   const rows=runs.map(r=>r.checkpoints.find(x=>x.day===row.day)!)
+   const chapters=rows.map(r=>r.chapter),median=quantile(chapters,.5),p10=quantile(chapters,.1),p90=quantile(chapters,.9)
+   return {day:row.day,median,p10,p90,ratio:p10/median,stars:quantile(rows.map(r=>r.stars),.5),ownedStars:quantile(rows.map(r=>r.ownedStars),.5),power:quantile(rows.map(r=>r.power),.5),caps:quantile(rows.map(r=>r.caps),.5),ssr:quantile(rows.map(r=>r.ssr),.5),starPulls:quantile(rows.map(r=>r.starPulls),.5)}
+ })
+ const early=points.filter(p=>TARGETS[p.day])
+ const maxWall=Math.max(...runs.map(r=>r.earlyMaxWall))
+ const inRange=early.filter(p=>p.median>=TARGETS[p.day]![0]&&p.median<=TARGETS[p.day]![1]).length
+ const score=early.reduce((n,p)=>n+Math.abs(Math.log(p.median/((TARGETS[p.day]![0]+TARGETS[p.day]![1])/2)))+Math.max(0,.7-p.ratio)*3,0)+Math.max(0,maxWall-7)*.06
+ return {points,maxWall,inRange,score,firstChapterDays:runs.map(r=>r.firstChapterDay),worst:runs.map(r=>({seed:r.seed,wall:r.earlyMaxWall,chapters:r.checkpoints.filter(p=>TARGETS[p.day]).map(p=>p.chapter)}))}
+}
+export function representative(runs:Run[],p:number){
+ const ordered=[...runs].sort((a,b)=>{const x=a.checkpoints.at(-1)!,y=b.checkpoints.at(-1)!;return globalStage(x.chapter,x.stage)-globalStage(y.chapter,y.stage)||a.seed-b.seed})
+ return ordered[Math.max(0,Math.ceil(p*ordered.length)-1)]!
+}
+export function powerBudget(runs:Run[],variant:string){
+ const config=scenario(variant),at90=runs.map(r=>r.checkpoints.find(p=>p.day===90)!)
+ const anchor=quantile(at90.map(p=>p.power/p.enemyPower),.5)
+ const target=(d:number)=>d<=180?27+(45-27)*(d-90)/90:d<=365?45+(70-45)*(d-180)/185:70+(95-70)*(d-365)/365
+ const days=[90,120,150,180,210,240,270,300,330,360,365,390,420,450,480,510,540,570,600,630,660,690,720,730]
+ let prevNeed=0,prevActual=0,prevDay=90
+ return days.map(day=>{
+   const chapter=Math.round(target(day))
+   const need=anchor*quantile(Array.from({length:20},(_,i)=>teamPower(enemyTeam(chapter,i+1,config),config)),.5)
+   const actual=quantile(runs.map(r=>r.checkpoints.find(p=>p.day===day)!.power),.5)
+   const months=(day-prevDay)/30
+   const needed=months>0?100*((need/prevNeed)**(1/months)-1):0
+   const given=months>0?100*((actual/prevActual)**(1/months)-1):0
+   const deficit=months>0?100*((need/prevNeed/(actual/prevActual))**(1/months)-1):0
+   prevDay=day;prevNeed=need;prevActual=actual
+   return {day,chapter,need:Math.round(need),actual,needed,given,deficit,cumulativeGap:100*(need/actual-1)}
+ })
 }

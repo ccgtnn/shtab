@@ -1,43 +1,17 @@
-name: Temporary progression calibration
+name: One-off progression research
 on:
   pull_request:
 permissions:
   contents: read
 jobs:
-  simulate:
+  calibrate:
     if: github.head_ref == 'feat/progression-sim' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 12
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - variant: p1
-            seed: 42
-          - variant: p2
-            seed: 42
-          - variant: p3
-            seed: 42
-          - variant: p4
-            seed: 42
-          - variant: p5
-            seed: 42
-          - variant: p6
-            seed: 42
-          - variant: p1
-            seed: 7
-          - variant: p1
-            seed: 123
-          - variant: p1
-            seed: 20261207
-          - variant: p4
-            seed: 7
-          - variant: p4
-            seed: 123
-          - variant: p4
-            seed: 20261207
-          - variant: z5
-            seed: 42
+        variant: [baseline, a, b, c, d, e, f, g, h, i, j, k, l]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -47,4 +21,4 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
-      - run: npm run sim:progression -- ${{ matrix.variant }} ${{ matrix.seed }}
+      - run: npm run sim:progression -- ${{ matrix.variant }} 90 20 fixed

@@ -46,6 +46,33 @@ export function repairStarter(draws:readonly HeroIdentity[],config:EconomyConfig
   }
   if(!result.some(h=>h.rarity!=='R')&&!replace(true))throw Error('Cannot guarantee starter rarity')
   while(unique().size<config.summon.starterUnique)if(!replace(false))throw Error('Cannot guarantee starter diversity')
+  if(config.summon.starterBalanced){
+    const roles=(list:readonly HeroIdentity[])=>{
+      const distinct=[...new Map(list.map(h=>[h.id,h])).values()]
+      const front=distinct.filter(h=>h.role==='tank'||h.role==='fighter')
+      const back=distinct.filter(h=>!front.includes(h))
+      return Number(front.length>=2)+Number(back.length>=3)+Number(front.some(h=>h.role==='tank'))+Number(back.some(h=>h.role==='support'))+Number(back.some(h=>h.role==='mage'||h.role==='shooter'))
+    }
+    // Fill missing roles by changing as few pulls as possible. Never discard
+    // the last copy of an SSR already drawn, or reduce starter diversity/rarity.
+    while(roles(result)<5){
+      const oldScore=roles(result)
+      let best:{index:number;hero:HeroIdentity;score:number}|undefined
+      for(let i=result.length-1;i>=0;i--){
+        const old=result[i]!
+        if(old.rarity==='SSR'&&result.filter(h=>h.id===old.id).length===1)continue
+        for(const hero of catalog){
+          if(hero.rarity==='SSR'||result.some(h=>h.id===hero.id))continue
+          const candidate=[...result];candidate[i]=hero
+          if(new Set(candidate.map(h=>h.id)).size<config.summon.starterUnique||!candidate.some(h=>h.rarity!=='R'))continue
+          const score=roles(candidate)
+          if(score>oldScore&&(!best||score>best.score))best={index:i,hero,score}
+        }
+      }
+      if(!best)throw Error('Cannot guarantee starter formation')
+      result[best.index]=best.hero
+    }
+  }
   return result
 }
 // Mutates only the private applyCommand draft; nothing is committed on error.

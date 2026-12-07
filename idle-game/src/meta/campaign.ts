@@ -43,8 +43,9 @@ export function enemyTeam(chapter:number,stage:number,config:EconomyConfig=econo
   if(!Number.isFinite(growth))throw Error('Campaign stat overflow')
   let rng=g>>>0
   const pick=(pool:string[])=>{const d=next(rng);rng=d.nextState;return pool.splice(Math.floor(d.value*pool.length),1)[0]!}
-  const front=config.heroes.catalog.filter(h=>positionFor(h)==='front').map(h=>h.id)
-  const back=config.heroes.catalog.filter(h=>positionFor(h)==='back').map(h=>h.id)
+  const catalog=config.heroes.catalog.filter(h=>!config.campaign.enemyCatalogIds||config.campaign.enemyCatalogIds.includes(h.id))
+  const front=catalog.filter(h=>positionFor(h)==='front').map(h=>h.id)
+  const back=catalog.filter(h=>positionFor(h)==='back').map(h=>h.id)
   const layout=count===1?['front']:count===2?['front','back']:count===3?['front','back','back']:count===4?['front','front','back','back']:['front','front','back','back','back']
   const units=layout.map((row,i)=>{
     const id=pick(row==='front'?front:back)
@@ -53,13 +54,13 @@ export function enemyTeam(chapter:number,stage:number,config:EconomyConfig=econo
     if(boss&&stage===20){
       const loc=chapterLocation(chapter)
       u.bossId=loc.bossId;u.bossName=loc.bossName
-      u.ultimateHeroId=config.heroes.catalog[(chapter-1)%config.heroes.catalog.length]!.id
+      u.ultimateHeroId=catalog[(chapter-1)%catalog.length]!.id
     }else if(boss){u.bossName='Элитный противник'}
     return u
   })
   const normalize=config.campaign.enemyPowerNormalization
   if(normalize>0&&count===5){
-    const baseline=config.heroes.catalog.map(h=>snapshot(battleUnit(h.id,level,1,h.id,config),level))
+    const baseline=catalog.map(h=>snapshot(battleUnit(h.id,level,1,h.id,config),level))
     const raw=(u:CampaignUnit)=>u.stats.hp/10+u.stats.attack*2+u.stats.defense*1.5
     const average=(row:'front'|'back')=>{
       const pool=baseline.filter(u=>u.position===row)

@@ -1,13 +1,21 @@
-// Node 22, repository root. Vite resolves the production TS graph without a browser.
+// Node 22, repository root; Vite loads the production graph without a browser.
 import { createServer } from 'vite'
 import console from 'node:console'
 import process from 'node:process'
 const server=await createServer({configFile:false,server:{middlewareMode:true,watch:null,hmr:false},appType:'custom'})
 try{
-  const {runProgression}=await server.ssrLoadModule('/idle-game/tools/progression-model.ts') as typeof import('./progression-model')
-  const variant=process.argv[2]??'current',seed=Number(process.argv[3]??42)
-  const result=runProgression(variant,seed)
-  console.log('PROGRESSION_JSON:'+JSON.stringify(result))
-  console.table(result.checkpoints)
-  console.table(result.walls)
+ const {runProgression,summarize,representative,powerBudget,SEEDS}=await server.ssrLoadModule('/idle-game/tools/progression-model.ts') as typeof import('./progression-model')
+ const variant=process.argv[2]??'current',days=Number(process.argv[3]??730),count=Number(process.argv[4]??20),waves=process.argv[5]!=='fixed'
+ if(!Number.isInteger(days)||days<1||days>730||!Number.isInteger(count)||count<1||count>20)throw Error('Usage: npm run sim:progression -- [variant] [days 1..730] [seeds 1..20] [waves|fixed]')
+ const runs=SEEDS.slice(0,count).map(seed=>runProgression(variant,seed,days,waves))
+ if(runs.some(r=>r.truncated))throw Error('Stage safety limit reached; results incomplete')
+ const summary=summarize(runs)
+ console.log('SUMMARY_JSON:'+JSON.stringify({variant,days,waves,...summary}))
+ console.table(summary.points)
+ if(days===730){
+  const median=representative(runs,.5),p10=representative(runs,.1)
+  const budget=powerBudget(runs,variant)
+  console.log('DETAIL_JSON:'+JSON.stringify({median,p10,budget}))
+  console.table(budget)
+ }
 }finally{await server.close()}

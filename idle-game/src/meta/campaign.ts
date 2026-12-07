@@ -31,11 +31,15 @@ export function playerTeam(state:SaveState,config:EconomyConfig=economyConfig):C
     return id&&h&&heroDefinition(id,config)?.skills?[snapshot(battleUnit(id,h.level,h.stars,'A-'+i,config),h.level)]:[]
   })
 }
+export function enemyGrowth(g:number,config:EconomyConfig){
+  const c=config.campaign,first=Math.max(0,Math.min(g,c.endlessLateStart)-200),late=Math.max(0,g-c.endlessLateStart)
+  return c.endlessGrowth**first*c.endlessLateGrowth**late
+}
 export function enemyTeam(chapter:number,stage:number,config:EconomyConfig=economyConfig):CampaignUnit[]{
   if(!validStage(chapter,stage))throw Error('Invalid campaign stage')
-  const g=globalStage(chapter,stage),level=1+Math.floor(g*config.campaign.enemyLevelLinear+config.campaign.enemyLevelLog*Math.log1p(g/config.campaign.enemyLevelLogScale)),count=enemyCount(chapter,stage)
+  const g=globalStage(chapter,stage),level=1+Math.floor((g*config.campaign.enemyLevelLinear+config.campaign.enemyLevelLog*Math.log1p(g/config.campaign.enemyLevelLogScale))*(1-config.campaign.enemyLevelEarlyRelief*Math.max(0,1-g/60))),count=enemyCount(chapter,stage)
   // Continue scaling beyond the player cap; use finite numbers only.
-  const growth=config.campaign.endlessGrowth**Math.max(0,g-200)
+  const growth=enemyGrowth(g,config)
   if(!Number.isFinite(growth))throw Error('Campaign stat overflow')
   let rng=g>>>0
   const pick=(pool:string[])=>{const d=next(rng);rng=d.nextState;return pool.splice(Math.floor(d.value*pool.length),1)[0]!}
@@ -86,7 +90,7 @@ export function applyCampaignAction(draft:SaveState,cmd:CampaignAction,nowMs:num
   if(!validStage(cmd.chapter,cmd.stage)||cmd.seed!==draft.campaignRng||!validSquad(draft,draft.squad,config))return null
   const g=globalStage(cmd.chapter,cmd.stage),current=globalStage(draft.campaign.chapter,draft.campaign.stage)
   if(g>current)return null
-  if(!Number.isFinite(config.campaign.endlessGrowth**Math.max(0,g-200)))return null
+  if(!Number.isFinite(enemyGrowth(g,config)))return null
   const teamA=playerTeam(draft,config),teamB=enemyTeam(cmd.chapter,cmd.stage,config)
   if(teamA.length<enemyCount(cmd.chapter,cmd.stage))return null
   const draw=next(draft.campaignRng),seed=Math.floor(draw.value*4294967296)

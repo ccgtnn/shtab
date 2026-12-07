@@ -3,7 +3,8 @@ import { createInitialState,type SaveStateV1,type SaveStateV2,type SaveStateV3,t
 import { decodeCache,decodeState } from './save-codec'
 import { FutureSchema } from '../infra'
 const current=createInitialState(42,0)
-const {resonanceLevel,...withoutResonance}=current
+const {resonanceLevel,chest:currentChest,...preResonance}=current
+const withoutResonance={...preResonance,chest:{points:currentChest.points,log:currentChest.log}}
 void resonanceLevel
 const {neurosync,chest,equipment,lastDailyLogin,...preNeuro}=withoutResonance
 void equipment;void lastDailyLogin
@@ -24,7 +25,7 @@ void training;void zoneCounts
 const v1:SaveStateV1={...old,schemaVersion:1}
 it('decodes live v1 server shape and rejects future schemas',()=>{
   expect(decodeState(v1,1)).toEqual(current)
-  expect(()=>decodeState({...current,schemaVersion:15},15)).toThrow(FutureSchema)
+  expect(()=>decodeState({...current,schemaVersion:16},16)).toThrow(FutureSchema)
 })
 it('migrates cached state but preserves exact uncertain v1 request',()=>{
   const attempt={key:'00000000-0000-4000-8000-000000000001',eventAt:'1970-01-01T00:00:00.000Z',count:1,payload:{expected_version:1,schema_version:1,state:v1,claims:[],sessions:[]}}
@@ -32,7 +33,7 @@ it('migrates cached state but preserves exact uncertain v1 request',()=>{
   const decoded=decodeCache(raw)
   expect(decoded.initial).toEqual(current)
   expect(decoded.snapshot.state).toEqual(current)
-  expect(decoded.snapshot.schemaVersion).toBe(14)
+  expect(decoded.snapshot.schemaVersion).toBe(15)
   expect(decoded.attempt).toEqual(attempt)
   expect(decodeCache(JSON.parse(JSON.stringify(decoded))).attempt).toEqual(attempt)
 })
@@ -97,10 +98,10 @@ it('migrates v5 crew without losses and preserves exact old attempt',()=>{
 })
 it('keeps v6 summon data and pending wishlist command on round-trip',()=>{
   const state={...current,summonPity:29,wishlist:['lyra','nox'],starterSummonUsed:true,summonRng:123,lastSummon:[{id:'mia',kind:'new' as const}]}
-  const raw={snapshot:{version:1,schemaVersion:14,state,claims:[]},initial:current,pendingCommands:[{command:{type:'wishlist-set',ids:['lyra']},nowMs:0}],attempt:null}
+  const raw={snapshot:{version:1,schemaVersion:15,state,claims:[]},initial:current,pendingCommands:[{command:{type:'wishlist-set',ids:['lyra']},nowMs:0}],attempt:null}
   expect(decodeCache(JSON.parse(JSON.stringify(raw)))).toEqual(raw)
-  expect(()=>decodeState({...state,summonPity:30},14)).toThrow()
-  expect(()=>decodeState({...state,wishlist:['mia']},14)).toThrow()
+  expect(()=>decodeState({...state,summonPity:30},15)).toThrow()
+  expect(()=>decodeState({...state,wishlist:['mia']},15)).toThrow()
 })
 
 it('migrates v6 including summon collection and preserves exact old attempt',()=>{
@@ -126,8 +127,8 @@ it('migrates v7 receipt with multiplier 1 and preserves legacy in-flight bytes',
   const attempt={key:'00000000-0000-4000-8000-000000000018',eventAt:'1970-01-01T00:00:00.000Z',count:1,payload:{expected_version:1,schema_version:7,state:legacy,claims:[],sessions:[]}}
   expect(decodeCache({snapshot:{version:1,schemaVersion:7,state:legacy,claims:[]},initial:legacy,pendingCommands:[{command:{type:'COLLECT_AFK'},nowMs:0}],attempt}).attempt).toEqual(attempt)
   const buffed={...fresh,neurosync:{day:'1970-01-01',bestQ:.8},lastBattle:{...fresh.lastBattle!,neuroSync:1.12}}
-  expect(decodeState(JSON.parse(JSON.stringify(buffed)),14)).toEqual(buffed)
-  expect(()=>decodeState({...buffed,neurosync:{day:'1970-01-01',bestQ:1.1}},14)).toThrow()
+  expect(decodeState(JSON.parse(JSON.stringify(buffed)),15)).toEqual(buffed)
+  expect(()=>decodeState({...buffed,neurosync:{day:'1970-01-01',bestQ:1.1}},15)).toThrow()
 })
 
 it('migrates v8 battle without applying current ship levels retroactively, preserves in-flight payload',()=>{
@@ -147,8 +148,8 @@ it('migrates v8 battle without applying current ship levels retroactively, prese
   const attempt={key:'00000000-0000-4000-8000-000000000019',eventAt:'1970-01-01T00:00:00.000Z',count:1,payload:{expected_version:1,schema_version:8,state:legacy,claims:[],sessions:[]}}
   expect(decodeCache({snapshot:{version:1,schemaVersion:8,state:legacy,claims:[]},initial:legacy,pendingCommands:[{command:{type:'COLLECT_AFK'},nowMs:0}],attempt}).attempt).toEqual(attempt)
   const boosted={...decoded,lastBattle:{...decoded.lastBattle!,neuroSync:1.25,attackMultiplier:1.15,startingEnergy:30}}
-  expect(decodeState(JSON.parse(JSON.stringify(boosted)),14)).toEqual(boosted)
-  expect(()=>decodeState({...boosted,lastBattle:{...boosted.lastBattle,startingEnergy:31}},14)).toThrow()
+  expect(decodeState(JSON.parse(JSON.stringify(boosted)),15)).toEqual(boosted)
+  expect(()=>decodeState({...boosted,lastBattle:{...boosted.lastBattle,startingEnergy:31}},15)).toThrow()
 })
 
 it('migrates v9 battle to legacy skill thresholds and preserves exact in-flight request',()=>{
@@ -177,11 +178,11 @@ it('migrates v10 to empty chest without changing an existing save or in-flight w
   void equipment;void lastDailyLogin
   const old={...legacy,schemaVersion:10 as const}
   const attempt={key:'00000000-0000-4000-8000-000000000021',eventAt:'1970-01-01T00:00:00.000Z',count:1,payload:{expected_version:1,schema_version:10,state:old,claims:[],sessions:[]}}
-  expect(decodeState(old,10)).toEqual({...current,chest})
+  expect(decodeState(old,10)).toEqual({...current,chest:{...chest,history:[]}})
   expect(decodeCache({snapshot:{version:1,schemaVersion:10,state:old,claims:[]},initial:old,pendingCommands:[{command:{type:'COLLECT_AFK'},nowMs:0}],attempt}).attempt).toEqual(attempt)
-  const state={...current,chest:{points:65,log:{'1970-01-01':['barbell','ideal_sleep']}}}
-  expect(decodeState(state,14)).toEqual(state)
-  expect(()=>decodeState({...state,chest:{points:1,log:{'1970-01-01':['barbell','barbell']}}},14)).toThrow()
+  const state={...current,chest:{points:65,log:{'1970-01-01':['barbell','ideal_sleep']},history:[]}}
+  expect(decodeState(state,15)).toEqual(state)
+  expect(()=>decodeState({...state,chest:{points:1,log:{'1970-01-01':['barbell','barbell']}}},15)).toThrow()
 })
 
 it('migrates v11 and preserves exact in-flight v11 payload; validates equipped references',()=>{
@@ -190,12 +191,12 @@ it('migrates v11 and preserves exact in-flight v11 payload; validates equipped r
  const attempt={key:'00000000-0000-4000-8000-000000000022',eventAt:'1970-01-01T00:00:00.000Z',count:1,payload:{expected_version:1,schema_version:11,state:legacy,claims:[],sessions:[]}}
  expect(decodeState(legacy,11)).toEqual(current)
  expect(decodeCache({snapshot:{version:1,schemaVersion:11,state:legacy,claims:[]},initial:legacy,pendingCommands:[{command:{type:'COLLECT_AFK'},nowMs:0}],attempt}).attempt).toEqual(attempt)
- expect(()=>decodeState({...current,equipment:{...current.equipment,equipped:{mia:{weapon:'eq-1'}}}},14)).toThrow()
+ expect(()=>decodeState({...current,equipment:{...current.equipment,equipped:{mia:{weapon:'eq-1'}}}},15)).toThrow()
 })
 
 it('preserves personal auto-equip in the offline command queue with the current save schema',()=>{
  const cmd={type:'equip-best-hero',heroId:'seira'} as const
- const raw={snapshot:{version:1,schemaVersion:14,state:current,claims:[]},initial:current,pendingCommands:[{command:cmd,nowMs:0}],attempt:null}
+ const raw={snapshot:{version:1,schemaVersion:15,state:current,claims:[]},initial:current,pendingCommands:[{command:cmd,nowMs:0}],attempt:null}
  expect(decodeCache(JSON.parse(JSON.stringify(raw))).pendingCommands[0]?.command).toEqual(cmd)
 })
 
@@ -226,5 +227,5 @@ it('migrates an unlocked v13 save and keeps the original v13 write payload',()=>
  const cache=decodeCache({snapshot:{version:1,schemaVersion:13,state:old,claims:[]},initial:old,pendingCommands:[{command:cmd,nowMs:0}],attempt})
  expect(cache.attempt).toEqual(attempt)
  expect(cache.snapshot.state?.resonanceLevel).toBe(1)
- expect(cache.snapshot.state?.schemaVersion).toBe(14)
+ expect(cache.snapshot.state?.schemaVersion).toBe(15)
 })

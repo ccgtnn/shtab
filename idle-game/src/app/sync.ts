@@ -1,5 +1,6 @@
-import type { Clock } from '../core'
-import { afkStatus, economyConfig, sleepStreakReward, applyCommand, createInitialState, CURRENT_SCHEMA, type Command, type SaveState, type WireSaveState } from '../meta'
+import { claimToast } from './claim-toast'
+import { gameDayKeyFallback,type Clock } from '../core'
+import { afkStatus, economyConfig, applyCommand, createInitialState, CURRENT_SCHEMA, type Command, type SaveState, type WireSaveState } from '../meta'
 import { ClaimRejected, VersionConflict, Offline, FutureSchema, SessionChanged, type FeedAdapter, type SaveAdapter, type LocalCache, type GameFeed } from '../infra'
 import { mergeClaims, replay, type GameRecord } from './replay'
 import { decodeState } from './save-codec'
@@ -108,14 +109,11 @@ export class GameSync {
     this.persist({...current,snapshot:{version,schemaVersion:CURRENT_SCHEMA,state:decodeState(attempt.payload.state,attempt.payload.schema_version),claims:mergeClaims(current.snapshot.claims,attempt.payload.claims)},
       pendingCommands:current.pendingCommands.slice(attempt.count),attempt:null})
     // Only show a reward after the exact claim has been acknowledged by the server.
-    const sleepClaim=attempt.payload.claims.find(c=>c.key==='sleep-streak:'+c.day)
-    if(sleepClaim){
-      const command=current.pendingCommands.slice(0,attempt.count).map(p=>p.command).find(c=>c.type==='CLAIM_SHTAB_DAY'&&c.day===sleepClaim.day)
-      if(command?.type==='CLAIM_SHTAB_DAY'){
-        const streak=command.feedDay.sleep_streak??0,bonus=sleepStreakReward(streak,economyConfig)
-        if(bonus)this.update({rewardToast:{key:sleepClaim.key,message:'Идеальный сон '+streak+' дней подряд: +'+bonus+' 💎'}})
-      }
-    }
+    const acknowledgedState=decodeState(attempt.payload.state,attempt.payload.schema_version)
+    const commands=current.pendingCommands.slice(0,attempt.count).map(p=>p.command)
+    const sourceToday=this.view.feed?.today.day??gameDayKeyFallback(this.deps.clock.nowMs())
+    const message=claimToast(acknowledgedState,attempt.payload.claims,commands,sourceToday)
+    if(message)this.update({rewardToast:{key:attempt.key,message}})
   }
   private async rebase() {
     // Called only after an explicit transactional rejection, never an ambiguous network failure.

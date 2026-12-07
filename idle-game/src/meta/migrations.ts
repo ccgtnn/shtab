@@ -3,7 +3,7 @@ import { initialBrain, initialCrew, initialSummon, initialCampaign, initialChest
 import { initialNeurosync } from './neurosync'
 import { initialEquipment, migrateEquipment } from './equipment'
 import { initialResonanceLevel } from './resonance'
-export const CURRENT_SCHEMA = 14
+export const CURRENT_SCHEMA = 15
 export type Migration = (data: unknown) => unknown
 export type MigrationRegistry = Readonly<Record<number, Migration>>
 export type MigrationError = 'FUTURE_SCHEMA' | 'INVALID_SCHEMA' | 'MISSING_MIGRATION' | 'MIGRATION_FAILED'
@@ -66,6 +66,10 @@ export const migrations: MigrationRegistry = {
   13: data => {
     if (!data || typeof data!=='object'||!('schemaVersion' in data)||data.schemaVersion!==13||!('heroes' in data)||!('maxReachedChapter' in data))throw Error('Invalid v13 state')
     return {...data,schemaVersion:14,resonanceLevel:initialResonanceLevel(data as SaveStateV13)}
+  },
+  14: data => {
+    if(!data||typeof data!=='object'||!('schemaVersion' in data)||data.schemaVersion!==14||!('chest' in data)||!data.chest||typeof data.chest!=='object')throw Error('Invalid v14 state')
+    return {...data,schemaVersion:15,chest:{...data.chest,history:[]}}
   },
 }
 // Registry key = source version, every step advances exactly one version.

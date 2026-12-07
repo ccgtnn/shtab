@@ -77,9 +77,11 @@ const stateV12Base=stateV11Schema.extend({schemaVersion:z.literal(12),equipment:
 const stateV12Schema=stateV12Base.refine(validAssignments)
 const stateV13Base=stateV12Base.extend({schemaVersion:z.literal(13),equipment:equipmentSchema(itemSchema)})
 const stateV13Schema=stateV13Base.refine(validAssignments)
-const stateSchema=stateV13Base.extend({schemaVersion:z.literal(14),resonanceLevel:uint.positive().nullable()})
+const stateV14Base=stateV13Base.extend({schemaVersion:z.literal(14),resonanceLevel:uint.positive().nullable()})
+const stateV14Schema=stateV14Base.refine(s=>validAssignments(s)&&(s.resonanceLevel!==null)===(s.maxReachedChapter>=economyConfig.resonance.chapter))
+const stateSchema=stateV14Base.extend({schemaVersion:z.literal(15),chest:chestSchema.extend({history:z.array(z.object({kind:z.literal('open'),day:daySchema,heroId,points:uint.positive()}))})})
  .refine(s=>validAssignments(s)&&(s.resonanceLevel!==null)===(s.maxReachedChapter>=economyConfig.resonance.chapter))
-const wireSchema = z.union([stateV1Schema,stateV2Schema,stateV3Schema,stateV4Schema,stateV5Schema,stateV6Schema,stateV7Schema,stateV8Schema,stateV9Schema,stateV10Schema,stateV11Schema,stateV12Schema,stateV13Schema,stateSchema])
+const wireSchema = z.union([stateV1Schema,stateV2Schema,stateV3Schema,stateV4Schema,stateV5Schema,stateV6Schema,stateV7Schema,stateV8Schema,stateV9Schema,stateV10Schema,stateV11Schema,stateV12Schema,stateV13Schema,stateV14Schema,stateSchema])
 export function decodeState(data: unknown, version: number): SaveState {
   if (version > CURRENT_SCHEMA) throw new FutureSchema()
   const validated = wireSchema.parse(data)

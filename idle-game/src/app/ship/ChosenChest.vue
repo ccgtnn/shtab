@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ChestHistory from './ChestHistory.vue'
 import { computed,ref } from 'vue'
 import { economyConfig,type SaveState,type Command } from '../../meta'
 import { artUrl } from './layout'
@@ -7,6 +8,7 @@ const props=defineProps<{state:SaveState;busy:boolean;dispatch:(command:Command)
 const config=economyConfig.chest
 const heroes=economyConfig.heroes.catalog.filter(h=>h.rarity==='SSR')
 const ready=computed(()=>props.state.chest.points>=config.threshold)
+const history=ref(false)
 const open=ref(false),working=ref(false)
 const maxStars=(id:string)=>(props.state.heroes[id]?.stars??0)>=economyConfig.heroes.rarityCap.SSR
 async function choose(heroId:string){
@@ -17,8 +19,8 @@ async function choose(heroId:string){
 </script>
 <template>
   <section class="ship-placeholder chosen-chest">
-    <h2>Сундук Избранной</h2>
-    <div class="chosen-progress">
+    <button type="button" class="ship-button" @click="history=true">Сундук Избранной</button>
+    <div class="chosen-progress" role="button" tabindex="0" aria-label="История сундука" @click="history=true" @keydown.enter="history=true" @keydown.space.prevent="history=true">
       <img :src="artUrl('nav-chest')" alt="" width="64" height="64">
       <div><progress :value="Math.min(state.chest.points,config.threshold)" :max="config.threshold" aria-label="Очки сундука"></progress>
         <p>{{ state.chest.points }} / {{ config.threshold }}</p></div>
@@ -35,6 +37,7 @@ async function choose(heroId:string){
         <button class="ship-button" :disabled="working" @click="open=false">Отмена</button>
       </section>
     </div>
+    <ChestHistory v-if="history" :state="state" @close="history=false" />
   </section>
 </template>
 <style scoped>

@@ -119,6 +119,7 @@ export function applyCommand(state: SaveState, cmd: Command, nowMs: number, conf
       const result=grant(draft,def,config)
       if(!result.ok)return err(result.error)
       draft.chest.points-=config.chest.threshold
+      draft.chest.history.push({kind:'open',day:today,heroId:cmd.heroId,points:config.chest.threshold})
       break
     }
     case 'hero-level-up':

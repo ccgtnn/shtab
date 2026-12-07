@@ -9,5 +9,5 @@ it('bounds a hung auth request without changing data requests',async()=>{
  const assertion=expect(pending).rejects.toThrow('Auth request timed out')
  await vi.advanceTimersByTimeAsync(8000)
  await assertion
- expect(fetch.mock.calls[0]?.[1]?.signal.aborted).toBe(true)
+ expect(fetch.mock.calls[0]?.[1]?.signal?.aborted).toBe(true)
 })

@@ -37,7 +37,9 @@ export function playerTeam(state:SaveState,config:EconomyConfig=economyConfig):C
 }
 export function enemyGrowth(g:number,config:EconomyConfig){
   const c=config.campaign,first=Math.max(0,Math.min(g,c.endlessLateStart)-200),late=Math.max(0,g-c.endlessLateStart)
-  return c.endlessGrowth**first*c.endlessLateGrowth**late
+  if(c.endlessMidGrowth===undefined||c.endlessMidGrowth===c.endlessGrowth)return c.endlessGrowth**first*c.endlessLateGrowth**late
+  const base=Math.min(first,Math.max(0,c.enemyLevelLateStart-200))
+  return c.endlessGrowth**base*c.endlessMidGrowth**(first-base)*c.endlessLateGrowth**late
 }
 // Piecewise level curve continuous at the late-stage pivot; no calendar gates.
 export function enemyLevel(g:number,config:EconomyConfig){

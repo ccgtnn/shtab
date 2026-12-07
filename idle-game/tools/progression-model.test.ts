@@ -45,10 +45,24 @@ describe('progression simulator',()=>{
   })
 })
 
-it('production coefficients match the measured b1 curve; historical controls retain original difficulty',()=>{
-  expect(scenario('current').campaign).toEqual(scenario('b1').campaign)
+it('retains the b1 campaign through chapter 27 and the original difficulty in historical controls',()=>{
+  for(const chapter of [1,10,20,25,27])expect(enemyTeam(chapter,20,scenario('current'))).toEqual(enemyTeam(chapter,20,scenario('b1')))
+  expect(scenario('b1').campaign.endlessMidGrowth).toBeUndefined()
   expect(scenario('no-gear').campaign.enemyLevelLog).toBe(18)
   expect(scenario('gear').campaign.enemyLevelLog).toBe(18)
   expect(scenario('no-gear').campaign.endlessGrowth).toBe(1.0004)
   expect(scenario('current').equipment).toEqual(scenario('no-gear').equipment)
 })
+
+it('spends on Resonance after unlock and reports both contributions from real battles',()=>{
+  const run=runProgression('current',1,120,true)
+  const unlocked=run.checkpoints.find(r=>r.resonance>0)!
+  const last=run.checkpoints.at(-1)!
+  expect(unlocked.chapter).toBeGreaterThanOrEqual(25)
+  expect(last.resonanceCap).toBeGreaterThan(100)
+  expect(last.resonance).toBeGreaterThanOrEqual(unlocked.resonance)
+  expect(last.resonancePower).toBeGreaterThan(0)
+  expect(last.gearPower).toBeGreaterThan(0)
+  expect(last.equippedMythicTiers.reduce((sum,x)=>sum+x,0)).toBe(last.equippedMythic)
+  expect(last.mythicTiers.reduce((sum,x)=>sum+x,0)).toBe(last.mythic)
+},30000)

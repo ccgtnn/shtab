@@ -58,7 +58,7 @@ it('charges the same rounded costs for a batch as individual purchases and stops
   let s=state()
   s.maxReachedChapter=25;s.resonanceLevel=40
   const quote=resonanceUpgrade(s,1)!
-  expect(quote).toEqual({target:41,levels:1,cost:{credits:6000,heroXp:4000,essence:12000},affordable:false})
+  expect(quote).toEqual({target:41,levels:1,cost:economyConfig.resonance.prices,affordable:false})
   expect(applyCommand(s,{type:'resonance-upgrade',levels:10},0)).toEqual({ok:false,error:'INSUFFICIENT_RESOURCES'})
   for(const key of Object.keys(s.balances) as Array<keyof typeof s.balances>)s.balances[key]=1e12
   let singles=s

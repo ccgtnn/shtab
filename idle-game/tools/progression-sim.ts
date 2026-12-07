@@ -6,7 +6,7 @@ const server=await createServer({configFile:false,server:{middlewareMode:true,wa
 try{
  const {runProgression,summarize,representative,powerBudget,SEEDS}=await server.ssrLoadModule('/idle-game/tools/progression-model.ts') as typeof import('./progression-model')
  const variant=process.argv[2]??'current',days=Number(process.argv[3]??730),count=Number(process.argv[4]??20),waves=process.argv[5]!=='fixed'
- if(!Number.isInteger(days)||days<1||days>730||!Number.isInteger(count)||count<1||count>20)throw Error('Usage: npm run sim:progression -- [variant] [days 1..730] [seeds 1..20] [waves|fixed]')
+ if(!Number.isInteger(days)||days<1||days>730||!Number.isInteger(count)||count<1||count>20)throw Error('Usage: npm run sim:progression -- [variant] [days 1..730] [seeds 1..20] [waves|fixed] [full|none|login]')
  const features=process.argv[6] as 'full'|'none'|'login'|undefined
  if(features&&!['full','none','login'].includes(features))throw Error('Features: full|none|login')
  const runs=SEEDS.slice(0,count).map(seed=>runProgression(variant,seed,days,waves,features))
@@ -19,6 +19,6 @@ try{
   const budget=powerBudget(runs,variant)
   console.log('DETAIL_JSON:'+JSON.stringify({median,p10,budget}))
   console.table(budget)
-  console.log('GEAR_WALLS_JSON:'+JSON.stringify(runs.map(r=>({seed:r.seed,walls:r.walls,maxWall:r.maxWall}))))
+  for(const r of runs)console.log('GEAR_WALLS_JSON:'+JSON.stringify({seed:r.seed,walls:r.walls,maxWall:r.maxWall}))
  }
 }finally{await server.close()}

@@ -160,7 +160,7 @@ export function scenario(name:string):EconomyConfig{
   const [log,relief,pivot,linear,lateLog,exponent]=GEAR_CURVES[name]!
   return {...economyConfig,campaign:{...economyConfig.campaign,enemyLevelLinear:.025,enemyLevelLog:log,enemyLevelReliefStages:relief,enemyLevelLateStart:pivot,enemyLevelLateLinear:linear,enemyLevelLateLog:lateLog,endlessLateStart:pivot,endlessGrowth:1.0004,endlessLateGrowth:1+exponent}}
  }
- if(Object.hasOwn(LATE_VARIANTS,name))return {...economyConfig,campaign:{...economyConfig.campaign,endlessGrowth:1.0004,endlessLateStart:540,endlessLateGrowth:1+LATE_VARIANTS[name]!}}
+ if(Object.hasOwn(LATE_VARIANTS,name)){const before=scenario('no-gear');return {...before,campaign:{...before.campaign,endlessGrowth:1.0004,endlessLateStart:540,endlessLateGrowth:1+LATE_VARIANTS[name]!}}}
  const v=variants[name]
  if(!v)throw Error('Unknown variant '+name)
  return {...economyConfig,summon:{...economyConfig.summon,starterBalanced:v.balanced??true},heroes:{...economyConfig.heroes,costGrowth:v.cost??1.04,levelHours:v.hours??1,levelCreditsFactor:v.credit??1,levelXpFactor:v.xp??1,breakthroughHours:v.breakHours??5},campaign:{...economyConfig.campaign,...baseCampaign,enemyLevelLinear:v.linear??0,enemyLevelLog:v.log??0,enemyLevelLateStart:1000000000,enemyLevelLateLinear:v.linear??0,enemyLevelLateLog:v.log??0,enemyLevelLogScale:v.scale??25,enemyLevelEarlyRelief:v.relief??0,enemyLevelReliefStages:v.reliefStages??60,enemyPowerNormalization:v.normalize??0,endlessGrowth:v.endless??1.0005,endlessLateGrowth:v.late??v.endless??1.0005,bossSpeedExponent:v.bossSpeed??1,stageBossScale:v.boss??1,chapterBossScale:v.chapterBoss??1.02,afkPerStage:v.afk??economyConfig.campaign.afkPerStage}}

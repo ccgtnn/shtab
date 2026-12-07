@@ -42,8 +42,22 @@ const stateV9Schema=stateV8Schema.extend({schemaVersion:z.literal(9),lastBattle:
 const stateV10Schema=stateV9Schema.extend({schemaVersion:z.literal(10),lastBattle:battleReceiptV9.extend({skillRules:z.enum(['legacy','rarity'])}).nullable()})
 const chestKind=z.enum(['barbell','ideal_sleep','main_task'])
 const chestSchema=z.object({points:uint,log:z.record(daySchema,z.array(chestKind).max(3).refine(kinds=>new Set(kinds).size===kinds.length))})
-const stateSchema=stateV10Schema.extend({schemaVersion:z.literal(11),chest:chestSchema})
-const wireSchema = z.union([stateV1Schema,stateV2Schema,stateV3Schema,stateV4Schema,stateV5Schema,stateV6Schema,stateV7Schema,stateV8Schema,stateV9Schema,stateV10Schema,stateSchema])
+const stateV11Schema=stateV10Schema.extend({schemaVersion:z.literal(11),chest:chestSchema})
+const itemId=z.string().regex(/^eq-[1-9][0-9]*$/)
+const equipSlot=z.enum(['weapon','armor','shield','booster'])
+const itemSchema=z.object({id:itemId,slot:equipSlot,rarity:z.enum(['common','rare','epic','legendary','mythic']),level:uint.max(10),faction:z.enum(['aurora','abyss','forge','nebula']).optional()}).refine(i=>Boolean(i.faction)===(i.rarity==='legendary'||i.rarity==='mythic'))
+const equipmentSchema=z.object({items:z.array(itemSchema).max(200),equipped:z.record(heroId,z.object({weapon:itemId.optional(),armor:itemId.optional(),shield:itemId.optional(),booster:itemId.optional()})),equipXp:uint,rng:word,serial:uint,afkHours:z.number().nonnegative(),lastDrops:z.array(z.object({item:itemSchema,salvaged:z.boolean(),equipXp:uint}))})
+const stateSchema=stateV11Schema.extend({schemaVersion:z.literal(12),equipment:equipmentSchema,lastDailyLogin:daySchema.nullable()}).refine(s=>{
+ const items=new Map(s.equipment.items.map(i=>[i.id,i]))
+ if(items.size!==s.equipment.items.length||s.equipment.items.some(i=>Number(i.id.slice(3))>s.equipment.serial))return false
+ const seen=new Set<string>()
+ for(const [hero,slots] of Object.entries(s.equipment.equipped)){
+  if(!Object.hasOwn(s.heroes,hero))return false
+  for(const [slot,id] of Object.entries(slots)){if(!id||seen.has(id)||items.get(id)?.slot!==slot)return false;seen.add(id)}
+ }
+ return true
+})
+const wireSchema = z.union([stateV1Schema,stateV2Schema,stateV3Schema,stateV4Schema,stateV5Schema,stateV6Schema,stateV7Schema,stateV8Schema,stateV9Schema,stateV10Schema,stateV11Schema,stateSchema])
 export function decodeState(data: unknown, version: number): SaveState {
   if (version > CURRENT_SCHEMA) throw new FutureSchema()
   const validated = wireSchema.parse(data)
@@ -53,6 +67,12 @@ export function decodeState(data: unknown, version: number): SaveState {
   return stateSchema.parse(migrated.value.data)
 }
 const commandSchema = z.discriminatedUnion('type', [
+  z.object({type:z.literal('daily-login')}),
+  z.object({type:z.literal('equip'),heroId,itemId}),
+  z.object({type:z.literal('unequip'),heroId,slot:equipSlot}),
+  z.object({type:z.literal('upgrade-equipment'),itemId}),
+  z.object({type:z.literal('dismantle'),ids:z.array(itemId).min(1).max(200)}),
+  z.object({type:z.literal('equip-best-squad')}),
   z.object({type:z.literal('START_TRAINING'),id:z.string().min(1),day:daySchema,correctedNowMs:uint,attempt:uint.positive(),games:z.array(z.string()).min(4).max(5).optional()}),
   z.object({type:z.literal('TRAINING_ROUND'),id:z.string().min(1),index:uint.max(4),game:z.string(),round:round.omit({game:true}).extend({interrupted:z.boolean()}),serverToday:daySchema.optional(),claimed:z.array(claimedSchema).optional()}),
   z.object({type:z.literal('RECORD_PRACTICE'),day:daySchema,game:z.string(),round:round.omit({game:true}).extend({interrupted:z.boolean(),rank:uint.positive().max(5).optional()})}),
@@ -80,7 +100,7 @@ const cacheSchema = z.object({
   initial:wireSchema,
   pendingCommands:z.array(z.object({command:commandSchema,nowMs:uint,currentDay:daySchema.optional()})),
   attempt:z.object({key:z.string().uuid(),eventAt:z.string().datetime(),count:uint.positive(),payload:z.object({
-    status:afkStatusSchema.optional(),expected_version:uint,schema_version:z.union([z.literal(1),z.literal(2),z.literal(3),z.literal(4),z.literal(5),z.literal(6),z.literal(7),z.literal(8),z.literal(9),z.literal(10),z.literal(11)]),state:wireSchema,claims:z.array(claimSchema),sessions:z.array(sessionSchema),
+    status:afkStatusSchema.optional(),expected_version:uint,schema_version:z.union([z.literal(1),z.literal(2),z.literal(3),z.literal(4),z.literal(5),z.literal(6),z.literal(7),z.literal(8),z.literal(9),z.literal(10),z.literal(11),z.literal(12)]),state:wireSchema,claims:z.array(claimSchema),sessions:z.array(sessionSchema),
   })}).nullable(),
 })
 function checkFuture(raw: unknown) {

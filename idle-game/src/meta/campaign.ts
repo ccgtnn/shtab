@@ -28,7 +28,7 @@ const snapshot=(u:BattleUnitInput,level:number,scale=1):CampaignUnit=>({id:u.id,
 export function playerTeam(state:SaveState,config:EconomyConfig=economyConfig):CampaignUnit[]{
   return state.squad.flatMap((id,i)=>{
     const h=id&&Object.hasOwn(state.heroes,id)?state.heroes[id]:undefined
-    return id&&h&&heroDefinition(id,config)?.skills?[snapshot(battleUnit(id,h.level,h.stars,'A-'+i,config),h.level)]:[]
+    return id&&h&&heroDefinition(id,config)?.skills?[snapshot(battleUnit(id,h.level,h.stars,'A-'+i,config,state),h.level)]:[]
   })
 }
 export function enemyGrowth(g:number,config:EconomyConfig){

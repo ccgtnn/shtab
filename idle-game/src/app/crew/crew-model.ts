@@ -1,4 +1,4 @@
-import { heroDefinition,heroStats,positionFor,teamPower,type SaveState,type EconomyConfig } from '../../meta'
+import { heroDefinition,heroStats,equipmentStats,positionFor,teamPower,type SaveState,type EconomyConfig } from '../../meta'
 import type { HeroDef,HeroProgress } from '../../core'
 
 export const factions={aurora:'Аврора',abyss:'Бездна',forge:'Кузня',nebula:'Туманность'}
@@ -12,7 +12,7 @@ export function crewEntries(state:SaveState,config:EconomyConfig):CrewEntry[]{
   return Object.entries(state.heroes).flatMap(([id,hero])=>{
     const def=heroDefinition(id,config)
     if(!def)return []
-    const stats=heroStats(def,hero,config)
+    const stats=equipmentStats(heroStats(def,hero,config),state,id,config)
     // The campaign's power formula, without situational squad/ship/training bonuses.
     const power=teamPower([{id,heroId:id,position:positionFor(def),stats,stars:hero.stars,level:hero.level,scale:1}],config)
     return [{def,hero,power,inSquad:state.squad.includes(id)}]

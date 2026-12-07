@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed,ref } from 'vue'
 import { upgradeThresholds } from '../../core'
-import { heroStats,heroLevelCap,heroLevelCost,heroBreakthroughCost,needsHeroBreakthrough,type SaveState,type Command,type EconomyConfig } from '../../meta'
+import { heroStats,equipmentStats,heroLevelCap,heroLevelCost,heroBreakthroughCost,needsHeroBreakthrough,type SaveState,type Command,type EconomyConfig } from '../../meta'
 import { artUrl } from '../ship/layout'
+import HeroEquipment from './HeroEquipment.vue'
 import { factions,roles,type CrewEntry } from './crew-model'
 
 const props=defineProps<{entry:CrewEntry;state:SaveState;config:EconomyConfig;busy:boolean;dispatch:(command:Command)=>Promise<boolean>;hasPrevious:boolean;hasNext:boolean}>()
@@ -11,7 +12,7 @@ const tabs=[{id:'hero',label:'Героиня',icon:'♟'},{id:'skill',label:'Н�
 const tab=ref<(typeof tabs)[number]['id']>('hero')
 const def=computed(()=>props.entry.def)
 const hero=computed(()=>props.entry.hero)
-const stats=computed(()=>heroStats(def.value,hero.value,props.config))
+const stats=computed(()=>equipmentStats(heroStats(def.value,hero.value,props.config),props.state,def.value.id,props.config))
 const cap=computed(()=>heroLevelCap(hero.value,props.config))
 const levelCost=computed(()=>heroLevelCost(props.state,hero.value,props.config))
 const breakCost=computed(()=>heroBreakthroughCost(props.state,hero.value,props.config))
@@ -61,6 +62,6 @@ const upgrades=computed(()=>[
         <p class="ship-small" :class="{'hero-unlocked':hero.stars>=upgrade.stars}">{{ hero.stars>=upgrade.stars?'✓ Открыто':'🔒 Закрыто' }}</p>
       </section>
     </article>
-    <article v-else class="ship-placeholder crew-card"><h3>Экипировка</h3><p>Скоро</p></article>
+    <HeroEquipment v-else :key="def.id" :hero-id="def.id" :state="state" :config="config" :busy="busy" :dispatch="dispatch" />
   </section>
 </template>

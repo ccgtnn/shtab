@@ -1,6 +1,8 @@
 import { next,type BattleTeam,type BattleUnitInput,type HeroIdentity,type Position } from '../core'
 import { simulateBattle } from '../engines'
 import { economyConfig,type EconomyConfig } from './economy/config'
+import { equipmentStats } from './equipment'
+import type { SaveState } from './state'
 import { heroDefinition,heroStats,zeroInvestment } from './heroes'
 
 export interface HeroWinRate { id:string; name:string; played:number; wins:number; winRate:number }
@@ -11,10 +13,11 @@ export interface BalanceReport {
 }
 export const positionFor=(hero:HeroIdentity):Position=>hero.role==='tank'||hero.role==='fighter'?'front':'back'
 /** Converts catalog progression to an engine input. Combat IDs are unique per side/slot. */
-export function battleUnit(id:string,level:number,stars:number,combatId:string,config:EconomyConfig=economyConfig):BattleUnitInput {
+export function battleUnit(id:string,level:number,stars:number,combatId:string,config:EconomyConfig=economyConfig,state?:SaveState):BattleUnitInput {
   const hero=heroDefinition(id,config)
   if(!hero?.skills)throw Error('Missing battle skills: '+id)
-  return {id:combatId,heroId:id,rarity:hero.rarity,faction:hero.faction,position:positionFor(hero),stats:heroStats(hero,{level,stars,breakthroughs:[],invested:zeroInvestment()},config),stars,skills:hero.skills}
+  const stats=heroStats(hero,{level,stars,breakthroughs:[],invested:zeroInvestment()},config)
+  return {id:combatId,heroId:id,rarity:hero.rarity,faction:hero.faction,position:positionFor(hero),stats:state?equipmentStats(stats,state,id,config):stats,stars,skills:hero.skills}
 }
 export function runBalance(config:EconomyConfig=economyConfig,seed=20261207):BalanceReport{
   const catalog=config.heroes.catalog

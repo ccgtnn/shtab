@@ -26,16 +26,16 @@ it('cabins discount applies before existing ceil; reset returns only actual paid
   s.heroes.mia={level:1,stars:1,breakthroughs:[],invested:{credits:0,heroXp:0,essence:0}}
   s.balances={credits:1000,heroXp:1000,essence:100,crystals:0}
   s.compartments.cabins=35
-  expect(heroLevelCost(s,s.heroes.mia!)).toEqual({heroXp:64,credits:96,essence:0})
+  expect(heroLevelCost(s,s.heroes.mia!)).toEqual({heroXp:100,credits:149,essence:0})
   const original={...s.balances}
   s=run(s,{type:'hero-level-up',id:'mia'}).state
-  expect(s.heroes.mia?.invested).toEqual({heroXp:64,credits:96,essence:0})
-  expect(s.balances.credits).toBe(904)
+  expect(s.heroes.mia?.invested).toEqual({heroXp:100,credits:149,essence:0})
+  expect(s.balances.credits).toBe(851)
   s.compartments.cabins=18
   const cost=heroLevelCost(s,s.heroes.mia!)
-  expect(cost).toEqual({heroXp:75,credits:113,essence:0})
+  expect(cost).toEqual({heroXp:121,credits:181,essence:0})
   s=run(s,{type:'hero-level-up',id:'mia'}).state
-  expect(s.heroes.mia?.invested).toEqual({heroXp:139,credits:209,essence:0})
+  expect(s.heroes.mia?.invested).toEqual({heroXp:221,credits:330,essence:0})
   s.compartments.cabins=35
   expect(run(s,{type:'hero-reset',id:'mia'}).state.balances).toEqual(original)
   expect(heroBreakthroughCost(s,{...s.heroes.mia!,level:10})).toEqual(heroBreakthroughCost({...s,compartments:{...s.compartments,cabins:1}},{...s.heroes.mia!,level:10}))

@@ -8,7 +8,7 @@ export default defineConfig({
   resolve: { alias: { 'virtual:pwa-register/vue': fileURLToPath(new URL('./src/app/pwa.test-stub.ts', import.meta.url)) } },
   test: {
     environment: 'jsdom',
-    include: ['idle-game/src/**/*.test.ts'],
+    include: ['idle-game/src/**/*.test.ts', 'idle-game/tools/**/*.test.ts'],
     setupFiles: ['idle-game/src/test-setup.ts'],
     clearMocks: true,
   },

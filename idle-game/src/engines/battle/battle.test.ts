@@ -109,3 +109,71 @@ it('faction and neuro multipliers affect all initial stats and star upgrades are
   expect(starValue({base:.25,at3:.3},5)).toBe(.3)
   expect(starValue({base:.25,at3:.3,at5:.4},5)).toBe(.4)
 })
+
+it('shield damage multiplier is checked anew before each hit',()=>{
+  const bonus:Effect={kind:'buff',target:'self',key:'shield-damage',modifier:'shieldDamage',amount:.30}
+  const a=unit('a',passive('always',[bonus]))
+  const b={...still('b'),skills:passive('always',[{kind:'shield',target:'self',amount:.10,scale:'maxHp'}])}
+  const hits=run([a],[b],2000).events.filter(e=>e.type==='damage'&&e.sourceId==='a')
+  expect(hits[0]?.amount).toBeCloseTo(30)
+  expect(hits[1]?.amount).toBeCloseTo(100)
+})
+it('random distinct targets are unique, exhaust the live pool and reuse a group',()=>{
+  const target={randomDistinctEnemies:{base:3,first:4},group:'chain'}
+  const skills:SkillSet={passive:[],ult:[{kind:'damage',target,amount:.1},{kind:'debuff',target,key:'slow',modifier:'attackSpeed',amount:-.25,durationMs:3000}]}
+  for(const [stars,count,expected] of [[1,5,3],[3,5,4],[3,2,2]] as const){
+    const a=unit('a',skills,{energy:100,stars,rarity:'SR'})
+    const result=run([a],Array.from({length:count},(_,i)=>still('b'+i)),1000)
+    const hit=result.events.filter(e=>e.type==='damage'&&e.sourceId==='a').map(e=>e.targetId)
+    const slowed=result.events.filter(e=>e.type==='status-add'&&e.status==='slow').map(e=>e.targetId)
+    expect(hit).toHaveLength(expected)
+    expect(new Set(hit).size).toBe(expected)
+    expect(slowed).toEqual(hit)
+  }
+})
+it('onAttacked debuffs attacker on shield-only hit, unlike onHitTaken',()=>{
+  const a=unit('a')
+  const b={...still('b'),skills:{passive:[
+    {trigger:'always',effects:[{kind:'shield',target:'self',amount:.5,scale:'maxHp'}]},
+    {trigger:'onAttacked',effects:[{kind:'debuff',target:'attacker',key:'weaken',modifier:'attack',amount:-.1,durationMs:3000}]},
+    {trigger:'onHitTaken',effects:[{kind:'buff',target:'self',key:'hit',modifier:'defense',amount:.1}]}
+  ],ult:[]} satisfies SkillSet}
+  const log=run([a],[b],1000).events
+  expect(log.find(e=>e.type==='damage')?.amount).toBe(0)
+  expect(log.find(e=>e.status==='weaken')).toMatchObject({targetId:'a',sourceId:'b',expiresAtMs:4000})
+  expect(log.some(e=>e.status==='hit')).toBe(false)
+})
+it('onAttack every N uses rarity-specific star thresholds',()=>{
+  const skills=passive('onAttack',[{kind:'control',target:'target',key:'stun',control:'stun',amount:1,durationMs:500}],{every:{base:4,first:3}})
+  for(const [stars,time] of [[1,4000],[2,3000],[3,3000]] as const){
+    const events=run([unit('a',skills,{stars,rarity:'R'})],[still('b')],4000).events
+    expect(events.find(e=>e.status==='stun'&&e.type==='status-add')?.tMs).toBe(time)
+  }
+})
+it('frontRowAllies shields both front slots including the caster, not back row',()=>{
+  const a=unit('a',{passive:[],ult:[{kind:'shield',target:'frontRowAllies',amount:.2,scale:'maxHp',durationMs:4000}]},{energy:100})
+  const log=run([a,still('b'),{...still('c'),position:'back'}],[still('d')],1000).events
+  expect(log.filter(e=>e.type==='shield'&&e.sourceId==='a').map(e=>e.targetId)).toEqual(['a','b'])
+})
+it('lowestEnergyAlly count and positional tie-break are deterministic and exclude caster',()=>{
+  for(const target of ['lowestEnergyAlly',{lowestEnergyAlly:2}] as const){
+    const a=unit('a',passive('always',[{kind:'buff',target,key:'gift',modifier:'energy',amount:5}]),{position:'back'})
+    const result=run([a,{...still('back'),position:'back'},still('front'),{...still('high'),energy:20}],[still('d')],100)
+    const gifts=result.events.filter(e=>e.type==='energy'&&e.sourceId==='a'&&e.amount===5).map(e=>e.targetId)
+    expect(gifts).toEqual(typeof target==='string'?['front']:['front','back'])
+  }
+})
+it('first and second upgrades open at the reachable stars of each rarity',()=>{
+  const val={base:1,first:2,second:3}
+  expect([1,2,3].map(s=>starValue(val,s,'R'))).toEqual([1,2,3])
+  expect([1,2,3,4].map(s=>starValue(val,s,'SR'))).toEqual([1,1,2,3])
+  expect([1,2,3,4,5].map(s=>starValue(val,s,'SSR'))).toEqual([1,1,2,2,3])
+  expect([1,2,3,4,5].map(s=>starValue(val,s))).toEqual([1,1,2,2,3])
+})
+
+it('onAttacked also fires on a lethal direct hit',()=>{
+  const defender={...still('b'),stats:{hp:50,attack:0,defense:0,attackSpeed:0},skills:passive('onAttacked',[{kind:'debuff',target:'attacker',key:'last-hit',modifier:'attack',amount:-.1,durationMs:3000}])}
+  const log=run([unit('a')],[defender],1000).events
+  expect(log.find(e=>e.type==='status-add'&&e.status==='last-hit')).toMatchObject({sourceId:'b',targetId:'a'})
+  expect(log.some(e=>e.type==='death'&&e.targetId==='b')).toBe(true)
+})

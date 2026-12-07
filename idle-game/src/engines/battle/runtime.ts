@@ -8,7 +8,7 @@ export interface Unit extends BattleUnitInput {
   side:Side; maxHp:number; hp:number; energy:number; clock:number; attacks:number; statuses:Status[]; cooldowns:Map<number,number>
 }
 export interface Context {
-  target?:Unit; attacker?:Unit; damage?:number; cause?:string; deadStatuses?:readonly Status[]; gained?:Status
+  target?:Unit; attacker?:Unit; damage?:number; cause?:string; deadStatuses?:readonly Status[]; gained?:Status; attackConnected?:boolean; selections?:Map<string,Unit[]>
 }
 export interface Runtime {
   units:Unit[]; tMs:number; rules:BattleRules; events:BattleEvent[]; roll:()=>number
@@ -67,6 +67,11 @@ function weakest(r:Runtime,allies:Unit[]){
 }
 export function damage(r:Runtime,source:Unit,target:Unit,amount:number,cause:string,allowRedirect=true,allowReflect=true){
   if(target.hp<=0||amount<=0)return
+  // The conditional multiplier is evaluated before any shield is consumed.
+  if(cause!=='redirect'&&cause!=='reflect'&&shieldTotal(target)>0){
+    const bonus=modifier(source,'shieldDamage')
+    if(bonus!==0)amount*=Math.max(0,1+bonus)
+  }
   // Redirect before shield/HP, once per hit. Strongest available guard wins.
   if(allowRedirect){
     const guards=living(r,target.side).filter(u=>u!==target&&modifier(u,'redirect')>0&&
@@ -85,6 +90,11 @@ export function damage(r:Runtime,source:Unit,target:Unit,amount:number,cause:str
     emit(r,'shield',source,target,{amount:-absorbed,status:s.key})
     if(s.amount<=0)remove(r,target,s)
   }
+  // React to the connected hit even when shield absorbed all of it or it is lethal.
+  // Its incoming amount is already determined; derived damage and DoT do not trigger this.
+  if(cause==='attack'||cause==='ult'||cause==='effect'||cause==='summon')
+    r.trigger(target,'onAttacked',{target,attacker:source,damage:Math.min(target.hp,remaining),cause})
+  if(target.hp<=0)return
   const hpLoss=Math.min(target.hp,remaining)
   target.hp-=hpLoss
   emit(r,'damage',source,target,{amount:hpLoss,cause})

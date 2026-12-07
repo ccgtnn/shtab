@@ -1,4 +1,4 @@
-import { createRngStates, next, type CampaignProgress, type CampaignBattleReceipt, type CampaignBattleReceiptV8, type CampaignBattleReceiptV7, type HeroGrantOutcome, type RngStates, type GameDay, type HeroProgress, type Squad } from '../core'
+import { createRngStates, next, type CampaignProgress, type CampaignBattleReceipt, type CampaignBattleReceiptV9, type CampaignBattleReceiptV8, type CampaignBattleReceiptV7, type HeroGrantOutcome, type RngStates, type GameDay, type HeroProgress, type Squad } from '../core'
 import { initialNeurosync,type NeurosyncState } from './neurosync'
 import type { ActiveTraining } from './training-types'
 import type { DifficultyBand } from '../engines'
@@ -54,16 +54,19 @@ export interface SaveStateV7 extends Omit<SaveStateV6,'schemaVersion'> {
 export interface SaveStateV8 extends Omit<SaveStateV7,'schemaVersion'|'lastBattle'> {
   schemaVersion:8; neurosync:NeurosyncState; lastBattle:CampaignBattleReceiptV8|null
 }
-export interface SaveState extends Omit<SaveStateV8,'schemaVersion'|'lastBattle'> {
-  schemaVersion:9; lastBattle:CampaignBattleReceipt|null
+export interface SaveStateV9 extends Omit<SaveStateV8,'schemaVersion'|'lastBattle'> {
+  schemaVersion:9; lastBattle:CampaignBattleReceiptV9|null
+}
+export interface SaveState extends Omit<SaveStateV9,'schemaVersion'|'lastBattle'> {
+  schemaVersion:10; lastBattle:CampaignBattleReceipt|null
 }
 export const initialCampaign=(seed:number):Pick<SaveState,'campaign'|'campaignRng'|'freeSummons'|'lastBattle'>=>({
   campaign:{chapter:1,stage:1},campaignRng:Math.floor(next((seed^0x85ebca6b)>>>0).value*4294967296),freeSummons:0,lastBattle:null
 })
-export type WireSaveState = SaveStateV1 | SaveStateV2 | SaveStateV3 | SaveStateV4 | SaveStateV5 | SaveStateV6 | SaveStateV7 | SaveStateV8 | SaveState
+export type WireSaveState = SaveStateV1 | SaveStateV2 | SaveStateV3 | SaveStateV4 | SaveStateV5 | SaveStateV6 | SaveStateV7 | SaveStateV8 | SaveStateV9 | SaveState
 export function createInitialState(seed: number, nowMs: number): SaveState {
   return {
-    schemaVersion: 9, neurosync:initialNeurosync(), ...initialCrew(), ...initialSummon(seed), ...initialCampaign(seed), training:null, zoneCounts:{}, brain: initialBrain(), configVersion: economyConfig.configVersion,
+    schemaVersion: 10, neurosync:initialNeurosync(), ...initialCrew(), ...initialSummon(seed), ...initialCampaign(seed), training:null, zoneCounts:{}, brain: initialBrain(), configVersion: economyConfig.configVersion,
     balances: zeroAmounts(), pendingFractions: zeroAmounts(), rng: createRngStates(seed), bag: [],
     compartments: { bridge: 1, synchronizer: 1, reactor: 1, armory: 1, cabins: 1, storage: 1, engines: 1 },
     afkBank: 0, afkLastSettledAtMs: nowMs, lastSeenNowMs: nowMs, clockRollback: false,

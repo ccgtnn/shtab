@@ -1,15 +1,20 @@
-import type { Faction, HeroStats } from './heroes'
+import type { Faction, HeroStats, Rarity } from './heroes'
 
 export type Position = 'front'|'back'
 export type Side = 'A'|'B'
 export type Winner = Side|'timeout'
-/** Values are absolute replacements at the specified star threshold. */
-export type StarValue = number|{base:number;at3?:number;at5?:number}
-export const starValue=(value:StarValue,stars:number):number=>typeof value==='number'?value:
-  (stars>=5?value.at5:undefined)??(stars>=3?value.at3:undefined)??value.base
-export type Target = 'self'|'target'|'lowestHpAlly'|'allAllies'|'allEnemies'|'backRowEnemy'|'frontEnemy'|'highestEnergyAlly'|'lowestEnergyAllies'|'attacker'|{randomEnemies:StarValue}
-export type Modifier = 'attack'|'defense'|'attackSpeed'|'damageTaken'|'miss'|'energy'|'redirect'|'lifesteal'|'reflect'|'cleanse'|'copy'
-interface EffectBase { target:Target; chance?:number; minStars?:number }
+/** Values are absolute replacements at the rarity's first/second upgrade.
+ * Explicit at3/at5 remain supported for legacy callers. No rarity = historical rules. */
+export type StarValue = number|{base:number;first?:number;second?:number;at3?:number;at5?:number}
+export const upgradeThresholds=(rarity?:Rarity):readonly [number,number]=>rarity==='R'?[2,3]:rarity==='SR'?[3,4]:[3,5]
+export const starValue=(value:StarValue,stars:number,rarity?:Rarity):number=>{
+  if(typeof value==='number')return value
+  const [first,second]=upgradeThresholds(rarity)
+  return (stars>=second?value.second:undefined)??(stars>=first?value.first:undefined)??(stars>=5?value.at5:undefined)??(stars>=3?value.at3:undefined)??value.base
+}
+export type Target = 'self'|'target'|'lowestHpAlly'|'allAllies'|'allEnemies'|'backRowEnemy'|'frontEnemy'|'highestEnergyAlly'|'lowestEnergyAllies'|'attacker'|'frontRowAllies'|'lowestEnergyAlly'|{randomEnemies:StarValue}|{randomDistinctEnemies:StarValue;group?:string}|{lowestEnergyAlly:StarValue}
+export type Modifier = 'attack'|'defense'|'attackSpeed'|'damageTaken'|'miss'|'energy'|'redirect'|'lifesteal'|'reflect'|'cleanse'|'copy'|'shieldDamage'
+interface EffectBase { target:Target; chance?:number; minStars?:number; minUpgrade?:1|2 }
 interface StatusFields { key:string; durationMs?:StarValue; maxStacks?:number; stacks?:StarValue }
 export type Effect =
   | (EffectBase & {kind:'damage'; amount:StarValue; scale?:'attack'|'maxHp'|'damage'; hits?:StarValue; perDeathStack?:string})
@@ -18,13 +23,13 @@ export type Effect =
   | (EffectBase & StatusFields & {kind:'control'; control:'stun'|'blind'; amount:StarValue})
   | (EffectBase & StatusFields & {kind:'dot'; amount:StarValue; intervalMs:number})
   | (EffectBase & {kind:'summon'; key:string; durationMs:StarValue; amount:StarValue; speedBonus:StarValue})
-export type Trigger = 'onAttack'|'onHitTaken'|'onAllyDamaged'|'onTick'|'onEnemyBuffGained'|'onTargetDeath'|'always'
+export type Trigger = 'onAttack'|'onAttacked'|'onHitTaken'|'onAllyDamaged'|'onTick'|'onEnemyBuffGained'|'onTargetDeath'|'always'
 export interface Passive {
-  trigger:Trigger; effects:readonly Effect[]; every?:number; intervalMs?:StarValue; cooldownMs?:StarValue; cause?:'ult'
+  trigger:Trigger; effects:readonly Effect[]; every?:StarValue; includeMissOrKill?:boolean; intervalMs?:StarValue; cooldownMs?:StarValue; cause?:'ult'
 }
 export interface SkillSet { passive:readonly Passive[]; ult:readonly Effect[] }
-export interface SkillTextDetail { passive:string; ult:string; star3:string; star5:string }
-export interface BattleUnitInput { id:string; heroId?:string; faction:Faction; position:Position; stats:HeroStats; stars:number; skills:SkillSet; energy?:number }
+export interface SkillTextDetail { passive:string; ult:string; firstUpgrade:string; secondUpgrade:string }
+export interface BattleUnitInput { id:string; heroId?:string; rarity?:Rarity; faction:Faction; position:Position; stats:HeroStats; stars:number; skills:SkillSet; energy?:number }
 export interface BattleTeam { units:readonly BattleUnitInput[]; neuroSync?:number; attackMultiplier?:number; startingEnergy?:number }
 export interface FactionRules { minCount:number; bonus:number; fullCount:number; fullBonus:number }
 export const defaultFactionRules:FactionRules={minCount:3,bonus:.10,fullCount:5,fullBonus:.20}

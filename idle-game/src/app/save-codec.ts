@@ -37,8 +37,10 @@ const battleUnitSchema=z.object({id:z.string().regex(/^[AB]-[0-4]$/),heroId,posi
 const battleReceipt=campaignStage.extend({seed:word,teamA:z.array(battleUnitSchema).min(1).max(5),teamB:z.array(battleUnitSchema).min(1).max(5),winner:z.enum(['A','B','timeout']),durationMs:uint.max(90000),firstClear:z.boolean(),reward:amounts(z.number().nonnegative()),freeSummons:uint.max(1)})
 const stateV7Schema=stateV6Schema.extend({schemaVersion:z.literal(7),campaign:campaignStage,campaignRng:word,freeSummons:uint,lastBattle:battleReceipt.nullable()})
 const stateV8Schema=stateV7Schema.extend({schemaVersion:z.literal(8),neurosync:z.object({day:daySchema.nullable(),bestQ:ratio}).refine(n=>n.day!==null||n.bestQ===0),training:trainingSchema.extend({neurosyncImproved:z.boolean().optional()}).nullable(),lastBattle:battleReceipt.extend({neuroSync:z.number().min(1).max(1.15)}).nullable()})
-const stateSchema=stateV8Schema.extend({schemaVersion:z.literal(9),lastBattle:battleReceipt.extend({neuroSync:z.number().min(1).max(1.25),attackMultiplier:z.number().min(1).max(1.15),startingEnergy:z.number().min(0).max(30)}).nullable()})
-const wireSchema = z.union([stateV1Schema,stateV2Schema,stateV3Schema,stateV4Schema,stateV5Schema,stateV6Schema,stateV7Schema,stateV8Schema,stateSchema])
+const battleReceiptV9=battleReceipt.extend({neuroSync:z.number().min(1).max(1.25),attackMultiplier:z.number().min(1).max(1.15),startingEnergy:z.number().min(0).max(30)})
+const stateV9Schema=stateV8Schema.extend({schemaVersion:z.literal(9),lastBattle:battleReceiptV9.nullable()})
+const stateSchema=stateV9Schema.extend({schemaVersion:z.literal(10),lastBattle:battleReceiptV9.extend({skillRules:z.enum(['legacy','rarity'])}).nullable()})
+const wireSchema = z.union([stateV1Schema,stateV2Schema,stateV3Schema,stateV4Schema,stateV5Schema,stateV6Schema,stateV7Schema,stateV8Schema,stateV9Schema,stateSchema])
 export function decodeState(data: unknown, version: number): SaveState {
   if (version > CURRENT_SCHEMA) throw new FutureSchema()
   const validated = wireSchema.parse(data)
@@ -74,7 +76,7 @@ const cacheSchema = z.object({
   initial:wireSchema,
   pendingCommands:z.array(z.object({command:commandSchema,nowMs:uint,currentDay:daySchema.optional()})),
   attempt:z.object({key:z.string().uuid(),eventAt:z.string().datetime(),count:uint.positive(),payload:z.object({
-    status:afkStatusSchema.optional(),expected_version:uint,schema_version:z.union([z.literal(1),z.literal(2),z.literal(3),z.literal(4),z.literal(5),z.literal(6),z.literal(7),z.literal(8),z.literal(9)]),state:wireSchema,claims:z.array(claimSchema),sessions:z.array(sessionSchema),
+    status:afkStatusSchema.optional(),expected_version:uint,schema_version:z.union([z.literal(1),z.literal(2),z.literal(3),z.literal(4),z.literal(5),z.literal(6),z.literal(7),z.literal(8),z.literal(9),z.literal(10)]),state:wireSchema,claims:z.array(claimSchema),sessions:z.array(sessionSchema),
   })}).nullable(),
 })
 function checkFuture(raw: unknown) {

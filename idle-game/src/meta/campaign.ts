@@ -1,4 +1,4 @@
-import { next, type Squad,type BattleUnitInput,type CampaignUnit,type CampaignBattleReceipt,type GameDay } from '../core'
+import { next, type Squad,type BattleUnitInput,type CampaignUnit,type CampaignBattleReceipt,type SkillRulesVersion,type GameDay } from '../core'
 import { simulateBattle } from '../engines'
 import { economyConfig, hourlyRate, zeroAmounts,type EconomyConfig,type Amounts } from './economy/config'
 import { heroDefinition, factionBonus } from './heroes'
@@ -61,16 +61,16 @@ export function teamFaction(units:readonly CampaignUnit[],config:EconomyConfig=e
 export function teamPower(units:readonly CampaignUnit[],config:EconomyConfig=economyConfig,neuroSync=1,attackMultiplier=1){
   return Math.round(units.reduce((n,u)=>n+u.stats.hp/10+u.stats.attack*attackMultiplier*2+u.stats.defense*1.5,0)*(1+teamFaction(units,config))*neuroSync)
 }
-function engineTeam(units:readonly CampaignUnit[],config:EconomyConfig){
+function engineTeam(units:readonly CampaignUnit[],config:EconomyConfig,skillRules:SkillRulesVersion){
   return {units:units.map(u=>{
     const hero=heroDefinition(u.heroId,config)
     const ult=u.ultimateHeroId?heroDefinition(u.ultimateHeroId,config)?.skills?.ult:undefined
     if(!hero?.skills)throw Error('Unknown combat template')
-    return {id:u.id,heroId:u.heroId,position:u.position,faction:hero.faction,stats:{...u.stats},stars:u.stars,skills:ult?{passive:hero.skills.passive,ult}:hero.skills}
+    return {id:u.id,heroId:u.heroId,position:u.position,faction:hero.faction,rarity:skillRules==='rarity'?hero.rarity:undefined,stats:{...u.stats},stars:u.stars,skills:ult?{passive:hero.skills.passive,ult}:hero.skills}
   })}
 }
-export function replayCampaignBattle(receipt:Pick<CampaignBattleReceipt,'seed'|'teamA'|'teamB'|'neuroSync'|'attackMultiplier'|'startingEnergy'>,config:EconomyConfig=economyConfig){
-  return simulateBattle({...engineTeam(receipt.teamA,config),neuroSync:receipt.neuroSync,attackMultiplier:receipt.attackMultiplier,startingEnergy:receipt.startingEnergy},{...engineTeam(receipt.teamB,config),neuroSync:1},receipt.seed,{...config.battle,faction:config.heroes.factionBonus})
+export function replayCampaignBattle(receipt:Pick<CampaignBattleReceipt,'seed'|'teamA'|'teamB'|'neuroSync'|'attackMultiplier'|'startingEnergy'|'skillRules'>,config:EconomyConfig=economyConfig){
+  return simulateBattle({...engineTeam(receipt.teamA,config,receipt.skillRules),neuroSync:receipt.neuroSync,attackMultiplier:receipt.attackMultiplier,startingEnergy:receipt.startingEnergy},{...engineTeam(receipt.teamB,config,receipt.skillRules),neuroSync:1},receipt.seed,{...config.battle,faction:config.heroes.factionBonus})
 }
 export function campaignReward(chapter:number,stage:number,config:EconomyConfig=economyConfig,bridgeLevel=config.ship.minLevel):Amounts{
   const c=config.campaign,kind=stage===20?'chapterBoss':stage%5===0?'stageBoss':'normal'
@@ -92,7 +92,8 @@ export function applyCampaignAction(draft:SaveState,cmd:CampaignAction,nowMs:num
   const draw=next(draft.campaignRng),seed=Math.floor(draw.value*4294967296)
   const neuroSync=1+neurosyncBonus(draft,day,config)
   const bonuses=shipBattleBonuses(draft,config)
-  const result=replayCampaignBattle({seed,teamA,teamB,neuroSync,...bonuses},config)
+  const skillRules='rarity' as const
+  const result=replayCampaignBattle({seed,teamA,teamB,neuroSync,...bonuses,skillRules},config)
   const firstClear=g===current&&result.winner==='A'
   const reward=firstClear?campaignReward(cmd.chapter,cmd.stage,config,draft.compartments.bridge):zeroAmounts()
   if(Object.values(reward).some(n=>!Number.isFinite(n)||n>Number.MAX_SAFE_INTEGER))return null
@@ -108,6 +109,6 @@ export function applyCampaignAction(draft:SaveState,cmd:CampaignAction,nowMs:num
     draft.freeSummons+=freeSummons
   }
   draft.campaignRng=draw.nextState
-  draft.lastBattle={chapter:cmd.chapter,stage:cmd.stage,seed,teamA,teamB,neuroSync,...bonuses,winner:result.winner,durationMs:result.durationMs,firstClear,reward:{...reward},freeSummons}
+  draft.lastBattle={chapter:cmd.chapter,stage:cmd.stage,seed,teamA,teamB,neuroSync,...bonuses,skillRules,winner:result.winner,durationMs:result.durationMs,firstClear,reward:{...reward},freeSummons}
   return reward
 }

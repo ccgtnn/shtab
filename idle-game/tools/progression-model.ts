@@ -29,6 +29,22 @@ export const variants:Record<string,{linear:number;log:number;scale:number;endle
   r:{linear:0,log:25,scale:5,endless:1.00001,boss:1.02,chapterBoss:1.05,cost:1.08,hours:1},
   s:{linear:0,log:18,scale:3,endless:1.0002,boss:1.02,chapterBoss:1.05,cost:1.1,hours:1},
   t:{linear:0,log:20,scale:5,endless:1.0002,boss:1.02,chapterBoss:1.05,cost:1.1,hours:1},
+  u1:{linear:0,log:22,scale:10,endless:1.0003,boss:1.02,chapterBoss:1.05,cost:1.14,hours:1},
+  u2:{linear:0,log:22,scale:10,endless:1.0005,boss:1.02,chapterBoss:1.05,cost:1.14,hours:1},
+  u3:{linear:0,log:22,scale:10,endless:1.0007,boss:1.02,chapterBoss:1.05,cost:1.14,hours:1},
+  u4:{linear:0,log:22,scale:10,endless:1.001,boss:1.02,chapterBoss:1.05,cost:1.14,hours:1},
+  v1:{linear:0,log:24,scale:10,endless:1.0003,boss:1.02,chapterBoss:1.05,cost:1.12,hours:1},
+  v2:{linear:0,log:24,scale:10,endless:1.0005,boss:1.02,chapterBoss:1.05,cost:1.12,hours:1},
+  v3:{linear:0,log:24,scale:10,endless:1.0007,boss:1.02,chapterBoss:1.05,cost:1.12,hours:1},
+  v4:{linear:0,log:24,scale:10,endless:1.001,boss:1.02,chapterBoss:1.05,cost:1.12,hours:1},
+  w1:{linear:0,log:22,scale:13,endless:1.0005,boss:1.02,chapterBoss:1.05,cost:1.15,hours:1},
+  w2:{linear:0,log:22,scale:13,endless:1.0007,boss:1.02,chapterBoss:1.05,cost:1.15,hours:1},
+  w3:{linear:0,log:24,scale:15,endless:1.0005,boss:1.02,chapterBoss:1.05,cost:1.15,hours:1},
+  w4:{linear:0,log:24,scale:15,endless:1.0007,boss:1.02,chapterBoss:1.05,cost:1.15,hours:1},
+  x1:{linear:0,log:22,scale:12,endless:1.0007,boss:1.02,chapterBoss:1.05,cost:1.12,hours:1},
+  x2:{linear:0,log:22,scale:12,endless:1.001,boss:1.02,chapterBoss:1.05,cost:1.12,hours:1},
+  x3:{linear:0,log:24,scale:15,endless:1.0007,boss:1.02,chapterBoss:1.05,cost:1.12,hours:1},
+  x4:{linear:0,log:24,scale:15,endless:1.001,boss:1.02,chapterBoss:1.05,cost:1.12,hours:1},
 }
 function scenario(name:string):EconomyConfig{
   if(name==='current')return economyConfig
@@ -72,7 +88,7 @@ export function runProgression(variant='current',seed=42,days=PLAYER.days){
   const started=Date.now()
   let state=createInitialState(seed,START),now=START,day=gameDayKeyFallback(now),sleepStreak=0,summons=0,chests=0,crystals=0,battles=0,maxWall=0
   const checkpoints:Row[]=[],walls:Wall[]=[]
-  let stalled:{chapter:number;stage:number;from:number}|null=null
+  let stalled:{chapter:number;stage:number;from:number}|null=null,firstChapterDay:number|null=null
   const step=(cmd:Command,required=true)=>{
     const result=applyCommand(state,cmd,now,config,day)
     if(!result.ok){if(required)throw Error(JSON.stringify({cmd,error:result.error,day}));return false}
@@ -157,7 +173,7 @@ export function runProgression(variant='current',seed=42,days=PLAYER.days){
         }
       }
       if(!won){if(!stalled)stalled={chapter,stage,from:n};break}
-      closeWall(n,false);spend()
+      closeWall(n,false);if(state.campaign.chapter>1&&firstChapterDay===null)firstChapterDay=n;spend()
     }
     if(PLAYER.checkpoints.includes(n)||n===days){
       const team=state.squad.filter((id):id is string=>id!==null).map(id=>state.heroes[id]!)
@@ -167,5 +183,5 @@ export function runProgression(variant='current',seed=42,days=PLAYER.days){
   }
   closeWall(days,true)
   const score=checkpoints.reduce((sum,r)=>{const t=targets[r.day];if(!t)return sum;const mid=(t[0]+t[1])/2;return sum+Math.abs(Math.log(r.chapter/mid))},0)
-  return {variant,seed,checkpoints,walls,maxWall,battles,score,elapsedMs:Date.now()-started,truncated:globalStage(state.campaign.chapter,state.campaign.stage)>PLAYER.safetyStage,config:{campaign:config.campaign,costGrowth:config.heroes.costGrowth,levelHours:config.heroes.levelHours,baseHourly:config.baseHourly}}
+  return {variant,seed,firstChapterDay,checkpoints,walls,maxWall,battles,score,elapsedMs:Date.now()-started,truncated:globalStage(state.campaign.chapter,state.campaign.stage)>PLAYER.safetyStage,config:{campaign:config.campaign,costGrowth:config.heroes.costGrowth,levelHours:config.heroes.levelHours,baseHourly:config.baseHourly}}
 }

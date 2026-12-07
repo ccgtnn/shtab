@@ -7,7 +7,7 @@ import { artUrl } from '../ship/layout'
 const props=defineProps<{
   initial:readonly Match3Tile[]
   disabled:boolean
-  move:(from:number,to:number)=>readonly Match3Step[]|null
+  move:(from:number,to:number)=>readonly Match3Step[]|null|undefined
 }>()
 
 const art=['tile-energy','cur-credits','cur-xp','cur-essence','equip-weapon']
@@ -42,6 +42,7 @@ async function swap(from:number,to:number){
   if(props.disabled||animating.value||!match3Adjacent(from,to))return
   selected.value=null
   const steps=props.move(from,to)
+  if(steps===undefined)return
   const reduceMotion=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
   if(reduceMotion||typeof globalThis.Element.prototype.animate!=='function'){
     if(steps?.length)cells.value=steps.at(-1)!.cells

@@ -6,6 +6,11 @@ export interface TowerMatch3Move extends Match3Move { readonly tMs:number }
 export interface BoardReward { credits:number; heroXp:number; essence:number; equipXp:number }
 export const match3Seed=(floor:number)=>next((floor^0x6d617463)>>>0).nextState
 
+export function towerBoardPlaybackScale(durationMs:number,config:EconomyConfig=economyConfig){
+  const {boardTargetMs,boardMinTimeScale,boardMaxTimeScale}=config.tower.match3
+  return Math.min(boardMaxTimeScale,Math.max(boardMinTimeScale,durationMs/boardTargetMs))
+}
+
 function collect(floor:number,moves:readonly TowerMatch3Move[],config:EconomyConfig){
   const c=config.tower.match3
   if(!Array.isArray(moves)||moves.length>c.maxMoves)return null

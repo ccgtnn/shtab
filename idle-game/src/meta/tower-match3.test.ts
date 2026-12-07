@@ -1,7 +1,7 @@
 import { expect,it } from 'vitest'
 import { createMatch3Board,match3LegalMoves,playMatch3Move } from '../engines'
 import { economyConfig,hourlyRate } from './economy/config'
-import { match3Seed,match3Injections,match3Rewards,type TowerMatch3Move } from './tower-match3'
+import { match3Seed,match3Injections,match3Rewards,towerBoardPlaybackScale,type TowerMatch3Move } from './tower-match3'
 import { towerSeed } from './tower'
 const config=economyConfig
 const gap=Math.ceil(config.tower.match3.minMoveGapMs/config.battle.tickMs)*config.battle.tickMs
@@ -22,6 +22,15 @@ it('uses an independent deterministic floor seed',()=>{
   expect(match3Seed(1)).not.toBe(match3Seed(2))
   expect(match3Seed(1)).toBe(match3Seed(1))
 })
+it.each([[3000,.1],[5200,.1],[9500,.1583333333],[90000,1]])('chooses playback scale for a %i ms battle',(duration,scale)=>{
+  expect(towerBoardPlaybackScale(duration)).toBeCloseTo(scale,8)
+})
+it('accepts exactly 100 ms between moves and rejects a shorter gap',()=>{
+  const {moves:[first,second]}=fixture(2)
+  expect(second!.tMs-first!.tMs).toBe(100)
+  expect(match3Injections(1,[first!,second!])).not.toBeNull()
+  expect(match3Injections(1,[first!,{...second!,tMs:first!.tMs+99}])).toBeNull()
+})
 it('rejects malformed timings, length and illegal swaps',()=>{
   const {moves}=fixture(2)
   const first=moves[0]!,second=moves[1]!
@@ -30,7 +39,6 @@ it('rejects malformed timings, length and illegal swaps',()=>{
   }
   expect(match3Injections(1,[first,{...second,tMs:first.tMs}])).toBeNull()
   expect(match3Injections(1,[first,{...second,tMs:first.tMs-config.battle.tickMs}])).toBeNull()
-  expect(match3Injections(1,[first,{...second,tMs:first.tMs+gap-config.battle.tickMs}])).toBeNull()
   expect(match3Injections(1,Array(201).fill(first))).toBeNull()
   for(const move of [{from:-1,to:0},{from:0,to:36},{from:5,to:6},{from:0,to:0},{from:0.5,to:1}]){
     expect(match3Injections(1,[{...first,...move}])).toBeNull()

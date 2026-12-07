@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import { type BattleEvent, type GameDay } from '../../core'
 import { createMatch3Board, playMatch3Move } from '../../engines'
 import {
-  economyConfig, match3Rewards, match3Seed, simulateTowerBattle,
+  economyConfig, match3Rewards, match3Seed, simulateTowerBattle, towerBoardPlaybackScale,
   type TowerMatch3Move, type prepareTowerBattle,
 } from '../../meta'
 import type { TowerBattleSettlement, TowerBoardCommand } from '../sync'
@@ -27,16 +27,27 @@ const moves=shallowRef<TowerMatch3Move[]>([])
 const initialBoard=createMatch3Board(match3Seed(floor))
 let board=initialBoard
 const battle=shallowRef(simulateTowerBattle(prepared.receipt,floor,[])!)
+const playbackScale=towerBoardPlaybackScale(battle.value.result.durationMs)
 const units=ref<Record<string,BattleEvent>>({})
 const hits=ref<Record<string,{label:string;type:'damage'|'heal'|'ult';event:number;until:number}>>({})
-const elapsed=ref(0)
+const screenElapsed=ref(0)
+const screenDuration=computed(()=>battle.value.result.durationMs/playbackScale)
+const battleElapsed=computed(()=>screenElapsed.value>=screenDuration.value
+  ? battle.value.result.durationMs : screenElapsed.value*playbackScale)
 const paused=ref(false)
 const phase=ref<'playing'|'sending'|'retry'|'settled'>('playing')
 const settlement=shallowRef<TowerBattleSettlement|null>(null)
 const receipt=computed(()=>settlement.value?.lastBattle)
 const energy=computed(()=>battle.value.receipt.energyInjections?.reduce((sum,injection)=>sum+injection.amount,0)??0)
 const collected=computed(()=>match3Rewards(floor,moves.value,battle.value.result.durationMs,chapter)!)
-const locked=computed(()=>paused.value||phase.value!=='playing'||moves.value.length>=config.maxMoves)
+const moveTime=computed(()=>{
+  const last=moves.value.at(-1)
+  const nextTick=(Math.floor(battleElapsed.value/tick)+1)*tick
+  const afterPrevious=last?Math.ceil((last.tMs+config.minMoveGapMs)/tick)*tick:tick
+  return Math.max(nextTick,afterPrevious)
+})
+const ending=computed(()=>moveTime.value>=battle.value.result.durationMs)
+const locked=computed(()=>paused.value||phase.value!=='playing'||ending.value||moves.value.length>=config.maxMoves)
 let command:TowerBoardCommand|undefined
 let cursor=0
 let lastFrame=0
@@ -45,15 +56,15 @@ let active=true
 
 function playEvents(){
   const events=battle.value.result.events
-  while(cursor<events.length&&events[cursor]!.tMs<=elapsed.value){
+  while(cursor<events.length&&events[cursor]!.tMs<=battleElapsed.value){
     const event=events[cursor++]!
     if(event.targetId&&event.hp!==undefined)units.value[event.targetId]=event
     if(event.sourceId&&event.type==='ult'){
-      hits.value[event.sourceId]={label:'Ульта',type:'ult',event:cursor,until:event.tMs+220}
+      hits.value[event.sourceId]={label:'Ульта',type:'ult',event:cursor,until:screenElapsed.value+1000}
     }else if(event.targetId&&(event.type==='damage'||event.type==='heal')&&(event.amount??0)>0){
       const sign=event.type==='damage'?'−':'+'
-      if(hits.value[event.targetId]?.type!=='ult'||hits.value[event.targetId]!.until<=event.tMs)
-        hits.value[event.targetId]={label:sign+Math.round(event.amount!),type:event.type,event:cursor,until:event.tMs+150}
+      if(hits.value[event.targetId]?.type!=='ult'||hits.value[event.targetId]!.until<=screenElapsed.value)
+        hits.value[event.targetId]={label:sign+Math.round(event.amount!),type:event.type,event:cursor,until:screenElapsed.value+700}
     }
   }
 }
@@ -73,26 +84,24 @@ async function saveResult(){
 }
 
 function advance(){
-  if(!active||paused.value||document.hidden||phase.value!=='playing')return
+  if(!active||paused.value||document.hidden)return
   const now=globalThis.performance.now()
-  const duration=battle.value.result.durationMs
-  elapsed.value=Math.min(duration,elapsed.value+(now-lastFrame)*config.boardTimeScale)
+  const nextElapsed=screenElapsed.value+now-lastFrame
   lastFrame=now
-  playEvents()
-  if(elapsed.value===duration){
-    globalThis.clearInterval(timer)
-    void saveResult()
+  if(phase.value!=='playing'){
+    screenElapsed.value=nextElapsed
+    if(Object.values(hits.value).every(hit=>hit.until<=nextElapsed))globalThis.clearInterval(timer)
+    return
   }
+  screenElapsed.value=Math.min(screenDuration.value,nextElapsed)
+  playEvents()
+  if(screenElapsed.value===screenDuration.value)void saveResult()
 }
 
 function move(from:number,to:number){
   advance()
-  if(locked.value)return null
-  const last=moves.value.at(-1)
-  const nextTick=(Math.floor(elapsed.value/tick)+1)*tick
-  const afterPrevious=last?Math.ceil((last.tMs+config.minMoveGapMs)/tick)*tick:tick
-  const tMs=Math.max(nextTick,afterPrevious)
-  if(tMs>=battle.value.result.durationMs)return null
+  if(locked.value)return
+  const tMs=moveTime.value
   const swapped=playMatch3Move(board,{from,to})
   if(!swapped)return null
   const nextMoves=[...moves.value,{from,to,tMs}]
@@ -125,16 +134,16 @@ onBeforeUnmount(()=>{
 </script>
 
 <template>
-  <section class="rift-fight">
+  <section class="rift-fight" :class="{paused}">
     <ScreenBackdrop art="bg-tower" />
     <ScreenHeader :title="'Башня Разлома · этаж '+floor" @back="emit('back')">
-      <span class="rift-clock">{{ (elapsed/1000).toFixed(1) }} с</span>
+      <span class="rift-clock">{{ (Math.min(screenElapsed,screenDuration)/1000).toFixed(1) }} с</span>
     </ScreenHeader>
     <div class="rift-combat" aria-label="Ход боя">
       <div v-for="(team,index) in [prepared.receipt.teamB,prepared.receipt.teamA]" :key="index" class="rift-team" :aria-label="index===0?'Противники':'Экипаж'">
         <div v-for="unit in team" :key="unit.id" class="rift-unit" :class="{fallen:units[unit.id]?.hp===0}">
           <BattlePortrait :unit="unit" :enemy="index===0" />
-          <span v-if="hits[unit.id]&&hits[unit.id]!.until>elapsed" :key="hits[unit.id]!.event" class="rift-hit" :class="hits[unit.id]!.type">{{ hits[unit.id]!.label }}</span>
+          <span v-if="hits[unit.id]&&hits[unit.id]!.until>screenElapsed" :key="hits[unit.id]!.event" class="rift-hit" :class="hits[unit.id]!.type">{{ hits[unit.id]!.label }}</span>
           <progress class="rift-hp" aria-label="Здоровье" :value="units[unit.id]?.hp??unit.stats.hp" :max="units[unit.id]?.maxHp??unit.stats.hp" />
           <progress class="rift-energy" aria-label="Энергия бойца" :value="units[unit.id]?.energy??0" max="100" />
         </div>
@@ -145,6 +154,7 @@ onBeforeUnmount(()=>{
         <label>Энергия поля {{ energy }}/{{ config.energyCap }} <progress :value="energy" :max="config.energyCap" /></label>
         <p>{{ Number(collected.credits.toFixed(2)) }} кр. · {{ Number(collected.heroXp.toFixed(2)) }} оп. · {{ Number(collected.essence.toFixed(2)) }} эсс. · {{ collected.equipXp }} оп. экип.</p>
         <p v-if="paused" role="status">Пауза</p>
+        <p v-else-if="ending" role="status">Бой завершается</p>
         <p v-else-if="locked" role="status">Лимит ходов исчерпан</p>
       </div>
       <Match3Board :initial="initialBoard.cells" :disabled="locked" :move="move" />
@@ -182,6 +192,7 @@ onBeforeUnmount(()=>{
 .rift-hit {position:absolute;top:8px;inset-inline:0;text-align:center;font-size:.68rem;font-weight:800;color:#ffb0a4;text-shadow:0 1px 2px #000,0 1px 4px #000;animation:rift-hit-in 120ms ease-out}
 .rift-hit.heal {color:#a9f3bf}.rift-hit.ult {color:#ffe698}
 @keyframes rift-hit-in {from {opacity:.4;transform:translateY(4px)} to {opacity:1;transform:translateY(0)}}
+.paused .rift-hit {animation-play-state:paused}
 @media (prefers-reduced-motion:reduce) {.rift-hit {animation:none}}
 .rift-hp,.rift-energy {display:block;width:100%;height:4px}
 .rift-hp {accent-color:#7cdf9b}.rift-energy {accent-color:#f4d888}

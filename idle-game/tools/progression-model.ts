@@ -1,12 +1,12 @@
 import { DAY_MS,gameDayKeyFallback } from '../src/core'
 import type { Squad,CampaignUnit } from '../src/core'
-import { applyCommand,createInitialState,economyConfig,heroDefinition,heroStats,heroLevelCost,heroBreakthroughCost,heroLevelCap,needsHeroBreakthrough,positionFor,teamPower,globalStage,enemyCount,upgradeCost,compartmentIds,trainingAttempt,trainingZone,playerTeam,enemyTeam,shipBattleBonuses,neurosyncBonus,type EconomyConfig,type SaveState,type Command,type FeedDay } from '../src/meta'
+import { applyCommand,createInitialState,economyConfig,heroDefinition,heroStats,heroLevelCost,heroBreakthroughCost,heroLevelCap,needsHeroBreakthrough,positionFor,teamPower,globalStage,enemyCount,upgradeCost,compartmentIds,trainingAttempt,trainingZone,playerTeam,enemyTeam,shipBattleBonuses,neurosyncBonus,equipmentOwner,equipmentUpgradeCost,equipmentBonus,initialEquipment,type EconomyConfig,type SaveState,type Command,type FeedDay } from '../src/meta'
 
 // Monday-start synthetic calendar. No real user data, no dev grants.
 export const PLAYER={days:730,resetThreshold:1.02,quality:.7,workoutDays:[0,2,4],idealDays:[0,1,2,3,4],taskDays:[0,1,2,3,4,5],morningHour:8,eveningHour:20,maxAttempts:3,checkpoints:[1,7,30,90,180,365,730],safetyStage:5000}
 const HOUR=3600000,START=Date.UTC(2026,0,5)
 export const SEEDS=Array.from({length:20},(_,i)=>i+1)
-export const TARGETS:Record<number,[number,number]>={7:[3,4],30:[9,11],90:[25,28]}
+export const TARGETS:Record<number,[number,number]>={7:[3,4],30:[9,11],90:[27,30]}
 const baseCampaign={enemyLevelLinear:.5,enemyLevelLog:0,enemyLevelLogScale:25,enemyLevelEarlyRelief:0,enemyPowerNormalization:0,endlessGrowth:1.03,endlessLateGrowth:1.03,endlessLateStart:900}
 type Variant={linear?:number;log?:number;scale?:number;relief?:number;endless?:number;late?:number;boss?:number;chapterBoss?:number;cost?:number;hours?:number;afk?:number;balanced?:boolean;normalize?:number;reset?:boolean;credit?:number;xp?:number;breakHours?:number;bossSpeed?:number;reliefStages?:number}
 export const variants:Record<string,Variant>={
@@ -146,8 +146,10 @@ export const variants:Record<string,Variant>={
  z11:{credit:0.65,xp:1.45,breakHours:20,linear:0.025,log:18,scale:10,relief:0.95,reliefStages:100,endless:1.0004,cost:1.05,hours:2.4,normalize:1,boss:1.15,chapterBoss:1.3,bossSpeed:0},
  z12:{credit:0.65,xp:1.45,breakHours:24,linear:0,log:17,scale:8,relief:0.95,reliefStages:90,endless:1.00045,cost:1.06,hours:2,normalize:1,boss:1.15,chapterBoss:1.3,bossSpeed:0},
 }
+export const LATE_VARIANTS:Record<string,number>={gear:0.0004,late06:0.0006,late08:0.0008,late10:0.001,late13:0.0013,late16:0.0016,late20:0.002}
 export function scenario(name:string):EconomyConfig{
- if(name==='current')return economyConfig
+ if(name==='current'||name==='no-gear'||name==='login-only')return economyConfig
+ if(Object.hasOwn(LATE_VARIANTS,name))return {...economyConfig,campaign:{...economyConfig.campaign,endlessGrowth:1.0004,endlessLateStart:540,endlessLateGrowth:1+LATE_VARIANTS[name]!}}
  const v=variants[name]
  if(!v)throw Error('Unknown variant '+name)
  return {...economyConfig,summon:{...economyConfig.summon,starterBalanced:v.balanced??true},heroes:{...economyConfig.heroes,costGrowth:v.cost??1.04,levelHours:v.hours??1,levelCreditsFactor:v.credit??1,levelXpFactor:v.xp??1,breakthroughHours:v.breakHours??5},campaign:{...economyConfig.campaign,...baseCampaign,enemyLevelLinear:v.linear??0,enemyLevelLog:v.log??0,enemyLevelLogScale:v.scale??25,enemyLevelEarlyRelief:v.relief??0,enemyLevelReliefStages:v.reliefStages??60,enemyPowerNormalization:v.normalize??0,endlessGrowth:v.endless??1.0005,endlessLateGrowth:v.late??v.endless??1.0005,bossSpeedExponent:v.bossSpeed??1,stageBossScale:v.boss??1,chapterBossScale:v.chapterBoss??1.02,afkPerStage:v.afk??economyConfig.campaign.afkPerStage}}
@@ -198,10 +200,12 @@ export function bestSquad(state:SaveState,config:EconomyConfig):Squad{
 type Wallet=Record<'credits'|'heroXp'|'essence',number>
 const walletKeys=['credits','heroXp','essence'] as const
 const emptyWallet=():Wallet=>({credits:0,heroXp:0,essence:0})
-export interface Row {day:number;chapter:number;stage:number;level:number;stars:number;crystals:number;summons:number;ssr:number;chests:number;attempts:number;maxWall:number;caps:number;credits:number;heroXp:number;essence:number;power:number;enemyPower:number;catalog:number;owned:number;ownedStars:number;newPulls:number;starPulls:number;shardPulls:number;reserveDays:Record<keyof Wallet,number|null>;spent30:Wallet;blockedDays:Wallet}
+export interface Row {day:number;chapter:number;stage:number;level:number;stars:number;crystals:number;summons:number;ssr:number;chests:number;attempts:number;maxWall:number;caps:number;credits:number;heroXp:number;essence:number;power:number;enemyPower:number;catalog:number;owned:number;ownedStars:number;newPulls:number;starPulls:number;shardPulls:number;reserveDays:Record<keyof Wallet,number|null>;spent30:Wallet;blockedDays:Wallet;equipXp:number;gearPower:number;gearBonus:number;legendary:number;mythic:number;equippedLegendary:number;equippedMythic:number;gearCount:number;gearLevel:number;gearDrops:number;gearSalvaged:number;gearCreditSpend:number;loginCrystals:number}
 type Cause='cap'|'resources'|'power'|'roster'
 interface Wall {chapter:number;stage:number;from:number;to:number;days:number;open:boolean;causes:Record<Cause,number>;cause:Cause;resources:Record<'credits'|'heroXp'|'essence',number>}
-export function runProgression(variant='current',seed=42,days=PLAYER.days,waves=true){
+export function runProgression(variant='current',seed=42,days=PLAYER.days,waves=true,features?:'full'|'none'|'login'){
+  const mode=features??(variant==='current'||Object.hasOwn(LATE_VARIANTS,variant)?'full':variant==='login-only'?'login':'none')
+  const gearEnabled=mode==='full',loginEnabled=mode!=='none'
   const base=scenario(variant)
   let config=base
   const started=Date.now()
@@ -209,13 +213,17 @@ export function runProgression(variant='current',seed=42,days=PLAYER.days,waves=
   const checkpoints:Row[]=[],walls:Wall[]=[]
   const dailySpend:Wallet[]=[],blockedDays=emptyWallet()
   let spentToday=emptyWallet()
-  let newPulls=0,starPulls=0,shardPulls=0,earlyMaxWall=0
+  let newPulls=0,starPulls=0,shardPulls=0,earlyMaxWall=0,gearDirty=true,gearSalvaged=0,gearCreditSpend=0,loginCrystals=0
   let stalled:{chapter:number;stage:number;from:number;causes:Record<Cause,number>;resources:Record<'credits'|'heroXp'|'essence',number>}|null=null,firstChapterDay:number|null=null
   const step=(cmd:Command,required=true)=>{
     const result=applyCommand(state,cmd,now,config,day)
     if(!result.ok){if(required)throw Error(JSON.stringify({cmd,error:result.error,day}));return false}
     if(result.value.reward.crystals>0)crystals+=result.value.state.balances.crystals-state.balances.crystals
     for(const key of walletKeys){const spent=state.balances[key]-result.value.state.balances[key];if(spent>0)spentToday[key]+=spent}
+    if(result.value.state.equipment.serial!==state.equipment.serial)gearDirty=true
+    if(cmd.type==='dismantle')gearSalvaged+=cmd.ids.length
+    if(cmd.type==='upgrade-equipment')gearCreditSpend+=state.balances.credits-result.value.state.balances.credits
+    if(cmd.type==='daily-login')loginCrystals+=result.value.reward.crystals
     state=result.value.state
     if(['summon-1','summon-free','summon-starter'].includes(cmd.type))for(const pull of state.lastSummon){if(pull.kind==='new')newPulls++;else if(pull.kind==='star')starPulls++;else shardPulls++}
     return true
@@ -235,7 +243,7 @@ export function runProgression(variant='current',seed=42,days=PLAYER.days,waves=
   step({type:'summon-starter'});summons+=config.summon.batchSize
   function selectSquad(){
     const slots=bestSquad(state,config)
-    if(slots.some((id,i)=>id!==state.squad[i]))step({type:'squad-set',slots})
+    if(slots.some((id,i)=>id!==state.squad[i])){step({type:'squad-set',slots});gearDirty=true}
   }
   function reinvest(){
     if(!(variant==='current'?false:variants[variant]?.reset)||state.lastHeroResetDay===day)return
@@ -264,6 +272,33 @@ export function runProgression(variant='current',seed=42,days=PLAYER.days,waves=
     if(!execute({type:'squad-set',slots:bestSquad(trial,config)}))return
     if(teamPower(playerTeam(trial,config),config)>originalPower*PLAYER.resetThreshold)state=trial
   }
+  // Keep the same base-stat squad selection as the control; gear is transferable.
+  // After each newly awarded batch (or changed squad), use the actual auto-equip
+  // command, then recycle unused items. Preserve reserve gear only if equipped.
+  function prepareGear(){
+    if(!gearEnabled||!gearDirty)return
+    gearDirty=false
+    step({type:'equip-best-squad'})
+    const ids=state.equipment.items.filter(i=>!equipmentOwner(state,i.id)).map(i=>i.id)
+    if(ids.length)step({type:'dismantle',ids})
+  }
+  function upgradeGear(){
+    if(!gearEnabled)return
+    let upgraded=false
+    for(;;){
+      const candidates=state.equipment.items.flatMap(item=>{
+        const owner=equipmentOwner(state,item.id),cost=equipmentUpgradeCost(item,config)
+        if(!owner||!state.squad.includes(owner)||!cost||cost.equipXp>state.equipment.equipXp||cost.credits>state.balances.credits)return []
+        const def=heroDefinition(owner,config)!,stats=heroStats(def,state.heroes[owner]!,config)
+        const weight=item.slot==='weapon'?2*stats.attack:item.slot==='armor'?1.5*stats.defense:item.slot==='shield'?stats.hp/10:2*stats.attack
+        const gain=weight*(equipmentBonus({...item,level:item.level+1},def.faction,config)-equipmentBonus(item,def.faction,config))
+        return [{item,cost,score:gain/cost.equipXp}]
+      }).sort((a,b)=>b.score-a.score||a.cost.credits-b.cost.credits||a.item.id.localeCompare(b.item.id))
+      if(!candidates.length)break
+      step({type:'upgrade-equipment',itemId:candidates[0]!.item.id});upgraded=true
+    }
+    if(upgraded){gearDirty=true;prepareGear()}
+  }
   function spend(){
     let changed=false
     wishlist()
@@ -276,6 +311,7 @@ export function runProgression(variant='current',seed=42,days=PLAYER.days,waves=
     }
     if(changed||!state.squad.some(Boolean))selectSquad()
     reinvest()
+    prepareGear()
     // Round-robin lowest level first; breakthroughs at current cap. Exhaust
     // affordable upgrades on current team before spending on ship compartments.
     for(;;){
@@ -290,6 +326,8 @@ export function runProgression(variant='current',seed=42,days=PLAYER.days,waves=
       }
       if(!upgraded)break
     }
+    // Hero levels first, equipment enhancement second, ship compartments last.
+    upgradeGear()
     // Cheap available upgrades, deterministic ties (compartment order).
     for(;;){
       const ids=compartmentIds.map(id=>({id,cost:upgradeCost(state,id,config)})).filter(x=>x.cost&&x.cost.credits<=state.balances.credits&&x.cost.essence<=state.balances.essence).sort((a,b)=>a.cost!.credits-b.cost!.credits)
@@ -297,7 +335,7 @@ export function runProgression(variant='current',seed=42,days=PLAYER.days,waves=
       step({type:'UPGRADE_COMPARTMENT',id:ids[0]!.id})
     }
     // Levels may alter the strongest faction lineup.
-    selectSquad()
+    selectSquad();prepareGear()
   }
   function closeWall(n:number,open:boolean){
     if(!stalled)return
@@ -311,7 +349,8 @@ export function runProgression(variant='current',seed=42,days=PLAYER.days,waves=
     if(n===1||(n-1)%90===0)config=waveConfig(base,n,waves)
     const offset=START+(n-1)*DAY_MS
     now=offset+(PLAYER.morningHour-config.training.utcOffsetHours)*HOUR;day=gameDayKeyFallback(now)
-    step({type:'COLLECT_AFK'})
+    step({type:'COLLECT_AFK'});prepareGear()
+    if(loginEnabled)step({type:'daily-login'})
     const weekday=(n-1)%7,ideal=PLAYER.idealDays.includes(weekday)
     sleepStreak=ideal?sleepStreak+1:0
     const feed:FeedDay={day,sleep_logged:ideal,bed_before_target:ideal,sleep_streak:sleepStreak,workout_done:PLAYER.workoutDays.includes(weekday),workout_is_pr:false,main_task_done:PLAYER.taskDays.includes(weekday),habits_done:0,habits_total:0,habits_points_done:0,habits_points_total:0}
@@ -357,12 +396,16 @@ export function runProgression(variant='current',seed=42,days=PLAYER.days,waves=
       const spent30=emptyWallet(),window=dailySpend.slice(-30)
       for(const spend of window)for(const key of walletKeys)spent30[key]+=spend[key]
       const reserveDays={credits:spent30.credits?state.balances.credits*window.length/spent30.credits:null,heroXp:spent30.heroXp?state.balances.heroXp*window.length/spent30.heroXp:null,essence:spent30.essence?state.balances.essence*window.length/spent30.essence:null}
-      checkpoints.push({day:n,reserveDays,spent30,blockedDays:{...blockedDays},...state.campaign,level:avg('level'),stars:avg('stars'),crystals,summons,ssr:ssr().filter(u=>state.heroes[u.heroId]).length,chests,attempts:battles,maxWall:Math.max(maxWall,stalled?n-stalled.from+1:0),caps:team.filter(h=>h.level>=heroLevelCap(h,config)&&!needsHeroBreakthrough(h,config)).length,credits:state.balances.credits,heroXp:state.balances.heroXp,essence:state.balances.essence,power:teamPower(playerTeam(state,config),config,1+neurosyncBonus(state,day,config),shipBattleBonuses(state,config).attackMultiplier),enemyPower:teamPower(enemyTeam(state.campaign.chapter,state.campaign.stage,config),config),catalog:config.heroes.catalog.length,owned:Object.keys(state.heroes).length,ownedStars:Object.values(state.heroes).reduce((sum,h)=>sum+h.stars,0)/Math.max(1,Object.keys(state.heroes).length),newPulls,starPulls,shardPulls})
+      const teamUnits=playerTeam(state,config),neuro=1+neurosyncBonus(state,day,config),ship=shipBattleBonuses(state,config).attackMultiplier
+      const power=teamPower(teamUnits,config,neuro,ship)
+      const unarmed=teamPower(playerTeam({...state,equipment:initialEquipment(state.sessionSeed)},config),config,neuro,ship)
+      const activeGear=state.equipment.items.filter(i=>state.squad.includes(equipmentOwner(state,i.id)??''))
+      checkpoints.push({day:n,equipXp:gearEnabled?state.equipment.equipXp:0,gearPower:power-unarmed,gearBonus:unarmed?100*(power/unarmed-1):0,legendary:gearEnabled?state.equipment.items.filter(i=>i.rarity==='legendary').length:0,mythic:gearEnabled?state.equipment.items.filter(i=>i.rarity==='mythic').length:0,equippedLegendary:activeGear.filter(i=>i.rarity==='legendary').length,equippedMythic:activeGear.filter(i=>i.rarity==='mythic').length,gearCount:gearEnabled?state.equipment.items.length:0,gearLevel:activeGear.length?activeGear.reduce((sum,i)=>sum+i.level,0)/activeGear.length:0,gearDrops:gearEnabled?state.equipment.serial:0,gearSalvaged,gearCreditSpend,loginCrystals,reserveDays,spent30,blockedDays:{...blockedDays},...state.campaign,level:avg('level'),stars:avg('stars'),crystals,summons,ssr:ssr().filter(u=>state.heroes[u.heroId]).length,chests,attempts:battles,maxWall:Math.max(maxWall,stalled?n-stalled.from+1:0),caps:team.filter(h=>h.level>=heroLevelCap(h,config)&&!needsHeroBreakthrough(h,config)).length,credits:state.balances.credits,heroXp:state.balances.heroXp,essence:state.balances.essence,power:teamPower(playerTeam(state,config),config,1+neurosyncBonus(state,day,config),shipBattleBonuses(state,config).attackMultiplier),enemyPower:teamPower(enemyTeam(state.campaign.chapter,state.campaign.stage,config),config),catalog:config.heroes.catalog.length,owned:Object.keys(state.heroes).length,ownedStars:Object.values(state.heroes).reduce((sum,h)=>sum+h.stars,0)/Math.max(1,Object.keys(state.heroes).length),newPulls,starPulls,shardPulls})
     }
   }
   closeWall(days,true)
   const score=checkpoints.reduce((sum,r)=>{const t=TARGETS[r.day];if(!t)return sum;const mid=(t[0]+t[1])/2;return sum+Math.abs(Math.log(r.chapter/mid))},0)
-  return {variant,seed,waves,firstChapterDay,earlyMaxWall,finalTeam:state.squad.map(id=>id?{id,...state.heroes[id]}:null),finalShip:state.compartments,checkpoints,walls,maxWall,battles,score,elapsedMs:Date.now()-started,truncated:globalStage(state.campaign.chapter,state.campaign.stage)>PLAYER.safetyStage,config:{campaign:config.campaign,costGrowth:config.heroes.costGrowth,levelHours:config.heroes.levelHours,baseHourly:config.baseHourly}}
+  return {variant,seed,waves,mode,firstChapterDay,earlyMaxWall,finalTeam:state.squad.map(id=>id?{id,...state.heroes[id]}:null),finalShip:state.compartments,checkpoints,walls,maxWall,battles,score,elapsedMs:Date.now()-started,truncated:globalStage(state.campaign.chapter,state.campaign.stage)>PLAYER.safetyStage,config:{campaign:config.campaign,costGrowth:config.heroes.costGrowth,levelHours:config.heroes.levelHours,baseHourly:config.baseHourly}}
 }
 
 export type Run=ReturnType<typeof runProgression>
@@ -378,13 +421,14 @@ export function summarize(runs:Run[]){
    const rows=runs.map(r=>r.checkpoints.find(x=>x.day===row.day)!)
    const balances=Object.fromEntries(walletKeys.map(k=>[k,{median:quantile(rows.map(r=>r[k]),.5),p90:quantile(rows.map(r=>r[k]),.9),reserveDays:quantile(rows.map(r=>r.reserveDays[k]??1e9),.5),reserveP90:quantile(rows.map(r=>r.reserveDays[k]??1e9),.9),blockedDays:rows.reduce((sum,r)=>sum+r.blockedDays[k],0)}]))
    const chapters=rows.map(r=>r.chapter),median=quantile(chapters,.5),p10=quantile(chapters,.1),p90=quantile(chapters,.9)
-   return {day:row.day,balances,median,p10,p90,ratio:p10/median,stars:quantile(rows.map(r=>r.stars),.5),ownedStars:quantile(rows.map(r=>r.ownedStars),.5),power:quantile(rows.map(r=>r.power),.5),caps:quantile(rows.map(r=>r.caps),.5),ssr:quantile(rows.map(r=>r.ssr),.5),starPulls:quantile(rows.map(r=>r.starPulls),.5),summons:quantile(rows.map(r=>r.summons),.5),newPulls:quantile(rows.map(r=>r.newPulls),.5),shardPulls:quantile(rows.map(r=>r.shardPulls),.5),level:quantile(rows.map(r=>r.level),.5),crystals:quantile(rows.map(r=>r.crystals),.5),catalog:row.catalog,owned:quantile(rows.map(r=>r.owned),.5)}
+   const gear=Object.fromEntries((['equipXp','gearPower','gearBonus','legendary','mythic','equippedLegendary','equippedMythic','gearCount','gearLevel','gearDrops','gearSalvaged','gearCreditSpend','loginCrystals'] as const).map(k=>[k,quantile(rows.map(r=>r[k]),.5)]))
+   return {day:row.day,balances,gear,median,p10,p90,ratio:p10/median,stars:quantile(rows.map(r=>r.stars),.5),ownedStars:quantile(rows.map(r=>r.ownedStars),.5),power:quantile(rows.map(r=>r.power),.5),caps:quantile(rows.map(r=>r.caps),.5),ssr:quantile(rows.map(r=>r.ssr),.5),starPulls:quantile(rows.map(r=>r.starPulls),.5),summons:quantile(rows.map(r=>r.summons),.5),newPulls:quantile(rows.map(r=>r.newPulls),.5),shardPulls:quantile(rows.map(r=>r.shardPulls),.5),level:quantile(rows.map(r=>r.level),.5),crystals:quantile(rows.map(r=>r.crystals),.5),catalog:row.catalog,owned:quantile(rows.map(r=>r.owned),.5)}
  })
  const early=points.filter(p=>TARGETS[p.day])
  const maxWall=Math.max(...runs.map(r=>r.earlyMaxWall))
  const inRange=early.filter(p=>p.median>=TARGETS[p.day]![0]&&p.median<=TARGETS[p.day]![1]).length
  const score=early.reduce((n,p)=>n+Math.abs(Math.log(p.median/((TARGETS[p.day]![0]+TARGETS[p.day]![1])/2)))+Math.max(0,.7-p.ratio)*3,0)+Math.max(0,maxWall-7)*.06
- return {points,maxWall,inRange,score,elapsedMs:runs.reduce((n,r)=>n+r.elapsedMs,0),firstChapterDays:runs.map(r=>r.firstChapterDay),worst:runs.map(r=>({seed:r.seed,wall:r.earlyMaxWall,walls:r.walls.filter(w=>w.from<=90&&w.days>7),chapters:r.checkpoints.filter(p=>TARGETS[p.day]).map(p=>p.chapter)}))}
+ return {points,maxWall,longMaxWall:Math.max(...runs.map(r=>r.maxWall)),medianMaxWall:quantile(runs.map(r=>r.maxWall),.5),wallCounts:runs.map(r=>({seed:r.seed,early:r.earlyMaxWall,max:r.maxWall,count:r.walls.length})),inRange,score,elapsedMs:runs.reduce((n,r)=>n+r.elapsedMs,0),firstChapterDays:runs.map(r=>r.firstChapterDay),worst:runs.map(r=>({seed:r.seed,wall:r.earlyMaxWall,walls:r.walls.filter(w=>w.from<=90&&w.days>7),chapters:r.checkpoints.filter(p=>TARGETS[p.day]).map(p=>p.chapter)}))}
 }
 export function representative(runs:Run[],p:number){
  const ordered=[...runs].sort((a,b)=>{const x=a.checkpoints.at(-1)!,y=b.checkpoints.at(-1)!;return globalStage(x.chapter,x.stage)-globalStage(y.chapter,y.stage)||a.seed-b.seed})

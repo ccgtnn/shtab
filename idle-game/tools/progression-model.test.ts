@@ -19,6 +19,11 @@ describe('progression simulator',()=>{
       expect(last.power).toBeGreaterThan(run.checkpoints[0]!.power)
       expect(last.newPulls+last.starPulls+last.shardPulls).toBe(last.summons)
       expect(last.credits).toBeGreaterThanOrEqual(0)
+      expect(last.loginCrystals).toBe(1500)
+      expect(last.gearDrops).toBeGreaterThan(0)
+      expect(last.gearCount).toBeGreaterThan(0)
+      expect(last.gearBonus).toBeGreaterThan(0)
+      expect(last.equipXp).toBeGreaterThanOrEqual(0)
     }
   },30000)
   it('releases eight exact clones per 90 days without changing campaign enemies or the real catalog',()=>{

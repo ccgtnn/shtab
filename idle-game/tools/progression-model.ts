@@ -133,6 +133,18 @@ export const variants:Record<string,Variant>={
  y10:{credit:0.7,xp:1.45,breakHours:14,log:15,scale:8,relief:0.95,reliefStages:80,endless:1.00055,cost:1.08,hours:1.65,normalize:1,boss:1.15,chapterBoss:1.3,bossSpeed:0.25},
  y11:{credit:0.7,xp:1.45,breakHours:12,log:14,scale:8,relief:0.95,reliefStages:90,endless:1.0005,cost:1.085,hours:1.65,normalize:1,boss:1.15,chapterBoss:1.3,bossSpeed:0.5},
  y12:{credit:0.65,xp:1.45,breakHours:12,log:14,scale:8,relief:0.95,reliefStages:90,endless:1.00045,cost:1.08,hours:1.65,normalize:1,boss:1.15,chapterBoss:1.3,bossSpeed:1},
+ z1:{credit:0.7,xp:1.45,breakHours:22,linear:0,log:17,scale:8,relief:0.95,reliefStages:90,endless:1.00045,cost:1.06,hours:2,normalize:1,boss:1.15,chapterBoss:1.3,bossSpeed:0},
+ z2:{credit:0.7,xp:1.45,breakHours:26,linear:0,log:17,scale:8,relief:0.95,reliefStages:90,endless:1.00045,cost:1.06,hours:2,normalize:1,boss:1.15,chapterBoss:1.3,bossSpeed:0},
+ z3:{credit:0.65,xp:1.45,breakHours:20,linear:0.015,log:18,scale:9,relief:0.95,reliefStages:90,endless:1.00045,cost:1.05,hours:2.4,normalize:1,boss:1.15,chapterBoss:1.3,bossSpeed:0},
+ z4:{credit:0.65,xp:1.45,breakHours:20,linear:0.02,log:18,scale:9,relief:0.98,reliefStages:100,endless:1.00035,cost:1.045,hours:2.7,normalize:1,boss:1.15,chapterBoss:1.3,bossSpeed:0},
+ z5:{credit:0.65,xp:1.45,breakHours:22,linear:0.03,log:18,scale:9,relief:0.98,reliefStages:110,endless:1.0003,cost:1.04,hours:3,normalize:1,boss:1.15,chapterBoss:1.3,bossSpeed:0},
+ z6:{credit:0.65,xp:1.45,breakHours:22,linear:0.04,log:17,scale:9,relief:0.98,reliefStages:110,endless:1.0003,cost:1.04,hours:3,normalize:1,boss:1.15,chapterBoss:1.3,bossSpeed:0},
+ z7:{credit:0.65,xp:1.45,breakHours:20,linear:0.03,log:15,scale:9,relief:0.98,reliefStages:100,endless:1.0003,cost:1.045,hours:2.7,normalize:1,boss:1.15,chapterBoss:1.3,bossSpeed:1},
+ z8:{credit:0.65,xp:1.45,breakHours:22,linear:0.025,log:16,scale:9,relief:0.98,reliefStages:100,endless:1.0004,cost:1.05,hours:2.4,normalize:1,boss:1.15,chapterBoss:1.3,bossSpeed:0.5},
+ z9:{credit:0.65,xp:1.45,breakHours:20,linear:0.04,log:17,scale:9,relief:0.98,reliefStages:100,endless:1.0003,cost:1.045,hours:2.6,normalize:1,boss:1.15,chapterBoss:1.3,bossSpeed:0},
+ z10:{credit:0.65,xp:1.45,breakHours:22,linear:0.025,log:17,scale:9,relief:0.98,reliefStages:100,endless:1.0005,cost:1.045,hours:2.6,normalize:1,boss:1.15,chapterBoss:1.3,bossSpeed:0},
+ z11:{credit:0.65,xp:1.45,breakHours:20,linear:0.025,log:18,scale:10,relief:0.95,reliefStages:100,endless:1.0004,cost:1.05,hours:2.4,normalize:1,boss:1.15,chapterBoss:1.3,bossSpeed:0},
+ z12:{credit:0.65,xp:1.45,breakHours:24,linear:0,log:17,scale:8,relief:0.95,reliefStages:90,endless:1.00045,cost:1.06,hours:2,normalize:1,boss:1.15,chapterBoss:1.3,bossSpeed:0},
 }
 export function scenario(name:string):EconomyConfig{
  if(name==='current')return economyConfig

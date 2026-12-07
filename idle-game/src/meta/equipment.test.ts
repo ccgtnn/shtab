@@ -55,7 +55,7 @@ it('rolls the configured chapter bands with seeded statistical tolerances and in
  expect(equipmentWeights(100)).toEqual([16,35,33,10,6])
 })
 it('guarantees boss drops only on first clear; battle receipts survive transfers and AFK',()=>{
- let s=state();s.campaign={chapter:1,stage:5}
+ const s=state();s.campaign={chapter:1,stage:5}
  const cmd={type:'battle-resolve',chapter:1,stage:5,seed:s.campaignRng} as const
  let won=run(s,cmd)
  expect(won.lastBattle?.firstClear).toBe(true)

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ScreenHeader from '../ScreenHeader.vue'
 import { computed,ref,shallowRef } from 'vue'
 import { memoryEngine,projectMemory,memoryRankNames,type MemoryEvent,type MemoryRound,type MemoryProjection,type MemoryStats,type BrainResult,type CardFace } from '../../engines'
 import { practiceSeed, type PracticeRound } from '../../meta'
@@ -69,7 +70,9 @@ function opened(id:number){return phase.value==='preview'||!!projection.value?.o
 </script>
 <template>
   <section class="brain-field memory-field" aria-label="Мемори">
-    <BrainRules v-if="phase==='rules'" game="memory" title="Мемори" :rank="rank" :rank-name="rankName(rank)" :rule="rule!" @start="start()" @back="emit('back')">
+    <ScreenHeader title="Мемори" :disabled="saving" :confirm-exit="!['rules','result','interrupted'].includes(phase)" @back="emit('back')" />
+    <slot name="header-extra" />
+    <BrainRules v-if="phase==='rules'" game="memory" :rank="rank" :rank-name="rankName(rank)" :rule="rule!" @start="start()">
       <div class="memory-example">
         <MemoryFace :face="example" uid="example-1"/>
         <MemoryFace :face="rank===2?exampleOther:example" uid="example-2"/>
@@ -77,7 +80,7 @@ function opened(id:number){return phase.value==='preview'||!!projection.value?.o
       </div>
     </BrainRules>
     <template v-else-if="(phase==='playing'||phase==='preview')&&round&&projection">
-      <h2>Мемори · {{ rankName(rank) }}</h2>
+      <p class="ship-small brain-reminder">Мемори · {{ rankName(rank) }}</p>
       <p class="ship-small brain-reminder">{{ rule }}</p>
       <div class="memory-hud">
         <span>{{ projection.stats.found }}/{{ projection.stats.total }}</span>
@@ -97,7 +100,7 @@ function opened(id:number){return phase.value==='preview'||!!projection.value?.o
     </template>
     <template v-else-if="phase==='interrupted'">
       <div class="brain-center"><h3>Раунд прерван</h3></div>
-      <button class="ship-button" @click="phase='rules'">Ещё раз</button><button class="ship-button" @click="emit('back')">Назад</button>
+      <button class="ship-button" @click="phase='rules'">Ещё раз</button>
     </template>
     <template v-else-if="result">
       <section class="ship-placeholder">
@@ -116,7 +119,7 @@ function opened(id:number){return phase.value==='preview'||!!projection.value?.o
       </section>
       <div class="ship-actions">
         <button class="ship-button" :disabled="saving" @click="phase='rules'">Ещё раз</button>
-        <button class="ship-button" :disabled="saving" @click="emit('back')">Назад</button>
+        
       </div>
     </template>
   </section>

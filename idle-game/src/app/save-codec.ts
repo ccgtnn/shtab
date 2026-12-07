@@ -73,6 +73,7 @@ const commandSchema = z.discriminatedUnion('type', [
   z.object({type:z.literal('upgrade-equipment'),itemId}),
   z.object({type:z.literal('dismantle'),ids:z.array(itemId).min(1).max(200)}),
   z.object({type:z.literal('equip-best-squad')}),
+  z.object({type:z.literal('equip-best-hero'),heroId}),
   z.object({type:z.literal('START_TRAINING'),id:z.string().min(1),day:daySchema,correctedNowMs:uint,attempt:uint.positive(),games:z.array(z.string()).min(4).max(5).optional()}),
   z.object({type:z.literal('TRAINING_ROUND'),id:z.string().min(1),index:uint.max(4),game:z.string(),round:round.omit({game:true}).extend({interrupted:z.boolean()}),serverToday:daySchema.optional(),claimed:z.array(claimedSchema).optional()}),
   z.object({type:z.literal('RECORD_PRACTICE'),day:daySchema,game:z.string(),round:round.omit({game:true}).extend({interrupted:z.boolean(),rank:uint.positive().max(5).optional()})}),

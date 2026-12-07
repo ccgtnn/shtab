@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ScreenHeader from '../ScreenHeader.vue'
 import { computed } from 'vue'
 import { cognitiveIndex,gameLevels,weeklyChange,trainingStreak,sparkline,type SaveState,type ProfileHistory } from '../../meta'
 import { gameNames,rankLabel } from '../training/labels'
@@ -15,6 +16,7 @@ const cards=computed(()=>gameLevels(props.state).map(g=>({...g,stats:props.histo
 </script>
 <template>
   <section class="profile-view">
+    <ScreenHeader title="Когнитивный профиль" @back="$emit('back')" />
     <section class="ship-placeholder">
       <h2>Когнитивный индекс</h2>
       <div class="profile-index-ring">
@@ -45,6 +47,5 @@ const cards=computed(()=>gameLevels(props.state).map(g=>({...g,stats:props.histo
       </template>
       <p v-else class="ship-small">график появится при подключении</p>
     </section>
-    <button class="ship-button" @click="$emit('back')">Назад</button>
   </section>
 </template>

@@ -20,6 +20,7 @@
 | Общий UI | shared/ui/ нужный компонент, theme.css | соседние *.test.ts |
 | Cognitive Ship RPG (изолированная игра) | idle-game/AGENTS.md, idle-game/src/app/, core/, engines/, infra/, meta/; idle-game/vite.config.ts, vitest.config.ts | idle-game/src/app/App.test.ts, scripts/check-game-architecture.mjs, scripts/check-game-build.mjs |
 | Cognitive Ship экономика | idle-game/src/core/index.ts, idle-game/src/meta/index.ts, economy/config.ts, commands.ts | core.test.ts, economy.test.ts, simulation.test.ts |
+| Cognitive Ship мобильная навигация | idle-game/src/app/App.vue, ScreenHeader.vue, theme.css, ship/CurrencyBar.vue | App.test.ts, ScreenHeader.test.ts |
 | Cognitive Ship синхронизация | idle-game/src/infra/index.ts, idle-game/src/app/sync.ts, replay.ts, save-codec.ts, store.ts | infra/cache.test.ts, app/sync.test.ts, App.test.ts |
 | Cognitive Ship тренажёры | idle-game/src/engines/brain/, meta/practice.ts, app/brain/ (useTrainerSession, StroopView, MemoryView, HiddenRuleView, NbackView, TowerView, BrainRules), app/save-codec.ts | useTrainerSession.test.ts, *View.test.ts, stroop.test.ts, stroop-ranks.test.ts, memory.test.ts, hiddenrule.test.ts, nback.test.ts, core/tower.ts, tower.test.ts, practice.test.ts, save-codec.test.ts |
 | Cognitive Ship корабль и арт | idle-game/src/app/ship/, idle-game/art-src/, idle-game/public/art/, idle-game/tools/ship_alpha.py, scripts/prepare-game-art.py, idle-game/vite.config.ts | ship.test.ts, scripts/check-game-build.mjs |

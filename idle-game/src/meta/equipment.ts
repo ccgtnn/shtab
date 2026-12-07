@@ -12,7 +12,7 @@ export interface EquipmentDrop {item:EquipmentItem;salvaged:boolean;equipXp:numb
 export interface EquipmentState {
  items:EquipmentItem[];equipped:Record<string,Partial<Record<EquipmentSlot,string>>>;equipXp:number;rng:number;serial:number;afkHours:number;lastDrops:EquipmentDrop[];battleDrops:EquipmentDrop[]
 }
-export type EquipmentAction={type:'equip';heroId:string;itemId:string}|{type:'unequip';heroId:string;slot:EquipmentSlot}|{type:'upgrade-equipment';itemId:string}|{type:'dismantle';ids:string[]}|{type:'equip-best-squad'}
+export type EquipmentAction={type:'equip';heroId:string;itemId:string}|{type:'unequip';heroId:string;slot:EquipmentSlot}|{type:'upgrade-equipment';itemId:string}|{type:'dismantle';ids:string[]}|{type:'equip-best-squad'}|{type:'equip-best-hero';heroId:string}
 export function initialEquipment(seed:number):EquipmentState{
  return {items:[],equipped:{},equipXp:0,rng:next((seed^0x51ed270b)>>>0).nextState,serial:0,afkHours:0,lastDrops:[],battleDrops:[]}
 }
@@ -125,8 +125,24 @@ export function equipBestSquad(state:SaveState,config:EconomyConfig){
    best.items.forEach((item,i)=>equip(state,heroes[best.indices[i]!]!,item))
  }
 }
+// A personal auto-equip never borrows gear from another heroine.
+export function equipBestHero(state:SaveState,heroId:string,config:EconomyConfig){
+ const def=heroDefinition(heroId,config)
+ if(!def||!Object.hasOwn(state.heroes,heroId))return false
+ for(const slot of equipmentSlots){
+   let best=equippedItem(state,heroId,slot),score=best?equipmentBonus(best,def.faction,config):0
+   for(const item of state.equipment.items){
+     if(item.slot!==slot||equipmentOwner(state,item.id))continue
+     const gain=equipmentBonus(item,def.faction,config)
+     if(gain>score){best=item;score=gain}
+   }
+   if(best&&best.id!==equippedItem(state,heroId,slot)?.id)equip(state,heroId,best)
+ }
+ return true
+}
 export function applyEquipmentAction(state:SaveState,cmd:EquipmentAction,config:EconomyConfig):'INVALID_COMMAND'|'INSUFFICIENT_RESOURCES'|'MAX_LEVEL'|undefined{
  const e=state.equipment
+ if(cmd.type==='equip-best-hero')return equipBestHero(state,cmd.heroId,config)?undefined:'INVALID_COMMAND'
  if(cmd.type==='equip-best-squad'){equipBestSquad(state,config);return}
  if(cmd.type==='unequip'){
    if(!Object.hasOwn(state.heroes,cmd.heroId)||!equipmentSlots.includes(cmd.slot)||!e.equipped[cmd.heroId]?.[cmd.slot])return 'INVALID_COMMAND'

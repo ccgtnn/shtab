@@ -2,6 +2,7 @@
 import { computed,ref } from 'vue'
 import { equipmentSlots,equipmentBonus,equippedItem,equipmentOwner,equipmentUpgradeCost,heroDefinition,type EquipmentSlot,type EquipmentItem,type SaveState,type EconomyConfig,type Command } from '../../meta'
 import { equipmentArt,slotNames,statNames,rarityNames,percent } from './equipment-ui'
+import CurrencyIcon from '../ship/CurrencyIcon.vue'
 import EquipmentIcon from './EquipmentIcon.vue'
 const props=defineProps<{heroId:string;state:SaveState;config:EconomyConfig;busy:boolean;dispatch:(cmd:Command)=>Promise<boolean>}>()
 const slot=ref<EquipmentSlot|null>(null)
@@ -14,15 +15,15 @@ const owner=(id:string)=>equipmentOwner(props.state,id)
 </script>
 <template>
 <article class="ship-placeholder equip-panel">
-<h3>Экипировка</h3><p>Опыт экипировки: {{ state.equipment.equipXp.toLocaleString('ru-RU') }}</p>
+<p class="equip-xp"><CurrencyIcon currency="heroXp" />Опыт экипировки: {{ state.equipment.equipXp.toLocaleString('ru-RU') }}</p>
 <div class="equip-slots">
-<button v-for="s in equipmentSlots" :key="s" class="ship-button equip-slot" :aria-pressed="slot===s" @click="slot=s">
+<button v-for="s in equipmentSlots" :key="s" class="equip-slot" :aria-label="slotNames[s]+(equippedItem(state,heroId,s)?', +'+equippedItem(state,heroId,s)!.level:', пусто')" :aria-pressed="slot===s" @click="slot=s">
 <EquipmentIcon v-if="equippedItem(state,heroId,s)" :item="equippedItem(state,heroId,s)!" />
-<img v-else class="equip-empty" :src="equipmentArt({slot:s,rarity:'common'})" alt="" width="64" height="64">
-<span>{{ slotNames[s] }}</span><small>{{ equippedItem(state,heroId,s)?'+'+percent(bonus(equippedItem(state,heroId,s)!)):'Пусто' }}</small>
+<span v-else class="equip-icon"><img class="equip-empty" :src="equipmentArt({slot:s,rarity:'common'})" alt="" width="92" height="92"></span>
 </button></div>
+<button class="ship-button" :disabled="busy" @click="dispatch({type:'equip-best-hero',heroId})">Надеть лучшее</button>
 <section v-if="slot">
-<h4>{{ slotNames[slot] }}</h4>
+<h4>{{ slotNames[slot] }}<span v-if="current"> · {{ statNames[slot] }} +{{ percent(bonus(current)) }}</span></h4>
 <p v-if="!items.length">Нет подходящих вещей.</p>
 <div v-for="item in items" :key="item.id" class="equip-row">
 <EquipmentIcon :item="item" /><div class="equip-info"><strong>{{ rarityNames[item.rarity] }} · +{{ item.level }}</strong>

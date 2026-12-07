@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ScreenHeader from '../ScreenHeader.vue'
 import { shallowRef,watch,onBeforeUnmount } from 'vue'
 import { useGameStore } from '../store'
 import type { ProfileHistory } from '../../meta'
@@ -18,5 +19,5 @@ onBeforeUnmount(()=>{request++;history.value=null})
 </script>
 <template>
   <ProfileView v-if="game.view.state" :state="game.view.state" :history="history" @back="$emit('back')"/>
-  <button v-else class="ship-button" @click="$emit('back')">Назад</button>
+  <ScreenHeader v-else title="Когнитивный профиль" @back="$emit('back')" />
 </template>

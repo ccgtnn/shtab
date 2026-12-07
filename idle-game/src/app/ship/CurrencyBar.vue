@@ -32,6 +32,6 @@ onBeforeUnmount(()=>{for(const timer of timers.values())globalThis.clearTimeout(
       <CurrencyIcon :currency="item.id" /><strong>{{ balances[item.id].toLocaleString('ru-RU') }}</strong>
       <span v-if="deltas[item.id]" :key="deltas[item.id]!.key" class="currency-delta" :class="{negative:deltas[item.id]!.amount<0}" aria-hidden="true">{{ deltas[item.id]!.amount>0?'+':'' }}{{ deltas[item.id]!.amount.toLocaleString('ru-RU') }}</span>
     </button>
-    <p v-if="selected" class="currency-hint ship-small" role="status">{{ items.find(i=>i.id===selected)?.hint }}</p>
+    <p v-if="selected" class="currency-hint ship-small" role="status">{{ balances[selected].toLocaleString('ru-RU') }} · {{ items.find(i=>i.id===selected)?.hint }}</p>
   </section>
 </template>

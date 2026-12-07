@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ScreenHeader from '../ScreenHeader.vue'
 import { computed,defineAsyncComponent } from 'vue'
 import { neurosyncBonus,type PracticeRound } from '../../meta'
 import type { GameDay } from '../../core'
@@ -29,13 +30,17 @@ async function submit(round:PracticeRound){
 <template>
   <section v-if="training" class="training-view">
     <template v-if="index<total&&component">
+      <component :is="component" :key="training.id+':'+index" :submit-round="submit" @back="emit('back')">
+      <template #header-extra>
       <div class="training-heading"><strong>Раунд {{ index+1 }} из {{ total }}</strong><span>{{ zoneNames[training.zone] }} · заход {{ training.attempt }}</span></div>
       <div class="training-progress" :style="{gridTemplateColumns:'repeat('+total+',1fr)'}"><span v-for="i in total" :key="i" :class="{done:i<=index,current:i===index+1}"/></div>
-      <component :is="component" :key="training.id+':'+index" :submit-round="submit" @back="emit('back')"/>
+      </template>
+      </component>
     </template>
-    <section v-else-if="index===total" class="ship-placeholder ship-home-card">
+    <template v-else-if="index===total">
+    <ScreenHeader title="Тренировка завершена!" @back="emit('back')" />
+    <section class="ship-placeholder ship-home-card">
       <img class="training-complete-art" :src="completeArt" width="200" height="200" alt="">
-      <h2>Тренировка завершена!</h2>
       <p>{{ zoneNames[training.zone] }} · заход {{ training.attempt }}</p>
       <dl class="ship-feed">
         <template v-for="(round,i) in training.rounds" :key="i">
@@ -46,9 +51,9 @@ async function submit(round:PracticeRound){
       <h3>Награда</h3>
       <TrainingRewards v-if="training.reward" :reward="training.reward"/>
       <p class="ship-small">Дробные остатки сохраняются до следующего начисления.</p>
-      <button class="ship-button" @click="emit('back')">На корабль</button>
     </section>
-    <button v-else class="ship-button" @click="emit('back')">Назад</button>
+    </template>
+    <ScreenHeader v-else title="Тренировка" @back="emit('back')" />
   </section>
-  <button v-else class="ship-button" @click="emit('back')">Назад</button>
+  <ScreenHeader v-else title="Тренировка" @back="emit('back')" />
 </template>

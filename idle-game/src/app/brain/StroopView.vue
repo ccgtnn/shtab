@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ScreenHeader from '../ScreenHeader.vue'
 import { computed, nextTick, ref, shallowRef } from 'vue'
 import { stroopEngine, stroopPalette, stroopDisplayMs, stroopRankNames, type StroopRound, type StroopEvent, type StroopColor, type StroopStats } from '../../engines'
 import { practiceSeed, type PracticeRound } from '../../meta'
@@ -88,13 +89,15 @@ async function finish(token:number){
 </script>
 <template>
   <section class="brain-field" aria-label="Тест Струпа">
-    <BrainRules v-if="phase==='rules'" game="stroop" title="Тест Струпа" :rank="progress.rank" :rank-name="rankName(progress.rank)" :rule="progress.rank<3?newRules[0]:newRules[2]" @start="start()" @back="emit('back')">
+    <ScreenHeader title="Тест Струпа" :disabled="saving" :confirm-exit="!['rules','result','interrupted'].includes(phase)" @back="emit('back')" />
+    <slot name="header-extra" />
+    <BrainRules v-if="phase==='rules'" game="stroop" :rank="progress.rank" :rank-name="rankName(progress.rank)" :rule="progress.rank<3?newRules[0]:newRules[2]" @start="start()">
       <strong v-if="progress.rank>1" class="stroop-new-rule">Новое: {{ newRules[progress.rank-1] }}</strong>
       <p v-if="progress.rank>=4&&progress.rank!==4">{{ newRules[3] }}</p>
       <strong class="brain-word" :class="{'stroop-frame':progress.rank>=3}" style="color:var(--brain-blue)">КРАСНЫЙ</strong><p>Ответ: синий</p>
       <template v-if="progress.rank>=3"><strong class="brain-word stroop-frame dashed" style="color:var(--brain-blue)">КРАСНЫЙ</strong><p>Ответ: красный</p></template>
     </BrainRules>
-    <h2 v-else>Тест Струпа · {{ before.difficulty }}</h2>
+    <p v-if="phase!=='rules'" class="ship-small brain-reminder">Сложность: {{ before.difficulty }}</p>
     <template v-if="phase==='countdown'||phase==='playing'">
       <p v-if="before.rank<3" class="ship-small brain-reminder">Жми цвет букв, а не слово</p>
       <div v-else class="stroop-legend ship-small"><span class="stroop-legend-solid">Цвет букв</span><span class="stroop-legend-dashed">Значение слова</span></div>
@@ -123,7 +126,7 @@ async function finish(token:number){
     <template v-else-if="phase==='interrupted'">
       <div class="brain-center"><h3>Раунд прерван</h3></div>
       <button class="ship-button" @click="phase='rules'">Ещё раз</button>
-      <button class="ship-button" @click="emit('back')">Назад</button>
+      
     </template>
     <template v-else-if="phase==='result'&&outcome">
       <section class="ship-placeholder">
@@ -142,7 +145,7 @@ async function finish(token:number){
       </section>
       <div class="ship-actions">
         <button class="ship-button" :disabled="saving" @click="phase='rules'">Ещё раз</button>
-        <button class="ship-button" :disabled="saving" @click="emit('back')">Назад</button>
+        
       </div>
     </template>
   </section>

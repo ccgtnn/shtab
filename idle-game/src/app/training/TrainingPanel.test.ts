@@ -20,7 +20,8 @@ it('zone tiles are icon-only, with accessible status and matching title',async()
     function check(labels:string[],states:string[]){
       expect(tiles()).toHaveLength(3)
       tiles().forEach((tile,i)=>{
-        expect(tile.text()).toBe('')
+        expect(tile.text()).toBe(states[i]==='done'?'✓':'')
+        expect(tile.find('.training-zone-check').exists()).toBe(states[i]==='done')
         expect(tile.attributes('aria-label')).toBe(labels[i])
         expect(tile.attributes('title')).toBe(labels[i])
         expect(tile.attributes('role')).toBe('img')

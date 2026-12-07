@@ -16,6 +16,7 @@ it('shows the Shtab sign-in link without a session',async()=>{
   await flushPromises()
   expect(app.text()).toContain('Войдите в Штаб')
   expect(app.get('a').attributes('href')).toBe('/shtab/')
+  expect(app.find('.currency-bar').exists()).toBe(false)
   app.unmount()
 })
 
@@ -36,6 +37,11 @@ it('opens the profile from its accessible art button and renders all profile art
   await flushPromises()
   expect(app.get('.profile-index-ring img').attributes('src')).toBe(`${import.meta.env.BASE_URL}art/index-ring.webp`)
   expect(app.get('.profile-streak img').attributes('src')).toBe(`${import.meta.env.BASE_URL}art/streak-flame.webp`)
+  expect(app.get('.screen-header h2').text()).toBe('Когнитивный профиль')
+  expect(app.findAll('.currency-bar')).toHaveLength(1)
+  await app.get('.screen-back').trigger('click')
+  expect(app.get('.screen-header h2').text()).toBe('Тренажёры')
+  expect(app.findAll('.currency-bar')).toHaveLength(1)
   app.unmount()
   start.mockRestore()
   profile.mockRestore()
@@ -62,7 +68,11 @@ it('shows the home HQ link and navigates from all four icon tiles',async()=>{
     await flushPromises()
     expect(app.find(selector).exists()).toBe(true)
     expect(app.find('.hq-link').exists()).toBe(false)
-    await app.findAll('button').find(b=>b.text()==='Назад')!.trigger('click')
+    expect(app.findAll('.screen-header')).toHaveLength(1)
+    expect(app.get('.screen-header h2').text()).toBe(label)
+    expect(app.findAll('.currency-bar')).toHaveLength(1)
+    expect(app.get('.ship-shell').classes()).toContain('with-currencies')
+    await app.get('.screen-back').trigger('click')
     await flushPromises()
     expect(app.findAll('.home-nav-tile')).toHaveLength(4)
   }
@@ -71,4 +81,22 @@ it('shows the home HQ link and navigates from all four icon tiles',async()=>{
   expect(app.findAll('.home-nav-tile').every(b=>b.attributes('disabled')!==undefined)).toBe(true)
   app.unmount()
   start.mockRestore()
+})
+
+it('returns from summon to the crew that opened it, keeping exactly one resource bar',async()=>{
+  const pinia=createPinia(),game=useGameStore(pinia)
+  game.auth='signed-in';game.view={...game.view,state:createInitialState(42,0)}
+  const start=vi.spyOn(game,'start').mockResolvedValue(undefined)
+  const app=mount(App,{global:{plugins:[pinia]}})
+  try{
+    await app.findAll('.home-nav-tile').find(b=>b.text()==='Экипаж')!.trigger('click')
+    await vi.dynamicImportSettled();await flushPromises()
+    await app.findAll('button').find(b=>b.text()==='Призыв')!.trigger('click')
+    await vi.dynamicImportSettled();await flushPromises()
+    expect(app.get('.screen-header h2').text()).toBe('Призыв')
+    expect(app.findAll('.currency-bar')).toHaveLength(1)
+    await app.get('.screen-back').trigger('click');await flushPromises()
+    expect(app.get('.screen-header h2').text()).toBe('Экипаж')
+    expect(app.findAll('.currency-bar')).toHaveLength(1)
+  }finally{app.unmount();start.mockRestore()}
 })

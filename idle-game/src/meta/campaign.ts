@@ -117,8 +117,8 @@ function engineTeam(units:readonly CampaignUnit[],config:EconomyConfig,skillRule
     return {id:u.id,heroId:u.heroId,position:u.position,faction:hero.faction,rarity:skillRules==='rarity'?hero.rarity:undefined,stats:{...u.stats},stars:u.stars,skills:ult?{passive:hero.skills.passive,ult}:hero.skills}
   })}
 }
-export function replayCampaignBattle(receipt:Pick<CampaignBattleReceipt,'seed'|'teamA'|'teamB'|'neuroSync'|'attackMultiplier'|'startingEnergy'|'skillRules'>,config:EconomyConfig=economyConfig){
-  return simulateBattle({...engineTeam(receipt.teamA,config,receipt.skillRules),neuroSync:receipt.neuroSync,attackMultiplier:receipt.attackMultiplier,startingEnergy:receipt.startingEnergy},{...engineTeam(receipt.teamB,config,receipt.skillRules),neuroSync:1},receipt.seed,{...config.battle,faction:config.heroes.factionBonus})
+export function replayCampaignBattle(receipt:Pick<CampaignBattleReceipt,'seed'|'teamA'|'teamB'|'neuroSync'|'attackMultiplier'|'startingEnergy'|'skillRules'|'energyInjections'>,config:EconomyConfig=economyConfig){
+  return simulateBattle({...engineTeam(receipt.teamA,config,receipt.skillRules),neuroSync:receipt.neuroSync,attackMultiplier:receipt.attackMultiplier,startingEnergy:receipt.startingEnergy},{...engineTeam(receipt.teamB,config,receipt.skillRules),neuroSync:1},receipt.seed,{...config.battle,faction:config.heroes.factionBonus},receipt.energyInjections)
 }
 export function campaignReward(chapter:number,stage:number,config:EconomyConfig=economyConfig,bridgeLevel=config.ship.minLevel):Amounts{
   const c=config.campaign,kind=stage===20?'chapterBoss':stage%5===0?'stageBoss':'normal'

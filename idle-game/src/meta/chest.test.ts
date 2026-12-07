@@ -26,7 +26,7 @@ it('awards all three kinds once per day, independent of ordinary claims and PR',
   expect(claim(first.state,{day:'1970-01-02'}).state.chest.points).toBe(10)
   expect(claim(initial(),{bed_before_target:false}).state.chest.points).toBe(3)
 })
-it('keeps overflow, grants new SSR and duplicates using the same cap and shards',()=>{
+it('keeps overflow, grants new SSR and duplicates, refuses max-star choices',()=>{
   const state=initial();state.chest.points=125
   const first=open(state)
   expect(first.chest.points).toBe(65);expect(first.heroes.lyra?.stars).toBe(1)
@@ -34,10 +34,10 @@ it('keeps overflow, grants new SSR and duplicates using the same cap and shards'
   expect(second.chest.points).toBe(5);expect(second.heroes.lyra?.stars).toBe(2)
   expect(state.chest.points).toBe(125)
   second.chest.points=60;second.heroes.lyra!.stars=5
-  const max=open(second)
-  expect(max.heroes.lyra?.stars).toBe(5);expect(max.shards).toBe(1)
-  expect(max.summonRng).toBe(state.summonRng)
-  expect(max.summonPity).toBe(state.summonPity)
+  expect(applyCommand(second,{type:'claim-chest',heroId:'lyra'},0)).toEqual({ok:false,error:'INVALID_COMMAND'})
+  expect(second.chest.points).toBe(60);expect(second.shards).toBe(0)
+  expect(second.summonRng).toBe(state.summonRng)
+  expect(second.summonPity).toBe(state.summonPity)
 })
 it('rejects low points and non-SSR or unknown IDs',()=>{
   const state=initial();state.chest.points=59

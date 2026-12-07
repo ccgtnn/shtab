@@ -4,6 +4,7 @@ import { useRegisterSW } from 'virtual:pwa-register/vue'
 import { useGameStore } from './store'
 import CurrencyBar from './ship/CurrencyBar.vue'
 import ShipPanel from './ship/ShipPanel.vue'
+import { artUrl } from './ship/layout'
 import ChosenChest from './ship/ChosenChest.vue'
 import TrainingPanel from './training/TrainingPanel.vue'
 import { gameIcons } from './brain/game-icons'
@@ -34,12 +35,23 @@ watch(()=>game.view.rewardToast,toast=>{
   rewardToast.value=toast?.message??''
   if(toast)toastTimer=globalThis.setTimeout(()=>{rewardToast.value=''},6000)
 })
-const summonBack=ref<'crew'|'campaign'>('crew')
+const summonBack=ref<'home'|'crew'|'campaign'>('home')
 const trainingBack=ref<'home'|'training-hub'>('home')
 const now=ref(systemClock.nowMs())
 const day=computed(()=>trainingClock(now.value,game.serverOffsetMs,game.view.feed).day)
 const neuroBonus=computed(()=>game.view.state?neurosyncBonus(game.view.state,day.value):0)
 const page=ref<'home'|'brain'|'stroop'|'memory'|'hiddenrule'|'nback'|'tower'|'training'|'profile'|'crew'|'summon'|'campaign'|'battle'|'training-hub'>('home')
+const homeNav=[
+  {page:'campaign',label:'Кампания',icon:artUrl('nav-campaign')},
+  {page:'crew',label:'Экипаж',icon:artUrl('nav-crew')},
+  {page:'summon',label:'Призыв',icon:artUrl('nav-summon')},
+  {page:'brain',label:'Тренажёры',icon:gameIcons.memory},
+] as const
+function openHomeNav(target:(typeof homeNav)[number]['page']){
+  if(!game.view.state||(target==='brain'&&game.view.blocked))return
+  if(target==='summon')summonBack.value='home'
+  page.value=target
+}
 watch(()=>game.auth, auth=>{if(auth!=='signed-in')page.value='home'})
 let dayTimer:ReturnType<typeof globalThis.setInterval>
 let timer: ReturnType<typeof globalThis.setInterval>
@@ -62,7 +74,10 @@ const mark=(done:boolean)=>done?'✓':'—'
 </script>
 <template>
   <main class="ship-shell">
-    <header><h1>Cognitive Ship RPG</h1></header>
+    <header :class="{'home-header':page==='home'&&game.auth==='signed-in'}">
+      <a v-if="page==='home'&&game.auth==='signed-in'" class="hq-link" href="/shtab/" aria-label="Вернуться в Штаб"><img :src="artUrl('nav-hq')" alt="" width="36" height="36"></a>
+      <h1>Cognitive Ship RPG</h1>
+    </header>
     <section v-if="game.auth==='signed-out'" class="ship-placeholder">
       <h2>Войдите в Штаб</h2><a class="ship-button" href="/shtab/">Открыть Штаб</a>
     </section>
@@ -112,16 +127,13 @@ const mark=(done:boolean)=>done?'✓':'—'
         <p v-else>Сводка пока недоступна.</p>
         <button class="ship-button" :disabled="game.view.busy||game.view.blocked||!game.view.state||!game.view.feed" @click="game.claim()">Забрать</button>
       </section>
-      <section class="ship-placeholder ship-home-card">
-        <h2>Экипаж</h2>
-        <button class="ship-button" :disabled="!game.view.state" @click="page='crew'">Открыть экипаж</button>
-      </section>
-      <section class="ship-placeholder ship-home-card"><h2>Кампания</h2><button class="ship-button" :disabled="!game.view.state" @click="page='campaign'">Открыть кампанию</button></section>
+      <nav class="home-nav" aria-label="Разделы корабля">
+        <button v-for="item in homeNav" :key="item.page" class="ship-button home-nav-tile" type="button" :disabled="!game.view.state||(item.page==='brain'&&game.view.blocked)" @click="openHomeNav(item.page)">
+          <img :src="item.icon" alt="" width="64" height="64">
+          <span>{{ item.label }}</span>
+        </button>
+      </nav>
       <TrainingPanel @open="trainingBack='home';page='training'" />
-      <section class="ship-placeholder ship-home-card">
-        <h2>Тренажёры</h2>
-        <button class="ship-button" :disabled="!game.view.state||game.view.blocked" @click="page='brain'">Открыть тренажёры</button>
-      </section>
       <p v-if="game.view.state?.clockRollback" class="ship-warning">Обнаружен откат часов. Доход за интервал не начислен.</p>
       <p v-if="game.view.notice" class="ship-warning" role="status">{{ game.view.notice }}</p>
     </template>
@@ -136,6 +148,13 @@ const mark=(done:boolean)=>done?'✓':'—'
 </template>
 
 <style scoped>
+.home-header { display:flex; align-items:center; gap:10px; }
+.hq-link { display:grid; place-items:center; flex:0 0 44px; width:44px; height:44px; border-radius:50%; background:var(--ship-card); }
+.hq-link img { object-fit:contain; }
+.home-nav { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
+.home-nav .home-nav-tile { display:grid; justify-items:center; align-content:center; gap:4px; min-width:0; min-height:84px; padding:6px 0; font-size:11px; line-height:1.15; text-align:center; }
+.home-nav-tile img { width:clamp(56px,17vw,64px); height:clamp(56px,17vw,64px); object-fit:contain; }
+.home-nav-tile span { overflow-wrap:anywhere; }
 .game-reward-toast { position:fixed; inset:auto 12px calc(16px + env(safe-area-inset-bottom)); z-index:40; margin:auto; max-width:420px; padding:12px; display:flex; align-items:center; justify-content:space-between; gap:12px; background:var(--ship-bg); color:inherit; border:1px solid #eac66a; border-radius:12px; box-shadow:0 4px 20px #0008; }
 .game-reward-toast button { color:inherit; background:transparent; border:0; font-size:1.4rem; cursor:pointer; }
 </style>

@@ -1,11 +1,11 @@
 name: Temporary navigation art conversion
 on:
-  push:
-    branches: [feat/icon-navigation]
+  pull_request:
 permissions:
   contents: read
 jobs:
   convert:
+    if: github.head_ref == 'feat/icon-navigation' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6

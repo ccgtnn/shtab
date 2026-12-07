@@ -71,8 +71,9 @@ function winner(r:Runtime):Winner|undefined{
   const a=living(r,'A').length,b=living(r,'B').length
   return !a&&!b?'timeout':!a?'B':!b?'A':undefined
 }
+export interface EnergyInjection { readonly tMs:number; readonly amount:number }
 /** Pure deterministic battle. IDs must be globally unique; team objects are read-only. */
-export function simulateBattle(teamA:BattleTeam,teamB:BattleTeam,seed:number,rules:BattleRules=defaultBattleRules):BattleResult{
+export function simulateBattle(teamA:BattleTeam,teamB:BattleTeam,seed:number,rules:BattleRules=defaultBattleRules,energyInjections:readonly EnergyInjection[]=[]):BattleResult{
   const units=[...init(teamA,'A',rules),...init(teamB,'B',rules)]
   if(new Set(units.map(u=>u.id)).size!==units.length)throw Error('Duplicate battle unit ID')
   let rng=seed>>>0
@@ -85,8 +86,14 @@ export function simulateBattle(teamA:BattleTeam,teamB:BattleTeam,seed:number,rul
   // Log initial state so UI can reproduce scaled max HP and initial energy.
   for(const u of units)emit(r,'energy',u,u,{amount:0})
   for(const u of units)r.trigger(u,'always',{})
+  let injectionIndex=0
   let result:Winner|undefined
   for(r.tMs=rules.tickMs;r.tMs<=rules.limitMs;r.tMs+=rules.tickMs){
+    while(injectionIndex<energyInjections.length&&energyInjections[injectionIndex]!.tMs<=r.tMs){
+      const injection=energyInjections[injectionIndex++]!
+      if(injection.tMs===r.tMs&&Number.isFinite(injection.amount)&&injection.amount>0)
+        for(const u of living(r,'A'))energy(r,u,u,injection.amount,true)
+    }
     const order=units.filter(u=>u.hp>0)
     // Seeded Fisher–Yates avoids systematic A-first advantage on simultaneous ticks.
     for(let i=order.length-1;i>0;i--){const j=Math.floor(r.roll()*(i+1));[order[i],order[j]]=[order[j]!,order[i]!]}

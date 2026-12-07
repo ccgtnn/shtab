@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [w1, w2, w3, w4, w5, w6, w7, w8, w9, w10, w11, w12]
+        variant: [x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11, x12]
     steps:
       - uses: actions/checkout@v6
         with:

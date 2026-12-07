@@ -79,7 +79,7 @@ export function enemyTeam(chapter:number,stage:number,config:EconomyConfig=econo
   if(boss&&stage%5===0){
     const factor=stage===20?config.campaign.chapterBossScale:config.campaign.stageBossScale
     boss.scale*=factor
-    boss.stats.hp*=factor;boss.stats.attack*=factor;boss.stats.defense*=factor;boss.stats.attackSpeed*=factor
+    boss.stats.hp*=factor;boss.stats.attack*=factor;boss.stats.defense*=factor;boss.stats.attackSpeed*=factor**config.campaign.bossSpeedExponent
   }
   return units
 }

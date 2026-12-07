@@ -75,9 +75,9 @@ it('quality scales by honest rounds and q, rejected duplicates do not pay twice'
   expect(end.reward).toEqual(zeroAmounts());expect(end.sessions).toHaveLength(1)
 })
 it('migrates real v3 state, preserving historical balances and counts',()=>{
-  const {training,zoneCounts,heroes,squad,shards,lastHeroResetDay,summonPity,wishlist,starterSummonUsed,summonRng,lastSummon,campaign,campaignRng,freeSummons,lastBattle,neurosync,...rest}=initial();void training;void zoneCounts;void heroes;void squad;void shards;void lastHeroResetDay;void summonPity;void wishlist;void starterSummonUsed;void summonRng;void lastSummon;void campaign;void campaignRng;void freeSummons;void lastBattle;void neurosync
+  const {training,zoneCounts,heroes,squad,shards,lastHeroResetDay,summonPity,wishlist,starterSummonUsed,summonRng,lastSummon,campaign,campaignRng,freeSummons,lastBattle,neurosync,chest,...rest}=initial();void training;void zoneCounts;void heroes;void squad;void shards;void lastHeroResetDay;void summonPity;void wishlist;void starterSummonUsed;void summonRng;void lastSummon;void campaign;void campaignRng;void freeSummons;void lastBattle;void neurosync;void chest
   const old:SaveStateV3={...rest,schemaVersion:3,trainingCounts:{[day]:2},balances:{credits:12,heroXp:3,essence:4,crystals:5}}
-  expect(migrateEnvelope({schemaVersion:3,savedAtMs:0,data:old})).toEqual({ok:true,value:{schemaVersion:10,savedAtMs:0,data:{...old,schemaVersion:10,training:null,zoneCounts:{},...initialCrew(),...initialSummon(old.sessionSeed),...initialCampaign(old.sessionSeed),neurosync:initialNeurosync()}}})
+  expect(migrateEnvelope({schemaVersion:3,savedAtMs:0,data:old})).toEqual({ok:true,value:{schemaVersion:11,savedAtMs:0,data:{...old,schemaVersion:11,training:null,zoneCounts:{},...initialCrew(),...initialSummon(old.sessionSeed),...initialCampaign(old.sessionSeed),neurosync:initialNeurosync(),chest:{points:0,log:{}}}}})
 })
 
 it('five rounds pay exactly once on the last round; legacy four-round plans finish unchanged',()=>{

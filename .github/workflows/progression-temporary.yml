@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [baseline, a, b, c, d, e, f]
+        variant: [g, h, i, j, k, l, m, n, o, p, q, r, s, t]
     steps:
       - uses: actions/checkout@v6
         with:

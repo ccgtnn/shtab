@@ -15,6 +15,20 @@ export const variants:Record<string,{linear:number;log:number;scale:number;endle
   d:{linear:0,log:20,scale:35,endless:1.00003,boss:1.05,chapterBoss:1.12,cost:1.08,hours:1},
   e:{linear:0,log:10,scale:12,endless:1.00015,boss:1.05,chapterBoss:1.12,cost:1.15,hours:1},
   f:{linear:.025,log:8,scale:20,endless:1.00005,boss:1.05,chapterBoss:1.12,cost:1.10,hours:1},
+  g:{linear:0,log:22,scale:5,endless:1.00005,boss:1.02,chapterBoss:1.05,cost:1.1,hours:1},
+  h:{linear:0,log:24,scale:5,endless:1.00005,boss:1.02,chapterBoss:1.05,cost:1.1,hours:1},
+  i:{linear:0,log:20,scale:5,endless:1.00005,boss:1.02,chapterBoss:1.05,cost:1.12,hours:1},
+  j:{linear:0,log:22,scale:7,endless:1.00005,boss:1.02,chapterBoss:1.05,cost:1.12,hours:1},
+  k:{linear:0,log:22,scale:10,endless:1.00005,boss:1.02,chapterBoss:1.05,cost:1.14,hours:1},
+  l:{linear:0,log:24,scale:10,endless:1.00005,boss:1.02,chapterBoss:1.05,cost:1.12,hours:1},
+  m:{linear:0,log:18,scale:3,endless:1.00005,boss:1.02,chapterBoss:1.05,cost:1.13,hours:1},
+  n:{linear:0,log:22,scale:5,endless:1.00005,boss:1.02,chapterBoss:1.05,cost:1.14,hours:1},
+  o:{linear:0,log:18,scale:5,endless:1.00005,boss:1.02,chapterBoss:1.05,cost:1.13,hours:1},
+  p:{linear:0,log:20,scale:5,endless:1.00005,boss:1.02,chapterBoss:1.05,cost:1.15,hours:1},
+  q:{linear:0,log:20,scale:3,endless:1.00005,boss:1.02,chapterBoss:1.05,cost:1.12,hours:1},
+  r:{linear:0,log:25,scale:5,endless:1.00001,boss:1.02,chapterBoss:1.05,cost:1.08,hours:1},
+  s:{linear:0,log:18,scale:3,endless:1.0002,boss:1.02,chapterBoss:1.05,cost:1.1,hours:1},
+  t:{linear:0,log:20,scale:5,endless:1.0002,boss:1.02,chapterBoss:1.05,cost:1.1,hours:1},
 }
 function scenario(name:string):EconomyConfig{
   if(name==='current')return economyConfig

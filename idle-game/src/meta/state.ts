@@ -70,16 +70,19 @@ export interface SaveStateV11 extends Omit<SaveStateV10,'schemaVersion'> {
 export interface SaveStateV12 extends Omit<SaveStateV11,'schemaVersion'> {
   schemaVersion:12; equipment:LegacyEquipmentState; lastDailyLogin:GameDay|null
 }
-export interface SaveState extends Omit<SaveStateV12,'schemaVersion'|'equipment'> {
+export interface SaveStateV13 extends Omit<SaveStateV12,'schemaVersion'|'equipment'> {
   schemaVersion:13; equipment:EquipmentState
+}
+export interface SaveState extends Omit<SaveStateV13,'schemaVersion'> {
+  schemaVersion:14; resonanceLevel:number|null
 }
 export const initialCampaign=(seed:number):Pick<SaveState,'campaign'|'campaignRng'|'freeSummons'|'lastBattle'>=>({
   campaign:{chapter:1,stage:1},campaignRng:Math.floor(next((seed^0x85ebca6b)>>>0).value*4294967296),freeSummons:0,lastBattle:null
 })
-export type WireSaveState = SaveStateV1 | SaveStateV2 | SaveStateV3 | SaveStateV4 | SaveStateV5 | SaveStateV6 | SaveStateV7 | SaveStateV8 | SaveStateV9 | SaveStateV10 | SaveStateV11 | SaveStateV12 | SaveState
+export type WireSaveState = SaveStateV1 | SaveStateV2 | SaveStateV3 | SaveStateV4 | SaveStateV5 | SaveStateV6 | SaveStateV7 | SaveStateV8 | SaveStateV9 | SaveStateV10 | SaveStateV11 | SaveStateV12 | SaveStateV13 | SaveState
 export function createInitialState(seed: number, nowMs: number): SaveState {
   return {
-    schemaVersion: 13, equipment:initialEquipment(seed),lastDailyLogin:null,chest:initialChest(), neurosync:initialNeurosync(), ...initialCrew(), ...initialSummon(seed), ...initialCampaign(seed), training:null, zoneCounts:{}, brain: initialBrain(), configVersion: economyConfig.configVersion,
+    schemaVersion: 14, resonanceLevel:null,equipment:initialEquipment(seed),lastDailyLogin:null,chest:initialChest(), neurosync:initialNeurosync(), ...initialCrew(), ...initialSummon(seed), ...initialCampaign(seed), training:null, zoneCounts:{}, brain: initialBrain(), configVersion: economyConfig.configVersion,
     balances: zeroAmounts(), pendingFractions: zeroAmounts(), rng: createRngStates(seed), bag: [],
     compartments: { bridge: 1, synchronizer: 1, reactor: 1, armory: 1, cabins: 1, storage: 1, engines: 1 },
     afkBank: 0, afkLastSettledAtMs: nowMs, lastSeenNowMs: nowMs, clockRollback: false,

@@ -18,7 +18,10 @@ import { applyCampaignAction,type CampaignAction } from './campaign'
 
 import { applyEquipmentAction,campaignEquipment,collectEquipment,type EquipmentAction } from './equipment'
 
+import { applyResonanceAction,type ResonanceAction } from './resonance'
+
 export type Command =
+  | ResonanceAction
   | EquipmentAction
   | {type:'daily-login'}
   | {type:'claim-chest';heroId:string}
@@ -85,6 +88,11 @@ export function applyCommand(state: SaveState, cmd: Command, nowMs: number, conf
       break
     case 'equip': case 'unequip': case 'upgrade-equipment': case 'refine-equipment': case 'dismantle': case 'equip-best-squad': case 'equip-best-hero': {
       const error=applyEquipmentAction(draft,cmd,config)
+      if(error)return err(error)
+      break
+    }
+    case 'resonance-upgrade': {
+      const error=applyResonanceAction(draft,cmd,config)
       if(error)return err(error)
       break
     }

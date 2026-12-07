@@ -47,6 +47,20 @@ export const variants:Record<string,Variant>={
  r10:{log:21,scale:8,relief:0.85,endless:1.00035,cost:1.075,hours:1.6,normalize:1,reset:true,boss:1,chapterBoss:1.02},
  r11:{log:23,scale:10,relief:0.85,endless:1.00025,cost:1.07,hours:1.5,normalize:1,reset:false,boss:1,chapterBoss:1.02},
  r12:{log:20,scale:6,relief:0.9,endless:1.00025,cost:1.06,hours:1.6,normalize:1,reset:false,boss:1,chapterBoss:1.02},
+ s1:{log:18,scale:8,relief:0.75,endless:1.00045,cost:1.08,hours:1.4,normalize:1,reset:false,boss:1,chapterBoss:1.02},
+ s2:{log:18,scale:8,relief:0.75,endless:1.0004,cost:1.08,hours:1.4,normalize:0.5,reset:false,boss:1,chapterBoss:1.02},
+ s3:{log:20,scale:10,relief:0.8,endless:1.00035,cost:1.08,hours:1.3,normalize:1,reset:false,boss:1,chapterBoss:1.02},
+ s4:{log:20,scale:10,relief:0.8,endless:1.0003,cost:1.08,hours:1.3,normalize:1,reset:true,boss:1,chapterBoss:1.02},
+ s5:{log:19,scale:9,relief:0.8,endless:1.0004,cost:1.08,hours:1.4,normalize:1,reset:true,boss:1,chapterBoss:1.02},
+ s6:{log:19,scale:9,relief:0.8,endless:1.0004,cost:1.075,hours:1.5,normalize:1,reset:true,boss:1,chapterBoss:1.02},
+ s7:{log:18,scale:8,relief:0.8,endless:1.0005,cost:1.075,hours:1.4,normalize:1,reset:false,boss:1,chapterBoss:1.02},
+ s8:{log:18,scale:8,relief:0.85,endless:1.00035,cost:1.08,hours:1.45,normalize:0,reset:false,boss:1,chapterBoss:1.02},
+ s9:{log:19,scale:10,relief:0.8,endless:1.0005,cost:1.07,hours:1.5,normalize:1,reset:true,boss:1,chapterBoss:1.02},
+ s10:{log:20,scale:10,relief:0.85,endless:1.0004,cost:1.07,hours:1.5,normalize:0.5,reset:true,boss:1,chapterBoss:1.02},
+ s11:{log:19,scale:8,relief:0.85,endless:1.00035,cost:1.07,hours:1.5,normalize:1,reset:false,boss:1,chapterBoss:1.02},
+ s12:{log:18,scale:9,relief:0.85,endless:1.00035,cost:1.08,hours:1.5,normalize:1,reset:false,boss:1,chapterBoss:1.02},
+ s13:{log:20,scale:10,relief:0.8,endless:1.0003,cost:1.085,hours:1.25,normalize:1,reset:false,boss:1,chapterBoss:1.02},
+ s14:{log:19,scale:10,relief:0.8,endless:1.00035,cost:1.085,hours:1.3,normalize:1,reset:false,boss:1,chapterBoss:1.02},
 }
 export function scenario(name:string):EconomyConfig{
  if(name==='current')return economyConfig

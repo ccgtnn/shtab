@@ -27,8 +27,8 @@ export const modifier=(u:Unit,key:Modifier)=>u.statuses.filter(s=>s.modifier===k
 export const attack=(u:Unit)=>u.stats.attack*Math.max(0,1+modifier(u,'attack'))
 export const defense=(u:Unit)=>u.stats.defense*Math.max(0,1+modifier(u,'defense'))
 export const speed=(u:Unit)=>u.stats.attackSpeed*Math.max(0,1+modifier(u,'attackSpeed')+u.statuses.filter(s=>s.kind==='summon').reduce((n,s)=>n+(s.speedBonus??0),0))
-export function energy(r:Runtime,source:Unit,target:Unit,amount:number){
-  if(target.hp<=0||stunned(target))return
+export function energy(r:Runtime,source:Unit,target:Unit,amount:number,allowStunned=false){
+  if(target.hp<=0||(!allowStunned&&stunned(target)))return
   const before=target.energy
   target.energy=Math.max(0,Math.min(r.rules.maxEnergy,before+amount))
   if(target.energy!==before)emit(r,'energy',source,target,{amount:target.energy-before})

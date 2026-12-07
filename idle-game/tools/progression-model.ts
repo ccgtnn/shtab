@@ -147,12 +147,18 @@ export const variants:Record<string,Variant>={
  z12:{credit:0.65,xp:1.45,breakHours:24,linear:0,log:17,scale:8,relief:0.95,reliefStages:90,endless:1.00045,cost:1.06,hours:2,normalize:1,boss:1.15,chapterBoss:1.3,bossSpeed:0},
 }
 export const LATE_VARIANTS:Record<string,number>={gear:0.0004,late06:0.0006,late08:0.0008,late10:0.001,late13:0.0013,late16:0.0016,late20:0.002}
+export const GEAR_CURVES:Record<string,readonly [number,number,number,number,number,number]> = {"a1":[20,110,540,0.015,15,0.00025],"a2":[20,110,540,0.01,12,0.0002],"a3":[21,115,540,0.01,10,0.0002],"a4":[21,115,540,0.005,10,0.0002],"a5":[22,120,540,0.005,8,0.00015],"a6":[21,120,580,0.005,8,0.0002],"a7":[20.5,115,560,0.01,12,0.00015],"a8":[21,120,560,0,8,0.0002],"a9":[21,115,540,0.01,12,0.0001],"a10":[22,125,540,0,8,0.0001],"a11":[20,115,540,0.005,10,0.00025],"a12":[21,115,560,0.015,15,0.0001]}
 export function scenario(name:string):EconomyConfig{
- if(name==='current'||name==='no-gear'||name==='login-only')return economyConfig
+ if(name==='current')return economyConfig
+ if(name==='no-gear'||name==='login-only')return {...economyConfig,campaign:{...economyConfig.campaign,enemyLevelLinear:.025,enemyLevelLog:18,enemyLevelReliefStages:100,enemyLevelLateStart:1000000000,enemyLevelLateLinear:.025,enemyLevelLateLog:18,endlessLateStart:900,endlessGrowth:1.0004,endlessLateGrowth:1.0004}}
+ if(Object.hasOwn(GEAR_CURVES,name)){
+  const [log,relief,pivot,linear,lateLog,exponent]=GEAR_CURVES[name]!
+  return {...economyConfig,campaign:{...economyConfig.campaign,enemyLevelLinear:.025,enemyLevelLog:log,enemyLevelReliefStages:relief,enemyLevelLateStart:pivot,enemyLevelLateLinear:linear,enemyLevelLateLog:lateLog,endlessLateStart:pivot,endlessGrowth:1.0004,endlessLateGrowth:1+exponent}}
+ }
  if(Object.hasOwn(LATE_VARIANTS,name))return {...economyConfig,campaign:{...economyConfig.campaign,endlessGrowth:1.0004,endlessLateStart:540,endlessLateGrowth:1+LATE_VARIANTS[name]!}}
  const v=variants[name]
  if(!v)throw Error('Unknown variant '+name)
- return {...economyConfig,summon:{...economyConfig.summon,starterBalanced:v.balanced??true},heroes:{...economyConfig.heroes,costGrowth:v.cost??1.04,levelHours:v.hours??1,levelCreditsFactor:v.credit??1,levelXpFactor:v.xp??1,breakthroughHours:v.breakHours??5},campaign:{...economyConfig.campaign,...baseCampaign,enemyLevelLinear:v.linear??0,enemyLevelLog:v.log??0,enemyLevelLogScale:v.scale??25,enemyLevelEarlyRelief:v.relief??0,enemyLevelReliefStages:v.reliefStages??60,enemyPowerNormalization:v.normalize??0,endlessGrowth:v.endless??1.0005,endlessLateGrowth:v.late??v.endless??1.0005,bossSpeedExponent:v.bossSpeed??1,stageBossScale:v.boss??1,chapterBossScale:v.chapterBoss??1.02,afkPerStage:v.afk??economyConfig.campaign.afkPerStage}}
+ return {...economyConfig,summon:{...economyConfig.summon,starterBalanced:v.balanced??true},heroes:{...economyConfig.heroes,costGrowth:v.cost??1.04,levelHours:v.hours??1,levelCreditsFactor:v.credit??1,levelXpFactor:v.xp??1,breakthroughHours:v.breakHours??5},campaign:{...economyConfig.campaign,...baseCampaign,enemyLevelLinear:v.linear??0,enemyLevelLog:v.log??0,enemyLevelLateStart:1000000000,enemyLevelLateLinear:v.linear??0,enemyLevelLateLog:v.log??0,enemyLevelLogScale:v.scale??25,enemyLevelEarlyRelief:v.relief??0,enemyLevelReliefStages:v.reliefStages??60,enemyPowerNormalization:v.normalize??0,endlessGrowth:v.endless??1.0005,endlessLateGrowth:v.late??v.endless??1.0005,bossSpeedExponent:v.bossSpeed??1,stageBossScale:v.boss??1,chapterBossScale:v.chapterBoss??1.02,afkPerStage:v.afk??economyConfig.campaign.afkPerStage}}
 }
 export function waveConfig(base:EconomyConfig,day:number,enabled:boolean):EconomyConfig{
  const waves=enabled?Math.floor((day-1)/90):0
@@ -204,7 +210,7 @@ export interface Row {day:number;chapter:number;stage:number;level:number;stars:
 type Cause='cap'|'resources'|'power'|'roster'
 interface Wall {chapter:number;stage:number;from:number;to:number;days:number;open:boolean;causes:Record<Cause,number>;cause:Cause;resources:Record<'credits'|'heroXp'|'essence',number>}
 export function runProgression(variant='current',seed=42,days=PLAYER.days,waves=true,features?:'full'|'none'|'login'){
-  const mode=features??(variant==='current'||Object.hasOwn(LATE_VARIANTS,variant)?'full':variant==='login-only'?'login':'none')
+  const mode=features??(variant==='current'||(Object.hasOwn(LATE_VARIANTS,variant)||Object.hasOwn(GEAR_CURVES,variant))?'full':variant==='login-only'?'login':'none')
   const gearEnabled=mode==='full',loginEnabled=mode!=='none'
   const base=scenario(variant)
   let config=base

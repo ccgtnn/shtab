@@ -16,6 +16,8 @@ export const useGameStore = defineStore('cognitive-ship',()=>{
   let controller: GameSync | SandboxSync | null = null, owner: string | null = null
   let unsubscribe: (()=>void) | undefined
   let generation=0
+  const authSlow=ref(false)
+  let authTimer:ReturnType<typeof globalThis.setTimeout>|undefined
   function reset() {
     controller?.dispose(); controller=null; owner=null;storyOwner.value=null;serverOffsetMs.value=0
     view.value={state:null,feed:null,pending:0,busy:false,offline:false,notice:'',blocked:false,sessionLost:false}
@@ -46,6 +48,9 @@ export const useGameStore = defineStore('cognitive-ship',()=>{
   }
   async function start() {
     const current=++generation
+    authSlow.value=false
+    globalThis.clearTimeout(authTimer)
+    authTimer=globalThis.setTimeout(()=>{if(current===generation)authSlow.value=true},5000)
     try {
       const session=await readSession()
       if (current!==generation) return
@@ -57,7 +62,9 @@ export const useGameStore = defineStore('cognitive-ship',()=>{
       await connect(session?.user.id ?? null)
     } catch (error) {
       if (current!==generation) return
-      auth.value='error'; view.value={...view.value,offline:error instanceof Offline,notice:'Не удалось проверить сессию Штаба.'}
+      auth.value=owner?'signed-in':'error'; view.value={...view.value,offline:error instanceof Offline,notice:'Не удалось проверить сессию Штаба.'}
+    }finally{
+      if(current===generation){authSlow.value=false;globalThis.clearTimeout(authTimer)}
     }
   }
   async function sync() {
@@ -98,6 +105,6 @@ export const useGameStore = defineStore('cognitive-ship',()=>{
     } catch { return null }
   }
   function setSandboxDay(day:string) {return controller instanceof SandboxSync?controller.setDay(day):false}
-  function stop() { generation++; unsubscribe?.(); unsubscribe=undefined; reset() }
-  return { sandbox,storyOwner,setSandboxDay,view,auth,serverOffsetMs,start,sync,dispatch,submitTowerBoard,submitBonusBoard,claim,profile,stop }
+  function stop() { generation++; globalThis.clearTimeout(authTimer);unsubscribe?.(); unsubscribe=undefined; reset() }
+  return { sandbox,authSlow,storyOwner,setSandboxDay,view,auth,serverOffsetMs,start,sync,dispatch,submitTowerBoard,submitBonusBoard,claim,profile,stop }
 })

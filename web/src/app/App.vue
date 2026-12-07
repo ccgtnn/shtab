@@ -15,12 +15,15 @@ const items: NavItem[] = [
   { to: '/money', label: 'Деньги', icon: 'money' },
   { to: '/gym', label: 'Тренировки', icon: 'training' }, { to: '/more', label: 'Ещё', icon: 'more' },
 ]
-watch(() => session.session, (next) => { if (!next && !route.meta.public) void router.replace({ name: 'login', query: { returnTo: route.fullPath } }) })
+watch(() => session.session, (next) => { if (!next && session.verified && !route.meta.public) void router.replace({ name: 'login', query: { returnTo: route.fullPath } }) })
 watch(() => route.meta.title, (title) => { document.title = title ? `${String(title)} · Штаб` : 'Штаб' }, { immediate: true })
 </script>
 <template>
   <SideNav v-if="showShell" :items="items" />
-  <main :class="{ shell: showShell }"><div class="content"><RouterView /></div></main>
+  <main :class="{ shell: showShell }"><div class="content"><section v-if="!session.verified" role="status">
+    <p>{{ session.error|| (session.slow?'Связь медленная':'Загрузка…') }}</p>
+    <Button v-if="session.slow||session.error" @click="session.initialize(true)">Повторить</Button>
+  </section><RouterView v-else /></div></main>
   <BottomNav v-if="showShell" :items="items" />
   <div v-if="needRefresh" role="status" class="update"><span>Доступно обновление</span><Button @click="updateServiceWorker(true)">Обновить</Button><Button tone="blue" @click="needRefresh = false">Позже</Button></div>
 </template>

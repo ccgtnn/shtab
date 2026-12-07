@@ -16,7 +16,9 @@ export const authRepository = {
     return mapSession(data.session)
   },
   onChange(callback: (session: UserSession | null) => void) {
-    const { data } = getClient().auth.onAuthStateChange((_event, session) => callback(mapSession(session)))
+    const { data } = getClient().auth.onAuthStateChange((event, session) => {
+      if(session||event==='SIGNED_OUT')queueMicrotask(()=>callback(mapSession(session)))
+    })
     return () => data.subscription.unsubscribe()
   },
   async signIn(email: string, password: string) {

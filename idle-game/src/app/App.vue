@@ -175,7 +175,10 @@ onBeforeUnmount(()=>{
     <section v-if="game.auth==='signed-out'" class="ship-placeholder">
       <h2>Войдите в Штаб</h2><a class="ship-button" href="/shtab/">Открыть Штаб</a>
     </section>
-    <section v-else-if="game.auth==='loading'" class="ship-placeholder">Загрузка…</section>
+    <section v-else-if="game.auth==='loading'" class="ship-placeholder" role="status">
+      <p>{{ game.authSlow?'Связь медленная':'Загрузка…' }}</p>
+      <button v-if="game.authSlow" class="ship-button" @click="game.start()">Повторить</button>
+    </section>
     <section v-else-if="game.auth==='error'" class="ship-placeholder">
       <p>{{ game.view.notice }}</p><button class="ship-button" @click="game.start()">Повторить</button>
       <a class="ship-button" href="/shtab/">Открыть Штаб</a>

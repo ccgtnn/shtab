@@ -25,3 +25,5 @@ SaveState v6: summonPity, wishlist, starterSummonUsed, отдельный summon
 SaveState v7: кампания, независимый campaignRng, freeSummons, lastBattle (ограниченный снимок 2 отрядов + итог и награда, без объёмного лога). squad-set проверяет роли и владение; battle-resolve атомарен. AFK начисляется с учётом пройденных этапов, старый банк не переоценивается при переходе главы.
 
 SaveState v8: neurosync {day,bestQ}, обновление только после завершения тренировки, 04:00 ЕКБ — новый день. lastBattle.neuroSync фиксирует использованный множитель; v7 снимки мигрируют с 1. Исторический максимум q до v8 неизвестен, стартует с 0.
+
+Mk.I: эффекты отсеков вычисляются из уровней линейно в ship.ts; config задаёт пределы. SaveState v9 меняет только снимок lastBattle (attackMultiplier, startingEnergy), исторический v8 сохраняется с нейтральными значениями. AFK без изменений.

@@ -7,7 +7,7 @@ export type Amounts = Record<Currency, number>
 export const currencies = [...currenciesA, 'crystals'] as const
 export const zeroAmounts = (): Amounts => ({ credits: 0, heroXp: 0, essence: 0, crystals: 0 })
 
-// All coefficients are hypotheses, not tuned to pass the simulator.
+// First-quarter multi-seed calibration; late game remains diagnostic. See docs/progression-sim.md.
 export const economyConfig = {
   configVersion: 1,
   breakthroughEnabled: true,
@@ -34,13 +34,13 @@ export const economyConfig = {
     // Per-hero stat factors; keep approved skill parameters and rarity multipliers separate.
     statFactors:{selena:{attackSpeed:.52,attack:.95},nox:{attack:.65,attackSpeed:.95},airi:{attack:.72},pix:{attack:1.5},mia:{attack:1.1},runa:{attack:1.2},echo:{attack:1.15,hp:1.15},vale:{attack:1.2},gretta:{hp:.85,defense:.95},kaeli:{attack:1.30,hp:1.20},sirin:{attack:1.30,hp:1.08},bronnie:{attack:1.18,hp:1.20},tea:{hp:1.18,attack:1.12},morra:{hp:.95}} as Readonly<Record<string,Partial<HeroStats>>>,
     maxLevel:100,capBase:20,capPerStar:15,finalStars:5,finalBreakthroughLevel:95,breakthroughEvery:10,
-    levelHours:1,breakthroughHours:5,costGrowth:1.04,shardsPerDuplicate:1,
+    levelHours:2.4,levelCreditsFactor:.65,levelXpFactor:1.45,breakthroughHours:20,costGrowth:1.05,shardsPerDuplicate:1,
     factionBonus:{...defaultFactionRules},
   },
   neurosync:{minBonus:.15,maxBonus:.25},
-  campaign:{stageBossScale:1.3,chapterBossScale:1.6,endlessGrowth:1.03,afkPerStage:.03,afkCap:3,hours:{normal:.5,stageBoss:1,chapterBoss:2},crystals:{normal:10,stageBoss:30,chapterBoss:50}},
+  campaign:{enemyLevelLinear:.025,enemyLevelLog:18,enemyLevelLogScale:10,enemyLevelEarlyRelief:.95,enemyLevelReliefStages:100,enemyPowerNormalization:1,enemyCatalogIds:undefined as readonly string[]|undefined,endlessLateGrowth:1.0004,endlessLateStart:900,bossSpeedExponent:0,stageBossScale:1.15,chapterBossScale:1.3,endlessGrowth:1.0004,afkPerStage:.03,afkCap:3,hours:{normal:.5,stageBoss:1,chapterBoss:2},crystals:{normal:10,stageBoss:30,chapterBoss:50}},
   battle:{...defaultBattleRules},
-  summon:{singleCost:150,batchCost:1350,batchSize:10,chances:{R:.655,SR:.30,SSR:.045},pityLimit:30,wishlistLimit:2,wishlistChance:.75,starterUnique:5,shardCost:30},
+  summon:{singleCost:150,batchCost:1350,batchSize:10,chances:{R:.655,SR:.30,SSR:.045},pityLimit:30,wishlistLimit:2,wishlistChance:.75,starterUnique:5,starterBalanced:true,shardCost:30},
   rollbackToleranceMs: 60_000,
 }
 export type EconomyConfig = typeof economyConfig

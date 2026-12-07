@@ -34,7 +34,7 @@ it('denies dev grants by default, checks unknown IDs and clones all crew state',
 it('cost grows with level and existing B(C), consumes exact resources and gates each decade',()=>{
   let s=give(initial()),h=s.heroes['test-ssr']!
   const first=heroLevelCost(s,h,config)
-  expect(first).toEqual({heroXp:80,credits:120,essence:0})
+  expect(first).toEqual({heroXp:279,credits:188,essence:0})
   const next=level(s)
   expect(next.balances.heroXp).toBe(s.balances.heroXp-first.heroXp)
   expect(heroLevelCost(next,next.heroes['test-ssr']!,config).credits).toBeGreaterThan(first.credits)
@@ -129,7 +129,7 @@ it('calculates faction bonus for empty, mixed, three, four and five matching slo
 it('keeps the approved progression coefficients and real catalog grant opt-in only',()=>{
   expect(economyConfig.heroes).toMatchObject({
     initialStars:1,rarityCap:{R:3,SR:4,SSR:5},rarityMultiplier:{R:1,SR:1.15,SSR:1.3},
-    starBonus:.15,levelBonus:.05,costGrowth:1.04,breakthroughEvery:10,
+    starBonus:.15,levelBonus:.05,costGrowth:1.05,levelHours:2.4,levelCreditsFactor:.65,levelXpFactor:1.45,breakthroughHours:20,breakthroughEvery:10,
     capBase:20,capPerStar:15,maxLevel:100,finalStars:5,finalBreakthroughLevel:95,shardsPerDuplicate:1
   })
   const state=createInitialState(42,0)

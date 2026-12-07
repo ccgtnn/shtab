@@ -73,10 +73,12 @@ it('ship battle bonuses change only allied attack and starting energy, logs repr
   expect(log.events.filter(e=>e.tMs===0&&e.type==='energy'&&e.targetId?.startsWith('A-')).map(e=>e.energy)).toEqual([30,30,30,30,30])
   expect(log.events.find(e=>e.tMs===0&&e.targetId==='B-0')?.energy).toBe(0)
   expect(log.events.find(e=>e.tMs===0&&e.targetId==='B-0')?.maxHp).toBe(base.events.find(e=>e.tMs===0&&e.targetId==='B-0')?.maxHp)
-  const attackOnly=replayCampaignBattle({...plain,attackMultiplier:1.15})
-  expect(attackOnly.events.find(e=>e.tMs===0&&e.targetId==='A-0')?.maxHp).toBe(base.events.find(e=>e.tMs===0&&e.targetId==='A-0')?.maxHp)
+  // Damage events record actual HP lost: avoid a one-shot cap in this isolated comparison.
+  const durable={...plain,teamB:plain.teamB.map(u=>({...u,stats:{...u.stats,hp:u.stats.hp*100}}))}
+  const attackBase=replayCampaignBattle(durable),attackOnly=replayCampaignBattle({...durable,attackMultiplier:1.15})
+  expect(attackOnly.events.find(e=>e.tMs===0&&e.targetId==='A-0')?.maxHp).toBe(attackBase.events.find(e=>e.tMs===0&&e.targetId==='A-0')?.maxHp)
   const firstDamage=(r:typeof base)=>r.events.find(e=>e.type==='damage'&&e.sourceId?.startsWith('A-'))
-  expect(firstDamage(attackOnly)?.amount).toBeGreaterThan(firstDamage(base)?.amount??0)
+  expect(firstDamage(attackOnly)?.amount).toBeGreaterThan(firstDamage(attackBase)?.amount??0)
   const team=playerTeam(s)
   const raw=team.reduce((n,u)=>n+u.stats.hp/10+u.stats.attack*1.15*2+u.stats.defense*1.5,0)
   expect(teamPower(team,economyConfig,1.25,1.15)).toBe(Math.round(raw*(1+teamFaction(team))*1.25))

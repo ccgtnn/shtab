@@ -1,15 +1,20 @@
-import type { SaveState, Claim, Claimed, FeedDay, LegacyFeedDay, StreakKind } from './state'
+import type { SaveState, Claim, Claimed, FeedDay, LegacyFeedDay, StreakKind, ChestKind } from './state'
 import { zeroAmounts, type EconomyConfig } from './economy/config'
 import { allReward, bagReward, mergeReward, addHours, drawSlot } from './economy/rewards'
 import { streakMultiplier } from './streaks'
 
 export function validFeed(day: FeedDay | LegacyFeedDay): day is FeedDay {
   if (!('habits_points_done' in day) || !('habits_points_total' in day)) return false
-  return Number.isSafeInteger(day.habits_done) && Number.isSafeInteger(day.habits_total)
+  return (day.sleep_streak===undefined||(Number.isSafeInteger(day.sleep_streak)&&day.sleep_streak>=0))
+    && Number.isSafeInteger(day.habits_done) && Number.isSafeInteger(day.habits_total)
     && day.habits_done >= 0 && day.habits_done <= day.habits_total
     && Number.isSafeInteger(day.habits_points_done) && Number.isSafeInteger(day.habits_points_total)
     && day.habits_points_done >= 0 && day.habits_points_done <= day.habits_points_total
     && [day.sleep_logged, day.bed_before_target, day.workout_done, day.workout_is_pr, day.main_task_done].every(v => typeof v === 'boolean')
+}
+export function sleepStreakReward(streak:number,config:EconomyConfig):number {
+  const {short,long}=config.sleepStreak
+  return streak>0&&streak%long.every===0?long.crystals:streak>0&&streak%short.every===0?short.crystals:0
 }
 export function shtabReward(state: SaveState, feed: FeedDay, claimed: Claimed[], config: EconomyConfig) {
   const day = feed.day, reward = zeroAmounts(), claims: Claim[] = []
@@ -65,6 +70,23 @@ export function shtabReward(state: SaveState, feed: FeedDay, claimed: Claimed[],
     mergeReward(reward, allReward(state, config.mainTask.hours, config))
     reward.crystals += config.mainTask.crystals
     claim('main-task')
+  }
+  const ideal=feed.sleep_logged&&feed.bed_before_target
+  const streakReward=ideal?sleepStreakReward(feed.sleep_streak??0,config):0
+  if(streakReward&&!previous('sleep-streak')){
+    reward.crystals+=streakReward
+    claim('sleep-streak')
+  }
+  const kinds:readonly [ChestKind,boolean][]=[['barbell',feed.workout_done],['ideal_sleep',ideal],['main_task',feed.main_task_done]]
+  for(const [kind,active] of kinds){
+    const key='chest-'+kind.replaceAll('_','-')
+    if(!active||previous(key)||(state.chest.log[day]??[]).includes(kind))continue
+    const points=config.chest.points[kind]
+    if(!Number.isSafeInteger(state.chest.points+points))continue
+    state.chest.points+=points
+    const log=state.chest.log[day]??=[]
+    log.push(kind)
+    claim(key)
   }
   return { reward, claims }
 }

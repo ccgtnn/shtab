@@ -33,6 +33,7 @@
 - M23: [20261206202300_game_weighted_habits.sql](../supabase/migrations/20261206202300_game_weighted_habits.sql)
 - M24: [20261206203700_game_status.sql](../supabase/migrations/20261206203700_game_status.sql)
 - M25: [20261206224000_game_profile.sql](../supabase/migrations/20261206224000_game_profile.sql)
+- M26: [20261207063000_game_sleep_streak.sql](../supabase/migrations/20261207063000_game_sleep_streak.sql)
 
 ## Публичные функции
 
@@ -82,7 +83,7 @@
 | `money_snapshot` | M21:125 | — | money, ai_security_catalog |
 | `money_write` | M21:183 | — | money, ai_security_catalog |
 
-| `game_feed` | M22:111 | — | game_core, ai_security_catalog |
+| `game_feed` | M26:23 | M22 | game_core, game_sleep_streak, ai_security_catalog |
 | `game_load` | M22:126 | — | game_core, ai_security_catalog |
 | `game_write` | M25:4 | M22, M23, M24 | game_core, game_weighted_habits, game_status, ai_security_catalog |
 | `game_status` | M24:127 | — | game_status, ai_security_catalog |
@@ -108,6 +109,7 @@
 | `private.money_balances` | M21:100 |
 
 | `private.game_day` | M23:3 |
+| `private.game_sleep_streak` | M26:3 |
 | `private.game_zones` | M24:115 |
 
 ## Зависимости
@@ -117,7 +119,7 @@
 - Обзор: overview_days, overview_stats, weight_overview; sleep_score для оценки сна, overview_sleep для пакетных сегментов и сна в today_snapshot, today_snapshot для деталей дня.
 - Тренировки: gym_write (receipts, версии), gym_snapshot, gym_progress, gym_summary, gym_overview_days, gym_volume; проверка конкурентных записей scripts/check-gym-concurrency.mjs.
 - Деньги: money_write → receipts, owner lock, money_snapshot; money_snapshot → private.money_defaults / money_balances. game_status → game_saves.status, private.game_zones, private.game_day, game_claims; только сайт, без MCP.
-- Cognitive Ship: game_feed → shtab_clock, private.game_day → logical_date, shtab_tracker_due, sleep/gym/trackers/tasks (только минимальная проекция). game_load → saves/claims; game_write → receipts, owner lock, версия, game_feed для habits (сумма impact, M23; прежние ratios сохраняются), game_*; P0409 — конфликт, повтор возвращает исходную версию. Только сайт, без MCP.
+- Cognitive Ship: game_feed → shtab_clock, private.game_sleep_streak, private.game_day → logical_date, shtab_tracker_due, sleep/gym/trackers/tasks (только минимальная проекция). game_load → saves/claims; game_write → receipts, owner lock, версия, game_feed для habits (сумма impact, M23; прежние ratios сохраняются), game_*; P0409 — конфликт, повтор возвращает исходную версию. Только сайт, без MCP.
 - AI: M09 вводит guards; M12 преобразует read RPC и вводит приватную квоту; M13 создаёт пять ai_get_*; M14 закрывает прямой OAuth доступ; M15 меняет квоту, аудит и cleanup. ai_security_catalog.test.sql — закрытый перечень функций. Не обходить ACL/квоту.
 
 ## Поддержка карты

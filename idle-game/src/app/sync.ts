@@ -144,7 +144,7 @@ export class GameSync {
       if(reward)this.bonusSettlements.set(command,reward)
     }
     const sourceToday=this.view.feed?.today.day??gameDayKeyFallback(this.deps.clock.nowMs())
-    const message=claimToast(acknowledgedState,attempt.payload.claims,commands,sourceToday)
+    const message=claimToast(acknowledgedState,attempt.payload.claims,commands,sourceToday,attempt.payload.schema_version)
     if(message)this.update({rewardToast:{key:attempt.key,message}})
   }
   private async rebase() {

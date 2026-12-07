@@ -23,6 +23,7 @@ export const economyConfig = {
   training: { hours: 7, crystals: 75, repeat: 0.3, further: 0.02, completionWeight: 0.75,
     utcOffsetHours:5, zones:{morning:[4,12],day:[12,18],evening:[18,23]} },
   barbell: { hours: 5, slots: 3, crystals: 1000, prHours: 2, prSlots: 1, prCrystals: 500, streakRate: 0.03, streakCap: 0.30, maxGapDays: 3 },
+  idealSleep:{crystals:250},
   sleepStreak: { short: { every: 3, crystals: 1000 }, long: { every: 6, crystals: 3000 } },
   tower:{unlockChapter:10,dailyWins:10,towerEssenceHours:8,creditHours:.1,bossCrystals:300,match3:{tiles:{energy:{perTile:1,cap:50},rage:{perTile:.5,cap:12.5},shield:{perTile:.5,cap:15},heal:{perTile:1.5,cap:45},strike:{perTile:.5,cap:7.5}},consolation:{crystals:10,minMoves:10,dailyLimit:5},maxMoves:200,minMoveGapMs:100,boardTargetMs:60000,boardMinTimeScale:.1,boardMaxTimeScale:1}},
   bonusBoard:{baseMs:60_000,extraMsPerTile:1000,extraMsCap:30_000,minMoveGapMs:200,maxMoves:450,resourceHoursPerTile:.02,resourceHoursCap:1,equipXpPerTile:2,equipXpCap:100},

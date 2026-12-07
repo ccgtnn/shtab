@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { applyCommand,type SaveState } from '../../meta'
+import { applyCommand,economyConfig,type SaveState } from '../../meta'
 import type { GameFeed } from '../../infra'
 const props=defineProps<{feed:GameFeed|null;state:SaveState|null}>()
 const columns=computed(()=>props.feed?[{label:'Вчера',day:props.feed.yesterday},{label:'Сегодня',day:props.feed.today}].map(column=>{
@@ -22,12 +22,14 @@ const mark=(done:boolean)=>done?'✓':'—'
     <dt>Привычки</dt><dd>{{ column.day.habits_done }}/{{ column.day.habits_total }} · {{ column.day.habits_points_done }} из {{ column.day.habits_points_total }} очков</dd>
     <dt>Дело дня</dt><dd>{{ mark(column.day.main_task_done) }}</dd>
    </dl>
+   <p v-if="column.day.sleep_logged&&column.day.bed_before_target" class="ideal-sleep">Идеальный сон +{{ economyConfig.idealSleep.crystals }} 💎</p>
   </section>
  </div>
  <p v-else>Сводка пока недоступна.</p>
 </template>
 <style scoped>
 .shtab-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.ideal-sleep{margin:.4rem 0 0;color:var(--ship-accent);font-size:.8rem}
 .claimed{opacity:.6}
 .ship-feed{display:grid;grid-template-columns:1fr;gap:4px}
 dd{margin:0 0 6px;overflow-wrap:anywhere}

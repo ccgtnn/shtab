@@ -87,6 +87,7 @@ export function shtabReward(state: SaveState, feed: FeedDay, claimed: Claimed[],
     state.chest.points+=points
     const log=state.chest.log[day]??=[]
     log.push(kind)
+    if(kind==='ideal_sleep')reward.crystals+=config.idealSleep.crystals
     claim(key)
   }
   return { reward, claims }

@@ -57,7 +57,7 @@ it('zero scheduled habits splits the budget between sleep and bedtime, no habits
   const f = {...feed, workout_done:false,workout_is_pr:false,main_task_done:false,habits_done:0,habits_total:0,habits_points_done:0,habits_points_total:0}
   const a = run(initial(),{type:'CLAIM_SHTAB_DAY',day,feedDay:f,claimed:[],serverToday:day})
   expect(a.claims.map(c=>c.key)).toEqual(['sleep:'+day,'bedtime:'+day,'chest-ideal-sleep:'+day])
-  expect(a.reward.crystals).toBeCloseTo(30*1.02)
+  expect(a.reward.crystals).toBeCloseTo(30*1.02+250)
 })
 it('server day validation ignores local fallback; rejects older day without mutation', () => {
   const s=initial()

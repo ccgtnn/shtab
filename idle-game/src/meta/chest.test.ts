@@ -60,5 +60,5 @@ it('pays only the long reward on six-day multiples and never repeats a day',()=>
 it('migrates v9 through v10 to v11 and initializes chest without losing state',()=>{
   const state=initial(),{chest,...old}=state
   const result=migrateEnvelope({schemaVersion:9,savedAtMs:0,data:{...old,schemaVersion:9}})
-  expect(result).toEqual({ok:true,value:{schemaVersion:12,savedAtMs:0,data:{...state,chest}}})
+  expect(result).toEqual({ok:true,value:{schemaVersion:13,savedAtMs:0,data:{...state,chest}}})
 })

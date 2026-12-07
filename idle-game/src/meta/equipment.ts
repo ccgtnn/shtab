@@ -7,18 +7,18 @@ export const equipmentRarities=['common','rare','epic','legendary','mythic'] as 
 export const equipmentFactions=['aurora','abyss','forge','nebula'] as const
 export type EquipmentSlot=typeof equipmentSlots[number]
 export type EquipmentRarity=typeof equipmentRarities[number]
-export interface EquipmentItem {id:string;slot:EquipmentSlot;rarity:EquipmentRarity;level:number;faction?:Faction}
+export interface EquipmentItem {id:string;slot:EquipmentSlot;rarity:EquipmentRarity;level:number;faction?:Faction;tier:number;boundHeroId?:string;investedXp:number}
 export interface EquipmentDrop {item:EquipmentItem;salvaged:boolean;equipXp:number}
 export interface EquipmentState {
  items:EquipmentItem[];equipped:Record<string,Partial<Record<EquipmentSlot,string>>>;equipXp:number;rng:number;serial:number;afkHours:number;lastDrops:EquipmentDrop[];battleDrops:EquipmentDrop[]
 }
-export type EquipmentAction={type:'equip';heroId:string;itemId:string}|{type:'unequip';heroId:string;slot:EquipmentSlot}|{type:'upgrade-equipment';itemId:string}|{type:'dismantle';ids:string[]}|{type:'equip-best-squad'}|{type:'equip-best-hero';heroId:string}
+export type EquipmentAction={type:'equip';heroId:string;itemId:string}|{type:'unequip';heroId:string;slot:EquipmentSlot}|{type:'upgrade-equipment';itemId:string}|{type:'refine-equipment';itemId:string;sacrificeId:string;targetTier:number}|{type:'dismantle';ids:string[]}|{type:'equip-best-squad'}|{type:'equip-best-hero';heroId:string}
 export function initialEquipment(seed:number):EquipmentState{
  return {items:[],equipped:{},equipXp:0,rng:next((seed^0x51ed270b)>>>0).nextState,serial:0,afkHours:0,lastDrops:[],battleDrops:[]}
 }
 export function equipmentBonus(item:EquipmentItem,faction:Faction,config:EconomyConfig=economyConfig){
  const c=config.equipment
- return c.base[item.rarity]*(1+c.levelStep*item.level)*(item.slot==='booster'?c.boosterFactor:1)*(item.faction===faction?c.factionFactor:1)
+ return c.base[item.rarity]*(1+c.levelStep*item.level)*c.refinement.statGrowth**item.tier*(item.slot==='booster'?c.boosterFactor:1)*(item.faction===faction?c.factionFactor:1)
 }
 export function equippedItem(state:SaveState,heroId:string,slot:EquipmentSlot){
  const id=state.equipment.equipped[heroId]?.[slot]
@@ -55,19 +55,43 @@ export function rollEquipment(e:EquipmentState,chapter:number,min:EquipmentRarit
  for(;index<4;index++){p-=weights[index]!;if(p<0)break}
  const rarity=equipmentRarities[Math.max(index,equipmentRarities.indexOf(min))]!
  const slot=equipmentSlots[Math.floor(draw(e)*equipmentSlots.length)]!
- const item:EquipmentItem={id:'eq-'+(++e.serial),slot,rarity,level:0}
+ const item:EquipmentItem={id:'eq-'+(++e.serial),slot,rarity,level:0,tier:0,investedXp:0}
  if(rarity==='legendary'||rarity==='mythic')item.faction=equipmentFactions[Math.floor(draw(e)*4)]!
  return item
 }
+export function equipmentLevelCap(item:Pick<EquipmentItem,'rarity'>,config:EconomyConfig=economyConfig){
+ return config.equipment.maxLevels[item.rarity]
+}
 export function equipmentUpgradeCost(item:EquipmentItem,config:EconomyConfig=economyConfig){
- const c=config.equipment
- if(item.level>=c.maxLevel)return null
- return {equipXp:Math.ceil(c.xpBase*c.xpGrowth**item.level),credits:Math.ceil(c.creditBase*c.creditGrowth**item.level)}
+ const c=config.equipment,factor=c.upgradeFactors[item.rarity]
+ if(item.level>=equipmentLevelCap(item,config))return null
+ return {equipXp:Math.ceil(c.xpBase*c.xpGrowth**item.level*factor),credits:Math.ceil(c.creditBase*c.creditGrowth**item.level*factor)}
 }
 export function salvageValue(item:EquipmentItem,config:EconomyConfig=economyConfig){
- let xp=0
- for(let n=0;n<item.level;n++)xp+=equipmentUpgradeCost({...item,level:n},config)!.equipXp
- return config.equipment.salvage[item.rarity]+Math.floor(xp*config.equipment.refund)
+ return config.equipment.salvage[item.rarity]+Math.floor(item.investedXp*config.equipment.refund)
+}
+export function migrateEquipment(e:LegacyEquipmentState):EquipmentState{
+ // Preserve the actual v12 prices even when the live curve changes again.
+ const legacySpend=(levels:number)=>Array.from({length:levels},(_,n)=>Math.ceil(100*1.35**n)).reduce((sum,xp)=>sum+xp,0)
+ const migrateItem=(item:LegacyEquipmentItem):EquipmentItem=>{
+   const level=Math.min(item.level,equipmentLevelCap(item))
+   return {...item,level,tier:0,investedXp:legacySpend(level)}
+ }
+ const items=e.items.map(migrateItem)
+ const refund=e.items.reduce((sum,item,i)=>sum+legacySpend(item.level)-items[i]!.investedXp,0)
+ const migrateDrop=(drop:LegacyEquipmentState['lastDrops'][number])=>({...drop,item:migrateItem(drop.item)})
+ return {...e,items,equipXp:e.equipXp+refund,lastDrops:e.lastDrops.map(migrateDrop),battleDrops:e.battleDrops.map(migrateDrop)}
+}
+export function equipmentCanEquip(item:EquipmentItem,heroId:string){
+ return !item.boundHeroId||item.boundHeroId===heroId
+}
+export function equipmentRefinement(state:SaveState,item:EquipmentItem,config:EconomyConfig=economyConfig){
+ const c=config.equipment.refinement,chapter=c.chapters[item.tier]
+ if(item.rarity!=='mythic'||chapter===undefined||state.maxReachedChapter<=chapter)return null
+ return {tier:item.tier+1,equipXp:c.xpBase*c.costGrowth**item.tier,needsOwner:item.tier===2&&!equipmentOwner(state,item.id)}
+}
+export function equipmentSacrifices(state:SaveState,item:EquipmentItem){
+ return state.equipment.items.filter(i=>i.id!==item.id&&i.rarity==='mythic'&&i.slot===item.slot&&!equipmentOwner(state,i.id))
 }
 function addDrop(state:SaveState,item:EquipmentItem,config:EconomyConfig){
  const e=state.equipment
@@ -111,7 +135,9 @@ export function equipBestSquad(state:SaveState,config:EconomyConfig){
      for(const [mask,plan] of [...dp]){
        for(let i=0;i<heroes.length;i++){
          if(mask&(1<<i))continue
-         const id=heroes[i]!,def=heroDefinition(id,config)!
+         const id=heroes[i]!
+         if(!equipmentCanEquip(item,id))continue
+         const def=heroDefinition(id,config)!
          const stats=heroStats(def,state.heroes[id]!,config)
          const weight=slot==='weapon'?stats.attack*2:slot==='armor'?stats.defense*1.5:slot==='shield'?stats.hp/10:stats.attack*2
          const score=plan.score+weight*equipmentBonus(item,def.faction,config)
@@ -132,7 +158,7 @@ export function equipBestHero(state:SaveState,heroId:string,config:EconomyConfig
  for(const slot of equipmentSlots){
    let best=equippedItem(state,heroId,slot),score=best?equipmentBonus(best,def.faction,config):0
    for(const item of state.equipment.items){
-     if(item.slot!==slot||equipmentOwner(state,item.id))continue
+     if(item.slot!==slot||!equipmentCanEquip(item,heroId)||equipmentOwner(state,item.id))continue
      const gain=equipmentBonus(item,def.faction,config)
      if(gain>score){best=item;score=gain}
    }
@@ -158,11 +184,23 @@ export function applyEquipmentAction(state:SaveState,cmd:EquipmentAction,config:
  const item=e.items.find(i=>i.id===cmd.itemId)
  if(!item)return 'INVALID_COMMAND'
  if(cmd.type==='equip'){
-   if(!Object.hasOwn(state.heroes,cmd.heroId)||!heroDefinition(cmd.heroId,config))return 'INVALID_COMMAND'
+   if(!Object.hasOwn(state.heroes,cmd.heroId)||!heroDefinition(cmd.heroId,config)||!equipmentCanEquip(item,cmd.heroId))return 'INVALID_COMMAND'
    equip(state,cmd.heroId,item);return
+ }
+ if(cmd.type==='refine-equipment'){
+   const refinement=equipmentRefinement(state,item,config)
+   if(!refinement||refinement.tier!==cmd.targetTier||refinement.needsOwner||item.level!==equipmentLevelCap(item,config)
+      ||!equipmentSacrifices(state,item).some(i=>i.id===cmd.sacrificeId))return 'INVALID_COMMAND'
+   if(e.equipXp<refinement.equipXp)return 'INSUFFICIENT_RESOURCES'
+   e.items=e.items.filter(i=>i.id!==cmd.sacrificeId)
+   e.equipXp-=refinement.equipXp
+   item.investedXp+=refinement.equipXp
+   item.tier=refinement.tier
+   if(item.tier===3)item.boundHeroId=equipmentOwner(state,item.id)!
+   return
  }
  const cost=equipmentUpgradeCost(item,config)
  if(!cost)return 'MAX_LEVEL'
  if(e.equipXp<cost.equipXp||state.balances.credits<cost.credits)return 'INSUFFICIENT_RESOURCES'
- e.equipXp-=cost.equipXp;state.balances.credits-=cost.credits;item.level++
+ e.equipXp-=cost.equipXp;state.balances.credits-=cost.credits;item.investedXp+=cost.equipXp;item.level++
 }

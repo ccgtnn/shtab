@@ -8,3 +8,7 @@
 .equip-slot .equip-faction{width:22px;height:22px}
 .equip-slot .equip-icon small{background:var(--ship-badge-bg);border-radius:4px;padding:1px 4px}
 .equip-empty{filter:grayscale(1);opacity:.35}
+
+.equip-tier,.equip-lock { position:absolute;top:2px;font-size:.75rem;line-height:1; }
+.equip-tier { left:2px;color:#ffda80; }
+.equip-lock { top:auto;bottom:2px;left:2px; }

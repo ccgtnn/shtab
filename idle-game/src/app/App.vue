@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import { createScreenRefresh,screenRecoveryKey } from './screen-recovery'
 import { useSafeSettle } from './use-safe-settle'
 import SeasonSnow from './SeasonSnow.vue'
 import { activeSeason } from '../meta'
 import SandboxPanel from './SandboxPanel.vue'
 import StoryOverlay from './campaign/StoryOverlay.vue'
-import { onMounted,onBeforeUnmount,ref,watch,computed } from 'vue'
+import { onMounted,onBeforeUnmount,ref,watch,computed,provide } from 'vue'
 import { useRegisterSW } from 'virtual:pwa-register/vue'
 import { useGameStore } from './store'
 import { useScreenNavigation } from './use-screen-navigation'
@@ -15,7 +16,8 @@ import CurrencyBar from './ship/CurrencyBar.vue'
 import { artUrl } from './ship/layout'
 import { systemClock } from '../infra'
 import { trainingClock } from './training/clock'
-const { needRefresh,updateServiceWorker }=useRegisterSW()
+let swRegistration:globalThis.ServiceWorkerRegistration|undefined
+const { needRefresh,updateServiceWorker }=useRegisterSW({onRegisteredSW(_url,registration){swRegistration=registration}})
 const game=useGameStore()
 useSafeSettle(game)
 const updateDismissed=ref(false),updating=ref(false)
@@ -43,6 +45,7 @@ const day=computed(()=>game.view.sandboxDay??trainingClock(now.value,game.server
 const winter=computed(()=>activeSeason(day.value).id==='new-year')
 const navigation=useScreenNavigation(game,day)
 const {page,focusedBoard,currenciesVisible,openBonus,showBossPreview,previewBoss}=navigation
+provide(screenRecoveryKey,{home:()=>{page.value='home'},refresh:createScreenRefresh(()=>swRegistration,()=>updateServiceWorker(true),()=>globalThis.location.reload())})
 let dayTimer:ReturnType<typeof globalThis.setInterval>
 let timer: ReturnType<typeof globalThis.setInterval>
 const sync=()=>{void game.sync()}

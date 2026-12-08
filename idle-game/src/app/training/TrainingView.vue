@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { formatDecimal } from '../format-number'
 import ScreenHeader from '../ScreenHeader.vue'
-import { computed,defineAsyncComponent } from 'vue'
+import { computed } from 'vue'
+import { lazyScreen } from '../lazy-screen'
 import { bonusBoardAvailable,neurosyncBonus,type PracticeRound,type TrainingZone } from '../../meta'
 import type { GameDay } from '../../core'
 import { systemClock } from '../../infra'
@@ -13,7 +14,7 @@ import './training.css'
 const props=defineProps<{day:GameDay}>()
 const completeArt=import.meta.env.BASE_URL+'art/training-complete.webp'
 const emit=defineEmits<{back:[];bonus:[TrainingZone]}>(),game=useGameStore()
-const games={stroop:defineAsyncComponent(()=>import('../brain/StroopView.vue')),memory:defineAsyncComponent(()=>import('../brain/MemoryView.vue')),hiddenrule:defineAsyncComponent(()=>import('../brain/HiddenRuleView.vue')),nback:defineAsyncComponent(()=>import('../brain/NbackView.vue')),tower:defineAsyncComponent(()=>import('../brain/TowerView.vue'))}
+const games={stroop:lazyScreen(()=>import('../brain/StroopView.vue')),memory:lazyScreen(()=>import('../brain/MemoryView.vue')),hiddenrule:lazyScreen(()=>import('../brain/HiddenRuleView.vue')),nback:lazyScreen(()=>import('../brain/NbackView.vue')),tower:lazyScreen(()=>import('../brain/TowerView.vue'))}
 const training=computed(()=>game.view.state?.training)
 const neuroBonus=computed(()=>game.view.state?neurosyncBonus(game.view.state,props.day):0)
 const bonusZone=computed(()=>{

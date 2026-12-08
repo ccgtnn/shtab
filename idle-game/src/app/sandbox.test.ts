@@ -26,7 +26,7 @@ it('activates only for sandbox=1 and isolates deep copies',()=>{
 it('store replaces persistence and synchronization, including claims and periodic sync',async()=>{
   history.replaceState({},'', '/?sandbox=1')
   const state=createInitialState(42,0)
-  mocks.cacheLoad.mockReturnValue({snapshot:{version:1,schemaVersion:21,state,claims:[]},initial:state,pendingCommands:[],attempt:null})
+  mocks.cacheLoad.mockReturnValue({snapshot:{version:1,schemaVersion:22,state,claims:[]},initial:state,pendingCommands:[],attempt:null})
   setActivePinia(createPinia())
   const store=useGameStore()
   await store.start()
@@ -49,8 +49,8 @@ it('rejects date overrides in the normal store controller',async()=>{
  history.replaceState({},'','/')
  const state=createInitialState(42,0)
  const blank={day:'2026-12-07',sleep_logged:false,bed_before_target:false,workout_done:false,workout_is_pr:false,main_task_done:false,habits_done:0,habits_total:0,habits_points_done:0,habits_points_total:0}
- mocks.cacheLoad.mockReturnValue({snapshot:{version:1,schemaVersion:21,state,claims:[]},initial:state,pendingCommands:[],attempt:null})
- mocks.load.mockResolvedValue({version:1,schemaVersion:21,state,claims:[]})
+ mocks.cacheLoad.mockReturnValue({snapshot:{version:1,schemaVersion:22,state,claims:[]},initial:state,pendingCommands:[],attempt:null})
+ mocks.load.mockResolvedValue({version:1,schemaVersion:22,state,claims:[]})
  mocks.feedLoad.mockResolvedValue({server_now_ms:0,today:blank,yesterday:{...blank,day:'2026-12-06'}})
  setActivePinia(createPinia())
  const store=useGameStore()
@@ -65,7 +65,7 @@ it('rejects date overrides in the normal store controller',async()=>{
 it('plays a tower board in sandbox and keeps the entire result in memory',async()=>{
   history.replaceState({},'','/?sandbox=1')
   const state=towerTestState(35)
-  mocks.cacheLoad.mockReturnValue({snapshot:{version:1,schemaVersion:21,state,claims:[]},initial:state,pendingCommands:[],attempt:null})
+  mocks.cacheLoad.mockReturnValue({snapshot:{version:1,schemaVersion:22,state,claims:[]},initial:state,pendingCommands:[],attempt:null})
   setActivePinia(createPinia())
   const store=useGameStore()
   await store.start()
@@ -85,7 +85,7 @@ it('plays a tower board in sandbox and keeps the entire result in memory',async(
 it('opens the bonus board without training in sandbox and keeps its result in memory',async()=>{
   history.replaceState({},'','/?sandbox=1')
   const state=createInitialState(42,0)
-  mocks.cacheLoad.mockReturnValue({snapshot:{version:1,schemaVersion:21,state,claims:[]},initial:state,pendingCommands:[],attempt:null})
+  mocks.cacheLoad.mockReturnValue({snapshot:{version:1,schemaVersion:22,state,claims:[]},initial:state,pendingCommands:[],attempt:null})
   setActivePinia(createPinia())
   const store=useGameStore()
   await store.start()

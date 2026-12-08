@@ -1,7 +1,7 @@
 import { actionErrorMessage } from './action-errors'
 import { claimToast } from './claim-toast'
 import { gameDayKeyFallback,type Clock,type GameDay } from '../core'
-import { afkStatus, economyConfig, applyCommand, bonusBoardKey, createInitialState, CURRENT_SCHEMA, type BonusBoardCommand,type BonusBoardReward,type Command, type SaveState, type WireSaveState,type TowerMatch3Move } from '../meta'
+import { afkStatus,isSafeCommand,safeFeedSnapshot,sameSafe, economyConfig, applyCommand, bonusBoardKey, createInitialState, CURRENT_SCHEMA, type BonusBoardCommand,type BonusBoardReward,type Command, type SaveState, type WireSaveState,type TowerMatch3Move } from '../meta'
 import { ClaimRejected, VersionConflict, Offline, FutureSchema, SessionChanged, type FeedAdapter, type SaveAdapter, type LocalCache, type GameFeed } from '../infra'
 import { mergeClaims, replay, type GameRecord } from './replay'
 import { decodeState } from './save-codec'
@@ -62,10 +62,17 @@ export class GameSync {
   dispose() { this.stopped = true }
   dispatch(command: Command, bonusDay?:GameDay): boolean {
     if (this.stopped || this.view.busy || this.view.blocked || !this.record || !this.view.state) return false
+    if(isSafeCommand(command)){
+      if(!this.view.feed)return false
+      command={...command,feed:safeFeedSnapshot(this.view.feed)}
+      if(command.type==='safe-deposit'||command.type==='safe-withdraw')command={...command,expectedPrincipal:command.expectedPrincipal??this.view.state.safe.principal}
+      if(command.type==='safe-collect')command={...command,expectedReady:command.expectedReady??this.view.state.safe.ready}
+    }
     const nowMs = this.deps.clock.nowMs()
     const currentDay=trainingClock(nowMs,this.serverOffsetMs,this.view.feed).day
     const result = applyCommand(this.view.state,command,nowMs,undefined,currentDay,false,bonusDay)
     if (!result.ok) { this.update({actionError:{sequence:(this.view.actionError?.sequence??0)+1,message:actionErrorMessage(result.error)}}); return false }
+    if(command.type==='safe-settle'&&sameSafe(this.view.state.safe,result.value.state.safe))return false
     if (command.type === 'CLAIM_SHTAB_DAY' && !result.value.claims.length) return false
     if ((command.type === 'RECORD_PRACTICE'||command.type==='TRAINING_ROUND') && command.round.interrupted) return false
     try {

@@ -1,3 +1,4 @@
+import { initialSafe } from './safe'
 import { err, ok, type Result, type SaveEnvelope } from '../core'
 import { initialFactionChest,initialTower, initialBrain, initialCrew, initialSummon, initialCampaign, initialChest, type SaveStateV12, type SaveStateV13 } from './state'
 import { initialNeurosync } from './neurosync'
@@ -7,7 +8,7 @@ import { initialInventory } from './items'
 import { baseAfkRate } from './ship'
 import { economyConfig } from './economy/config'
 import type { SaveState } from './state'
-export const CURRENT_SCHEMA = 21
+export const CURRENT_SCHEMA = 22
 export type Migration = (data: unknown) => unknown
 export type MigrationRegistry = Readonly<Record<number, Migration>>
 export type MigrationError = 'FUTURE_SCHEMA' | 'INVALID_SCHEMA' | 'MISSING_MIGRATION' | 'MIGRATION_FAILED'
@@ -99,6 +100,10 @@ export const migrations: MigrationRegistry = {
   20: data => {
     if(!data||typeof data!=='object'||!('schemaVersion' in data)||data.schemaVersion!==20||!('summonRng' in data)||typeof data.summonRng!=='number')throw Error('Invalid v20 state')
     return {...data,schemaVersion:21,factionChest:initialFactionChest(data.summonRng)}
+  },
+  21: data => {
+    if(!data||typeof data!=='object'||!('schemaVersion' in data)||data.schemaVersion!==21)throw Error('Invalid v21 state')
+    return {...data,schemaVersion:22,safe:initialSafe()}
   },
 }
 // Registry key = source version, every step advances exactly one version.

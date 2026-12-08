@@ -20,6 +20,7 @@ const canClaim=computed(()=>availableClaims(props.game.view.state,props.game.vie
       <p v-if="game.view.blocked" class="ship-warning blocked-reason" role="alert">{{ game.view.notice||'Сохранение остановлено. Дождитесь восстановления доступа к сохранению.' }}</p>
       <ShipPanel class="home-ship" :class="{'with-faction-event':factionChestWindow(day)}" v-if="game.view.state" :day="day" :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch">
         <template #cargo>
+          <button class="safe-link" type="button" aria-label="Сейф режима" @click="page='safe'"><img :src="artUrl('nav-safe')" alt="" width="60" height="60"><span v-if="game.view.state.safe.ready>0" class="safe-ready" aria-label="Есть выплата"></span></button>
           <button class="cabins-link" type="button" aria-label="Каюты" @click="page='cabins'"><img :src="artUrl('nav-cabins')" alt="" width="60" height="60"></button>
           <button class="cargo-link" type="button" :aria-label="'Трюм, предметов: '+cargoCount" @click="page='cargo'">
             <img :src="artUrl('nav-cargo')" alt="" width="60" height="60"><span v-if="cargoCount" class="cargo-count">{{ cargoCount }}</span>
@@ -44,12 +45,15 @@ const canClaim=computed(()=>availableClaims(props.game.view.state,props.game.vie
       <p v-if="game.view.notice&&!game.view.blocked" class="ship-warning" role="status">{{ game.view.notice }}</p>
 </template>
 <style scoped>
-/* Reserve the header, compact seasonal banner, navigation and currency bar. */
+/* Keep ship controls and navigation above the currency bar on short screens. */
+.home-ship:not(.with-faction-event) :deep(.ship-art){width:min(100%,calc((100dvh - 330px - env(safe-area-inset-top) - env(safe-area-inset-bottom))*1080/1935))}
 .home-ship.with-faction-event :deep(.ship-art){width:min(100%,calc((100dvh - 360px - env(safe-area-inset-top) - env(safe-area-inset-bottom))*1080/1935))}
-.home-ship.with-faction-event .cargo-link{right:calc((100% - min(100vw - 32px,398px))/2 + 14px)}
-.home-ship.with-faction-event .cabins-link{left:calc((100% - min(100vw - 32px,398px))/2 + 14px)}
-.home-ship.with-faction-event :deep(.ship-space){left:calc((100% - min(100vw - 32px,398px))/2);width:min(100vw - 32px,398px)}
+.home-ship .cargo-link{right:calc((100% - min(100vw - 32px,398px))/2 + 14px)}
+.home-ship .cabins-link{left:calc((100% - min(100vw - 32px,398px))/2 + 14px)}
+.home-ship :deep(.ship-space){left:calc((100% - min(100vw - 32px,398px))/2);width:min(100vw - 32px,398px)}
 
+.safe-link{position:absolute;z-index:5;bottom:18px;right:14px;width:60px;height:60px;padding:0;border:0;background:transparent;cursor:pointer;filter:drop-shadow(0 3px 7px #0009)}.safe-link img{width:60px;height:60px;object-fit:contain}.safe-ready{position:absolute;top:0;right:0;width:12px;height:12px;border-radius:50%;background:#eac66a}
+.home-ship .safe-link{right:calc((100% - min(100vw - 32px,398px))/2 + 14px)}
 .cabins-link {position:absolute;z-index:5;top:18px;left:14px;width:60px;height:60px;border:0;padding:0;background:transparent;cursor:pointer;filter:drop-shadow(0 3px 7px #0009)}
 .cabins-link img {width:60px;height:60px;object-fit:contain}
 .cargo-link {position:absolute;z-index:5;top:18px;right:14px;width:60px;height:60px;border:0;padding:0;background:transparent;cursor:pointer;filter:drop-shadow(0 3px 7px #0009)}

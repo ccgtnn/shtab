@@ -1,8 +1,8 @@
 import { z } from 'zod'
 import { economyConfig } from '../../meta'
 import { uint,daySchema } from '../../infra'
-import { stateV20Base,validInventory,word } from './legacy'
-export const stateSchema=stateV20Base.extend({
- schemaVersion:z.literal(21),summonPity:uint.max(economyConfig.summon.pityLimit-1),
- factionChest:z.object({eventId:daySchema.nullable(),bought:z.number().int().min(0).max(5),rng:word}).refine(v=>v.eventId!==null||v.bought===0),
-}).refine(validInventory)
+import { stateV21Base,validInventory } from './legacy'
+export const stateSchema=stateV21Base.extend({schemaVersion:z.literal(22),safe:z.object({
+ principal:uint.max(economyConfig.safe.maxPrincipal),rate:uint.min(economyConfig.safe.minRate).max(economyConfig.safe.maxRate),
+ accrued:uint,ready:uint,weekStart:daySchema.nullable(),lastDay:daySchema.nullable(),lastNight:daySchema.nullable(),
+}).refine(s=>(s.principal>0)===(s.weekStart!==null)&&(s.principal>0||s.accrued===0)&&(!s.weekStart||s.lastDay!==null&&s.weekStart<=s.lastDay))}).refine(validInventory)

@@ -30,3 +30,6 @@ export * from './bonus-board'
 export * from './campaign-story'
 
 export { heroCatalog,upcomingHeroes } from './hero-catalog'
+
+export { factionChestSchedule,factionChestWindow,factionNames } from './faction-chests'
+export type { FactionChestEvent,FactionChestCommand } from './faction-chests'

@@ -12,7 +12,7 @@ import StoryOverlay from './campaign/StoryOverlay.vue'
 import TrainingPanel from './training/TrainingPanel.vue'
 import HomeScreen from './HomeScreen.vue'
 const props=defineProps<{game:GameStore;day:GameDay;navigation:ScreenNavigation}>()
-const {page,summonBack,trainingBack,battleBack,boardBattle,bonusBoard,boardRun,openBoardBattle,closeBoardBattle,openBonus,closeBonus,story,storyEnding,finishStoryEnding,closeBattle}=props.navigation
+const {page,summonTab,summonBack,trainingBack,battleBack,boardBattle,bonusBoard,boardRun,openBoardBattle,closeBoardBattle,openBonus,closeBonus,story,storyEnding,finishStoryEnding,closeBattle}=props.navigation
 const StroopView=defineAsyncComponent(()=>import('./brain/StroopView.vue'))
 const MemoryView=defineAsyncComponent(()=>import('./brain/MemoryView.vue'))
 const HiddenRuleView=defineAsyncComponent(()=>import('./brain/HiddenRuleView.vue'))
@@ -43,10 +43,10 @@ const BattleView=defineAsyncComponent(()=>import('./campaign/BattleView.vue'))
     <SeasonCalendar v-else-if="page==='season-calendar'&&game.view.state" :state="game.view.state" :day="day" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" @back="page='home'" />
     <CabinsView v-else-if="page==='cabins'&&game.view.state" :state="game.view.state" @back="page='home'" />
     <CargoView v-else-if="page==='cargo'&&game.view.state" :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" :notice="game.view.notice" @back="page='home'" />
-    <CrewView v-else-if="page==='crew'&&game.view.state" :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" @back="page='home'" @summon="summonBack='crew';page='summon'" />
-    <SummonView v-else-if="page==='summon'&&game.view.state" :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" :notice="game.view.notice" @back="page=summonBack" />
+    <CrewView v-else-if="page==='crew'&&game.view.state" :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" @back="page='home'" @summon="summonTab='summon';summonBack='crew';page='summon'" />
+    <SummonView v-else-if="page==='summon'&&game.view.state" :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" :notice="game.view.notice" :day="day" :initial-tab="summonTab" @back="page=summonBack" />
     <StoryOverlay v-else-if="page==='campaign'&&storyEnding[0]" :key="storyEnding[0].key" :scene="storyEnding[0]" @done="finishStoryEnding" />
-    <CampaignView v-else-if="page==='campaign'&&game.view.state" :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" :notice="game.view.notice" :story="story" @back="page='home'" @summon="summonBack='campaign';page='summon'" @battle="battleBack='campaign';page='battle'" :day="day" @training="page='training-hub'" />
+    <CampaignView v-else-if="page==='campaign'&&game.view.state" :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" :notice="game.view.notice" :story="story" @back="page='home'" @summon="summonTab='summon';summonBack='campaign';page='summon'" @battle="battleBack='campaign';page='battle'" :day="day" @training="page='training-hub'" />
     <RiftTower :notice="game.view.notice" v-else-if="page==='rift'&&game.view.state" :state="game.view.state" :day="day" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" :open-board="openBoardBattle" @back="page='home'" @battle="battleBack='rift';page='battle'" />
     <TowerBoardBattle v-else-if="page==='rift-board'&&boardBattle" :key="boardRun" v-bind="boardBattle" :submit="game.submitTowerBoard" @back="closeBoardBattle" @again="openBoardBattle() || closeBoardBattle()" />
     <BattleView v-else-if="page==='battle'&&game.view.state?.lastBattle" :state="game.view.state" :receipt="game.view.state.lastBattle" :tower="battleBack==='rift'" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" @back="closeBattle" />

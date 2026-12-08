@@ -70,3 +70,10 @@ it('does not reuse another owner’s story session or ending',async()=>{
   expect(n.previewBoss.value).toBeNull()
  }finally{stop();localStorage.removeItem('cs_campaign_story:navigation-test-owner');localStorage.removeItem('cs_campaign_story:navigation-other-owner')}
 })
+it('opens faction chests from home and resets the tab for ordinary summon navigation',()=>{
+ const {navigation:n,stop}=setup()
+ try{
+  n.openFactionChests();expect(n.page.value).toBe('summon');expect(n.summonTab.value).toBe('chests');expect(n.summonBack.value).toBe('home')
+  n.page.value='home';n.openHomeNav('summon');expect(n.summonTab.value).toBe('summon')
+ }finally{stop()}
+})

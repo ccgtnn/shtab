@@ -15,7 +15,7 @@ it('releases all twelve SSR into pulls, wishes, chest/token choices, galleries a
  const crew=mount(CrewView,{props:{state,busy:false,dispatch}})
  await crew.findAll('.gallery-tabs button')[1]!.trigger('click')
  const cabins=mount(CabinsView,{props:{state}}),picker=mount(SsrPicker,{props:{state,busy:false}}),summon=mount(SummonView,{props:{state,busy:false,dispatch}})
- const draws=new Set(Array.from({length:2000},(_,i)=>drawSummon({rng:i+1,pity:29},[]).hero.id))
+ const draws=new Set(Array.from({length:2000},(_,i)=>drawSummon({rng:i+1,pity:economyConfig.summon.pityLimit-1},[]).hero.id))
  state.chest.points=60;state.inventory['ssr-token']=1
  for(const hero of heroCatalog.slice(28)){
   expect(greetings[hero.id],hero.id).toBeTruthy()

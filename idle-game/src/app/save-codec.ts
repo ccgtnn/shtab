@@ -15,6 +15,7 @@ export function decodeState(data: unknown, version: number): SaveState {
   return stateSchema.parse(migrated.value.data)
 }
 const commandSchema = z.discriminatedUnion('type', [
+  z.object({type:z.literal('faction-chest-buy'),eventId:daySchema,index:uint.max(4)}),
   z.object({type:z.literal('open-gifts')}),
   z.object({type:z.literal('bonus-board'),day:daySchema,zone:boardZone,moves:z.array(match3Move.extend({
     tMs:uint.max(economyConfig.bonusBoard.baseMs+economyConfig.bonusBoard.extraMsCap),

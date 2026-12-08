@@ -8,7 +8,7 @@ it('preserves all enemies through global stage 40 and isolates enemy stats and p
   const chapter=Math.ceil(g/20),stage=(g-1)%20+1
   expect(enemyTeam(chapter,stage,changed)).toEqual(enemyTeam(chapter,stage))
   const actual=enemyTeam(chapter,stage),old=enemyTeam(chapter,stage,before),factor=campaignReleaseGrowth(g)
-  expect(factor).toBeCloseTo(g===40?1:g===170?1.175:1.35)
+  expect(factor).toBeCloseTo(g===40?1:g===170?1.075:1.15)
   for(let i=0;i<actual.length;i++)for(const stat of ['hp','attack','defense','attackSpeed'] as const)expect(actual[i]!.stats[stat]).toBeCloseTo(old[i]!.stats[stat]*factor)
  }
  const s=createInitialState(42,0);s.maxReachedChapter=11
@@ -17,7 +17,7 @@ it('preserves all enemies through global stage 40 and isolates enemy stats and p
  const tower=prepareTowerBattle(s,1,'2026-12-08')!.receipt
  expect(tower.teamB.map(u=>u.heroId)).toEqual(enemyTeam(10,2).map(u=>u.heroId))
  const oldTower=towerEnemies(60,before),newTower=towerEnemies(60)
- for(let i=0;i<newTower.length;i++)for(const stat of ['hp','attack','defense','attackSpeed'] as const)expect(newTower[i]!.stats[stat]).toBeCloseTo(oldTower[i]!.stats[stat]*1.35)
+ for(let i=0;i<newTower.length;i++)for(const stat of ['hp','attack','defense','attackSpeed'] as const)expect(newTower[i]!.stats[stat]).toBeCloseTo(oldTower[i]!.stats[stat]*1.15)
  expect(enemyGrowth(182,economyConfig)).toBeGreaterThan(0)
 })
 it('accepts five unique SSR wishes and retains the approved player profile independently',()=>{

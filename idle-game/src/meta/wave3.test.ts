@@ -3,7 +3,7 @@ import { applyCommand,createInitialState,drawSummon,economyConfig,validWishlist 
 const ids=['ingrid','kira','ferra','snezhana','eliana','vespera','ragna','yunona']
 it('makes both SSR waves available in random draws, wishlists, chosen chests and SSR tokens',()=>{
  const found=new Set<string>()
- for(let seed=1;seed<=1000;seed++)found.add(drawSummon({rng:seed,pity:29},[]).hero.id)
+ for(let seed=1;seed<=1000;seed++)found.add(drawSummon({rng:seed,pity:economyConfig.summon.pityLimit-1},[]).hero.id)
  for(const id of ids){
   expect(found.has(id),id).toBe(true)
   expect(validWishlist([id])).toBe(true)

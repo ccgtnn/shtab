@@ -9,6 +9,8 @@ import { useCampaignStory } from './campaign/use-campaign-story'
 export type GameStore=ReturnType<typeof useGameStore>
 export type ScreenPage='home'|'brain'|'stroop'|'memory'|'hiddenrule'|'nback'|'tower'|'training'|'profile'|'crew'|'summon'|'campaign'|'battle'|'training-hub'|'rift'|'rift-board'|'bonus-board'|'cargo'|'season-calendar'|'cabins'
 export function useScreenNavigation(game:GameStore,day:Ref<GameDay>){
+  const summonTab=ref<'summon'|'chests'>('summon')
+  function openFactionChests(){summonTab.value='chests';summonBack.value='home';page.value='summon'}
   const summonBack=ref<'home'|'crew'|'campaign'>('home')
   const trainingBack=ref<'home'|'training-hub'>('home')
   const page=ref<ScreenPage>('home')
@@ -27,9 +29,9 @@ export function useScreenNavigation(game:GameStore,day:Ref<GameDay>){
   function openHomeNav(target:(typeof homeNav)[number]['page']){
     if(target==='rift'&&game.view.state&&!towerUnlocked(game.view.state))return
     if(!game.view.state||(target==='brain'&&game.view.blocked))return
-    if(target==='summon')summonBack.value='home'
+    if(target==='summon'){summonBack.value='home';summonTab.value='summon'}
     page.value=target
   }
-  return {page,summonBack,trainingBack,battleBack,currenciesVisible,homeNav,openHomeNav,...boards,...story}
+  return {page,summonTab,openFactionChests,summonBack,trainingBack,battleBack,currenciesVisible,homeNav,openHomeNav,...boards,...story}
 }
 export type ScreenNavigation=ReturnType<typeof useScreenNavigation>

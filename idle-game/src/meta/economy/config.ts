@@ -133,15 +133,16 @@ export const economyConfig = {
     campaign: {
         enemyLevelLinear: .025, enemyLevelLog: 20, enemyLevelLogScale: 10, enemyLevelEarlyRelief: .95,
         enemyLevelReliefStages: 110, enemyLevelLateStart: 540, enemyLevelLateLinear: .008, enemyLevelLateLog: 20,
-        releaseGrowthStart: 40, releaseGrowthSpan: 260, releaseGrowthBonus: .35,
+        releaseGrowthStart: 40, releaseGrowthSpan: 260, releaseGrowthBonus: .15,
         enemyPowerNormalization: 1, enemyCatalogIds: campaignEnemyCatalogIds as readonly string[] | undefined, endlessLateGrowth: 1.000235,
         endlessLateStart: 900, bossSpeedExponent: 0, stageBossScale: 1.15, chapterBossScale: 1.3, endlessGrowth: 1.00065,
         endlessMidGrowth: 1.00164 as number | undefined, afkPerStage: .03, afkCap: 3, hours: { normal: .5, stageBoss: 1,
             chapterBoss: 2 }, crystals: { normal: 10, stageBoss: 30, chapterBoss: 50 }
     },
     battle: { ...defaultBattleRules, meanAttackSpeed:1.2 },
+    factionChest: {prices:[3500,3800,4200,4600,5000]},
     summon: {
-        singleCost: 150, batchCost: 1350, batchSize: 10, chances: { R: .655, SR: .30, SSR: .045 }, pityLimit: 30,
+        singleCost: 150, batchCost: 1350, batchSize: 10, chances: { R: .675, SR: .30, SSR: .025 }, pityLimit: 50,
         wishlistLimit: 5, wishlistChance: .75, starterUnique: 5, starterBalanced: true, shardCost: 30
     },
     rollbackToleranceMs: 60000,

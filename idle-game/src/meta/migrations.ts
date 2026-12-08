@@ -1,5 +1,5 @@
 import { err, ok, type Result, type SaveEnvelope } from '../core'
-import { initialTower, initialBrain, initialCrew, initialSummon, initialCampaign, initialChest, type SaveStateV12, type SaveStateV13 } from './state'
+import { initialFactionChest,initialTower, initialBrain, initialCrew, initialSummon, initialCampaign, initialChest, type SaveStateV12, type SaveStateV13 } from './state'
 import { initialNeurosync } from './neurosync'
 import { initialEquipment, migrateEquipment } from './equipment'
 import { initialResonanceLevel } from './resonance'
@@ -7,7 +7,7 @@ import { initialInventory } from './items'
 import { baseAfkRate } from './ship'
 import { economyConfig } from './economy/config'
 import type { SaveState } from './state'
-export const CURRENT_SCHEMA = 20
+export const CURRENT_SCHEMA = 21
 export type Migration = (data: unknown) => unknown
 export type MigrationRegistry = Readonly<Record<number, Migration>>
 export type MigrationError = 'FUTURE_SCHEMA' | 'INVALID_SCHEMA' | 'MISSING_MIGRATION' | 'MIGRATION_FAILED'
@@ -95,6 +95,10 @@ export const migrations: MigrationRegistry = {
   19: data => {
     if(!data||typeof data!=='object'||!('schemaVersion' in data)||data.schemaVersion!==19)throw Error('Invalid v19 state')
     return {...data,schemaVersion:20,towerConsolationsToday:0,bonusBoards:{}}
+  },
+  20: data => {
+    if(!data||typeof data!=='object'||!('schemaVersion' in data)||data.schemaVersion!==20||!('summonRng' in data)||typeof data.summonRng!=='number')throw Error('Invalid v20 state')
+    return {...data,schemaVersion:21,factionChest:initialFactionChest(data.summonRng)}
   },
 }
 // Registry key = source version, every step advances exactly one version.

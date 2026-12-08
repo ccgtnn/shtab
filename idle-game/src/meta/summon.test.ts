@@ -32,15 +32,15 @@ it('100000 rolls: base rates and long-run rarity distribution with hard pity mat
   }
   console.log('Summon base / with pity (%)',Object.fromEntries(Object.keys(base).map(k=>[k,[base[k as Rarity]/1000,actual[k as Rarity]/1000]])))
 })
-it('forces the 30th pull and resets pity on every SSR including ordinary rolls',()=>{
-  const forced=drawSummon({rng:1,pity:29},[])
+it('forces the 50th pull and resets pity on every SSR including ordinary rolls',()=>{
+  const forced=drawSummon({rng:1,pity:49},[])
   expect(forced.hero.rarity).toBe('SSR')
   expect(forced.cursor.pity).toBe(0)
   let cursor={rng:42,pity:0},ordinary=false
   for(let i=0;i<500;i++){
     const before=cursor.pity,d=drawSummon(cursor,[])
     cursor=d.cursor
-    if(d.hero.rarity==='SSR'){expect(cursor.pity).toBe(0);if(before<29)ordinary=true}
+    if(d.hero.rarity==='SSR'){expect(cursor.pity).toBe(0);if(before<49)ordinary=true}
     else expect(cursor.pity).toBe(before+1)
   }
   expect(ordinary).toBe(true)
@@ -86,7 +86,7 @@ it('starter gives at least five different and one SR+ on 1000 seeds, costs nothi
     expect(distinct.some(h=>h.role==='tank')).toBe(true)
     expect(distinct.some(h=>h.role==='support')).toBe(true)
     expect(distinct.some(h=>h.role==='mage'||h.role==='shooter')).toBe(true)
-    expect(s.summonPity).toBeLessThan(30)
+    expect(s.summonPity).toBeLessThan(50)
     expect(s.rng).toEqual(state.rng)
     expect(applyCommand(s,{type:'summon-starter'},0)).toEqual({ok:false,error:'STARTER_USED'})
     expect(state.heroes).toEqual({})

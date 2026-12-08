@@ -21,7 +21,7 @@ import { applyEquipmentAction,campaignEquipment,collectEquipment,type EquipmentA
 import { applyResonanceAction,type ResonanceAction } from './resonance'
 
 import { activeSeason,claimAdvent,seasonGameDay } from './seasons'
-import { applyItemAction,type ItemAction } from './items'
+import { applyItemAction,applyOpenGifts,type ItemAction } from './items'
 import { applyTowerBattle } from './tower'
 import type { TowerMatch3Move } from './tower-match3'
 import { applySandboxAction, type SandboxAction } from './sandbox'
@@ -99,6 +99,11 @@ export function applyCommand(state: SaveState, cmd: Command, nowMs: number, conf
     case 'claim-advent':
       if(!claimAdvent(draft,cmd.day,bonusDay,config))return err('INVALID_COMMAND')
       break
+    case 'open-gifts': {
+      const result=applyOpenGifts(draft,config,bonusDay)
+      if(!result)return err('INVALID_COMMAND')
+      reward=result;break
+    }
     case 'open-item': {
       const result=applyItemAction(draft,cmd,config,bonusDay)
       if(!result)return err('INVALID_COMMAND')

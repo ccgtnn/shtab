@@ -247,3 +247,19 @@ it('does not add the wake-rule marker to a restored legacy in-flight payload',as
   expect(h.write.mock.calls.at(-1)).toEqual([legacy.payload,legacy.key,legacy.eventAt])
   expect(h.view.pending).toBe(0)
 })
+
+it('retries an uncertain open-gifts command with its original payload and key without duplicating rewards',async()=>{
+ const h=harness(),s=h.make();await s.sync()
+ const command={type:'open-gifts'} as const
+ expect(s.dispatch(command)).toBe(true)
+ const optimistic=h.view.state!
+ const write=h.write.getMockImplementation()!
+ h.write.mockImplementationOnce(async(...args)=>{await write(...args);throw new Offline()});await s.sync()
+ s.dispose()
+ const restored=h.make();restored.hydrate()
+ await restored.sync()
+ expect(h.write.mock.calls[1]).toEqual(h.write.mock.calls[0])
+ expect(h.view.state?.inventory).toEqual({ticket:1})
+ expect(h.view.state?.balances).toEqual(optimistic.balances)
+ expect(restored.dispatch(command)).toBe(false)
+})

@@ -105,3 +105,32 @@ it('chapter bosses grant a capsule only on the first clear',()=>{
  if(!repeat.ok)throw Error(repeat.error)
  expect(repeat.value.state.inventory['capsule-8']).toBe(1)
 })
+
+it('opens every fixed gift in one atomic command, aggregates gear and leaves contained items unopened',()=>{
+ const state=createInitialState(42,now)
+ const gift:GiftRewards={resources:{...zeroAmounts(),credits:11,crystals:7},items:{ticket:2,'capsule-8':1},equipment:[{slot:'weapon',rarity:'legendary',faction:'forge'}]}
+ expect(grantItems(state,[{itemId:'gift',count:2,rewards:gift},{itemId:'gift',count:1,rewards:gift}])).toBe(true)
+ const before=JSON.stringify(state),result=applyCommand(state,{type:'open-gifts'},now)
+ expect(JSON.stringify(state)).toBe(before)
+ if(!result.ok)throw Error(result.error)
+ expect(result.value.reward).toEqual({...zeroAmounts(),credits:33,crystals:321})
+ expect(result.value.state.inventory).toEqual({ticket:7,'capsule-8':3})
+ expect(result.value.state.inventoryGifts).toEqual({})
+ expect(result.value.state.freeSummons).toBe(0)
+ expect(result.value.state.equipment.lastDrops).toHaveLength(3)
+ expect(result.value.state.equipment.items).toHaveLength(3)
+ expect(result.value.state.equipment.rng).toBe(state.equipment.rng)
+ expect(applyCommand(result.value.state,{type:'open-gifts'},now).ok).toBe(false)
+})
+it('discards the whole opening on an invalid later gift or combined overflow',()=>{
+ for(const invalid of ['missing','bad','overflow'] as const){
+  const state=createInitialState(42,now)
+  grantItems(state,[{itemId:'gift',count:1,rewards:{resources:{...zeroAmounts(),crystals:20},items:{ticket:2},equipment:[{slot:'shield',rarity:'rare'}]}}])
+  if(invalid==='missing')delete state.inventoryGifts['gift-1']
+  if(invalid==='bad')state.inventoryGifts['gift-1']!.resources.crystals=-1
+  if(invalid==='overflow')state.balances.crystals=Number.MAX_SAFE_INTEGER-310
+  const before=JSON.stringify(state)
+  expect(applyCommand(state,{type:'open-gifts'},now).ok).toBe(false)
+  expect(JSON.stringify(state)).toBe(before)
+ }
+})

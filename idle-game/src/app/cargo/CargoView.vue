@@ -1,27 +1,33 @@
 <script setup lang="ts">
 import { formatInteger } from '../format-number'
 import { computed,ref } from 'vue'
-import { currencies,cloneState,itemDefinition,heroDefinition,type SaveState,type Command } from '../../meta'
+import { currencies,cloneState,itemDefinition,isGiftId,heroDefinition,type SaveState,type Command } from '../../meta'
 import { artUrl } from '../ship/layout'
 import ScreenBackdrop from '../ScreenBackdrop.vue'
 import ScreenHeader from '../ScreenHeader.vue'
 import SsrPicker from '../crew/SsrPicker.vue'
+import GiftsDialog from './GiftsDialog.vue'
+import { giftEntries } from './gifts'
 import EquipmentRewards from '../crew/EquipmentRewards.vue'
 const props=defineProps<{state:SaveState;busy:boolean;dispatch:(command:Command)=>Promise<boolean>;notice?:string}>()
 defineEmits<{back:[]}>()
 const selected=ref<string|null>(null),working=ref(false),chooseCount=ref(0)
 const lines=ref<string[]>([]),drops=ref<SaveState['equipment']['lastDrops']>([]),showRewards=ref(false)
-const entries=computed(()=>Object.entries(props.state.inventory).map(([id,count])=>({id,count,definition:itemDefinition(id)!})))
+const entries=computed(()=>{
+ const gifts=giftEntries(props.state),count=gifts.reduce((sum,gift)=>sum+gift.count,0)
+ const other=Object.entries(props.state.inventory).filter(([id])=>!isGiftId(id)).map(([id,count])=>({id,count,definition:itemDefinition(id)!}))
+ return count?[{id:'gifts',count,definition:{...itemDefinition('gift')!,name:'Подарки'}},...other]:other
+})
 const current=computed(()=>selected.value?entries.value.find(e=>e.id===selected.value):undefined)
 const currencyNames={credits:'Кредиты',heroXp:'Опыт',essence:'Эссенция',crystals:'Кристаллы'}
-async function open(count:number,heroId?:string) {
- const id=selected.value
+async function open(count:number,heroId?:string,giftId?:string) {
+ const id=giftId??selected.value
  if(!id||props.busy||working.value)return
  if(id==='ssr-token'&&!heroId){chooseCount.value=count;return}
  const before=cloneState(props.state)
  working.value=true
  try {
-  if(!await props.dispatch({type:'open-item',itemId:id,count,...(heroId?{heroId}:{})}))return
+  if(!await props.dispatch(id==='gifts'?{type:'open-gifts'}:{type:'open-item',itemId:id,count,...(heroId?{heroId}:{})}))return
   const after=props.state
   lines.value=currencies.flatMap(key=>{
    const amount=after.balances[key]-before.balances[key]
@@ -50,7 +56,8 @@ function closeRewards(){showRewards.value=false;selected.value=null}
       <strong>{{ item.definition.name }}</strong><span>×{{ item.count }}</span>
     </button>
   </div>
-  <div v-if="current&&!showRewards&&!chooseCount" class="cargo-overlay" @click.self="!working&&(selected=null)">
+  <GiftsDialog v-if="current?.id==='gifts'&&!showRewards" :state="state" :busy="busy||working" :notice="notice" @close="selected=null" @open="open(1,undefined,$event)" @all="open(current.count)" />
+  <div v-if="current&&current.id!=='gifts'&&!showRewards&&!chooseCount" class="cargo-overlay" @click.self="!working&&(selected=null)">
     <section class="ship-placeholder cargo-dialog" role="dialog" aria-modal="true" :aria-label="current.definition.name">
       <img :src="artUrl(current.definition.icon)" alt="" width="128" height="128">
       <h3>{{ current.definition.name }} ×{{ current.count }}</h3><p>{{ current.definition.description }}</p>

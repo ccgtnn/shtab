@@ -8,13 +8,13 @@ import { useRegisterSW } from 'virtual:pwa-register/vue'
 import { useGameStore } from './store'
 import { useScreenNavigation } from './use-screen-navigation'
 import GameScreens from './GameScreens.vue'
+import SyncStatus from './SyncStatus.vue'
 import CurrencyBar from './ship/CurrencyBar.vue'
 import { artUrl } from './ship/layout'
 import { systemClock } from '../infra'
 import { trainingClock } from './training/clock'
 const { needRefresh,updateServiceWorker }=useRegisterSW()
 const game=useGameStore()
-const cargoCount=computed(()=>Object.values(game.view.state?.inventory??{}).reduce((sum,count)=>sum+count,0))
 const rewardToast=ref('')
 let toastTimer:ReturnType<typeof globalThis.setTimeout>|undefined
 watch(()=>game.view.rewardToast,toast=>{
@@ -53,9 +53,7 @@ onBeforeUnmount(()=>{
     <header v-if="page==='home'||game.auth!=='signed-in'" :class="{'home-header':page==='home'&&game.auth==='signed-in'}">
       <a v-if="page==='home'&&game.auth==='signed-in'" class="hq-link" href="/shtab/" aria-label="Вернуться в Штаб"><img :src="artUrl('nav-hq')" alt="" width="36" height="36"></a>
       <h1>Cognitive Ship RPG</h1>
-      <button v-if="page==='home'&&game.auth==='signed-in'" class="cargo-link" type="button" aria-label="Трюм" :disabled="!game.view.state" @click="page='cargo'">
-        <img :src="artUrl('nav-cargo')" alt="" width="44" height="44"><span v-if="cargoCount" class="cargo-count">{{ cargoCount }}</span>
-      </button>
+      <SyncStatus v-if="page==='home'&&game.auth==='signed-in'" :offline="game.view.offline" :pending="game.view.pending" :busy="game.view.busy" :blocked="game.view.blocked" :notice="game.view.notice" />
     </header>
     <section v-if="game.auth==='signed-out'" class="ship-placeholder">
       <h2>Войдите в Штаб</h2><a class="ship-button" href="/shtab/">Открыть Штаб</a>
@@ -91,10 +89,7 @@ onBeforeUnmount(()=>{
 .winter-theme {--ship-bg:#102333;--ship-accent:#efd080;--ship-text:#e4f5ff;color:var(--ship-text)}
 .home-header { display:flex; align-items:center; gap:10px; }
 
-.home-header h1 {flex:1}
-.cargo-link {position:relative;flex:none;border:0;padding:0;width:44px;height:44px;background:transparent;color:inherit}
-.cargo-link img {object-fit:contain}
-.cargo-count {position:absolute;top:-4px;right:-4px;min-width:18px;padding:2px 4px;border-radius:12px;background:#eac66a;color:#171100;font-size:11px}
+.home-header h1 {flex:1;min-width:0;font-size:clamp(15px,4.6vw,20px)}
 .hq-link img { object-fit:contain; }
 .game-notifications { position:fixed; left:12px; right:12px; bottom:calc(12px + env(safe-area-inset-bottom)); z-index:40; margin:auto; max-width:420px; display:grid; gap:8px; pointer-events:none; }
 .with-currencies .game-notifications { bottom:calc(var(--currency-bar-height) + env(safe-area-inset-bottom) + 12px); }

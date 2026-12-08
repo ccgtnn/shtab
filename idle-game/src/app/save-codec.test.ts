@@ -353,3 +353,14 @@ it('migrates v19 and preserves legacy battle rewards, replay and the exact in-fl
   expect(bonusBoardAvailable(cache.initial,'2026-12-07','morning')).toBe(true)
   expect(replayCampaignBattle(cache.initial.lastBattle!)).toEqual(replayCampaignBattle(lastBattle))
 })
+
+it('round-trips an open-gifts queued command and its exact v20 attempt',()=>{
+ const command={type:'open-gifts' as const}
+ const record={snapshot:{version:1,schemaVersion:20,state:current,claims:[]},initial:current,
+  pendingCommands:[{command,nowMs:0}],attempt:{key:'00000000-0000-4000-8000-000000000001',eventAt:'1970-01-01T00:00:00.000Z',count:1,
+   payload:{expected_version:1,schema_version:20,state:current,claims:[],sessions:[]}}}
+ const decoded=decodeCache(JSON.parse(JSON.stringify(record)))
+ expect(decoded.pendingCommands[0]?.command).toEqual(command)
+ expect(decoded.attempt).toEqual(record.attempt)
+ expect(decoded.initial.schemaVersion).toBe(20)
+})

@@ -12,7 +12,8 @@ export interface GiftRewards {
  equipment:Pick<EquipmentItem,'slot'|'rarity'|'faction'>[]
 }
 export interface ItemGrant {itemId:string;count:number;rewards?:GiftRewards}
-export type ItemAction={type:'open-item';itemId:string;count?:number;heroId?:string}
+export type ItemAction={type:'open-item';itemId:string;count?:number;heroId?:string}|{type:'open-gifts'}
+export const isGiftId=(id:string)=>id==='gift'||/^gift-[1-9][0-9]*$/.test(id)
 export const itemDefinition=(id:string,config:EconomyConfig=economyConfig)=>
  config.items.find(item=>item.id===(/^gift-[1-9][0-9]*$/.test(id)?'gift':id))
 export const cloneGift=(gift:GiftRewards):GiftRewards=>({
@@ -25,9 +26,10 @@ export const initialInventory=()=>({
 })
 const positiveCount=(count:number)=>Number.isSafeInteger(count)&&count>0
 export function validGift(gift:GiftRewards,config:EconomyConfig=economyConfig){
+ if(!gift||typeof gift!=='object'||!gift.resources||!gift.items||!Array.isArray(gift.equipment))return false
  return currencies.every(key=>Number.isSafeInteger(gift.resources[key])&&gift.resources[key]>=0)&&
  Object.entries(gift.items).every(([id,count])=>id!=='gift'&&!id.startsWith('gift-')&&Boolean(itemDefinition(id,config))&&positiveCount(count))&&
- gift.equipment.every(item=>equipmentSlots.includes(item.slot)&&equipmentRarities.includes(item.rarity)&&
+ gift.equipment.every(item=>Boolean(item)&&equipmentSlots.includes(item.slot)&&equipmentRarities.includes(item.rarity)&&
    (item.rarity==='legendary'||item.rarity==='mythic'
     ?Boolean(item.faction&&equipmentFactions.includes(item.faction)):item.faction===undefined))
 }
@@ -51,7 +53,7 @@ export function grantItems(state:SaveState,items:readonly ItemGrant[],config:Eco
  }
  return true
 }
-export function applyItemAction(state:SaveState,command:ItemAction,config:EconomyConfig,day?:GameDay) {
+export function applyItemAction(state:SaveState,command:Extract<ItemAction,{type:'open-item'}>,config:EconomyConfig,day?:GameDay) {
  const count=command.count??1,id=command.itemId
  if(!positiveCount(count)||!Object.hasOwn(state.inventory,id)||(state.inventory[id]??0)<count||!itemDefinition(id,config))return null
  const reward=zeroAmounts()
@@ -80,5 +82,21 @@ export function applyItemAction(state:SaveState,command:ItemAction,config:Econom
  if(currencies.some(key=>!Number.isFinite(reward[key])||reward[key]<0||!Number.isSafeInteger(Math.floor(state.balances[key]+reward[key]+state.pendingFractions[key]))))return null
  state.inventory[id]!-=count
  if(state.inventory[id]===0){delete state.inventory[id];delete state.inventoryGifts[id]}
+ return reward
+}
+
+// Called only on applyCommand's private draft: a failure discards every partial opening.
+export function applyOpenGifts(state:SaveState,config:EconomyConfig,day?:GameDay){
+ const gifts=Object.entries(state.inventory).filter(([id])=>isGiftId(id))
+ if(!gifts.length)return null
+ const reward=zeroAmounts(),drops:SaveState['equipment']['lastDrops']=[]
+ for(const [itemId,count] of gifts){
+  const opened=applyItemAction(state,{type:'open-item',itemId,count},config,day)
+  if(!opened)return null
+  mergeReward(reward,opened)
+  drops.push(...state.equipment.lastDrops)
+ }
+ if(currencies.some(key=>!Number.isSafeInteger(reward[key])||!Number.isSafeInteger(Math.floor(state.balances[key]+reward[key]+state.pendingFractions[key])))||!Number.isSafeInteger(state.equipment.equipXp))return null
+ state.equipment.lastDrops=drops
  return reward
 }

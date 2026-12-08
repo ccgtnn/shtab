@@ -1,10 +1,10 @@
 # Cognitive Ship: development map
 
-Task row first. Source: src/. Other paths: idle-game/. Tests beside source. Rules: ../AGENTS.md. Archive only for an explicit task.
+Source: src/. Other paths: idle-game/. Read the task row first. Archive requires an explicit task.
 
 | Function | Files | Tests | Rules |
 |---|---|---|---|
-| Screens/navigation | app/App.vue, app/use-screen-navigation.ts, app/GameScreens.vue, app/HomeScreen.vue, app/ScreenHeader.vue | app/{App,screen-navigation,ScreenHeader}.test.ts | One currency bar; return to origin; no DOM wrappers. |
+| Screens/navigation | app/App.vue, app/use-screen-navigation.ts, app/GameScreens.vue, app/HomeScreen.vue, app/{ScreenHeader,SyncStatus}.vue | app/{App,screen-navigation,ScreenHeader,SyncStatus}.test.ts | One currency bar; return to origin; no DOM wrappers. |
 | Campaign story | app/campaign/use-campaign-story.ts, story-session.ts, StoryOverlay.vue, meta/campaign-story.ts; docs/story.md | app/campaign/story.test.ts, meta/campaign-art.test.ts | Seen marks local per owner/mode; Act II large art loads on show, portraits precached. |
 | Tower/bonus navigation | app/rift/use-board-navigation.ts, RiftTower.vue, TowerBoardBattle.vue, BonusBoardView.vue | app/{App,screen-navigation}.test.ts, app/rift/*test.ts | Run snapshot fixed; reset focused boards on owner/auth/state loss. |
 | Save codec | app/save-codec.ts, app/save-schemas/{legacy,current}.ts, meta/migrations.ts | app/save-codec.test.ts, app/sync.test.ts | Union order v1→v20 unchanged; future check before parse; migrate only acknowledged state, never in-flight payload. |
@@ -16,10 +16,10 @@ Task row first. Source: src/. Other paths: idle-game/. Tests beside source. Rule
 | Crew/resonance | meta/{heroes,hero-catalog,resonance}.ts, app/crew/ | meta/{heroes,resonance}.test.ts, app/crew/*test.ts | Resonance only for squad. Mine uses current power/gear; All compares level 100/5★ without gear. Shared hero power formula. |
 | Summon | meta/summon.ts, app/summon/ | meta/summon.test.ts, app/summon/SummonView.test.ts | Only summonRng; ≤10 results/pity/starter saved with rewards; no redraw on restore. |
 | Battle/campaign | engines/battle/, meta/{battle,campaign,campaign-progress,campaign-locations,hero-skills}.ts, app/campaign/ | engines/battle/battle.test.ts, meta/{battle,campaign}.test.ts, app/campaign/*test.ts | battle-resolve checks campaignRng and atomically simulates/saves reward + teams; seed cannot repeat. UI replays log; ship/campaign independent. Skill table in docs/v02-crew-campaign.md unchanged by profile tuning. |
-| Gear | meta/equipment.ts, app/crew/ | meta/equipment.test.ts, app/crew/CrewView.test.ts | Own RNG/ID serial; snapshot already includes gear stats. AFK drops use credited storage hours, carry remainder. Login uses Neurosync day. |
-| Chest/cargo | meta/{chest,items,item-catalog}.ts, app/{ship,cargo}/ | meta/{chest,items}.test.ts, app/ship/ChestHistory.test.ts, app/cargo/CargoView.test.ts | Chest open history + award log retain 90 days. grantItems on private draft; gift batches store content and unique serial. Capsules use current AFK income without gear drops. |
+| Gear | meta/equipment.ts, app/crew/ | meta/equipment.test.ts, app/crew/CrewView.test.ts | Own RNG/IDs; snapshot already includes gear stats. AFK drops use credited storage hours, carry remainder. Login uses Neurosync day. |
+| Chest/cargo | meta/{chest,items,item-catalog}.ts, app/{ship,cargo}/ | meta/{chest,items}.test.ts, app/ship/ChestHistory.test.ts, app/cargo/CargoView.test.ts | Chest history/log: 90 days. open-gifts atomic; fixed previews. grantItems on private draft; gift batches store content and unique serial. Capsules use current AFK income without gear drops. |
 | Seasons | meta/{seasons,season-calendar}.ts, app/Season*.vue, app/sandbox.ts | meta/seasons.test.ts, app/{seasons,sandbox}.test.ts | trainingClock day; battle saves applied stats. AFK split by season days, gear progress in equivalent normal hours. Date override only SandboxSync, no persistence. |
 | Match-3 | engines/match3/, meta/{tower,tower-match3,bonus-board}.ts, app/rift/ | engines/match3/match3.test.ts, meta/{tower,tower-match3,bonus-board}.test.ts, app/rift/*test.ts | Shared battle preparation; board 6×6 from floor seed + timed moves. Save effects, preserve legacy energy replay. Bonus: first rewarded zone claim, seed/day/zone, used boards kept 7 days. Submit on finish, retry saved key. |
 | Art/build | app/ship/layout.ts, public/art/; ../scripts/prepare-game-art.py, check-game-build.mjs; tools/ship_alpha.py | meta/campaign-art.test.ts, app/ui-backgrounds.test.ts, ../scripts/test_prepare_game_art.py | Art prep is one-off; ship on/off geometry/alpha identical, strips only in layout.ts. Track source JPGs even in sparse checkout; runtime WebP required. |
 | Profile | meta/profile.ts, infra/rpc.ts, app/profile/ | meta/profile.test.ts, app/profile/ProfileView.test.ts | History via game_profile. |
-| SQL | ../docs/SQL-MAP.md, infra/rpc.ts | ../supabase/tests/game_*.test.sql, ai_security_catalog | Minimal projection; RLS owner-only, AI guard/search_path preserved. SQL: Claude review, owner merge. |
+| SQL | ../docs/SQL-MAP.md, infra/rpc.ts | ../supabase/tests/game_*.test.sql, ai_security_catalog | Minimal projection; owner RLS, AI guard/search_path. SQL: Claude review, owner merge. |

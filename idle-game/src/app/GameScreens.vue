@@ -27,6 +27,7 @@ const CabinsView=defineAsyncComponent(()=>import('./cabins/CabinsView.vue'))
 const CargoView=defineAsyncComponent(()=>import('./cargo/CargoView.vue'))
 const SeasonCalendar=defineAsyncComponent(()=>import('./SeasonCalendar.vue'))
 const CrewView=defineAsyncComponent(()=>import('./crew/CrewView.vue'))
+const SafeView=defineAsyncComponent(()=>import('./safe/SafeView.vue'))
 const SummonView=defineAsyncComponent(()=>import('./summon/SummonView.vue'))
 const CampaignView=defineAsyncComponent(()=>import('./campaign/CampaignView.vue'))
 const BattleView=defineAsyncComponent(()=>import('./campaign/BattleView.vue'))
@@ -43,6 +44,7 @@ const BattleView=defineAsyncComponent(()=>import('./campaign/BattleView.vue'))
     <SeasonCalendar v-else-if="page==='season-calendar'&&game.view.state" :state="game.view.state" :day="day" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" @back="page='home'" />
     <CabinsView v-else-if="page==='cabins'&&game.view.state" :state="game.view.state" @back="page='home'" />
     <CargoView v-else-if="page==='cargo'&&game.view.state" :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" :notice="game.view.notice" @back="page='home'" />
+    <SafeView v-else-if="page==='safe'&&game.view.state" :state="game.view.state" :feed="game.view.feed" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" @back="page='home'" />
     <CrewView v-else-if="page==='crew'&&game.view.state" :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" @back="page='home'" @summon="summonTab='summon';summonBack='crew';page='summon'" />
     <SummonView v-else-if="page==='summon'&&game.view.state" :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" :notice="game.view.notice" :day="day" :initial-tab="summonTab" @back="page=summonBack" />
     <StoryOverlay v-else-if="page==='campaign'&&storyEnding[0]" :key="storyEnding[0].key" :scene="storyEnding[0]" @done="finishStoryEnding" />

@@ -5,8 +5,8 @@ import { FutureSchema } from '../infra'
 import { towerTestState,towerTestNow,towerTestMoves } from '../../tools/tower-test-fixture'
 const current=createInitialState(42,0)
 function withoutBonus(state:ReturnType<typeof createInitialState>){
- const {factionChest,bonusBoards,towerConsolationsToday,...legacy}=state
- void factionChest;void bonusBoards;void towerConsolationsToday
+ const {safe,factionChest,bonusBoards,towerConsolationsToday,...legacy}=state
+ void safe;void factionChest;void bonusBoards;void towerConsolationsToday
  return legacy
 }
 function withoutTower(state:ReturnType<typeof createInitialState>) {
@@ -36,7 +36,7 @@ void training;void zoneCounts
 const v1:SaveStateV1={...old,schemaVersion:1}
 it('decodes live v1 server shape and rejects future schemas',()=>{
   expect(decodeState(v1,1)).toEqual(current)
-  expect(()=>decodeState({...current,schemaVersion:22},22)).toThrow(FutureSchema)
+  expect(()=>decodeState({...current,schemaVersion:23},23)).toThrow(FutureSchema)
 })
 it('migrates cached state but preserves exact uncertain v1 request',()=>{
   const attempt={key:'00000000-0000-4000-8000-000000000001',eventAt:'1970-01-01T00:00:00.000Z',count:1,payload:{expected_version:1,schema_version:1,state:v1,claims:[],sessions:[]}}
@@ -251,7 +251,7 @@ it('preserves v15 resonance, chest history and exact uncertain payload when addi
  const result=decodeCache({snapshot:{version:1,schemaVersion:15,state,claims:[]},initial:state,
    pendingCommands:[{command:{type:'COLLECT_AFK'},nowMs:0}],attempt})
  expect(result.attempt).toEqual(attempt)
- expect(result.snapshot.state).toEqual({...state,schemaVersion:CURRENT_SCHEMA,factionChest:current.factionChest,towerFloor:0,towerWinsToday:0,towerDay:null,inventory:current.inventory,inventorySerial:current.inventorySerial,inventoryGifts:current.inventoryGifts,adventClaimed:{},afkStoredHours:0,towerConsolationsToday:0,bonusBoards:{}})
+ expect(result.snapshot.state).toEqual({...state,schemaVersion:CURRENT_SCHEMA,safe:current.safe,factionChest:current.factionChest,towerFloor:0,towerWinsToday:0,towerDay:null,inventory:current.inventory,inventorySerial:current.inventorySerial,inventoryGifts:current.inventoryGifts,adventClaimed:{},afkStoredHours:0,towerConsolationsToday:0,bonusBoards:{}})
  expect(decodeState(result.snapshot.state,CURRENT_SCHEMA)).toEqual(result.snapshot.state)
 })
 
@@ -310,8 +310,8 @@ it('migrates v18 progress without changing its in-flight write',()=>{
   const raw={snapshot:{version:1,schemaVersion:18,state:legacy,claims:[]},initial:legacy,
     pendingCommands:[{command:{type:'COLLECT_AFK'},nowMs:towerTestNow}],attempt}
   const restored=decodeCache(JSON.parse(JSON.stringify(raw)))
-  expect(restored.snapshot.state).toEqual({...legacy,schemaVersion:CURRENT_SCHEMA,factionChest:current.factionChest,towerConsolationsToday:0,bonusBoards:{}})
-  expect(restored.initial).toEqual({...legacy,schemaVersion:CURRENT_SCHEMA,factionChest:current.factionChest,towerConsolationsToday:0,bonusBoards:{}})
+  expect(restored.snapshot.state).toEqual({...legacy,schemaVersion:CURRENT_SCHEMA,safe:current.safe,factionChest:current.factionChest,towerConsolationsToday:0,bonusBoards:{}})
+  expect(restored.initial).toEqual({...legacy,schemaVersion:CURRENT_SCHEMA,safe:current.safe,factionChest:current.factionChest,towerConsolationsToday:0,bonusBoards:{}})
   expect(restored.attempt).toEqual(attempt)
   expect(decodeCache(JSON.parse(JSON.stringify(restored))).attempt).toEqual(attempt)
 })
@@ -341,22 +341,22 @@ it('migrates v19 and preserves legacy battle rewards, replay and the exact in-fl
   if(!battle.ok)throw Error(battle.error)
   const lastBattle={...battle.value.state.lastBattle!,energyInjections:[{tMs:100,amount:6}],
     boardReward:{credits:4,heroXp:2,essence:1,equipXp:3}}
-  const {factionChest,bonusBoards,towerConsolationsToday,...old}=battle.value.state
-  void factionChest;void bonusBoards;void towerConsolationsToday
+  const {safe,factionChest,bonusBoards,towerConsolationsToday,...old}=battle.value.state
+  void safe;void factionChest;void bonusBoards;void towerConsolationsToday
   const legacy={...old,schemaVersion:19,lastBattle,localClaims:{'training-morning:2026-12-07':1}}
   const attempt={key:'00000000-0000-4000-8000-000000000019',eventAt:'2026-12-07T12:00:00.000Z',count:1,
     payload:{expected_version:1,schema_version:19,state:legacy,claims:[],sessions:[]}}
   const cache=decodeCache({snapshot:{version:1,schemaVersion:19,state:legacy,claims:[]},initial:legacy,
     pendingCommands:[{command:{type:'COLLECT_AFK'},nowMs:towerTestNow}],attempt})
   expect(cache.attempt).toEqual(attempt)
-  expect(cache.initial).toEqual({...legacy,schemaVersion:CURRENT_SCHEMA,factionChest:current.factionChest,towerConsolationsToday:0,bonusBoards:{}})
+  expect(cache.initial).toEqual({...legacy,schemaVersion:CURRENT_SCHEMA,safe:current.safe,factionChest:current.factionChest,towerConsolationsToday:0,bonusBoards:{}})
   expect(bonusBoardAvailable(cache.initial,'2026-12-07','morning')).toBe(true)
   expect(replayCampaignBattle(cache.initial.lastBattle!)).toEqual(replayCampaignBattle(lastBattle))
 })
 
 it('round-trips an open-gifts queued command and its exact v20 attempt',()=>{
  const command={type:'open-gifts' as const}
- const {factionChest,...rest}=current;void factionChest
+ const {safe,factionChest,...rest}=current;void safe;void factionChest
  const v20={...rest,schemaVersion:20 as const}
  const record={snapshot:{version:1,schemaVersion:20,state:v20,claims:[]},initial:v20,
   pendingCommands:[{command,nowMs:0}],attempt:{key:'00000000-0000-4000-8000-000000000001',eventAt:'1970-01-01T00:00:00.000Z',count:1,
@@ -375,7 +375,7 @@ it('round-trips current wishlists with five released SSR',()=>{
  expect(decodeState(expanded,CURRENT_SCHEMA).schemaVersion).toBe(CURRENT_SCHEMA)
 })
 it('migrates a real v20 uncertain send unchanged while retaining a faction chest command',()=>{
- const {factionChest,...rest}=current;void factionChest
+ const {safe,factionChest,...rest}=current;void safe;void factionChest
  const old={...rest,schemaVersion:20 as const,summonPity:29,wishlist:['lyra','nox']}
  const command={type:'faction-chest-buy' as const,eventId:'2026-12-21',index:0}
  const attempt={key:'00000000-0000-4000-8000-000000000020',eventAt:'2026-12-21T12:00:00.000Z',count:1,payload:{expected_version:1,schema_version:20,state:old,claims:[],sessions:[]}}
@@ -385,4 +385,15 @@ it('migrates a real v20 uncertain send unchanged while retaining a faction chest
  expect(decoded.initial.factionChest).toEqual(current.factionChest)
  expect(decoded.pendingCommands[0]!.command).toEqual(command)
  expect(()=>decodeCache({...record,pendingCommands:[{command:{...command,index:5},nowMs:0}]})).toThrow()
+})
+it('migrates an exact v21 uncertain request while preserving its faction chest and queued safe command',()=>{
+ const {safe,...rest}=current;void safe
+ const old={...rest,schemaVersion:21 as const,summonPity:29,wishlist:['lyra'],factionChest:{eventId:'2026-12-21',bought:2,rng:123}}
+ const attempt={key:'00000000-0000-4000-8000-000000000021',eventAt:'2026-12-21T12:00:00.000Z',count:1,payload:{expected_version:1,schema_version:21,state:old,claims:[],sessions:[]}}
+ const command={type:'safe-deposit' as const,amount:500,expectedPrincipal:0,feed:{today:{day:'2026-12-21',sleep_logged:true,bed_before_target:true,wake_before_target:true},yesterday:{day:'2026-12-20',sleep_logged:false,bed_before_target:false}}}
+ const record={snapshot:{version:1,schemaVersion:21,state:old,claims:[]},initial:old,pendingCommands:[{command,nowMs:0}],attempt}
+ const out=decodeCache(JSON.parse(JSON.stringify(record)))
+ expect(out.attempt).toEqual(attempt);expect(out.initial.safe).toEqual(current.safe)
+ expect(out.initial.factionChest).toEqual(old.factionChest);expect(out.initial.summonPity).toBe(29)
+ expect(out.pendingCommands[0]!.command).toEqual(command)
 })

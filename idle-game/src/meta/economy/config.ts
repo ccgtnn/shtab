@@ -140,6 +140,7 @@ export const economyConfig = {
             chapterBoss: 2 }, crystals: { normal: 10, stageBoss: 30, chapterBoss: 50 }
     },
     battle: { ...defaultBattleRules, meanAttackSpeed:1.2 },
+    safe:{maxPrincipal:3000,minRate:4,maxRate:15,startRate:4,rateStep:1,weekDays:7,unitsPerCrystal:700},
     factionChest: {prices:[3500,3800,4200,4600,5000]},
     summon: {
         singleCost: 150, batchCost: 1350, batchSize: 10, chances: { R: .675, SR: .30, SSR: .025 }, pityLimit: 50,

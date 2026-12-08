@@ -61,7 +61,7 @@ it('pays only the long reward on six-day multiples and never repeats a day',()=>
 it('migrates v9 through v10 to v11 and initializes chest without losing state',()=>{
   const state=initial(),{chest,...old}=state
   const result=migrateEnvelope({schemaVersion:9,savedAtMs:0,data:{...old,schemaVersion:9}})
-  expect(result).toEqual({ok:true,value:{schemaVersion:21,savedAtMs:0,data:{...state,chest}}})
+  expect(result).toEqual({ok:true,value:{schemaVersion:22,savedAtMs:0,data:{...state,chest}}})
 })
 
 it('records openings atomically and retains exactly 90 source days on writes',()=>{
@@ -82,7 +82,7 @@ it('adds empty opening history when migrating v14',()=>{
  const current=initial()
  const old={...current,schemaVersion:14,chest:{points:17,log:{[day]:['barbell']}}}
  const result=migrateEnvelope({schemaVersion:14,savedAtMs:0,data:old})
- expect(result).toEqual({ok:true,value:{schemaVersion:21,savedAtMs:0,data:{...old,schemaVersion:21,factionChest:createInitialState(old.sessionSeed,0).factionChest,towerConsolationsToday:0,bonusBoards:{},chest:{...old.chest,history:[]}}}})
+ expect(result).toEqual({ok:true,value:{schemaVersion:22,savedAtMs:0,data:{...old,schemaVersion:22,safe:createInitialState(old.sessionSeed,0).safe,factionChest:createInitialState(old.sessionSeed,0).factionChest,towerConsolationsToday:0,bonusBoards:{},chest:{...old.chest,history:[]}}}})
 })
 
 it('adds 250 crystals to yesterday’s eligible night once, independent of streak and season',()=>{

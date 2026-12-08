@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useSafeSettle } from './use-safe-settle'
 import SeasonSnow from './SeasonSnow.vue'
 import { activeSeason } from '../meta'
 import SandboxPanel from './SandboxPanel.vue'
@@ -16,6 +17,7 @@ import { systemClock } from '../infra'
 import { trainingClock } from './training/clock'
 const { needRefresh,updateServiceWorker }=useRegisterSW()
 const game=useGameStore()
+useSafeSettle(game)
 const updateDismissed=ref(false),updating=ref(false)
 async function installUpdate(){
  if(updating.value)return

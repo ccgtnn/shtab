@@ -1,0 +1,67 @@
+import { expect,it } from 'vitest'
+import { dayFromOrdinal,dayOrdinal } from '../core'
+import { applyCommand,createInitialState,economyConfig,initialSafe,migrateEnvelope,safeNeedsSettle,type SafeFeed,type SafeCommand,type SaveState } from './index'
+const start='2026-12-01',date=(n:number)=>dayFromOrdinal(dayOrdinal(start)+n)
+const night=(day:string,good=false)=>({day,sleep_logged:good,bed_before_target:good,wake_before_target:good})
+const feed=(n:number,good=false,yesterdayGood=false):SafeFeed=>({today:night(date(n),good),yesterday:night(date(n-1),yesterdayGood)})
+function run(s:SaveState,c:SafeCommand,n=0){const r=applyCommand(s,{...c,feed:c.feed??feed(n)},0);if(!r.ok)throw Error(r.error);return r.value.state}
+function deposited(rate=4){const s=createInitialState(42,0);s.balances.crystals=6000;s.safe.rate=rate;return run(s,{type:'safe-deposit',amount:3000})}
+it.each([[4,120],[15,450]])('pays a simple 7-day week at %s%% without withdrawing or compounding principal',(rate,reward)=>{
+ const s=deposited(rate),out=run(s,{type:'safe-settle'},7)
+ expect(out.safe.ready).toBe(reward);expect(out.safe.principal).toBe(3000);expect(out.safe.accrued).toBe(0);expect(s.safe.ready).toBe(0)
+})
+it('skips unseen nights, pays once after ten days and keeps three days in the next week',()=>{
+ const s=deposited(10),out=run(s,{type:'safe-settle'},10)
+ expect(out.safe.ready).toBe(300);expect(out.safe.accrued).toBe(90_000);expect(out.safe.weekStart).toBe(date(7));expect(out.safe.rate).toBe(9)
+})
+it('applies good today immediately, bad/missing only yesterday, each once and within 4–15',()=>{
+ let s=createInitialState(1,0)
+ s=run(s,{type:'safe-settle',feed:feed(0,true)});expect(s.safe.rate).toBe(5)
+ expect(safeNeedsSettle(s.safe,feed(0,true))).toBe(false)
+ s=run(s,{type:'safe-settle',feed:feed(1)});expect(s.safe.rate).toBe(5)
+ s=run(s,{type:'safe-settle',feed:feed(2)});expect(s.safe.rate).toBe(4)
+ s=run(s,{type:'safe-settle',feed:feed(2,true)});expect(s.safe.rate).toBe(5)
+ s=run(s,{type:'safe-settle',feed:feed(2,false)});expect(s.safe.rate).toBe(5)
+ s.safe.rate=15;s=run(s,{type:'safe-settle',feed:feed(3,true,true)});expect(s.safe.rate).toBe(15)
+ s.safe.rate=4;s=run(s,{type:'safe-settle',feed:feed(5)});expect(s.safe.rate).toBe(4)
+})
+it('accrues first, then changes rate, and a top-up works only from the following day',()=>{
+ let s=createInitialState(42,0);s.balances.crystals=4000;s=run(s,{type:'safe-deposit',amount:1000})
+ s=run(s,{type:'safe-deposit',amount:2000,feed:feed(1,true)})
+ expect(s.safe.accrued).toBe(4000);expect(s.safe.rate).toBe(5);expect(s.safe.weekStart).toBe(start)
+ s=run(s,{type:'safe-settle',feed:feed(2,false,true)});expect(s.safe.accrued).toBe(19_000)
+})
+it('withdraws on day six, burns only pending units and retains rate and ready',()=>{
+ const s=deposited(8);s.safe.ready=17;s.safe.lastNight=date(5)
+ const out=run(s,{type:'safe-withdraw'},6)
+ expect(out.balances.crystals).toBe(6000);expect(out.safe).toEqual({...s.safe,principal:0,accrued:0,weekStart:null,lastDay:date(6)})
+ const collected=run(out,{type:'safe-collect'},6);expect(collected.balances.crystals).toBe(6017);expect(collected.safe.ready).toBe(0)
+})
+it('rejects excess, fractional, unfunded and repeated deposits/withdrawals/collections without mutation, and ignores phone day',()=>{
+ const s=deposited(),before=structuredClone(s)
+ for(const command of [{type:'safe-deposit',amount:1},{type:'safe-deposit',amount:.5},{type:'safe-deposit',amount:3000,expectedPrincipal:0},{type:'safe-settle',feed:feed(-1)}] as SafeCommand[]){expect(applyCommand(s,{...command,feed:command.feed??feed(0)},0).ok).toBe(false);expect(s).toEqual(before)}
+ const empty=createInitialState(1,0)
+ expect(applyCommand(empty,{type:'safe-deposit',amount:1,feed:feed(0)},0).ok).toBe(false)
+ expect(applyCommand(s,{type:'safe-withdraw'},0,economyConfig,date(100)).ok).toBe(false)
+ const withdrawn=run(s,{type:'safe-withdraw',expectedPrincipal:3000})
+ expect(applyCommand(withdrawn,{type:'safe-withdraw',expectedPrincipal:3000,feed:feed(0)},0).ok).toBe(false)
+ const same=run(s,{type:'safe-settle'});expect(same.safe).toEqual(s.safe)
+})
+it('migrates v21 losslessly with an empty safe',()=>{
+ const s=createInitialState(42,0);s.balances.crystals=1234;s.summonPity=29;s.wishlist=['lyra'];s.factionChest.bought=2;s.factionChest.eventId='2026-12-21';s.heroes.lyra={level:3,stars:2,breakthroughs:[],invested:{credits:0,heroXp:0,essence:0}}
+ const {safe,...rest}=s;void safe
+ const old={...rest,schemaVersion:21},copy=structuredClone(old),result=migrateEnvelope({schemaVersion:21,savedAtMs:0,data:old})
+ expect(result).toEqual({ok:true,value:{schemaVersion:22,savedAtMs:0,data:{...old,schemaVersion:22,safe:initialSafe()}}});expect(old).toEqual(copy)
+})
+it('delays a recorded late night, rejects a repeated sub-limit deposit, and never compounds ready money',()=>{
+ let s=createInitialState(2,0);s.balances.crystals=2000;s.safe.rate=8
+ const bad={...feed(0),today:{...night(date(0)),sleep_logged:true}}
+ const command={type:'safe-deposit' as const,amount:500,expectedPrincipal:0,feed:bad}
+ s=run(s,command);expect(s.safe.rate).toBe(8);expect(s.safe.lastNight).toBe(date(-1))
+ const old=structuredClone(s);expect(applyCommand(s,command,0).ok).toBe(false);expect(s).toEqual(old)
+ s=run(s,{type:'safe-settle',feed:{...feed(1),yesterday:bad.today}});expect(s.safe.rate).toBe(7)
+ const fortnight=run(deposited(),{type:'safe-settle'},14)
+ expect(fortnight.safe.ready).toBe(240);expect(fortnight.safe.principal).toBe(3000)
+ const collected=run(fortnight,{type:'safe-collect'},14),snapshot=structuredClone(collected)
+ expect(applyCommand(collected,{type:'safe-collect',feed:feed(14)},0).ok).toBe(false);expect(collected).toEqual(snapshot)
+})

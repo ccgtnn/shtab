@@ -1,3 +1,4 @@
+import { applySafeAction,isSafeCommand,type SafeCommand } from './safe'
 import { applyFactionChest,type FactionChestCommand } from './faction-chests'
 import { dayOrdinal, ok, err, type GameDay, type Result } from '../core'
 import { cloneState, compartmentIds, type SaveState, type CompartmentId, type FeedDay, type LegacyFeedDay, type Claimed, type Claim } from './state'
@@ -28,6 +29,7 @@ import type { TowerMatch3Move } from './tower-match3'
 import { applySandboxAction, type SandboxAction } from './sandbox'
 import { applyBonusBoard,type BonusBoardCommand } from './bonus-board'
 export type Command =
+  | SafeCommand
   | FactionChestCommand
   | BonusBoardCommand
   | {type:'claim-advent';day:number}
@@ -60,8 +62,8 @@ export function applyCommand(state: SaveState, cmd: Command, nowMs: number, conf
     if (!validFeed(cmd.feedDay) || cmd.claimed.some(c => c.ratio != null && (!Number.isFinite(c.ratio) || c.ratio < 0 || c.ratio > 1))) return err('INVALID_COMMAND')
   }
   if (cmd.type === 'UPGRADE_COMPARTMENT' && !compartmentIds.includes(cmd.id)) return err('INVALID_COMMAND')
-  const today=currentDay??(cmd.type==='CLAIM_SHTAB_DAY'||cmd.type==='TRAINING_ROUND'?cmd.serverToday:cmd.type==='START_TRAINING'?cmd.day:undefined)??seasonGameDay(nowMs,config)
-  const bonusDay=neurosyncDay??today
+  const today=isSafeCommand(cmd)&&cmd.feed?cmd.feed.today.day:currentDay??(cmd.type==='CLAIM_SHTAB_DAY'||cmd.type==='TRAINING_ROUND'?cmd.serverToday:cmd.type==='START_TRAINING'?cmd.day:undefined)??seasonGameDay(nowMs,config)
+  const bonusDay=isSafeCommand(cmd)&&cmd.feed?cmd.feed.today.day:neurosyncDay??today
   const noOp=()=>{
     const draft=cloneState(state);pruneClaimHistory(draft,today)
     return ok({state:draft,claims:[],sessions:[],reward:zeroAmounts()})
@@ -76,6 +78,12 @@ export function applyCommand(state: SaveState, cmd: Command, nowMs: number, conf
   resetNeurosync(draft,bonusDay)
   let reward = zeroAmounts(), claims: Claim[] = [], sessions: GameSession[] = []
   switch (cmd.type) {
+    case 'safe-settle':case 'safe-deposit':case 'safe-withdraw':case 'safe-collect': {
+      const error=applySafeAction(draft,cmd,config)
+      if(error==='NO_OP')return ok({state,claims:[],sessions:[],reward:zeroAmounts()})
+      if(error)return err(error)
+      break
+    }
     case 'faction-chest-buy': {
       const error=applyFactionChest(draft,cmd,bonusDay,config);if(error)return err(error)
       break

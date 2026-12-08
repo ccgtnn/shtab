@@ -14,7 +14,13 @@ export function decodeState(data: unknown, version: number): SaveState {
   if (!migrated.ok) throw new Error(migrated.error)
   return stateSchema.parse(migrated.value.data)
 }
+const safeNight=z.object({day:daySchema,sleep_logged:z.boolean(),bed_before_target:z.boolean(),wake_before_target:z.boolean().optional()})
+const safeFeed=z.object({today:safeNight,yesterday:safeNight})
 const commandSchema = z.discriminatedUnion('type', [
+  z.object({type:z.literal('safe-settle'),feed:safeFeed.optional()}),
+  z.object({type:z.literal('safe-deposit'),amount:uint.positive(),expectedPrincipal:uint.optional(),feed:safeFeed.optional()}),
+  z.object({type:z.literal('safe-withdraw'),expectedPrincipal:uint.optional(),feed:safeFeed.optional()}),
+  z.object({type:z.literal('safe-collect'),expectedReady:uint.optional(),feed:safeFeed.optional()}),
   z.object({type:z.literal('faction-chest-buy'),eventId:daySchema,index:uint.max(4)}),
   z.object({type:z.literal('open-gifts')}),
   z.object({type:z.literal('bonus-board'),day:daySchema,zone:boardZone,moves:z.array(match3Move.extend({

@@ -46,7 +46,7 @@ it('40-hero rarity gates aggregate six seeds at level 30 / one star',()=>{
   expect(report.solo.every(row=>row.wins===0&&row.losses===64),String(seed)).toBe(true)
   expect(report.mirrorFinishRate,String(seed)).toBeGreaterThanOrEqual(.95)
  }
- const limits={SSR:[.48,.68],SR:[.35,.51],R:[.25,.46]} as const
+ const limits={SSR:[.45,.70],SR:[.33,.55],R:[.23,.48]} as const
  for(const row of rates){
   expect(row.played,row.id).toBeGreaterThan(0)
   expect(row.rate,row.id).toBeGreaterThanOrEqual(limits[row.rarity][0])

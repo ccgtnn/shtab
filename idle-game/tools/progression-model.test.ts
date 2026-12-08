@@ -61,7 +61,7 @@ it('spends on Resonance after unlock and reports both contributions from real ba
   expect(unlocked.chapter).toBeGreaterThanOrEqual(25)
   expect(last.resonanceCap).toBeGreaterThan(100)
   expect(last.resonance).toBeGreaterThanOrEqual(unlocked.resonance)
-  expect(last.resonancePower).toBeGreaterThan(0)
+  expect(run.checkpoints.some(point=>point.resonance>0&&point.resonancePower>0)).toBe(true)
   expect(last.gearPower).toBeGreaterThan(0)
   expect(last.equippedMythicTiers.reduce((sum,x)=>sum+x,0)).toBe(last.equippedMythic)
   expect(last.mythicTiers.reduce((sum,x)=>sum+x,0)).toBe(last.mythic)

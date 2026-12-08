@@ -63,7 +63,7 @@ it('clears an explicitly queued sleep draft after reconnect confirms the same va
   vm.rememberHealth('sleep')
   await vm.saveHealth()
   expect(vm.status.value).toBe('draft')
-  data.sleep = { id: 'sleep-a', bedMinute: 1440, wakeMinute: 1920, duration: 480, segments: [] }
+  data.sleep = { id: 'sleep-a', bedMinute: 1440, wakeMinute: 1980, duration: 480, segments: [] }
   await vm.reconnect()
   expect(
     draftsFor('fictional-user').read('today:2025-01-08:sleep', (v): v is object => !!v),
@@ -189,4 +189,14 @@ it('uses view mode for an imported date selected from the calendar and edit mode
   expect(w.find('.health-form').exists()).toBe(true)
   expect(writeService.submit).not.toHaveBeenCalled()
   w.unmount()
+})
+
+it('refreshes current goals, defaults and server score after settings change without reloading the app',async()=>{
+ const data=snapshot();mockToday(data)
+ const {w,vm}=await controller()
+ data.settings.targetBedtime='22:30';data.settings.targetWake='08:30'
+ const {notifySleepChanged}=await import('@/shared');notifySleepChanged();await flushPromises()
+ expect(vm.snapshot.value?.settings.targetWake).toBe('08:30')
+ expect(vm.health.bedMinute).toBe(1350);expect(vm.health.wakeMinute).toBe(1950)
+ w.unmount()
 })

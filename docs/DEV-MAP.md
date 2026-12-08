@@ -5,7 +5,7 @@
 | Задача | Первые файлы | Тесты (рядом с исходниками, если не указано иначе) |
 |---|---|---|
 | Сегодня: отметки, задачи, таймер | modules/today/useToday.ts, useTodayDay.ts (загрузка), useTodayWrites.ts (записи), useTodayInbox.ts (undo), useTodayTasks.ts (задачи/таймер), TodayView.vue, нужный components/; api/today.ts, today.models.ts | useToday.test.ts, TodayView.tasks.test.ts, TodayView.plan.test.ts |
-| Здоровье | modules/today/useHealthDraft.ts, components/HealthPanel.vue, forms.ts | useHealthDraft.test.ts, TodayView.health.test.ts |
+| Здоровье | modules/today/useHealthDraft.ts, components/{HealthPanel,SleepCharts}.vue, sleep-chart.ts; api/sleep-history.ts, shared/sleep.ts, forms.ts | useHealthDraft.test.ts, TodayView.health.test.ts, components/{HealthPanel.sleep,SleepCharts}.test.ts, sleep-chart.test.ts, api/sleep-history.test.ts |
 | Расписание трекеров | modules/trackers/TrackerSettingsView.vue, useTrackerSettings.ts, components/TrackerEditorSheet.vue, components/TrackerSettingsList.vue, forms.ts; api/today.ts, today.models.ts; SQL-MAP | forms.test.ts, api/tracker-other.test.ts, SQL today / tracker_overview |
 | Сетки и дисциплина | modules/trackers/useTrackerDashboard.ts, TrackersView.vue, components/TrackerGrid.vue; api/tracker-dashboard.ts | trackers.test.ts, api/tracker-dashboard.test.ts |
 | Обзор и графики | modules/overview/useOverview.ts, useOverviewCharts.ts, нужный компонент; api/overview.ts | overview.test.ts, overviewCharts.test.ts, overviewRender.test.ts |

@@ -1,3 +1,4 @@
+import { DEFAULT_SLEEP_TARGETS,nightBedMinute,nightWakeMinute } from '@/shared'
 import { getClient } from './client'
 import type {
   Action,
@@ -144,9 +145,12 @@ export function mapSleep(value: unknown): SleepRecord | null {
   const s = object(value)
   return {
     id: str(s.id),
-    bedMinute: nullableNum(s.bed_minute) ?? 1380,
-    wakeMinute: nullableNum(s.wake_minute) ?? 1920,
+    bedMinute: nullableNum(s.bed_minute) ?? nightBedMinute(nullableStr(s.target_bedtime)??DEFAULT_SLEEP_TARGETS.bedtime),
+    wakeMinute: nullableNum(s.wake_minute) ?? nightWakeMinute(nullableStr(s.target_wake)??DEFAULT_SLEEP_TARGETS.wake),
     duration: nullableNum(s.duration_minutes),
+    score: nullableNum(s.score),
+    targetBedtime: nullableStr(s.target_bedtime)??DEFAULT_SLEEP_TARGETS.bedtime,
+    targetWake: nullableStr(s.target_wake)??DEFAULT_SLEEP_TARGETS.wake,
     segments: array(s.segments).map((value) => {
       const v = object(value)
       const tone = str(v.tone)
@@ -169,6 +173,7 @@ export function mapSnapshot(value: unknown): TodaySnapshot {
       timezone: str(settings.timezone),
       boundary: num(settings.day_boundary_hour),
       targetBedtime: str(settings.target_bedtime),
+      targetWake: nullableStr(settings.target_wake)??DEFAULT_SLEEP_TARGETS.wake,
     },
     day: mapDay(s.day),
     sleep: mapSleep(s.sleep),

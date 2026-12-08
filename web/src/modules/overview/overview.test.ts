@@ -107,3 +107,12 @@ it('loads just the old weight date outside the calendar and retries a failed det
   await flushPromises()
   expect(overviewRepository.day).toHaveBeenCalledTimes(2)
 })
+it('refreshes the calendar score and open detail when sleep goals change',async()=>{
+ const w=mount(OverviewView,options);wrappers.push(w);await flushPromises()
+ await w.get('[data-date="2025-01-07"]').trigger('click');await flushPromises()
+ expect(w.text()).toContain('10 / 10')
+ vi.mocked(overviewRepository.days).mockResolvedValue([{...row(),sleepScore:6}])
+ const {notifySleepChanged}=await import('@/shared');notifySleepChanged();await flushPromises()
+ expect(w.text()).toContain('6 / 10')
+ expect(overviewRepository.day).toHaveBeenCalledTimes(2)
+})

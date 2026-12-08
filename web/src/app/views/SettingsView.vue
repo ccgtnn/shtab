@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref,watch } from 'vue'
 import { RouterLink } from 'vue-router'
-import { Card, Button, Chip, writeQueue, type PendingWrite } from '@/shared'
+import { Card, Button, Chip, writeQueue, type PendingWrite,DEFAULT_SLEEP_TARGETS } from '@/shared'
 import { loadSleepTargets,saveSleepTargets } from '@/api'
 import { useSessionStore } from '../stores/session'
 import { useSettingsStore } from '../stores/settings'
@@ -9,9 +9,9 @@ const session = useSessionStore(),
   settings = useSettingsStore()
 const busy = ref(false),
   error = ref('')
-const sleepTargets=ref({bedtime:'23:00',wake:'09:00'}),sleepLoading=ref(true),sleepBusy=ref(false),sleepError=ref(''),sleepSaved=ref(false)
+const sleepTargets=ref<{bedtime:string;wake:string}>({...DEFAULT_SLEEP_TARGETS}),sleepLoading=ref(true),sleepBusy=ref(false),sleepError=ref(''),sleepSaved=ref(false)
 watch(()=>session.session?.userId,async userId=>{
-  sleepLoading.value=true;sleepError.value='';sleepSaved.value=false;sleepTargets.value={bedtime:'23:00',wake:'09:00'}
+  sleepLoading.value=true;sleepError.value='';sleepSaved.value=false;sleepTargets.value={...DEFAULT_SLEEP_TARGETS}
   if(!userId)return
   try{
     const result=await loadSleepTargets(userId)

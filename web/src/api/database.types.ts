@@ -1122,6 +1122,16 @@ export type Database = {
         Args: { p_bed: string; p_tz: string; p_wake: string }
         Returns: number
       }
+      sleep_score_with_goals: {
+        Args: {
+          p_bed: string
+          p_bed_goal: string
+          p_tz: string
+          p_wake: string
+          p_wake_goal: string
+        }
+        Returns: number
+      }
       today_rings: {
         Args: { p_date: string }
         Returns: {

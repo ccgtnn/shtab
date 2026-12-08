@@ -1,7 +1,7 @@
 import { computed, onBeforeUnmount, ref, shallowRef, watch, type Ref } from 'vue'
 import { overviewRepository, type OverviewStats, type OverviewDay, type OverviewMetric, type SleepRecord, type WeightOverview } from '@/api'
 import { chartLines, rangeStart, newestSleepFirst, type ChartPeriod } from './chartPresentation'
-import { shiftIsoDate as shiftDay } from '@/shared'
+import { sleepRevision,shiftIsoDate as shiftDay } from '@/shared'
 
 const key = 'shtab:overview:lines'
 function storedLines(): OverviewMetric[] {
@@ -86,13 +86,13 @@ export function useOverviewCharts(today: Ref<string>) {
     const first = dates[0], last = dates[dates.length - 1]
     if (!first || !last) return
     const request = overviewRepository.sleep(first, last).then(records => {
-      if (disposed || date !== today.value) return
+      if (disposed || id !== sleepGeneration || date !== today.value) return
       for (const day of dates) {
         sleepRecords.value.set(day, records.get(day) ?? null)
         sleepErrors.value.delete(day)
       }
     }).catch(() => {
-      if (!disposed && date === today.value) for (const day of dates) sleepErrors.value.add(day)
+      if (!disposed && id===sleepGeneration && date === today.value) for (const day of dates) sleepErrors.value.add(day)
     }).finally(() => {
       if (sleepFlight === request) sleepFlight = undefined
     })
@@ -109,6 +109,10 @@ export function useOverviewCharts(today: Ref<string>) {
     sleepFlight = undefined; sleepRecords.value.clear(); sleepErrors.value.clear()
     void load()
   }, { immediate: true })
+  watch(sleepRevision,()=>{
+    generation++;statsGeneration++;sleepGeneration++;loadedFrom='';loadedToday='';ready.value=false
+    sleepRecords.value.clear();sleepErrors.value.clear();void loadHistory()
+  })
   watch(period, () => { void loadHistory() })
   watch([from, ready], () => { sleepCount.value = 14; void loadAverages() })
   watch([visibleSleep, ready], () => { void loadSleep() })

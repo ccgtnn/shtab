@@ -1,3 +1,4 @@
+import { sleepRevision } from '@/shared'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { overviewRepository, type OverviewDay, type OverviewMetric, type TodaySnapshot } from '@/api'
 import { metrics, monthRange, shiftMonth } from './presentation'
@@ -73,6 +74,7 @@ export function useOverview() {
   }
   function closeDay() { detailGeneration++; selected.value = null; detail.value = null; externalOverview.value = null; detailError.value = ''; detailLoading.value = false }
   watch(metric, value => { try { localStorage.setItem(preferenceKey, value) } catch { /* The selection still works when storage is unavailable. */ } })
+  watch(sleepRevision,()=>{void loadMonth();if(selected.value)void loadDetail(selected.value)})
   onMounted(() => { void loadMonth() })
   onBeforeUnmount(() => { disposed = true; generation++; detailGeneration++ })
   return { today, month, metric, days, byDate, selectedOverview, loading, error, selected, detail, detailLoading, detailError, navigate, loadMonth, openDay, openChartDay, retryDay, closeDay }

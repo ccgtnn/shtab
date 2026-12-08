@@ -36,7 +36,7 @@ it('renders the SQL sleep segments without recalculating their colour rules', ()
   expect(w.findAll('rect')[1]!.attributes('fill')).toBe('var(--red)')
   expect(w.findAll('rect')[2]!.attributes('fill')).toBe('var(--sleep-gray)')
   expect(w.findAll('rect')[3]!.attributes('width')).toBe('70')
-  expect(w.findAll('.sleep-visual-axis span').map(t => t.text())).toEqual(['21', '23', '2', '5', '8', '12'])
+  expect(w.findAll('.sleep-visual-axis span').map(t => t.text())).toEqual(['21', '23:00', '2', '5', '09:00', '12'])
   w.unmount()
 })
 
@@ -63,4 +63,21 @@ it('uses a separate right scale for dashed reps and Russian number formatting', 
   await w.setProps({ series: [weighted] })
   expect(instance.options.scales.reps.display).toBe(false)
   w.unmount()
+})
+
+it('updates SleepBar goal labels without a reload',async()=>{
+ const w=mount(SleepBar,{props:{segments:[],targetBedtime:'22:30',targetWake:'08:30'}})
+ expect(w.text()).toContain('22:30');expect(w.text()).toContain('08:30')
+ await w.setProps({targetBedtime:'00:30',targetWake:'10:00'})
+ expect(w.text()).toContain('00:30');expect(w.text()).toContain('10:00');expect(w.text()).not.toContain('08:30')
+ w.unmount()
+})
+it('optionally formats clock ticks and tooltips and colours individual points',()=>{
+ const formatY=(n:number)=>n===1470?'00:30':'23:00'
+ const w=mount(LineChart,{props:{title:'Отбой',formatY,series:[{id:'bed',label:'Отбой',points:[{x:1,y:1470}],pointColors:['#ed767d']}],labels:[{x:1,day:'2025-01-01',label:'01.01'}]}})
+ const config=spies.create.mock.calls[0]![1] as {data:{datasets:{pointBackgroundColor:string[]}[]};options:{scales:{y:{ticks:{callback:(n:number)=>string}}};plugins:{tooltip:{callbacks:{label:(item:unknown)=>string}}}}}
+ expect(config.options.scales.y.ticks.callback(1470)).toBe('00:30')
+ expect(config.options.plugins.tooltip.callbacks.label({dataset:{label:'Отбой'},parsed:{y:1470}})).toBe('Отбой: 00:30')
+ expect(config.data.datasets[0]!.pointBackgroundColor).toEqual(['#ed767d'])
+ w.unmount()
 })

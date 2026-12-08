@@ -51,6 +51,9 @@ export interface SleepRecord {
   id: string
   bedMinute: number
   wakeMinute: number
+  score?: number | null
+  targetBedtime?: string
+  targetWake?: string
   duration: number | null
   segments: { from: number; to: number; tone: string }[]
 }
@@ -60,7 +63,7 @@ export interface TodaySnapshot {
   serverNow: string
   localTime: string
   ratingsAvailable: boolean
-  settings: { timezone: string; boundary: number; targetBedtime: string }
+  settings: { timezone: string; boundary: number; targetBedtime: string; targetWake?: string }
   day: DayRatings | null
   sleep: SleepRecord | null
   rings: { tasks: number; sleep: number; pills: number; trackers: number }

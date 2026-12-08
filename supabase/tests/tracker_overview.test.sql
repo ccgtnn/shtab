@@ -57,7 +57,7 @@ select is((public.overview_stats('2025-01-06','2025-01-08')->>'energy')::numeric
 select is((public.overview_stats('2025-01-06','2025-01-08')->>'wellbeing')::numeric,10::numeric,'wellbeing has its own denominator');
 select is((public.overview_stats('2025-01-06','2025-01-08')->>'efficiency')::numeric,6::numeric,'efficiency average is independent');
 select is(public.overview_stats('2025-01-06','2025-01-08')->'counts','{"mood":2,"energy":1,"wellbeing":1,"efficiency":2,"sleep_score":2,"sleep_minutes":2,"bedtime_minutes":2}'::jsonb,'counts are per indicator and main sleep only');
-select is((public.overview_stats('2025-01-06','2025-01-08')->>'sleep_score')::numeric,7.85::numeric,'sleep scores are averaged using sleep_score');
+select is((public.overview_stats('2025-01-06','2025-01-08')->>'sleep_score')::numeric,7.0::numeric,'sleep scores are averaged using sleep_score');
 select is((public.overview_stats('2025-01-06','2025-01-08')->>'sleep_minutes')::numeric,420::numeric,'sleep duration average excludes naps/deleted/foreign sleep');
 select is((public.overview_stats('2025-01-06','2025-01-08')->>'bedtime_minutes')::numeric,0::numeric,'23:30 and 00:30 average to midnight, not noon');
 select is((public.overview_stats('2025-01-06','2025-01-07')->>'bedtime_minutes')::numeric,(select bedtime_minutes from public.ratings_compare('2025-01-08','week')),'bedtime mean agrees with the existing circular convention');

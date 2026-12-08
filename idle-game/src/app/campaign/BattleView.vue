@@ -9,6 +9,7 @@ import { artUrl } from '../ship/layout'
 import '../training/neurosync.css'
 import EquipmentRewards from '../crew/EquipmentRewards.vue'
 import BattlePortrait from './BattlePortrait.vue'
+import BattleStatuses from './BattleStatuses.vue'
 import './campaign.css'
 import { battleScreenMs } from './battle-screen'
 const props=defineProps<{tower?:boolean;receipt:CampaignBattleReceipt;state:SaveState;busy:boolean;dispatch:(command:Command)=>Promise<boolean>}>()
@@ -115,7 +116,7 @@ const pct=(n:number,d:number)=>Math.min(100,Math.max(0,d?n/d*100:0))
   <div v-if="!done" class="battle-controls"><button v-for="value in ([1,2,4] as const)" :key="value" class="ship-button" :aria-pressed="speed===value" @click="setSpeed(value)">×{{ value }}</button><button class="ship-button" @click="skip">Пропустить</button></div>
   <div class="battle-field">
     <div v-for="(row,index) in rows" :key="index" class="battle-row" :class="{enemy:row.enemy}">
-      <article v-for="u in row.units" :key="u.id" class="battle-unit" :class="['rarity-'+heroDefinition(u.heroId)?.rarity,{dead:visuals[u.id]?.hp===0}]">
+      <article v-for="u in row.units" :key="u.id" class="battle-unit" :class="['rarity-'+heroDefinition(u.heroId)?.rarity,{dead:visuals[u.id]?.hp===0,exiled:!!visuals[u.id]?.statuses.exile}]">
         <div class="battle-face" :class="{'ult-active':!done&&!reduced()&&(visuals[u.id]?.ultUntil??0)>screenTime,paused}"><BattlePortrait :unit="u" :enemy="row.enemy" />
           <template v-if="!done"><span v-for="amount in visuals[u.id]?.floats" :key="amount.key" class="battle-float" :class="amount.kind" :style="{top:(8+amount.lane*18)+'%'}">{{ (amount.kind==='damage'?'−':'+')+formatInteger(amount.amount) }}</span></template>
           <span v-if="!done&&!reduced()&&(visuals[u.id]?.ultUntil??0)>screenTime" class="ult-flash">Ульта</span>
@@ -125,7 +126,7 @@ const pct=(n:number,d:number)=>Math.min(100,Math.max(0,d?n/d*100:0))
         <div class="battle-bar hp" role="meter" aria-label="HP" :aria-valuenow="Math.round(visuals[u.id]?.hp??0)" :aria-valuemax="Math.round(visuals[u.id]?.maxHp??1)" aria-valuemin="0"><span :style="{width:pct(visuals[u.id]?.hp??0,visuals[u.id]?.maxHp??1)+'%'}"></span></div></div>
         <div class="battle-bar shield" aria-label="Щит"><span :style="{width:pct(visuals[u.id]?.shield??0,visuals[u.id]?.maxHp??1)+'%'}"></span></div>
         <div class="battle-bar energy" aria-label="Энергия"><span :style="{width:pct(visuals[u.id]?.energy??0,100)+'%'}"></span></div>
-        <div class="battle-statuses"><span v-for="(stacks,key) in visuals[u.id]?.statuses" :key="key" :title="String(key)">{{ key==='poison'?'☠':key==='stun'?'✦':key==='blind'?'◉':'◆' }}<sup v-if="stacks>1">{{ stacks }}</sup></span></div>
+        <BattleStatuses :statuses="visuals[u.id]?.statuses" />
       </article>
     </div>
   </div>
@@ -145,6 +146,7 @@ const pct=(n:number,d:number)=>Math.min(100,Math.max(0,d?n/d*100:0))
 </template>
 
 <style scoped>
+.battle-unit.exiled .battle-face {opacity:.35}
 .battle-float {animation-duration:700ms}
 .battle-face.paused .battle-float {animation-play-state:paused}
 .battle-face.ult-active {box-shadow:0 0 14px 4px #ffd66c}

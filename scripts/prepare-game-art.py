@@ -119,8 +119,8 @@ def hero_art():
     # Read the approved coordinates from the catalog; no second hard-coded table.
     catalog = (ROOT / "src/meta/hero-catalog.ts").read_text(encoding="utf-8")
     crops = re.findall(r'id:"([a-z]+)"[^\n]*?portraitCrop:\{cx:([\d.]+),cy:([\d.]+),size:([\d.]+)\}', catalog)
-    if len(crops) != 24:
-        raise ValueError("Expected 24 portrait crops in hero catalog")
+    if len(crops) != 28:
+        raise ValueError("Expected 28 portrait crops in hero catalog")
     for hero_id, cx, cy, side in crops:
         name = f"hero-{hero_id}"
         image = ImageOps.exif_transpose(Image.open(SOURCE / f"{name}.jpg")).convert("RGB")

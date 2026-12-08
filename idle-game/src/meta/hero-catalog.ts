@@ -27,4 +27,11 @@ export const heroCatalog: readonly HeroIdentity[] = [
   {id:"kira",name:"Кира",faction:"abyss",role:"fighter",rarity:"SSR",skillText:heroSkills.kira!.text.ult,portraitCrop:{cx:0.46,cy:0.23,size:0.28},skills:heroSkills.kira!.skills,skillDetails:heroSkills.kira!.text},
   {id:"ferra",name:"Ферра",faction:"forge",role:"support",rarity:"SSR",skillText:heroSkills.ferra!.text.ult,portraitCrop:{cx:0.54,cy:0.24,size:0.30},skills:heroSkills.ferra!.skills,skillDetails:heroSkills.ferra!.text},
   {id:"snezhana",name:"Снежана",faction:"nebula",role:"shooter",rarity:"SSR",skillText:heroSkills.snezhana!.text.ult,portraitCrop:{cx:0.53,cy:0.22,size:0.28},skills:heroSkills.snezhana!.skills,skillDetails:heroSkills.snezhana!.text},
+  {id:"eliana",name:"Элиана",faction:"aurora",role:"support",rarity:"SSR",skillText:heroSkills.eliana!.text.ult,portraitCrop:{cx:.525,cy:.31,size:.27},skills:heroSkills.eliana!.skills,skillDetails:heroSkills.eliana!.text},
+  {id:"vespera",name:"Веспера",faction:"abyss",role:"mage",rarity:"SSR",skillText:heroSkills.vespera!.text.ult,portraitCrop:{cx:.51,cy:.205,size:.29},skills:heroSkills.vespera!.skills,skillDetails:heroSkills.vespera!.text},
+  {id:"ragna",name:"Рагна",faction:"forge",role:"fighter",rarity:"SSR",skillText:heroSkills.ragna!.text.ult,portraitCrop:{cx:.545,cy:.175,size:.30},skills:heroSkills.ragna!.skills,skillDetails:heroSkills.ragna!.text},
+  {id:"yunona",name:"Юнона",faction:"nebula",role:"tank",rarity:"SSR",skillText:heroSkills.yunona!.text.ult,portraitCrop:{cx:.50,cy:.225,size:.28},skills:heroSkills.yunona!.skills,skillDetails:heroSkills.yunona!.text},
 ]
+
+// Frozen campaign templates: adding recruits must never reshuffle existing enemies.
+export const campaignEnemyCatalogIds = ["lyra", "seira", "mia", "nox", "vale", "tara", "airi", "gretta", "pix", "selena", "echo", "runa", "kaeli", "oriel", "morra", "sirin", "bronnie", "volta", "tea", "astrid", "ingrid", "kira", "ferra", "snezhana"] as const

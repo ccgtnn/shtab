@@ -102,17 +102,18 @@ it('refunds all actual investment even if prices changed, preserves stars, limit
   expect(run(another,{type:'hero-reset',id:'test-r'},DAY_MS).heroes['test-r']!.level).toBe(1)
 })
 
-it('matches twenty-four approved catalog rows verbatim, with unique IDs and six per faction',()=>{
+it('matches twenty-eight approved catalog rows verbatim, with unique IDs and seven per faction',()=>{
   const spec=readFileSync(resolve(cwd(),'idle-game/docs/v02-crew-campaign.md'),'utf8')
   const rows=spec.split('## Прокачка')[0]!.split('\n').filter(line=>/^\| [a-z]+ \|/.test(line)&&!line.startsWith('| id |'))
     .map(line=>line.split('|').slice(1,-1).map(cell=>cell.trim()))
-  expect(heroCatalog).toHaveLength(24)
-  expect(new Set(heroCatalog.map(h=>h.id)).size).toBe(24)
+  expect(heroCatalog).toHaveLength(28)
+  expect(new Set(heroCatalog.map(h=>h.id)).size).toBe(28)
+  expect(['R','SR','SSR'].map(rarity=>heroCatalog.filter(h=>h.rarity===rarity).length)).toEqual([8,8,12])
   expect(heroCatalog.map(h=>[h.id,h.name,h.faction,h.role,h.rarity,h.skillText])).toEqual(rows)
   for(const faction of ['aurora','abyss','forge','nebula'] as const){
     const members=heroCatalog.filter(h=>h.faction===faction)
-    expect(members).toHaveLength(6)
-    expect(members.map(h=>h.rarity).sort()).toEqual(['R','R','SR','SR','SSR','SSR'])
+    expect(members).toHaveLength(7)
+    expect(members.map(h=>h.rarity).sort()).toEqual(['R','R','SR','SR','SSR','SSR','SSR'])
     for(const h of members)expect(heroDefinition(h.id)?.baseStats.hp).toBeGreaterThan(0)
     expect(factionBonus(members.map(h=>h.faction))).toBe(.20)
   }
@@ -144,7 +145,7 @@ it('matches all approved portrait crops and keeps the square inside a 2:3 splash
   const rows=art.split('\n').filter(line=>/^\| [a-z]+ \|/.test(line)&&!line.startsWith('| id |'))
     .map(line=>line.split('|').slice(1,-1).map(cell=>cell.trim()))
     .map(([id,cx,cy,size])=>({id,portraitCrop:{cx:Number(cx),cy:Number(cy),size:Number(size)}}))
-  expect(rows).toHaveLength(24)
+  expect(rows).toHaveLength(28)
   expect(heroCatalog.map(({id,portraitCrop})=>({id,portraitCrop}))).toEqual(rows)
   for(const {id,portraitCrop} of heroCatalog){
     const {cx,cy,size}=portraitCrop

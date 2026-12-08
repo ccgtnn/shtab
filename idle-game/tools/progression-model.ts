@@ -178,7 +178,7 @@ export function waveConfig(base:EconomyConfig,day:number,enabled:boolean):Econom
    catalog.push({...original,id,name:original.name+' ('+wave+')'})
    if(statFactors[original.id])statFactors[id]=statFactors[original.id]!
  }
- return {...base,heroes:{...base.heroes,catalog,statFactors},campaign:{...base.campaign,enemyCatalogIds:base.heroes.catalog.map(h=>h.id)}}
+ return {...base,heroes:{...base.heroes,catalog,statFactors},campaign:{...base.campaign,enemyCatalogIds:base.campaign.enemyCatalogIds??base.heroes.catalog.map(h=>h.id)}}
 }
 const raw=(u:CampaignUnit)=>u.stats.hp/10+u.stats.attack*2+u.stats.defense*1.5
 function unit(id:string,level:number,stars:number,config:EconomyConfig):CampaignUnit{

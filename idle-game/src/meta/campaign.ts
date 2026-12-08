@@ -1,3 +1,4 @@
+import { normalizeBattleSpeed } from './battle-tempo'
 import { activeSeason } from './seasons'
 import { grantItems } from './items'
 import { next, type Squad,type BattleUnitInput,type CampaignUnit,type CampaignBattleReceipt,type SkillRulesVersion,type GameDay } from '../core'
@@ -121,7 +122,7 @@ function engineTeam(units:readonly CampaignUnit[],config:EconomyConfig,skillRule
     const hero=heroDefinition(u.heroId,config)
     const ult=u.ultimateHeroId?heroDefinition(u.ultimateHeroId,config)?.skills?.ult:undefined
     if(!hero?.skills)throw Error('Unknown combat template')
-    return {id:u.id,heroId:u.heroId,position:u.position,faction:hero.faction,rarity:skillRules==='rarity'?hero.rarity:undefined,stats:{...u.stats},stars:u.stars,skills:ult?{passive:hero.skills.passive,ult}:hero.skills}
+    return {id:u.id,heroId:u.heroId,position:u.position,faction:hero.faction,rarity:skillRules==='rarity'?hero.rarity:undefined,stats:{...u.stats},stars:u.stars,...(u.bossName?{boss:true}:{}),skills:ult?{passive:hero.skills.passive,ult}:hero.skills}
   })}
 }
 export function replayCampaignBattle(receipt:Pick<CampaignBattleReceipt,'seed'|'teamA'|'teamB'|'neuroSync'|'attackMultiplier'|'startingEnergy'|'skillRules'|'energyInjections'|'boardEffects'>,config:EconomyConfig=economyConfig){
@@ -142,7 +143,7 @@ export function applyCampaignAction(draft:SaveState,cmd:CampaignAction,nowMs:num
   const g=globalStage(cmd.chapter,cmd.stage),current=globalStage(draft.campaign.chapter,draft.campaign.stage)
   if(g>current)return null
   if(!Number.isFinite(enemyGrowth(g,config)))return null
-  const teamA=playerTeam(draft,config,day),teamB=enemyTeam(cmd.chapter,cmd.stage,config)
+  const {teamA,teamB}=normalizeBattleSpeed(playerTeam(draft,config,day),enemyTeam(cmd.chapter,cmd.stage,config),config)
   if(teamA.length<enemyCount(cmd.chapter,cmd.stage))return null
   const draw=next(draft.campaignRng),seed=Math.floor(draw.value*4294967296)
   const neuroSync=1+neurosyncBonus(draft,day,config)

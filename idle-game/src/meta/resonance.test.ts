@@ -1,3 +1,5 @@
+import { normalizeBattleSpeed } from './battle-tempo'
+import { enemyTeam } from './campaign'
 import { expect,it } from 'vitest'
 import { applyCommand,createInitialState,economyConfig,effectiveHeroLevel,heroDefinition,heroStats,migrateEnvelope,playerTeam,replayCampaignBattle,resonanceCap,resonanceUpgrade,teamPower,zeroInvestment,type Command,type SaveState } from './index'
 
@@ -86,7 +88,7 @@ it('applies max of personal level and Resonance only in the squad and snapshots 
   expect(teamPower(team)).toBeGreaterThan(teamPower(playerTeam({...s,resonanceLevel:null,towerFloor:0,towerWinsToday:0,towerDay:null})))
   const command={type:'battle-resolve',chapter:1,stage:1,seed:s.campaignRng} as const
   const played=run(s,command)
-  expect(played.lastBattle?.teamA).toEqual(team)
+  expect(played.lastBattle?.teamA).toEqual(normalizeBattleSpeed(team,enemyTeam(1,1)).teamA)
   expect(run(s,command)).toEqual(played)
   expect(replayCampaignBattle(played.lastBattle!).winner).toBe(played.lastBattle?.winner)
   expect(s.heroes.mia?.level).toBe(30)

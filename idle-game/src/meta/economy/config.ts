@@ -1,7 +1,7 @@
 import { defaultBattleRules, defaultFactionRules, type HeroStats, type Role } from '../../core';
 import { seasonCalendar } from '../season-calendar';
 import { itemCatalog } from '../item-catalog';
-import { heroCatalog } from '../hero-catalog';
+import { heroCatalog,campaignEnemyCatalogIds } from '../hero-catalog';
 export const currenciesA = ['credits', 'heroXp', 'essence'] as const;
 export type CurrencyA = typeof currenciesA[number];
 export type Currency = CurrencyA | 'crystals';
@@ -71,6 +71,8 @@ export const economyConfig = {
         } satisfies Record<Role, HeroStats>,
         // Per-hero stat factors; keep approved skill parameters and rarity multipliers separate.
         statFactors: {
+            eliana:{attack:1.1,hp:.85}, ragna:{attack:1.05,hp:1.1},
+            vespera:{attack:.78,hp:.90}, yunona:{hp:.75,attack:.75,defense:.9},
             ingrid: { hp: .80, defense: .80, attack: .70, attackSpeed: .55 }, snezhana: { attack: .65, attackSpeed: .70 },
             selena: { attackSpeed: .52, attack: .95 }, nox: { attack: .65, attackSpeed: .95 }, airi: { attack: .72 }, pix: { attack: 1.5 },
             mia: { attack: 1.1 }, runa: { attack: 1.2 }, echo: { attack: 1.15, hp: 1.15 }, vale: { attack: 1.2 }, gretta: { hp: .85,
@@ -89,12 +91,12 @@ export const economyConfig = {
     campaign: {
         enemyLevelLinear: .025, enemyLevelLog: 20, enemyLevelLogScale: 10, enemyLevelEarlyRelief: .95,
         enemyLevelReliefStages: 110, enemyLevelLateStart: 540, enemyLevelLateLinear: .008, enemyLevelLateLog: 20,
-        enemyPowerNormalization: 1, enemyCatalogIds: undefined as readonly string[] | undefined, endlessLateGrowth: 1.000235,
+        enemyPowerNormalization: 1, enemyCatalogIds: campaignEnemyCatalogIds as readonly string[] | undefined, endlessLateGrowth: 1.000235,
         endlessLateStart: 900, bossSpeedExponent: 0, stageBossScale: 1.15, chapterBossScale: 1.3, endlessGrowth: 1.00065,
         endlessMidGrowth: 1.00164 as number | undefined, afkPerStage: .03, afkCap: 3, hours: { normal: .5, stageBoss: 1,
             chapterBoss: 2 }, crystals: { normal: 10, stageBoss: 30, chapterBoss: 50 }
     },
-    battle: { ...defaultBattleRules },
+    battle: { ...defaultBattleRules, meanAttackSpeed:1.2 },
     summon: {
         singleCost: 150, batchCost: 1350, batchSize: 10, chances: { R: .655, SR: .30, SSR: .045 }, pityLimit: 30,
         wishlistLimit: 2, wishlistChance: .75, starterUnique: 5, starterBalanced: true, shardCost: 30

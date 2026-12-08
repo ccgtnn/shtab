@@ -151,3 +151,20 @@ it('holds damage and ult cues for 700 ms and 1000 ms of active screen time',asyn
   expect(wrapper.find('.rift-hit.ult').exists()).toBe(false)
   wrapper.unmount()
 })
+
+it('shows the new skill labels, heat and exile opacity in the live tower battle',async()=>{
+ const simulation=simulateTowerBattle(prepared.receipt,floor,[])!
+ const ally=prepared.receipt.teamA[0]!.id,enemy=prepared.receipt.teamB[0]!.id
+ vi.spyOn(meta,'simulateTowerBattle').mockReturnValue({...simulation,result:{...simulation.result,events:[
+  {tMs:0,type:'status-add',targetId:ally,status:'phoenix',stacks:1},
+  {tMs:0,type:'status-add',targetId:ally,status:'heat',stacks:3},
+  {tMs:0,type:'status-add',targetId:enemy,status:'exile',stacks:1},
+ ]}})
+ const {wrapper}=screen()
+ vi.advanceTimersByTime(40);await nextTick()
+ expect(wrapper.text()).toContain('Феникс')
+ expect(wrapper.text()).toContain('За дверью')
+ expect(wrapper.get('[title="heat"]').text()).toBe('♨ Жар3')
+ expect(wrapper.find('.rift-unit.exiled').exists()).toBe(true)
+ wrapper.unmount()
+})

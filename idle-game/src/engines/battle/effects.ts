@@ -1,12 +1,13 @@
 import { starValue,upgradeThresholds,type Effect,type Target } from '../../core'
-import { add,attack,damage,defense,emit,enemy,energy,heal,living,mitigatedDamage,pick,remove,shieldTotal,type Context,type Runtime,type Status,type Unit } from './runtime'
+import { add,attack,damage,defense,emit,enemy,energy,heal,living,mitigatedDamage,pick,remove,shieldTotal,clearDebt,type Context,type Runtime,type Status,type Unit } from './runtime'
 
 export function targets(r:Runtime,u:Unit,target:Target,ctx:Context):Unit[]{
   const allies=living(r,u.side),enemies=living(r,enemy(u.side))
   const front=enemies.filter(x=>x.position==='front'),back=enemies.filter(x=>x.position==='back')
   const nearest=()=>pick(r,front.length?front:enemies)
   const taunter=u.statuses.filter(s=>s.modifier==='taunt').map(s=>enemies.find(e=>e.id===s.sourceId)).find(Boolean)
-  const single=(target:Unit|undefined)=>one(taunter??target)
+  const marked=ctx.cause==='attack'?enemies.flatMap(unit=>unit.statuses.filter(s=>s.focusSide===u.side).map(status=>({unit,order:status.order??0}))).sort((a,b)=>b.order-a.order)[0]?.unit:undefined
+  const single=(target:Unit|undefined)=>one(taunter??marked??target)
   const one=(x:Unit|undefined)=>x&&x.hp>0&&!x.exile?[x]:[]
   const least=(pool:Unit[],score:(x:Unit)=>number)=>pick(r,pool.filter(x=>score(x)===Math.min(...pool.map(score))))
   const value=(v:import('../../core').StarValue)=>starValue(v,u.stars,u.rarity)
@@ -26,7 +27,9 @@ export function targets(r:Runtime,u:Unit,target:Target,ctx:Context):Unit[]{
     return selected
   }
   switch(target){
-    case 'self':return one(u)
+    case 'self':return ctx.allowExiled&&u.hp>0?[u]:one(u)
+    case 'attackTarget':return one(ctx.target)
+    case 'lowestHpBackEnemy':return single(least(back.length?back:enemies,x=>x.hp/x.maxHp))
     case 'target':return single(ctx.target?.hp&&!ctx.target.exile?ctx.target:nearest())
     case 'attacker':return one(ctx.attacker)
     case 'frontEnemy':return single(nearest())
@@ -47,7 +50,7 @@ export function targets(r:Runtime,u:Unit,target:Target,ctx:Context):Unit[]{
   }
 }
 export function executeEffect(r:Runtime,u:Unit,e:Effect,ctx:Context){
-  if(u.hp<=0||u.exile||u.stars<(e.minStars??1)||(e.minUpgrade!==undefined&&u.stars<upgradeThresholds(u.rarity)[e.minUpgrade-1]!)|| (e.chance!==undefined&&r.roll()>=e.chance))return
+  if(u.hp<=0||u.exile&&!ctx.allowExiled||u.stars<(e.minStars??1)||(e.minUpgrade!==undefined&&u.stars<upgradeThresholds(u.rarity)[e.minUpgrade-1]!)|| (e.chance!==undefined&&r.roll()>=e.chance))return
   const val=starValue(e.amount,u.stars,u.rarity)
   const expires=(duration?:import('../../core').StarValue)=>duration===undefined?Infinity:r.tMs+starValue(duration,u.stars,u.rarity)
   // Each hit selects a currently living target. Random shots are independent.
@@ -60,7 +63,10 @@ export function executeEffect(r:Runtime,u:Unit,e:Effect,ctx:Context){
     for(let i=0;i<repetitions;i++)for(const target of targets(r,u,randomShots!==undefined?'frontEnemy':e.target,ctx)){
       if(u.hp<=0)break
       const amount=e.scale==='damage'?(ctx.damage??0):e.scale==='maxHp'?target.maxHp:mitigatedDamage(attack(u),defense(target),r.rules.damageK)
-      damage(r,u,target,amount*(val+bonus)*stackFactor,ctx.cause==='ult'?'ult':'effect')
+      const shields=e.shieldBonus?Math.min(r.units.filter(a=>a.side===u.side&&a.hp>0).reduce((sum,a)=>sum+shieldTotal(a),0)*starValue(e.shieldBonus.fraction,u.stars,u.rarity),attack(u)*starValue(e.shieldBonus.cap,u.stars,u.rarity)):0
+      const dispelBonus=e.dispelMissBonus&&ctx.dispelled?.get(target.id)===0?starValue(e.dispelMissBonus,u.stars,u.rarity):0
+      damage(r,u,target,amount*(val+bonus+dispelBonus)*stackFactor+shields,ctx.cause==='ult'?'ult':'effect')
+      if(e.mark&&target.hp>0&&!target.exile)add(r,u,target,{kind:'debuff',key:'focus-mark',sourceId:u.id,focusSide:u.side,modifier:'damageTaken',amount:starValue(e.mark.damageTaken,u.stars,u.rarity),stacks:1,expires:expires(e.mark.durationMs)},1,false)
     }
     if(e.consumeStacks)for(const s of [...u.statuses])if(s.key===e.consumeStacks)remove(r,u,s)
     return
@@ -68,6 +74,14 @@ export function executeEffect(r:Runtime,u:Unit,e:Effect,ctx:Context){
   for(const target of targets(r,u,e.target,ctx)){
     const status=(kind:Status['kind'],key:string,duration?:import('../../core').StarValue,stacks=1):Status=>({kind,key,sourceId:u.id,amount:val,stacks,expires:expires(duration)})
     switch(e.kind){
+      case 'dispel':{
+        const fresh=target.statuses.filter(s=>s.kind==='shield'||s.kind==='buff'&&s.expires<Infinity).sort((a,b)=>(b.order??0)-(a.order??0)).slice(0,val)
+        ;(ctx.dispelled??=new Map()).set(target.id,fresh.length)
+        for(const buff of fresh){remove(r,target,buff,true);r.trigger(u,'onDispel',{target,gained:buff})}
+        break
+      }
+      case 'deferDamage':add(r,u,target,{...status('buff',e.key+'-passive'),modifier:'deferDamage',deferral:{key:e.key,intervalMs:e.intervalMs,ticks:e.ticks}},1,true,ctx.allowExiled);break
+      case 'clearDebt':{const erased=clearDebt(r,target);heal(r,u,target,erased*val);break}
       case 'heal':heal(r,u,target,val*(e.scale==='maxHp'?target.maxHp:attack(u)));break
       case 'rescue':{
         target.survivesHit=true
@@ -84,6 +98,7 @@ export function executeEffect(r:Runtime,u:Unit,e:Effect,ctx:Context){
         const amount=attack(u)
         if(living(r,target.side).length<=1){damage(r,u,target,mitigatedDamage(amount,defense(target),r.rules.damageK)*val,'exile',false,false);break}
         const until=r.tMs+starValue(e.durationMs,u.stars,u.rarity)*(target.boss?e.bossDurationFactor:1)
+        for(const mark of [...target.statuses])if(mark.focusSide)remove(r,target,mark)
         target.exile={until,sourceId:u.id,attack:amount,multiplier:val}
         target.clock=0
         emit(r,'status-add',u,target,{status:'exile',stacks:1,expiresAtMs:until});break
@@ -108,7 +123,7 @@ export function executeEffect(r:Runtime,u:Unit,e:Effect,ctx:Context){
           if(gained&&gained.kind==='buff')add(r,u,target,{...gained,sourceId:u.id},gained.stacks)
           break
         }
-        add(r,u,target,{...status(e.kind,e.key,e.durationMs,starValue(e.stacks??1,u.stars,u.rarity)),modifier:e.modifier,lowHpBonus:e.lowHpBonus,targetHpBelow:e.targetHpBelow,condition:e.condition},e.maxStacks??1)
+        add(r,u,target,{...status(e.kind,e.key,e.durationMs,starValue(e.stacks??1,u.stars,u.rarity)),modifier:e.modifier,lowHpBonus:e.lowHpBonus,targetHpBelow:e.targetHpBelow,condition:e.condition,healingDamageCap:e.healingDamageCap},e.maxStacks??1,true,ctx.allowExiled)
         break
       }
       case 'control':add(r,u,target,{...status('control',e.key,e.durationMs),modifier:e.control==='stun'?'stun':e.control==='taunt'?'taunt':'miss'},e.maxStacks??1,false);break

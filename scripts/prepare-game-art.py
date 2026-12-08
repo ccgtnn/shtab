@@ -118,9 +118,17 @@ def hero_art():
     ART.mkdir(parents=True, exist_ok=True)
     # Read the approved coordinates from the catalog; no second hard-coded table.
     catalog = (ROOT / "src/meta/hero-catalog.ts").read_text(encoding="utf-8")
-    crops = re.findall(r'id:"([a-z]+)"[^\n]*?portraitCrop:\{cx:([\d.]+),cy:([\d.]+),size:([\d.]+)\}', catalog)
-    if len(crops) != 28:
-        raise ValueError("Expected 28 portrait crops in hero catalog")
+    lists = re.findall(r'export const (heroCatalog|upcomingHeroes):[^=]+= \[([\s\S]*?)\n\]', catalog)
+    if {name for name, _ in lists} != {"heroCatalog", "upcomingHeroes"}:
+        raise ValueError("Expected active and upcoming hero catalogs")
+    crops = []
+    for name, block in lists:
+        entries = re.findall(r'id:"([a-z]+)"[^\n]*?portraitCrop:\{cx:([\d.]+),cy:([\d.]+),size:([\d.]+)\}', block)
+        if len(entries) != len(re.findall(r'\{id:"', block)):
+            raise ValueError(f"Missing portrait crop in {name}")
+        crops.extend(entries)
+    if len({row[0] for row in crops}) != len(crops):
+        raise ValueError("Duplicate hero art ID")
     for hero_id, cx, cy, side in crops:
         name = f"hero-{hero_id}"
         image = ImageOps.exif_transpose(Image.open(SOURCE / f"{name}.jpg")).convert("RGB")

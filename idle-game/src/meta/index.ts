@@ -28,3 +28,5 @@ export * from './seasons'
 export * from './bonus-board'
 
 export * from './campaign-story'
+
+export { heroCatalog,upcomingHeroes } from './hero-catalog'

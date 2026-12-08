@@ -1,5 +1,6 @@
 import type { HeroIdentity } from '../core'
 import { heroSkills } from './hero-skills'
+import { upcomingSkills } from './upcoming-skills'
 
 // Source: idle-game/docs/v02-crew-campaign.md, «Героини».
 export const heroCatalog: readonly HeroIdentity[] = [
@@ -35,3 +36,13 @@ export const heroCatalog: readonly HeroIdentity[] = [
 
 // Frozen campaign templates: adding recruits must never reshuffle existing enemies.
 export const campaignEnemyCatalogIds = ["lyra", "seira", "mia", "nox", "vale", "tara", "airi", "gretta", "pix", "selena", "echo", "runa", "kaeli", "oriel", "morra", "sirin", "bronnie", "volta", "tea", "astrid", "ingrid", "kira", "ferra", "snezhana"] as const
+
+/** Unreleased recruits: never included in the production economy catalog. */
+export const upcomingHeroes: readonly HeroIdentity[] = [
+  {id:"talia",name:"Талия",faction:"aurora",role:"fighter",rarity:"SSR",skillText:upcomingSkills.talia!.text.ult,portraitCrop:{cx:.50,cy:.205,size:.30},skills:upcomingSkills.talia!.skills,skillDetails:upcomingSkills.talia!.text},
+  {id:"deya",name:"Дея",faction:"aurora",role:"shooter",rarity:"SSR",skillText:upcomingSkills.deya!.text.ult,portraitCrop:{cx:.52,cy:.33,size:.28},skills:upcomingSkills.deya!.skills,skillDetails:upcomingSkills.deya!.text},
+  {id:"sola",name:"Сола",faction:"aurora",role:"mage",rarity:"SSR",skillText:upcomingSkills.sola!.text.ult,portraitCrop:{cx:.52,cy:.22,size:.30},skills:upcomingSkills.sola!.skills,skillDetails:upcomingSkills.sola!.text},
+  {id:"gekla",name:"Гекла",faction:"abyss",role:"tank",rarity:"SSR",skillText:upcomingSkills.gekla!.text.ult,portraitCrop:{cx:.495,cy:.155,size:.30},skills:upcomingSkills.gekla!.skills,skillDetails:upcomingSkills.gekla!.text},
+  {id:"neris",name:"Нерис",faction:"abyss",role:"support",rarity:"SSR",skillText:upcomingSkills.neris!.text.ult,portraitCrop:{cx:.52,cy:.205,size:.34},skills:upcomingSkills.neris!.skills,skillDetails:upcomingSkills.neris!.text},
+  {id:"korvi",name:"Корви",faction:"abyss",role:"shooter",rarity:"SSR",skillText:upcomingSkills.korvi!.text.ult,portraitCrop:{cx:.51,cy:.225,size:.30},skills:upcomingSkills.korvi!.skills,skillDetails:upcomingSkills.korvi!.text},
+]

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { boardEffectKinds } from '../../core'
 import { itemDefinition, validGift, validWishlist, equipmentLevelCap, economyConfig } from '../../meta'
 import { uint, ratio, daySchema } from '../../infra'
 const currencyA = z.enum(['credits','heroXp','essence'])
@@ -31,7 +32,7 @@ const heroProgress=z.object({level:uint.positive().max(100),stars:uint.positive(
 export const slot=heroId.nullable()
 const stateV5Schema=stateV4Schema.extend({schemaVersion:z.literal(5),heroes:z.record(heroId,heroProgress),squad:z.tuple([slot,slot,slot,slot,slot]),shards:uint,lastHeroResetDay:daySchema.nullable()})
 export const wishlistSchema=z.array(heroId).max(economyConfig.summon.wishlistLimit).refine(ids=>validWishlist(ids))
-const stateV6Schema=stateV5Schema.extend({schemaVersion:z.literal(6),summonPity:uint.max(economyConfig.summon.pityLimit-1),wishlist:wishlistSchema,starterSummonUsed:z.boolean(),summonRng:word,lastSummon:z.array(z.object({id:heroId,kind:z.enum(['new','star','shard'])})).max(economyConfig.summon.batchSize)})
+const stateV6Schema=stateV5Schema.extend({schemaVersion:z.literal(6),summonPity:uint.max(29),wishlist:wishlistSchema,starterSummonUsed:z.boolean(),summonRng:word,lastSummon:z.array(z.object({id:heroId,kind:z.enum(['new','star','shard'])})).max(economyConfig.summon.batchSize)})
 export const campaignStage=z.object({chapter:uint.positive(),stage:uint.positive().max(20)})
 const battleUnitSchema=z.object({id:z.string().regex(/^[AB]-[0-4]$/),heroId,position:z.enum(['front','back']),stats:z.object({hp:z.number().positive(),attack:z.number().nonnegative(),defense:z.number().nonnegative(),attackSpeed:z.number().nonnegative()}),stars:uint.positive().max(5),level:uint.positive(),scale:z.number().positive(),bossId:heroId.optional(),bossName:z.string().optional(),ultimateHeroId:heroId.optional(),equipmentSpeedBonus:z.number().nonnegative().optional()})
 const battleReceipt=campaignStage.extend({seed:word,teamA:z.array(battleUnitSchema).min(1).max(5),teamB:z.array(battleUnitSchema).min(1).max(5),winner:z.enum(['A','B','timeout']),durationMs:uint.max(90000),firstClear:z.boolean(),reward:amounts(z.number().nonnegative()),freeSummons:uint.max(1)})
@@ -101,4 +102,16 @@ export const battleReceiptV19=battleReceiptV18.extend({
 export const stateV19Base=stateV18Base.extend({schemaVersion:z.literal(19),lastBattle:battleReceiptV19.nullable()})
 const stateV19Schema=stateV19Base.refine(validInventory)
 
-export const legacyStateSchemas = [stateV1Schema,stateV2Schema,stateV3Schema,stateV4Schema,stateV5Schema,stateV6Schema,stateV7Schema,stateV8Schema,stateV9Schema,stateV10Schema,stateV11Schema,stateV12Schema,stateV13Schema,stateV14Schema,stateV15Base.refine(s=>validAssignments(s)&&(s.resonanceLevel!==null)===(s.maxReachedChapter>=economyConfig.resonance.chapter)),stateV16Base.refine(s=>validAssignments(s)&&(s.resonanceLevel!==null)===(s.maxReachedChapter>=economyConfig.resonance.chapter)),stateV17Schema,stateV18Schema,stateV19Schema] as const
+export const stateV20Base=stateV19Base.extend({
+  schemaVersion:z.literal(20),
+  lastBattle:battleReceiptV19.extend({
+    boardEffects:z.array(z.object({tMs:match3Move.shape.tMs,kind:z.enum(boardEffectKinds),amount:z.number().positive().multipleOf(.25)}))
+      .max(economyConfig.tower.match3.maxMoves*boardEffectKinds.length).optional(),
+    boardMoves:uint.max(economyConfig.tower.match3.maxMoves).optional(),
+  }).nullable(),
+  towerConsolationsToday:uint.max(economyConfig.tower.match3.consolation.dailyLimit),
+  bonusBoards:z.record(z.string().refine(key=>daySchema.safeParse(key.slice(0,10)).success&&/^\d{4}-\d{2}-\d{2}:(morning|day|evening)$/.test(key)),
+    amounts(z.number().nonnegative()).extend({crystals:z.literal(0),equipXp:uint.max(economyConfig.bonusBoard.equipXpCap)})),
+})
+
+export const legacyStateSchemas = [stateV1Schema,stateV2Schema,stateV3Schema,stateV4Schema,stateV5Schema,stateV6Schema,stateV7Schema,stateV8Schema,stateV9Schema,stateV10Schema,stateV11Schema,stateV12Schema,stateV13Schema,stateV14Schema,stateV15Base.refine(s=>validAssignments(s)&&(s.resonanceLevel!==null)===(s.maxReachedChapter>=economyConfig.resonance.chapter)),stateV16Base.refine(s=>validAssignments(s)&&(s.resonanceLevel!==null)===(s.maxReachedChapter>=economyConfig.resonance.chapter)),stateV17Schema,stateV18Schema,stateV19Schema,stateV20Base.refine(validInventory)] as const

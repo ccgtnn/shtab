@@ -89,7 +89,7 @@ it('migrates v16 with one fixed update gift and preserves resonance, tower and c
  void inventory;void inventorySerial;void inventoryGifts
  const old={...legacy,schemaVersion:16,towerFloor:75}
  const result=migrateEnvelope({schemaVersion:16,savedAtMs:now,data:old})
- expect(result).toEqual({ok:true,value:{schemaVersion:20,savedAtMs:now,data:{...createInitialState(42,now),towerFloor:75}}})
+ expect(result).toEqual({ok:true,value:{schemaVersion:21,savedAtMs:now,data:{...createInitialState(42,now),towerFloor:75}}})
 })
 
 

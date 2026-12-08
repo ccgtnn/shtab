@@ -9,7 +9,7 @@ it('disables unaffordable pulls, permits starter, switches to empty shop',async(
   const button=(text:string)=>w.findAll('button').find(b=>b.text().startsWith(text))!
   expect(button('×1 ·').attributes('disabled')).toBeDefined()
   expect(button('×10 ·').attributes('disabled')).toBeDefined()
-  expect(w.text()).toContain('SSR гарантирована через 30 призывов')
+  expect(w.text()).toContain('SSR гарантирована через 50 призывов')
   await button('Бесплатный').trigger('click');await flushPromises()
   expect(dispatch).toHaveBeenCalledWith({type:'summon-starter'})
   await button('Лавка Осколков').trigger('click')

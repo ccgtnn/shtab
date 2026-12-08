@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { towerUnlocked } from '../meta'
+import { towerUnlocked,factionChestWindow } from '../meta'
 import type { GameDay } from '../core'
 import type { GameStore,ScreenNavigation } from './use-screen-navigation'
 import SeasonBanner from './SeasonBanner.vue'
@@ -11,14 +11,14 @@ import ShtabSummary from './ship/ShtabSummary.vue'
 import { artUrl } from './ship/layout'
 import { availableClaims } from './ship/shtab-summary'
 const props=defineProps<{game:GameStore;day:GameDay;navigation:ScreenNavigation}>()
-const {page,homeNav,openHomeNav,openBonus,trainingBack}=props.navigation
+const {page,homeNav,openHomeNav,openFactionChests,openBonus,trainingBack}=props.navigation
 const cargoCount=computed(()=>Object.values(props.game.view.state?.inventory??{}).reduce((sum,count)=>sum+count,0))
 const canClaim=computed(()=>availableClaims(props.game.view.state,props.game.view.feed))
 </script>
 <template>
-      <SeasonBanner :day="day" @calendar="page='season-calendar'" />
+      <SeasonBanner :day="day" @calendar="page='season-calendar'" @chests="openFactionChests" />
       <p v-if="game.view.blocked" class="ship-warning blocked-reason" role="alert">{{ game.view.notice||'Сохранение остановлено. Дождитесь восстановления доступа к сохранению.' }}</p>
-      <ShipPanel v-if="game.view.state" :day="day" :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch">
+      <ShipPanel class="home-ship" :class="{'with-faction-event':factionChestWindow(day)}" v-if="game.view.state" :day="day" :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch">
         <template #cargo>
           <button class="cabins-link" type="button" aria-label="Каюты" @click="page='cabins'"><img :src="artUrl('nav-cabins')" alt="" width="60" height="60"></button>
           <button class="cargo-link" type="button" :aria-label="'Трюм, предметов: '+cargoCount" @click="page='cargo'">
@@ -44,6 +44,12 @@ const canClaim=computed(()=>availableClaims(props.game.view.state,props.game.vie
       <p v-if="game.view.notice&&!game.view.blocked" class="ship-warning" role="status">{{ game.view.notice }}</p>
 </template>
 <style scoped>
+/* Reserve the header, compact seasonal banner, navigation and currency bar. */
+.home-ship.with-faction-event :deep(.ship-art){width:min(100%,calc((100dvh - 360px - env(safe-area-inset-top) - env(safe-area-inset-bottom))*1080/1935))}
+.home-ship.with-faction-event .cargo-link{right:calc((100% - min(100vw - 32px,398px))/2 + 14px)}
+.home-ship.with-faction-event .cabins-link{left:calc((100% - min(100vw - 32px,398px))/2 + 14px)}
+.home-ship.with-faction-event :deep(.ship-space){left:calc((100% - min(100vw - 32px,398px))/2);width:min(100vw - 32px,398px)}
+
 .cabins-link {position:absolute;z-index:5;top:18px;left:14px;width:60px;height:60px;border:0;padding:0;background:transparent;cursor:pointer;filter:drop-shadow(0 3px 7px #0009)}
 .cabins-link img {width:60px;height:60px;object-fit:contain}
 .cargo-link {position:absolute;z-index:5;top:18px;right:14px;width:60px;height:60px;border:0;padding:0;background:transparent;cursor:pointer;filter:drop-shadow(0 3px 7px #0009)}

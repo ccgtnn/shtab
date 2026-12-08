@@ -1,15 +1,19 @@
 <script setup lang="ts">
-import { formatInteger } from '../format-number'
+import { formatInteger,formatDecimal } from '../format-number'
 import ScreenHeader from '../ScreenHeader.vue'
 import { computed,ref,watch,onBeforeUnmount } from 'vue'
-import { economyConfig,heroDefinition,type SaveState,type Command } from '../../meta'
+import { economyConfig,heroDefinition,factionChestWindow,type SaveState,type Command } from '../../meta'
 import '../crew/crew.css'
 import { artUrl } from '../ship/layout'
 import './summon.css'
-const props=defineProps<{state:SaveState;busy:boolean;dispatch:(command:Command)=>Promise<boolean>;notice?:string}>()
+import FactionChests from './FactionChests.vue'
+import type { GameDay } from '../../core'
+const props=defineProps<{state:SaveState;busy:boolean;dispatch:(command:Command)=>Promise<boolean>;notice?:string;day?:GameDay;initialTab?:'summon'|'chests'}>()
 defineEmits<{back:[]}>()
 const c=economyConfig.summon
-const tab=ref<'summon'|'shop'>('summon')
+const chestWindow=computed(()=>props.day?factionChestWindow(props.day):null)
+const tab=ref<'summon'|'shop'|'chests'>(props.initialTab==='chests'&&chestWindow.value?'chests':'summon')
+watch(chestWindow,(value,old)=>{if(tab.value==='chests'&&(!value||old?.active&&(!value.active||value.event.id!==old.event.id)))tab.value='summon'})
 const working=ref(false),message=ref('')
 const ssrs=economyConfig.heroes.catalog.filter(h=>h.rarity==='SSR')
 const factions=[{id:'aurora',name:'Аврора'},{id:'abyss',name:'Бездна'},{id:'forge',name:'Кузня'},{id:'nebula',name:'Туманность'}] as const
@@ -54,13 +58,14 @@ function toggle(id:string){
   <section class="summon-view" :style="{backgroundImage:'linear-gradient(to bottom, transparent, #111722 60%), url('+artUrl('summon-bg')+')'}">
     <ScreenHeader title="Призыв" :disabled="working" @back="$emit('back')" />
     <p>Кристаллы: {{ formatInteger(state.balances.crystals) }} · Осколки: {{ formatInteger(state.shards) }}</p>
-    <div class="summon-tabs" aria-label="Разделы призыва">
+    <div class="summon-tabs" :class="{'has-chests':chestWindow}" aria-label="Разделы призыва">
       <button class="ship-button" :aria-pressed="tab==='summon'" @click="tab='summon'">Призыв</button>
       <button class="ship-button" :aria-pressed="tab==='shop'" @click="skip();tab='shop'">Лавка Осколков</button>
+      <button v-if="chestWindow" class="ship-button" :aria-pressed="tab==='chests'" @click="skip();tab='chests'">Сундуки</button>
     </div>
     <template v-if="tab==='summon'">
       <p>SSR гарантирована через {{ c.pityLimit-state.summonPity }} призывов</p>
-      <p class="ship-small">R {{ c.chances.R*100 }}% · SR {{ c.chances.SR*100 }}% · SSR {{ c.chances.SSR*100 }}% (до гаранта)</p>
+      <p class="ship-small">R {{ formatDecimal(c.chances.R*100) }}% · SR {{ formatDecimal(c.chances.SR*100) }}% · SSR {{ formatDecimal(c.chances.SSR*100) }}% (до гаранта)</p>
       <button v-if="!state.starterSummonUsed" class="ship-button" :disabled="locked" @click="act({type:'summon-starter'})">Бесплатный стартовый призыв ×10</button>
       <button v-if="state.freeSummons>0" class="ship-button" :disabled="locked" @click="act({type:'summon-free'})">Бесплатный призыв · {{ state.freeSummons }}</button>
       <div class="summon-tabs">
@@ -91,6 +96,7 @@ function toggle(id:string){
         </div>
       </section>
     </template>
+    <FactionChests v-else-if="tab==='chests'&&day" :state="state" :day="day" :busy="busy||working" :dispatch="dispatch" />
     <template v-else>
       <h3>Лавка Осколков</h3>
       <p v-if="!wishes.length">Добавьте SSR в список желаемых, чтобы открыть покупку.</p>
@@ -104,6 +110,7 @@ function toggle(id:string){
 </template>
 
 <style scoped>
+.summon-tabs.has-chests{grid-template-columns:repeat(3,minmax(0,1fr))}.summon-tabs.has-chests button{font-size:12px;padding:7px 3px;min-height:44px}
 .wishlist-selected{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
 .wishlist-faction h4{display:flex;align-items:center;gap:6px;margin:14px 0 6px}
 .wishlist-faction h4 img{width:24px;height:24px;object-fit:contain}

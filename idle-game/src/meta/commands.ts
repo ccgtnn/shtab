@@ -1,3 +1,4 @@
+import { applyFactionChest,type FactionChestCommand } from './faction-chests'
 import { dayOrdinal, ok, err, type GameDay, type Result } from '../core'
 import { cloneState, compartmentIds, type SaveState, type CompartmentId, type FeedDay, type LegacyFeedDay, type Claimed, type Claim } from './state'
 import { economyConfig, zeroAmounts, type Amounts, type EconomyConfig } from './economy/config'
@@ -27,6 +28,7 @@ import type { TowerMatch3Move } from './tower-match3'
 import { applySandboxAction, type SandboxAction } from './sandbox'
 import { applyBonusBoard,type BonusBoardCommand } from './bonus-board'
 export type Command =
+  | FactionChestCommand
   | BonusBoardCommand
   | {type:'claim-advent';day:number}
   | ItemAction
@@ -74,6 +76,10 @@ export function applyCommand(state: SaveState, cmd: Command, nowMs: number, conf
   resetNeurosync(draft,bonusDay)
   let reward = zeroAmounts(), claims: Claim[] = [], sessions: GameSession[] = []
   switch (cmd.type) {
+    case 'faction-chest-buy': {
+      const error=applyFactionChest(draft,cmd,bonusDay,config);if(error)return err(error)
+      break
+    }
     case 'RECORD_PRACTICE':
       sessions = recordPractice(draft,cmd.day,cmd.game,cmd.round)
       break

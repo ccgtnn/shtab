@@ -45,6 +45,17 @@ for(const id of ['lyra','seira','mia','nox','vale','tara','airi','gretta','pix',
     assert.ok(gameSW.includes(path),path+' must be precached')
   }
 }
+const heroData=await readFile(new URL('../idle-game/src/meta/hero-catalog.ts',import.meta.url),'utf8')
+const upcoming=heroData.split('export const upcomingHeroes')[1]?.split('\n]')[0]??''
+const hiddenIds=[...upcoming.matchAll(/id:"([a-z]+)"/g)].map(match=>match[1])
+assert.ok(hiddenIds.length>0,'Upcoming catalog must declare its hidden assets')
+for(const id of hiddenIds)for(const suffix of ['', '-face']){
+  const path='art/hero-'+id+suffix+'.webp'
+  const bytes=await readFile(new URL('idle-game/'+path,root))
+  assert.equal(bytes.toString('ascii',0,4),'RIFF')
+  assert.equal(bytes.toString('ascii',8,12),'WEBP')
+  assert.ok(!gameSW.includes(path),path+' must not be precached before release')
+}
 for(const path of ['art/faction-aurora.webp','art/faction-abyss.webp','art/faction-forge.webp','art/faction-nebula.webp','art/summon-bg.webp','art/loc-aurora-harbor.webp','art/loc-khara-canyons.webp','art/loc-selva-moon.webp']){
   await readFile(new URL('idle-game/'+path,root))
   assert.ok(gameSW.includes(path),path+' must be precached')

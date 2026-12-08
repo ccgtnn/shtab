@@ -1,19 +1,24 @@
 import type { BattleEvent,BattleRules,BattleUnitInput,Effect,Modifier,Side } from '../../core'
 
 export interface Status {
+  order?:number; focusSide?:Side; healingDamageCap?:number; deferral?:{key:string;intervalMs:number;ticks:number}
   key:string; sourceId:string; kind:'buff'|'debuff'|'control'|'dot'|'summon'|'shield'; modifier?:Modifier|'stun'
   amount:number; stacks:number; expires:number; nextTick?:number; interval?:number; lowHpBonus?:number; targetHpBelow?:number; speedBonus?:number; condition?:'shielded'; shieldBurst?:{fraction:number;cap:number}; absorbed?:number
 }
+export interface Debt {sourceId?:string;remaining:number;share:number;ticks:number;nextTick:number;intervalMs:number;key:string}
 export interface Unit extends BattleUnitInput {
+  debts?:Debt[]; observedTargets?:Map<number,Set<string>>
   survivesHit?:boolean
   exile?:{until:number;sourceId:string;attack:number;multiplier:number}
   boardRage?:number
   side:Side; maxHp:number; hp:number; energy:number; clock:number; attacks:number; statuses:Status[]; cooldowns:Map<number,number>
 }
 export interface Context {
+  allowExiled?:boolean; dispelled?:Map<string,number>
   target?:Unit; attacker?:Unit; damage?:number; cause?:string; deadStatuses?:readonly Status[]; gained?:Status; attackConnected?:boolean; attackLanded?:boolean; selections?:Map<string,Unit[]>
 }
 export interface Runtime {
+  statusSerial?:number
   units:Unit[]; tMs:number; rules:BattleRules; events:BattleEvent[]; roll:()=>number
   trigger:(unit:Unit,trigger:import('../../core').Trigger,context:Context)=>void
   effect:(unit:Unit,effect:Effect,context:Context)=>void
@@ -36,21 +41,22 @@ export function energy(r:Runtime,source:Unit,target:Unit,amount:number,allowStun
   target.energy=Math.max(0,Math.min(r.rules.maxEnergy,before+amount))
   if(target.energy!==before)emit(r,'energy',source,target,{amount:target.energy-before})
 }
-export function remove(r:Runtime,u:Unit,status:Status){
+export function remove(r:Runtime,u:Unit,status:Status,suppressBurst=false){
   const i=u.statuses.indexOf(status);if(i<0)return
   u.statuses.splice(i,1)
   emit(r,'status-remove',r.units.find(s=>s.id===status.sourceId),u,{status:status.key,stacks:status.stacks})
   if(status.kind==='shield'){
     emit(r,'shield',undefined,u,{amount:-status.amount})
     const enemies=living(r,enemy(u.side))
-    if(status.shieldBurst&&enemies.length){
+    if(!suppressBurst&&status.shieldBurst&&enemies.length){
       const amount=Math.min((status.absorbed??0)*status.shieldBurst.fraction/enemies.length,status.shieldBurst.cap)
       for(const target of enemies)damage(r,u,target,amount,'shield-burst',false,false)
     }
   }
 }
-export function add(r:Runtime,source:Unit,target:Unit,status:Status,maxStacks=1,notify=true){
-  if(target.hp<=0||target.exile)return
+export function add(r:Runtime,source:Unit,target:Unit,status:Status,maxStacks=1,notify=true,allowExiled=false){
+  if(target.hp<=0||target.exile&&!allowExiled)return
+  status.order=r.statusSerial=(r.statusSerial??0)+1
   const old=target.statuses.find(s=>s.key===status.key&&s.sourceId===status.sourceId&&s.kind===status.kind)
   if(old){
     status.stacks=Math.min(maxStacks,old.stacks+status.stacks)
@@ -66,6 +72,14 @@ export function add(r:Runtime,source:Unit,target:Unit,status:Status,maxStacks=1,
 }
 export function heal(r:Runtime,source:Unit|undefined,target:Unit,amount:number,boardEffect?:BattleEvent['boardEffect']){
   if(target.hp<=0||target.exile)return
+  const reduction=modifier(target,'healingReceived')
+  if(reduction!==0)amount*=Math.max(0,1+reduction)
+  const reversal=target.statuses.filter(s=>s.modifier==='reverseHealing').sort((a,b)=>b.amount-a.amount)[0]
+  if(reversal){
+    const dealer=r.units.find(u=>u.id===reversal.sourceId)
+    damage(r,dealer,target,Math.min(amount*reversal.amount,target.maxHp*(reversal.healingDamageCap??1)),'healing-reversal',false,false)
+    return
+  }
   const gain=Math.max(0,Math.min(target.maxHp-target.hp,amount))
   target.hp+=gain
   if(gain>0)emit(r,'heal',source,target,{amount:gain,...(boardEffect?{boardEffect}:{})})
@@ -77,6 +91,7 @@ function weakest(r:Runtime,allies:Unit[]){
 }
 export function damage(r:Runtime,source:Unit|undefined,target:Unit,amount:number,cause:string,allowRedirect=true,allowReflect=true){
   if(target.hp<=0||target.exile||amount<=0)return
+  if(cause==='debt'||cause==='healing-reversal'){applyHpLoss(r,source,target,amount,cause,true);return}
   // The conditional multiplier is evaluated before any shield is consumed.
   if(source&&cause!=='redirect'&&cause!=='reflect'&&shieldTotal(target)>0){
     const bonus=modifier(source,'shieldDamage')
@@ -85,6 +100,10 @@ export function damage(r:Runtime,source:Unit|undefined,target:Unit,amount:number
   if(source&&(cause==='attack'||cause==='ult'||cause==='effect'||cause==='summon')){
     const bonus=source.statuses.filter(s=>s.modifier==='lowHpDamage'&&target.hp/target.maxHp<(s.targetHpBelow??0))
       .reduce((sum,s)=>sum+s.amount*s.stacks,0)
+    if(bonus!==0)amount*=Math.max(0,1+bonus)
+  }
+  if(source&&target.position==='back'&&cause!=='reflect'&&cause!=='redirect'){
+    const bonus=modifier(source,'backRowDamage')
     if(bonus!==0)amount*=Math.max(0,1+bonus)
   }
   // Redirect before shield/HP, once per hit. Strongest available guard wins.
@@ -96,14 +115,34 @@ export function damage(r:Runtime,source:Unit|undefined,target:Unit,amount:number
     if(guard){const part=amount*Math.min(1,best);damage(r,source,guard,part,'redirect',false,false);amount-=part}
   }
   const reflect=modifier(target,'reflect')
-  const modified=cause==='board'||cause==='shield-burst'?amount:amount*Math.max(0,1+modifier(target,'damageTaken'))
-  const remaining=absorbShield(r,source,target,modified)
+  let modified=cause==='board'||cause==='shield-burst'?amount:amount*Math.max(0,1+modifier(target,'damageTaken'))
+  // Preserve historical tile rules; only the new focus vulnerability extends them.
+  if(cause==='board'){
+    const focus=target.statuses.filter(s=>s.focusSide).reduce((sum,s)=>sum+s.amount*s.stacks,0)
+    if(focus!==0)modified*=Math.max(0,1+focus)
+  }
+  let remaining=absorbShield(r,source,target,modified)
   // React to the connected hit even when shield absorbed all of it or it is lethal.
   // Its incoming amount is already determined; derived damage and DoT do not trigger this.
   if(cause==='attack'||cause==='ult'||cause==='effect'||cause==='summon')
     r.trigger(target,'onAttacked',{target,attacker:source,damage:Math.min(target.hp,remaining),cause})
   if(target.hp<=0||target.exile)return
-  let hpLoss=Math.min(target.hp,remaining)
+  const deferral=target.statuses.filter(s=>s.modifier==='deferDamage'&&s.deferral).sort((a,b)=>b.amount-a.amount)[0]
+  if(deferral&&remaining>0){
+    const deferred=remaining*Math.min(1,Math.max(0,deferral.amount))
+    if(deferred>0)addDebt(r,source,target,deferred,deferral.deferral!)
+    remaining-=deferred
+  }
+  const hpLoss=applyHpLoss(r,source,target,remaining,cause)
+  if(allowReflect&&source&&source.hp>0&&source.position==='front'&&cause!=='reflect'&&cause!=='redirect'){
+    const reflected=reflect*hpLoss
+    if(reflected>0)damage(r,target,source,reflected,'reflect',false,false)
+  }
+}
+
+/** The only HP-loss/kill path. Direct losses retain death/Phoenix, never hit reactions. */
+function applyHpLoss(r:Runtime,source:Unit|undefined,target:Unit,amount:number,cause:string,direct=false){
+  let hpLoss=Math.min(target.hp,amount)
   if(hpLoss>=target.hp)for(const ally of living(r,target.side)){
     if(ally===target)continue
     r.trigger(ally,'onAllyLethal',{target,attacker:source,damage:hpLoss,cause})
@@ -112,8 +151,8 @@ export function damage(r:Runtime,source:Unit|undefined,target:Unit,amount:number
   target.hp-=hpLoss
   emit(r,'damage',source,target,{amount:hpLoss,cause,...(cause==='board'?{boardEffect:'strike' as const}:{})})
   if(hpLoss>0){
-    if(cause!=='board')energy(r,source??target,target,hpLoss/target.maxHp*100*r.rules.damageEnergyPerPercent)
-    if(source&&source.hp>0&&cause!=='reflect'&&cause!=='redirect'){
+    if(!direct&&cause!=='board')energy(r,source??target,target,hpLoss/target.maxHp*100*r.rules.damageEnergyPerPercent)
+    if(!direct&&source&&source.hp>0&&cause!=='reflect'&&cause!=='redirect'){
       const steal=source.statuses.filter(s=>s.modifier==='lifesteal').reduce((n,s)=>n+s.amount+(s.lowHpBonus??0)*Math.max(0,1-2*source.hp/source.maxHp),0)
       if(steal>0)heal(r,source,source,hpLoss*steal)
     }
@@ -121,14 +160,13 @@ export function damage(r:Runtime,source:Unit|undefined,target:Unit,amount:number
   if(target.hp===0){
     const deadStatuses=[...target.statuses]
     emit(r,'death',source,target)
-    for(const s of [...target.statuses])remove(r,target,s)
-    if(source&&source.hp>0)r.trigger(source,'onTargetDeath',{target,damage:hpLoss,cause,deadStatuses})
-  }else if(hpLoss>0&&cause!=='board')r.trigger(target,'onHitTaken',{target,attacker:source,damage:hpLoss,cause})
-  if(hpLoss>0&&cause!=='board')for(const ally of living(r,target.side))if(ally!==target)r.trigger(ally,'onAllyDamaged',{target,attacker:source,damage:hpLoss,cause})
-  if(allowReflect&&source&&source.hp>0&&source.position==='front'&&cause!=='reflect'&&cause!=='redirect'){
-    const reflected=reflect*hpLoss
-    if(reflected>0)damage(r,target,source,reflected,'reflect',false,false)
-  }
+    for(const s of [...target.statuses])remove(r,target,s,direct)
+    clearDebt(r,target)
+    for(const observer of r.units)r.trigger(observer,'onAnyDeath',{target,attacker:source,cause})
+    if(!direct&&source&&source.hp>0)r.trigger(source,'onTargetDeath',{target,damage:hpLoss,cause,deadStatuses})
+  }else if(hpLoss>0&&!direct&&cause!=='board')r.trigger(target,'onHitTaken',{target,attacker:source,damage:hpLoss,cause})
+  if(hpLoss>0&&!direct&&cause!=='board')for(const ally of living(r,target.side))if(ally!==target)r.trigger(ally,'onAllyDamaged',{target,attacker:source,damage:hpLoss,cause})
+  return hpLoss
 }
 
 export function absorbShield(r:Runtime,source:Unit|undefined,target:Unit,amount:number){
@@ -154,6 +192,7 @@ export function returnExile(r:Runtime,u:Unit){
 }
 export function updateExiles(r:Runtime){
   for(const u of r.units)if(u.exile){
+    for(const debt of u.debts??[])debt.nextTick+=r.rules.tickMs
     for(const status of u.statuses){
       if(status.expires<Infinity)status.expires+=r.rules.tickMs
       if(status.nextTick!==undefined)status.nextTick+=r.rules.tickMs
@@ -164,4 +203,32 @@ export function updateExiles(r:Runtime){
 export function returnStrandedExiles(r:Runtime){
   for(const side of ['A','B'] as const)if(!living(r,side).length)
     for(const u of r.units)if(u.side===side&&u.hp>0&&u.exile)returnExile(r,u)
+}
+
+function debtTotal(u:Unit){return (u.debts??[]).reduce((sum,debt)=>sum+debt.remaining,0)}
+function debtCounter(r:Runtime,u:Unit,key:string){
+  const total=debtTotal(u)
+  emit(r,total>0?'status-add':'status-remove',u,u,{status:key,amount:total,stacks:Math.ceil(total)})
+}
+function addDebt(r:Runtime,source:Unit|undefined,u:Unit,amount:number,rule:{key:string;intervalMs:number;ticks:number}){
+  const ticks=Math.max(1,rule.ticks)
+  ;(u.debts??=[]).push({sourceId:source?.id,remaining:amount,share:amount/ticks,ticks,nextTick:r.tMs+rule.intervalMs,intervalMs:rule.intervalMs,key:rule.key})
+  debtCounter(r,u,rule.key)
+}
+export function clearDebt(r:Runtime,u:Unit){
+  const total=debtTotal(u),key=u.debts?.[0]?.key
+  if(u.debts)u.debts=[]
+  if(key)debtCounter(r,u,key)
+  return total
+}
+export function tickDebt(r:Runtime,u:Unit){
+  for(const debt of [...(u.debts??[])]){
+    if(u.hp<=0||u.exile)break
+    if(debt.nextTick>r.tMs)continue
+    const share=debt.ticks===1?debt.remaining:Math.min(debt.share,debt.remaining)
+    debt.remaining=Math.max(0,debt.remaining-share);debt.ticks--;debt.nextTick+=debt.intervalMs
+    u.debts=u.debts!.filter(d=>d.ticks>0)
+    debtCounter(r,u,debt.key)
+    damage(r,r.units.find(source=>source.id===debt.sourceId),u,share,'debt',false,false)
+  }
 }

@@ -1,7 +1,7 @@
 import { boardEffectKinds,calculateFactionBonus,defaultBattleRules,next,starValue,type BoardEffect,type BattleResult,type BattleRules,type BattleTeam,type Side,type Trigger,type Winner } from '../../core'
 import { applyBoardEffect } from './board-effects'
 import { executeEffect,targets } from './effects'
-import { attack,damage,defense,emit,energy,living,mitigatedDamage,modifier,remove,speed,stunned,updateExiles,returnStrandedExiles,type Context,type Runtime,type Unit } from './runtime'
+import { attack,damage,defense,emit,energy,living,mitigatedDamage,modifier,remove,speed,stunned,updateExiles,returnStrandedExiles,tickDebt,type Context,type Runtime,type Unit } from './runtime'
 
 function init(team:BattleTeam,side:Side,rules:BattleRules):Unit[]{
   if(team.units.length<1||team.units.length>5)throw Error('Battle team must contain 1–5 units')
@@ -15,23 +15,30 @@ function init(team:BattleTeam,side:Side,rules:BattleRules):Unit[]{
     return {...input,side,stats,maxHp:stats.hp,hp:stats.hp,energy:Math.min(rules.maxEnergy,Math.max(0,(input.energy??0)+startingEnergy)),clock:0,attacks:0,statuses:[],cooldowns:new Map()}
   })
 }
-function trigger(r:Runtime,u:Unit,kind:Trigger,ctx:Context){
-  if(u.hp<=0||u.exile)return
+export function triggerPassives(r:Runtime,u:Unit,kind:Trigger,ctx:Context){
+  if(u.hp<=0)return
   for(const [i,p] of u.skills.passive.entries()){
+    if(u.exile&&!p.whileExiled)continue
     if(p.trigger!==kind||(p.cause&&p.cause!==ctx.cause))continue
     if(kind==='onAttack'&&((p.connectedHits?ctx.attackLanded===false:ctx.attackConnected===false&&!p.includeMissOrKill)||u.attacks%starValue(p.every??1,u.stars,u.rarity)!==0))continue
     if(kind==='onTick'&&(r.tMs===0||r.tMs%starValue(p.intervalMs??r.rules.tickMs,u.stars,u.rarity)!==0))continue
     if(p.oncePerBattle&&u.cooldowns.has(i))continue
+    if(p.uniqueTargets&&ctx.target){
+      const seen=(u.observedTargets??=new Map()).get(i)??new Set<string>()
+      if(seen.has(ctx.target.id))continue
+      seen.add(ctx.target.id);u.observedTargets.set(i,seen)
+    }
     const cooldown=starValue(p.cooldownMs??0,u.stars,u.rarity)
     if((u.cooldowns.get(i)??0)>r.tMs)continue
     if(p.oncePerBattle)u.cooldowns.set(i,Infinity)
     else if(cooldown>0)u.cooldowns.set(i,r.tMs+cooldown)
-    const effectContext:Context={...ctx,selections:new Map(),...(kind==='onTargetDeath'?{cause:'death-trigger'}:{})}
+    const effectContext:Context={...ctx,allowExiled:p.whileExiled,selections:new Map(),...(kind==='onTargetDeath'?{cause:'death-trigger'}:{})}
     for(const e of p.effects)r.effect(u,e,effectContext)
   }
 }
 function tickStatuses(r:Runtime,u:Unit){
   if(u.exile)return
+  tickDebt(r,u)
   for(const s of [...u.statuses]){
     if(u.hp<=0)break
     if(s.kind==='dot'&&s.nextTick!==undefined&&s.nextTick<=r.tMs&&s.nextTick<=s.expires){
@@ -47,7 +54,7 @@ function act(r:Runtime,u:Unit){
   if(stunned(u)){u.clock=0;return}
   u.clock+=speed(u)*r.rules.tickMs/1000
   while(u.clock>=1-1e-9&&u.hp>0&&!u.exile&&!stunned(u)){
-    const target=targets(r,u,'frontEnemy',{})[0]
+    const target=targets(r,u,'frontEnemy',{cause:u.energy>=r.rules.maxEnergy&&u.skills.ult.length?'ult':'attack'})[0]
     if(!target)return
     u.clock=Math.max(0,u.clock-1)
     if(u.energy>=r.rules.maxEnergy&&u.skills.ult.length){
@@ -86,7 +93,7 @@ export function simulateBattle(teamA:BattleTeam,teamB:BattleTeam,seed:number,rul
   const r:Runtime={units,tMs:0,rules,events:[],roll:()=>{const n=next(rng);rng=n.nextState;return n.value},trigger:(u,k,c)=>{
     const key=u.id+':'+k
     if(active.has(key))return
-    active.add(key);try{trigger(r,u,k,c)}finally{active.delete(key)}
+    active.add(key);try{triggerPassives(r,u,k,c)}finally{active.delete(key)}
   },effect:(u,e,c)=>executeEffect(r,u,e,c)}
   // Log initial state so UI can reproduce scaled max HP and initial energy.
   for(const u of units)emit(r,'energy',u,u,{amount:0})

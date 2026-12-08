@@ -2,6 +2,7 @@ import { fileURLToPath, URL } from 'node:url'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { VitePWA } from 'vite-plugin-pwa'
+import { upcomingHeroes } from './src/meta/hero-catalog'
 import { actTwoLocations } from './src/meta/campaign-locations'
 
 const root = fileURLToPath(new URL('.', import.meta.url))
@@ -46,7 +47,7 @@ export default defineConfig(({ mode }) => {
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,webp,woff2}'],
-        globIgnores: ['**/art/bg-*.webp','**/art/cabin-*.webp',...actTwoLocations.flatMap(loc=>[
+        globIgnores: ['**/art/bg-*.webp','**/art/cabin-*.webp',...upcomingHeroes.flatMap(hero=>['**/art/hero-'+hero.id+'.webp','**/art/hero-'+hero.id+'-face.webp']),...actTwoLocations.flatMap(loc=>[
           '**/art/loc-'+loc.id+'.webp','**/art/boss-'+loc.bossArtId+'.webp',
         ])],
         navigateFallback: 'index.html', cleanupOutdatedCaches: true, runtimeCaching: [],

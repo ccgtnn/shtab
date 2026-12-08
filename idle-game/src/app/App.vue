@@ -164,7 +164,7 @@ onBeforeUnmount(()=>{
   <SandboxPanel v-if="game.sandbox&&!focusedBoard" :dispatch="game.dispatch" :set-day="game.setSandboxDay" @bonus="openBonus()" @boss="showBossPreview" />
   <StoryOverlay v-if="previewBoss" :key="previewBoss.key" :scene="previewBoss" intro @done="previewBoss=null" />
   <SeasonSnow v-if="winter&&game.auth==='signed-in'" />
-  <main class="ship-shell" :class="{'in-sandbox':game.sandbox&&!focusedBoard,'winter-theme':winter,'with-currencies':currenciesVisible}">
+  <main class="ship-shell" :class="{'in-sandbox':game.sandbox&&!focusedBoard,'winter-theme':winter,'with-currencies':currenciesVisible,'with-campaign':page==='campaign'}">
     <header v-if="page==='home'||game.auth!=='signed-in'" :class="{'home-header':page==='home'&&game.auth==='signed-in'}">
       <a v-if="page==='home'&&game.auth==='signed-in'" class="hq-link" href="/shtab/" aria-label="Вернуться в Штаб"><img :src="artUrl('nav-hq')" alt="" width="36" height="36"></a>
       <h1>Cognitive Ship RPG</h1>
@@ -246,6 +246,9 @@ onBeforeUnmount(()=>{
 
 <style scoped>
 .ship-shell {isolation:isolate}
+.ship-shell.with-campaign{padding:0;gap:0}
+.ship-shell.with-campaign.in-sandbox{padding-top:calc(24px + env(safe-area-inset-top))}
+.ship-shell.with-campaign.in-sandbox :deep(.campaign-polished){height:calc(100dvh - 24px - env(safe-area-inset-top));padding-top:0}
 .ship-shell.in-sandbox {padding-top:calc(24px + env(safe-area-inset-top) + var(--ship-space))}
 .winter-theme {--ship-bg:#102333;--ship-accent:#efd080;--ship-text:#e4f5ff;color:var(--ship-text)}
 .winter-theme .home-nav-tile {border:1px solid var(--ship-accent);box-shadow:0 0 12px #efd08033}

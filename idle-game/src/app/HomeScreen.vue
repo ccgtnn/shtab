@@ -8,15 +8,22 @@ import ShipPanel from './ship/ShipPanel.vue'
 import TrainingPanel from './training/TrainingPanel.vue'
 import ChosenChest from './ship/ChosenChest.vue'
 import ShtabSummary from './ship/ShtabSummary.vue'
+import { artUrl } from './ship/layout'
 import { availableClaims } from './ship/shtab-summary'
 const props=defineProps<{game:GameStore;day:GameDay;navigation:ScreenNavigation}>()
 const {page,homeNav,openHomeNav,openBonus,trainingBack}=props.navigation
+const cargoCount=computed(()=>Object.values(props.game.view.state?.inventory??{}).reduce((sum,count)=>sum+count,0))
 const canClaim=computed(()=>availableClaims(props.game.view.state,props.game.view.feed))
 </script>
 <template>
       <SeasonBanner :day="day" @calendar="page='season-calendar'" />
-      <p class="ship-status" role="status">{{ game.view.offline ? 'Нет сети' : game.view.pending ? 'Ожидает отправки ('+game.view.pending+')' : game.view.busy ? 'Синхронизация…' : game.view.blocked ? 'Сохранение недоступно' : 'Синхронизировано' }}</p>
+      <p v-if="game.view.blocked" class="ship-warning blocked-reason" role="alert">{{ game.view.notice||'Сохранение остановлено. Дождитесь восстановления доступа к сохранению.' }}</p>
       <ShipPanel v-if="game.view.state" :day="day" :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch">
+        <template #cargo>
+          <button class="cargo-link" type="button" :aria-label="'Трюм, предметов: '+cargoCount" @click="page='cargo'">
+            <img :src="artUrl('nav-cargo')" alt="" width="60" height="60"><span v-if="cargoCount" class="cargo-count">{{ cargoCount }}</span>
+          </button>
+        </template>
         <template #navigation>
       <nav class="home-nav" aria-label="Разделы корабля">
         <button v-for="item in homeNav" :key="item.page" class="ship-button home-nav-tile" type="button" :disabled="!game.view.state||(item.page==='brain'&&game.view.blocked)||(item.page==='rift'&&game.view.state&&!towerUnlocked(game.view.state))" @click="openHomeNav(item.page)">
@@ -33,10 +40,14 @@ const canClaim=computed(()=>availableClaims(props.game.view.state,props.game.vie
         <button class="ship-button" :disabled="game.view.busy||game.view.blocked||!canClaim" @click="game.claim()">Забрать</button>
       </section>
       <p v-if="game.view.state?.clockRollback" class="ship-warning">Обнаружен откат часов. Доход за интервал не начислен.</p>
-      <p v-if="game.view.notice" class="ship-warning" role="status">{{ game.view.notice }}</p>
+      <p v-if="game.view.notice&&!game.view.blocked" class="ship-warning" role="status">{{ game.view.notice }}</p>
 </template>
 <style scoped>
-:global(.winter-theme) .home-nav-tile {border:1px solid var(--ship-accent);box-shadow:0 0 12px #efd08033}
+.cargo-link {position:absolute;z-index:5;top:18px;right:14px;width:60px;height:60px;border:0;padding:0;background:transparent;cursor:pointer;filter:drop-shadow(0 3px 7px #0009)}
+.cargo-link img {width:60px;height:60px;object-fit:contain}
+.cargo-count {position:absolute;top:-3px;right:-3px;min-width:20px;padding:2px 5px;border-radius:12px;background:#eac66a;color:#171100;font-size:12px;font-weight:700}
+
+:global(.winter-theme .home-nav-tile) {border:1px solid var(--ship-accent);box-shadow:0 0 12px #efd08033}
 .home-nav { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:6px; }
 .home-nav .home-nav-tile { display:grid; justify-items:center; align-content:center; gap:4px; min-width:0; min-height:84px; padding:6px 0; font-size:11px; line-height:1.15; text-align:center; }
 .home-nav-tile img { width:clamp(40px,12vw,56px); height:clamp(40px,12vw,56px); object-fit:contain; }

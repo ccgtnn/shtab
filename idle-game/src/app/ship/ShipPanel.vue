@@ -38,6 +38,7 @@ async function collect(){
         <path d="M0 6 Q100 38 200 6 Q300 38 400 6" fill="none" stroke="#9b864b" stroke-width="2" />
         <circle v-for="n in 15" :key="n" :cx="n*25" :cy="6+16*Math.abs(Math.sin(n*Math.PI/8))" r="4" :style="{animationDelay:n*.17+'s'}" />
       </svg>
+      <slot name="cargo" />
       <img class="ship-space" :src="artUrl('space-bg')" :width="SHIP_WIDTH" :height="SHIP_HEIGHT" decoding="async" alt="">
       <img class="ship-base" :src="artUrl('ship-off')" :width="SHIP_WIDTH" :height="SHIP_HEIGHT" decoding="async" alt="Корабль Mk.I">
       <img v-for="band in shipBands" :key="band.id" class="ship-lit" :class="{lit:lit.has(band.id)}" :src="artUrl('ship-on')" :width="SHIP_WIDTH" :height="SHIP_HEIGHT" decoding="async" alt="" :style="{clipPath:bandClip(band)}">

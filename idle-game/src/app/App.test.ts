@@ -123,15 +123,19 @@ it('keeps the tower locked until chapter ten is completed and returns through th
   app.unmount()
 })
 
-it('opens cargo from the header badge and retains five navigation tiles',async()=>{
+it('opens cargo from the ship badge and retains five navigation tiles',async()=>{
  const pinia=createPinia(),game=useGameStore(pinia)
  game.auth='signed-in';game.view={...game.view,state:createInitialState(42,0)}
  vi.spyOn(game,'start').mockResolvedValue(undefined)
  const app=mount(App,{global:{plugins:[pinia]}})
  expect(app.findAll('.home-nav-tile')).toHaveLength(5)
- expect(app.get('.cargo-link img').attributes('width')).toBe('44')
+ expect(app.get('.cargo-link img').attributes('width')).toBe('60')
  expect(app.get('.cargo-count').text()).toBe('1')
- await app.get('button[aria-label="Трюм"]').trigger('click')
+ expect(app.find('.ship-art .cargo-link').exists()).toBe(true)
+ expect(app.find('.home-header .cargo-link').exists()).toBe(false)
+ expect(app.find('.ship-status').exists()).toBe(false)
+ expect(app.get('.home-header .sync-button').attributes('aria-label')).toBe('Синхронизировано')
+ await app.get('button[aria-label="Трюм, предметов: 1"]').trigger('click')
  await vi.dynamicImportSettled();await flushPromises()
  expect(app.get('.screen-header h2').text()).toBe('Трюм')
  await app.get('.screen-back').trigger('click')
@@ -166,5 +170,16 @@ it('orders home sections and disables an empty Shtab claim',async()=>{
  expect(positions).toEqual([...positions].sort((a,b)=>a-b))
  expect(app.get('.ship-art').element.nextElementSibling?.classList.contains('home-nav')).toBe(true)
  expect(app.get('.shtab-card > button').attributes('disabled')).toBeDefined()
+ app.unmount()
+})
+
+it('keeps a blocked reason visible without opening the cloud, even while offline wins priority',()=>{
+ const pinia=createPinia(),game=useGameStore(pinia)
+ game.auth='signed-in';game.view={...game.view,state:createInitialState(42,0),offline:true,blocked:true,notice:'Неподдерживаемая версия сохранения'}
+ vi.spyOn(game,'start').mockResolvedValue(undefined)
+ const app=mount(App,{global:{plugins:[pinia]}})
+ expect(app.get('.home-header .sync-button').attributes('aria-label')).toBe('Нет сети')
+ expect(app.get('.blocked-reason').text()).toContain('Неподдерживаемая версия сохранения')
+ expect(app.find('.sync-explanation').exists()).toBe(false)
  app.unmount()
 })

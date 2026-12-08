@@ -11,7 +11,7 @@ it('campaign renders all ten locations and the chapter boss splash only on stage
   try{
     expect(w.findAll('.location-card img').map(x=>x.attributes('src')?.split('/').at(-1))).toEqual(locations.slice(0,10).map(l=>'loc-'+l.id+'.webp'))
     expect(w.get('.chapter-boss-splash img').attributes('src')).toContain('boss-raider-captain.webp')
-    expect(w.get('.campaign-enemies img').attributes('src')).toContain('boss-raider-captain-face.webp')
+    expect(w.findAll('.campaign-enemies img')).toHaveLength(enemyTeam(1,20).length-1)
     await w.get('button[aria-label="Этап 1-19"]').trigger('click')
     expect(w.find('.chapter-boss-splash').exists()).toBe(false)
     await w.get('button[aria-label="Этап 1-20"]').trigger('click')

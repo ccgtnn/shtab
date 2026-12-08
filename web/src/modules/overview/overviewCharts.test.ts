@@ -191,3 +191,11 @@ it('keeps weight errors independent and retries weight without requesting health
   expect(overviewRepository.days).toHaveBeenCalledOnce()
   expect(overviewRepository.weight).toHaveBeenCalledTimes(2)
 })
+it('invalidates cached sleep bars, averages and score graphs after goal changes',async()=>{
+ const w=mount(OverviewCharts,{...options,props:{today:'2025-01-30'}});wrappers.push(w);await flushPromises()
+ vi.mocked(overviewRepository.averages).mockResolvedValue({mood:5,energy:null,wellbeing:6,efficiency:null,bedtime:1395,sleepScore:6,sleepMinutes:480,counts:{mood:30,energy:0,wellbeing:30,efficiency:0,sleepScore:30,sleepMinutes:30,bedtime:30}})
+ const {notifySleepChanged}=await import('@/shared');notifySleepChanged();await flushPromises()
+ expect(overviewRepository.days).toHaveBeenCalledTimes(2)
+ expect(overviewRepository.sleep).toHaveBeenCalledTimes(2)
+ expect(w.get('.overview-sleep-means').text()).toMatch(/Средняя оценка\s*6/)
+})

@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { Chart, LineController, LineElement, PointElement, LinearScale, Tooltip, type ChartDataset, type Plugin } from 'chart.js'
+import { Chart, LineController, LineElement, PointElement, LinearScale, Tooltip, type ChartDataset, type Plugin,type TooltipItem } from 'chart.js'
 import type { PlotLabel, PlotPoint, PlotSeries } from './types'
 Chart.register(LineController, LineElement, PointElement, LinearScale, Tooltip)
-const props = defineProps<{ title: string; series: PlotSeries[]; labels: PlotLabel[]; yMin?: number; yMax?: number; values?: boolean; xMin?: number; xMax?: number }>()
+const props = defineProps<{ title: string; series: PlotSeries[]; labels: PlotLabel[]; yMin?: number; yMax?: number; values?: boolean; xMin?: number; xMax?: number; formatY?: (value:number)=>string }>()
 const emit = defineEmits<{ select: [date: string] }>()
 const canvas = ref<InstanceType<typeof globalThis.HTMLCanvasElement>>()
 let chart: Chart<'line', PlotPoint[]> | undefined
@@ -11,6 +11,7 @@ function color(name: string) { return globalThis.getComputedStyle(document.docum
 function datasets(): ChartDataset<'line', PlotPoint[]>[] {
   return props.series.map(series => ({ label: series.label, data: series.points.map(p => ({ ...p })),
     borderColor: series.color ?? color(series.tone ?? 'blue'), backgroundColor: series.color ?? color(series.tone ?? 'blue'), yAxisID: series.axis ?? 'y', borderWidth: 2,
+    pointBackgroundColor: series.pointColors, pointBorderColor: series.pointColors,
     pointStyle: series.pointStyle ?? 'circle', pointRadius: series.pointRadius ?? 2, pointHitRadius: 10, borderDash: series.dashed ? [5, 5] : [],
     showLine: series.showLine !== false, spanGaps: false, tension: 0 }))
 }
@@ -42,9 +43,9 @@ onMounted(() => {
       plugins: { tooltip: { callbacks: { title: items => {
         const label = props.labels.find(label => label.x === items[0]?.parsed.x)
         return label?.tooltipTitle ?? label?.day ?? ''
-      } } } },
+      }, ...(props.formatY?{label:(item:TooltipItem<'line'>)=>`${item.dataset.label}: ${props.formatY!(item.parsed.y??0)}`}:{}) } } },
       scales: { x: { type: 'linear', min: props.xMin ?? props.labels[0]?.x, max: props.xMax ?? props.labels.at(-1)?.x, ticks: { maxTicksLimit: 6, precision: 0, color: color('muted'), callback: value => new Intl.DateTimeFormat('ru-RU', { day: '2-digit', month: '2-digit', timeZone: 'UTC' }).format(new Date(Number(value) * 86400000)) }, grid: { display: false } },
-        y: { min: props.yMin, max: props.yMax, ticks: { color: color('muted'), maxTicksLimit: 6 }, grid: { color: color('border') }, afterFit: axis => { axis.width = 40 } },
+        y: { min: props.yMin, max: props.yMax, ticks: { color: color('muted'), maxTicksLimit: 6, ...(props.formatY?{callback:(value:string|number)=>props.formatY!(Number(value))}:{}) }, grid: { color: color('border') }, afterFit: axis => { axis.width = props.formatY?50:40 } },
         reps: { axis: 'y', type: 'linear', position: 'right', display: props.series.some(series => series.axis === 'reps'),
           beginAtZero: true, title: { display: true, text: 'Повторы', color: color('muted') },
           ticks: { color: color('muted'), precision: 0 }, grid: { drawOnChartArea: false } } },

@@ -35,3 +35,5 @@ export { useChartWindow } from './charts/useChartWindow'
 
 export { formatKopecks, parseKopecks } from './money'
 export { default as Icon } from './ui/Icon.vue'
+
+export { sleepRevision,notifySleepChanged,DEFAULT_SLEEP_TARGETS,clockMinutes,nightBedMinute,nightWakeMinute } from './sleep'

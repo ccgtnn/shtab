@@ -78,6 +78,6 @@ it('requests sleep as one bounded RPC and maps server segments without day snaps
   vi.mocked(getClient).mockReturnValue({ rpc } as unknown as ReturnType<typeof getClient>)
   const result = await overviewRepository.sleep('2025-01-01', '2025-01-14')
   expect(rpc).toHaveBeenCalledExactlyOnceWith('overview_sleep', { p_from: '2025-01-01', p_to: '2025-01-14' })
-  expect(result.get('2025-01-07')).toEqual({ id: 'sleep-a', bedMinute: 1395, wakeMinute: 1875, duration: 480, segments: [{ from: 1395, to: 1875, tone: 'green' }] })
+  expect(result.get('2025-01-07')).toEqual({ id: 'sleep-a', bedMinute: 1395, wakeMinute: 1875, duration: 480, score:null,targetBedtime:'23:00',targetWake:'09:00', segments: [{ from: 1395, to: 1875, tone: 'green' }] })
   expect(result.has('2025-01-08')).toBe(false)
 })

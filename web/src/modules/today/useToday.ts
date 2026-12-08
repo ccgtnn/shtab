@@ -1,4 +1,5 @@
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { sleepRevision } from '@/shared'
+import { computed, onBeforeUnmount, onMounted, reactive, ref,watch } from 'vue'
 import {
   authRepository,
   writeService,
@@ -109,6 +110,7 @@ export function useToday(requestedDate?: () => string | undefined) {
     if (!userId.value) await initialize()
     else await reconnect()
   }
+  watch(sleepRevision,()=>{if(userId.value&&snapshot.value)void load(selectedDate.value)})
   onMounted(() => {
     void initialize()
     globalThis.addEventListener('online', retry)

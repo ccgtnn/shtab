@@ -1,3 +1,4 @@
+import { notifySleepChanged } from '@/shared'
 import { getClient } from './client'
 export async function ensureSettings(userId: string): Promise<void> {
   const { error } = await getClient()
@@ -18,4 +19,5 @@ export async function saveSleepTargets(userId:string,targets:SleepTargets):Promi
   const {data,error}=await getClient().from('settings').update({target_bedtime:targets.bedtime,target_wake:targets.wake})
     .eq('user_id',userId).select('user_id').single()
   if(error||!data)throw new Error('Не удалось сохранить цели сна. Проверьте подключение.')
+  notifySleepChanged()
 }

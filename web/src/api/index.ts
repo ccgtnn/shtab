@@ -23,3 +23,4 @@ export { moneyRepository } from './money'
 export type * from './money.models'
 
 export { gameStatusRepository, type GameStatus } from './game-status'
+export { loadSleepHistory } from './sleep-history'

@@ -37,6 +37,8 @@
 
 - M27: [20261208070000_game_wake_target.sql](../supabase/migrations/20261208070000_game_wake_target.sql)
 
+- M28: [20261208120000_sleep_goals.sql](../supabase/migrations/20261208120000_sleep_goals.sql)
+
 ## Публичные функции
 
 Строки указывают на начало определения. Последующие изменения — изменения определения или прав после этой точки, включая динамические патчи; общие изменения таблиц/RLS см. отдельно в миграциях. Тесты — стартовые точки, не гарантия полного покрытия, имена относительно supabase/tests/<имя>.test.sql.
@@ -49,17 +51,18 @@
 | `shtab_scheduled` | M02:11 | — | today, tracker_overview |
 | `shtab_tracker_due` | M18:15 | — | today, tracker_overview, ai_security_catalog |
 | `trackers_due` | M08:3 | M12, M14, M18 | today, today_review, tracker_overview |
-| `today_rings` | M03:18 | M12, M14 | today, today_review, overview |
+| `today_rings` | M03:18 | M12, M14, M28 | today, today_review, overview |
 | `ratings_compare` | M02:52 | M09, M12, M14 | today |
-| `today_snapshot` | M02:69 | M09, M12, M14, M20 | today, today_review, tracker_other, ai_read_chain |
+| `today_snapshot` | M02:69 | M09, M12, M14, M20, M28 | today, today_review, tracker_other, ai_read_chain |
 | `today_write` | M19:57 | — | today, today_review, confirmed_audit, tracker_overview |
 | `tracker_write` | M02:207 | M08 (definer), M09, M18 | today, v2_audit, ai_access |
 | `history_site_edit` | M05:3 | — | import_history |
 | `import_history` | M11:159 | — | import_history, confirmed_audit |
-| `sleep_score` | M06:6 | — | overview |
+| `sleep_score_with_goals` | M28 | pure, immutable invoker | sleep_goals |
+| `sleep_score` | M28 | M06: original signature/ACL retained | overview, sleep_goals |
 | `overview_days` | M06:38 | M09, M12, M14 | overview, tracker_overview |
 | `weight_overview` | M11:336 | M12, M14 | overview, tracker_overview, confirmed_audit |
-| `overview_sleep` | M20:3 | — | overview, ai_security_catalog |
+| `overview_sleep` | M28 | M20: original signature/ACL retained | overview, ai_security_catalog |
 | `overview_stats` | M07:2 | M09, M12, M14 | tracker_overview |
 | `tracker_grid` | M07:49 | M09, M12, M14, M18 | tracker_overview, ai_read_chain |
 | `tracker_stats` | M07:89 | M09, M12, M14 | tracker_overview, ai_read_rpcs |
@@ -129,3 +132,5 @@
 При новой миграции добавь её в индекс, обнови затронутые строки и перечисли поздние ALTER/динамические патчи. Не копируй тела функций или сгенерированные типы. Поиск: `rg -n 'имя_функции' supabase/migrations supabase/tests`.
 
 M27: target_wake (09:00 включительно), game_day/streak/feed/status используют обе цели; game_write проверяет идеальный сон для новых конвертов sleep_rules_version=2. Неизменные старые in-flight конверты сохраняют прежний протокол, чтобы очередь не блокировалась. Настройки меняются в «Ещё» рядом с отбоем.
+
+M28: sleep_score reads only auth.uid() settings, defaults 23:00/09:00; pure helper takes both goals. today_rings = score/10. overview_sleep and Today share score/segments with target_wake. Existing overview_days/overview_stats and audited ai_get_sleep inherit the new score; guards, owner filters and RLS retained. game_day/streak unchanged.

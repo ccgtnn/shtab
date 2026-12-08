@@ -46,7 +46,7 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',true);
 select set_config('request.jwt.claims','{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated"}',true);
 select is((select tasks from public.today_rings('2025-01-08')),0.75::numeric,'main task is three shares, ordinary one; inbox/deleted/foreign ignored');
-select is((select sleep from public.today_rings('2025-01-08')),0.5::numeric,'90-minute delay across midnight gives half sleep ring');
+select is((select sleep from public.today_rings('2025-01-08')),0.7::numeric,'90-minute bedtime delay gives score seven and ring 0.7');
 reset role; -- Test-owner fixture setup; never grant write access back to authenticated.
 update public.sleep set bed_at='2025-01-07 22:30Z' where date='2025-01-08';
 set local role authenticated;
@@ -54,7 +54,7 @@ select is((select sleep from public.today_rings('2025-01-08')),1::numeric,'early
 reset role; -- Test-owner fixture setup; never grant write access back to authenticated.
 update public.sleep set bed_at='2025-01-08 02:00Z' where date='2025-01-08';
 set local role authenticated;
-select is((select sleep from public.today_rings('2025-01-08')),0::numeric,'three hours late empties sleep ring');
+select is((select sleep from public.today_rings('2025-01-08')),0.3::numeric,'late bedtime and six-hour sleep give ring 0.3');
 reset role; -- Test-owner fixture setup; never grant write access back to authenticated.
 update public.sleep set deleted_at=now() where date='2025-01-08';
 set local role authenticated;

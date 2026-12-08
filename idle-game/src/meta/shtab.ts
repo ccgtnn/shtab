@@ -1,3 +1,4 @@
+import { dayOrdinal,dayFromOrdinal,type GameDay } from '../core'
 import { activeSeason } from './seasons'
 import type { SaveState, Claim, Claimed, FeedDay, LegacyFeedDay, StreakKind, ChestKind } from './state'
 import { zeroAmounts, type EconomyConfig } from './economy/config'
@@ -7,6 +8,7 @@ import { streakMultiplier } from './streaks'
 export function validFeed(day: FeedDay | LegacyFeedDay): day is FeedDay {
   if (!('habits_points_done' in day) || !('habits_points_total' in day)) return false
   return (day.wake_before_target===undefined||typeof day.wake_before_target==='boolean')
+    && (day.sleep_week===undefined||(Number.isSafeInteger(day.sleep_week)&&day.sleep_week>=0&&day.sleep_week<=7))
     && (day.sleep_streak===undefined||(Number.isSafeInteger(day.sleep_streak)&&day.sleep_streak>=0))
     && Number.isSafeInteger(day.habits_done) && Number.isSafeInteger(day.habits_total)
     && day.habits_done >= 0 && day.habits_done <= day.habits_total
@@ -75,10 +77,11 @@ export function shtabReward(state: SaveState, feed: FeedDay, claimed: Claimed[],
     claim('main-task')
   }
   const ideal=feed.sleep_logged&&feed.bed_before_target&&feed.wake_before_target===true
-  const streakReward=ideal?sleepStreakReward(feed.sleep_streak??0,config):0
-  if(streakReward&&!previous('sleep-streak')){
-    reward.crystals+=streakReward
-    claim('sleep-streak')
+  if(ideal)for(const bonus of config.sleepWeek){
+    const prefix='sleep-week-'+bonus.nights
+    if((feed.sleep_week??0)<bonus.nights||sleepWeekClaimed(state.localClaims,claimed,day,prefix))continue
+    reward.crystals+=bonus.crystals
+    claim(prefix)
   }
   const kinds:readonly [ChestKind,boolean][]=[['barbell',feed.workout_done],['ideal_sleep',ideal],['main_task',feed.main_task_done]]
   for(const [kind,active] of kinds){
@@ -93,4 +96,11 @@ export function shtabReward(state: SaveState, feed: FeedDay, claimed: Claimed[],
     claim(key)
   }
   return { reward, claims }
+}
+
+export function sleepWeekStart(day:GameDay){const n=dayOrdinal(day);return dayFromOrdinal(n-((n+3)%7+7)%7)}
+export function sleepWeekClaimed(local:SaveState['localClaims'],claimed:Claimed[],day:GameDay,prefix:string){
+ const start=sleepWeekStart(day),end=dayFromOrdinal(dayOrdinal(start)+6)
+ const matches=(key:string)=>key.startsWith(prefix+':')&&key.slice(prefix.length+1)>=start&&key.slice(prefix.length+1)<=end
+ return Object.keys(local).some(key=>local[key]!>0&&matches(key))||claimed.some(c=>matches(c.key))
 }

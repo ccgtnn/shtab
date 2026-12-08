@@ -39,6 +39,8 @@
 
 - M28: [20261208120000_sleep_goals.sql](../supabase/migrations/20261208120000_sleep_goals.sql)
 
+- M29: [20261208170000_game_sleep_week.sql](../supabase/migrations/20261208170000_game_sleep_week.sql)
+
 ## Публичные функции
 
 Строки указывают на начало определения. Последующие изменения — изменения определения или прав после этой точки, включая динамические патчи; общие изменения таблиц/RLS см. отдельно в миграциях. Тесты — стартовые точки, не гарантия полного покрытия, имена относительно supabase/tests/<имя>.test.sql.
@@ -88,10 +90,10 @@
 | `money_snapshot` | M21:125 | — | money, ai_security_catalog |
 | `money_write` | M21:183 | — | money, ai_security_catalog |
 
-| `game_feed` | M27:88 | M22, M26 | game_core, game_sleep_streak, game_wake_target, ai_security_catalog |
+| `game_feed` | M29:23 | M22, M26 | game_core, game_sleep_streak, game_sleep_week, game_wake_target, ai_security_catalog |
 | `game_load` | M22:126 | — | game_core, ai_security_catalog |
-| `game_write` | M27:110 | M22, M23, M24, M25 | game_core, game_weighted_habits, game_status, game_wake_target, ai_security_catalog |
-| `game_status` | M27:225 | M24 | game_status, game_wake_target, ai_security_catalog |
+| `game_write` | M29:40 | M22, M23, M24, M25 | game_core, game_weighted_habits, game_status, game_sleep_week, game_wake_target, ai_security_catalog |
+| `game_status` | M29:176 | M24 | game_status, game_sleep_week, game_wake_target, ai_security_catalog |
 | `game_profile` | M25:111 | — | game_profile, ai_security_catalog |
 
 ## Private helpers
@@ -114,8 +116,9 @@
 | `private.money_balances` | M21:100 |
 
 | `private.game_day` | M27:6 |
+| `private.game_sleep_week` | M29:3 |
 | `private.game_sleep_streak` | M27:66 |
-| `private.game_zones` | M24:115 |
+| `private.game_zones` | M29:229 |
 
 ## Зависимости
 
@@ -124,7 +127,7 @@
 - Обзор: overview_days, overview_stats, weight_overview; sleep_score для оценки сна, overview_sleep для пакетных сегментов и сна в today_snapshot, today_snapshot для деталей дня.
 - Тренировки: gym_write (receipts, версии), gym_snapshot, gym_progress, gym_summary, gym_overview_days, gym_volume; проверка конкурентных записей scripts/check-gym-concurrency.mjs.
 - Деньги: money_write → receipts, owner lock, money_snapshot; money_snapshot → private.money_defaults / money_balances. game_status → game_saves.status, private.game_zones, private.game_day, game_claims; только сайт, без MCP.
-- Cognitive Ship: game_feed → shtab_clock, private.game_sleep_streak, private.game_day → logical_date, shtab_tracker_due, sleep/gym/trackers/tasks (только минимальная проекция). game_load → saves/claims; game_write → receipts, owner lock, версия, game_feed для habits (сумма impact, M23; прежние ratios сохраняются), game_*; P0409 — конфликт, повтор возвращает исходную версию. Только сайт, без MCP.
+- Cognitive Ship: game_feed → shtab_clock, private.game_sleep_week, private.game_sleep_streak, private.game_day → logical_date, shtab_tracker_due, sleep/gym/trackers/tasks (только минимальная проекция). game_load → saves/claims; game_write → receipts, owner lock, версия, game_feed для habits (сумма impact, M23; прежние ratios сохраняются), game_*; P0409 — конфликт, повтор возвращает исходную версию. Только сайт, без MCP.
 - AI: M09 вводит guards; M12 преобразует read RPC и вводит приватную квоту; M13 создаёт пять ai_get_*; M14 закрывает прямой OAuth доступ; M15 меняет квоту, аудит и cleanup. ai_security_catalog.test.sql — закрытый перечень функций. Не обходить ACL/квоту.
 
 ## Поддержка карты
@@ -134,3 +137,5 @@
 M27: target_wake (09:00 включительно), game_day/streak/feed/status используют обе цели; game_write проверяет идеальный сон для новых конвертов sleep_rules_version=2. Неизменные старые in-flight конверты сохраняют прежний протокол, чтобы очередь не блокировалась. Настройки меняются в «Ещё» рядом с отбоем.
 
 M28: sleep_score reads only auth.uid() settings, defaults 23:00/09:00; pure helper takes both goals. today_rings = score/10. overview_sleep and Today share score/segments with target_wake. Existing overview_days/overview_stats and audited ai_get_sleep inherit the new score; guards, owner filters and RLS retained. game_day/streak unchanged.
+
+M29: sleep_week (Пн–Вс по feed day), пороги 3/5/7 в game_write проверяются для всех конвертов; owner lock и weekly dedupe, sleep-streak legacy unchanged. game_status dedupes across both eligible days; evening window ends 22:00.

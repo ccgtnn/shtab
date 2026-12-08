@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed,ref } from 'vue'
-import type { SaveState } from '../../meta'
+import { economyConfig,type SaveState } from '../../meta'
 import type { GameFeed } from '../../infra'
 import { activityStatus,dayClaimed,summaryRows } from './shtab-summary'
 import RewardsInfo from './RewardsInfo.vue'
 const props=defineProps<{feed:GameFeed|null;state:SaveState|null}>()
 const info=ref(false)
+const week=computed(()=>props.feed?.today.sleep_week)
+const nextBonus=computed(()=>economyConfig.sleepWeek.find(b=>b.nights>(week.value??0)))
 const columns=computed(()=>props.feed?[
  {label:'Вчера',day:props.feed.yesterday,today:false},
  {label:'Сегодня',day:props.feed.today,today:true},
@@ -26,9 +28,11 @@ const columns=computed(()=>props.feed?[
   </tr></tbody>
  </table>
  <p v-else>Сводка пока недоступна.</p>
+ <p v-if="week!==undefined" class="sleep-week-summary">Сон на неделе: {{ week }} из 7<span v-if="nextBonus"> · до бонуса {{ nextBonus.nights-week }}</span></p>
  <RewardsInfo :settings="feed?.settings" v-if="info" @close="info=false" />
 </template>
 <style scoped>
+.sleep-week-summary{font-size:.8rem;color:var(--ship-text);margin:8px 0;line-height:1.4}
 .summary-heading{display:flex;justify-content:space-between;align-items:center}.summary-heading h2{margin:0;font-size:1rem}
 .summary-heading button{font-size:1.25rem;background:transparent}
 .shtab-table{width:100%;border-collapse:collapse;text-align:left;font-size:.85rem;table-layout:fixed}

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed,ref,watch } from 'vue'
 import { economyConfig,safeCapacity,safeUpgradeCost,safeSummary,safeGoodNight,type SaveState,type Command } from '../../meta'
+import { dayOrdinal } from '../../core'
 import type { GameFeed } from '../../infra'
 import ScreenHeader from '../ScreenHeader.vue'
 import ScreenBackdrop from '../ScreenBackdrop.vue'
@@ -26,7 +27,8 @@ const night=computed(()=>{
  const n=props.feed.today
  if(!n.sleep_logged)return 'Сон за сегодня ещё не записан'
  if(safeGoodNight(n))return safe.value.rate===c.maxRate?'Сегодня ночь вовремя. Ставка на максимуме':'Сегодня ночь вовремя: +1%'
- return safe.value.rate===c.minRate?'Сегодня поздний сон. Ставка уже на минимуме':'Сегодня поздний сон. Завтра ставка снизится на 1%'
+ if(safe.value.rate===c.minRate)return 'Сегодня поздний сон. Ставка уже на минимуме'
+ return safe.value.missed&&safe.value.lastNight!==null&&dayOrdinal(n.day)-dayOrdinal(safe.value.lastNight)===1?'Второй поздний сон подряд. Завтра ставка снизится на 1%':'Сегодня поздний сон. Один срыв прощается'
 })
 async function act(command:Command){
  if(working.value||props.busy||!props.feed)return
@@ -46,7 +48,7 @@ async function act(command:Command){
     <div class="rate-scale"><span>{{ c.minRate }}%</span><span>{{ c.maxRate }}%</span></div>
     <p class="safe-night">{{ night }}</p>
     <small>Отбой до {{ clock(targets.target_bedtime) }}, подъём до {{ clock(targets.target_wake) }}</small>
-    <small>Ночь вовремя +1%, поздняя или незаписанная −1%</small>
+    <small>Ночь вовремя +1%. Один срыв прощается, второй подряд −1%</small>
    </section>
    <section class="safe-card safe-deposit" aria-label="Вклад">
     <strong>Вклад {{ formatInteger(safe.principal) }} из {{ formatInteger(capacity) }}</strong>

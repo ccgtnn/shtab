@@ -1,14 +1,14 @@
 import { dayOrdinal,dayFromOrdinal,type GameDay } from '../core'
 import { economyConfig,type EconomyConfig } from './economy/config'
 import type { SaveState,FeedDay } from './state'
-export interface SafeState {level:number;principal:number;rate:number;accrued:number;ready:number;weekStart:GameDay|null;lastDay:GameDay|null;lastNight:GameDay|null}
+export interface SafeState {missed:boolean;level:number;principal:number;rate:number;accrued:number;ready:number;weekStart:GameDay|null;lastDay:GameDay|null;lastNight:GameDay|null}
 export type SafeNight=Pick<FeedDay,'day'|'sleep_logged'|'bed_before_target'|'wake_before_target'>
 export interface SafeFeed {today:SafeNight;yesterday:SafeNight}
 export type SafeCommand=(
  |{type:'safe-upgrade';levels:1|10;expectedLevel:number}
  |{type:'safe-settle'}|{type:'safe-deposit';amount:number;expectedPrincipal?:number}
  |{type:'safe-withdraw';expectedPrincipal?:number}|{type:'safe-collect';expectedReady?:number})&{feed?:SafeFeed}
-export const initialSafe=():SafeState=>({level:economyConfig.safe.startLevel,principal:0,rate:economyConfig.safe.startRate,accrued:0,ready:0,weekStart:null,lastDay:null,lastNight:null})
+export const initialSafe=():SafeState=>({missed:false,level:economyConfig.safe.startLevel,principal:0,rate:economyConfig.safe.startRate,accrued:0,ready:0,weekStart:null,lastDay:null,lastNight:null})
 export const isSafeCommand=(c:{type:string}):c is SafeCommand=>c.type==='safe-upgrade'||c.type==='safe-settle'||c.type==='safe-deposit'||c.type==='safe-withdraw'||c.type==='safe-collect'
 export const safeGoodNight=(n:SafeNight)=>n.sleep_logged&&n.bed_before_target&&n.wake_before_target===true
 export const safeFeedSnapshot=(feed:SafeFeed):SafeFeed=>({today:{day:feed.today.day,sleep_logged:feed.today.sleep_logged,bed_before_target:feed.today.bed_before_target,wake_before_target:feed.today.wake_before_target},yesterday:{day:feed.yesterday.day,sleep_logged:feed.yesterday.sleep_logged,bed_before_target:feed.yesterday.bed_before_target,wake_before_target:feed.yesterday.wake_before_target}})
@@ -29,12 +29,14 @@ export function settleSafe(s:SafeState,feed:SafeFeed,config:EconomyConfig=econom
  if(s.lastNight===null)s.lastNight=feed.yesterday.day
  for(const [night,isToday] of [[feed.yesterday,false],[feed.today,true]] as const){
   if(night.day<=s.lastNight||isToday&&!safeGoodNight(night))continue
-  s.rate=Math.max(c.minRate,Math.min(c.maxRate,s.rate+(safeGoodNight(night)?c.rateStep:-c.rateStep)))
+  const good=safeGoodNight(night),consecutive=s.lastNight===dayFromOrdinal(dayOrdinal(night.day)-1)
+  if(good||consecutive&&s.missed)s.rate=Math.max(c.minRate,Math.min(c.maxRate,s.rate+(good?c.rateStep:-c.rateStep)))
+  s.missed=!good
   s.lastNight=night.day
  }
  return true
 }
-export const sameSafe=(a:SafeState,b:SafeState)=>a.level===b.level&&a.principal===b.principal&&a.rate===b.rate&&a.accrued===b.accrued&&a.ready===b.ready&&a.weekStart===b.weekStart&&a.lastDay===b.lastDay&&a.lastNight===b.lastNight
+export const sameSafe=(a:SafeState,b:SafeState)=>a.missed===b.missed&&a.level===b.level&&a.principal===b.principal&&a.rate===b.rate&&a.accrued===b.accrued&&a.ready===b.ready&&a.weekStart===b.weekStart&&a.lastDay===b.lastDay&&a.lastNight===b.lastNight
 export function safeNeedsSettle(s:SafeState,feed:SafeFeed){const next={...s};return settleSafe(next,feed)&&!sameSafe(s,next)}
 export function applySafeAction(draft:SaveState,command:SafeCommand,config:EconomyConfig):'INVALID_DAY'|'INVALID_COMMAND'|'INSUFFICIENT_RESOURCES'|'NO_OP'|'MAX_LEVEL'|undefined {
  const s=draft.safe,old={...s},feed=command.feed

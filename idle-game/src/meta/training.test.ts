@@ -1,7 +1,7 @@
 import { initialEquipment } from './equipment'
 import { expect,it } from 'vitest'
 import { DAY_MS } from '../core'
-import { applyCommand,createInitialState,initialCrew,initialSummon,initialCampaign,initialNeurosync,dailyGames,trainingZone,trainingAttempt,zeroAmounts,migrateEnvelope,type SaveState,type SaveStateV3,type Command } from './index'
+import { applyCommand,createInitialState,initialCrew,initialSummon,initialCampaign,initialNeurosync,dailyGames,trainingZone,trainingAttempt,zeroAmounts,migrateEnvelope,economyConfig,type SaveState,type SaveStateV3,type Command } from './index'
 const hour=3600000,day='1970-01-02',at=(h:number)=>DAY_MS+(h-5)*hour
 const initial=()=>createInitialState(42,0)
 function run(s:SaveState,cmd:Command,now=at(8)){
@@ -22,7 +22,7 @@ function finish(s:SaveState,h:number,id:string,q=1){
   return round(s,at(h),q)
 }
 it('all zone boundaries are exact in UTC+5',()=>{
-  expect([3+59/60,4,11+59/60,12,17+59/60,18,22+59/60,23].map(h=>trainingZone(Math.round(at(h))))).toEqual(['free','morning','morning','day','day','evening','evening','free'])
+  expect([3+59/60,4,11+59/60,12,17+59/60,18,21+59/60,22].map(h=>trainingZone(Math.round(at(h))))).toEqual(['free','morning','morning','day','day','evening','evening','free'])
 })
 it('first, second, third training in one zone pay 100%,30%,2% with distinct claims',()=>{
   const a=finish(initial(),8,'a'),b=finish(a.state,8,'b'),c=finish(b.state,8,'c')
@@ -78,7 +78,7 @@ it('quality scales by honest rounds and q, rejected duplicates do not pay twice'
 it('migrates real v3 state, preserving historical balances and counts',()=>{
   const {training,zoneCounts,heroes,squad,shards,lastHeroResetDay,summonPity,wishlist,starterSummonUsed,summonRng,lastSummon,campaign,campaignRng,freeSummons,lastBattle,neurosync,chest,...rest}=initial();void training;void zoneCounts;void heroes;void squad;void shards;void lastHeroResetDay;void summonPity;void wishlist;void starterSummonUsed;void summonRng;void lastSummon;void campaign;void campaignRng;void freeSummons;void lastBattle;void neurosync;void chest
   const old:SaveStateV3={...rest,schemaVersion:3,trainingCounts:{[day]:2},balances:{credits:12,heroXp:3,essence:4,crystals:5}}
-  expect(migrateEnvelope({schemaVersion:3,savedAtMs:0,data:old})).toEqual({ok:true,value:{schemaVersion:23,savedAtMs:0,data:{...old,schemaVersion:23,safe:createInitialState(old.sessionSeed,0).safe,factionChest:createInitialState(old.sessionSeed,0).factionChest,towerConsolationsToday:0,bonusBoards:{},training:null,zoneCounts:{},...initialCrew(),...initialSummon(old.sessionSeed),...initialCampaign(old.sessionSeed),neurosync:initialNeurosync(),chest:{points:0,log:{},history:[]},equipment:initialEquipment(old.sessionSeed),lastDailyLogin:null,resonanceLevel:null,towerFloor:0,towerWinsToday:0,towerDay:null}}})
+  expect(migrateEnvelope({schemaVersion:3,savedAtMs:0,data:old})).toEqual({ok:true,value:{schemaVersion:24,savedAtMs:0,data:{...old,schemaVersion:24,safe:createInitialState(old.sessionSeed,0).safe,factionChest:createInitialState(old.sessionSeed,0).factionChest,towerConsolationsToday:0,bonusBoards:{},training:null,zoneCounts:{},...initialCrew(),...initialSummon(old.sessionSeed),...initialCampaign(old.sessionSeed),neurosync:initialNeurosync(),chest:{points:0,log:{},history:[]},equipment:initialEquipment(old.sessionSeed),lastDailyLogin:null,resonanceLevel:null,towerFloor:0,towerWinsToday:0,towerDay:null}}})
 })
 
 it('five rounds pay exactly once on the last round; legacy four-round plans finish unchanged',()=>{
@@ -94,4 +94,15 @@ it('five rounds pay exactly once on the last round; legacy four-round plans fini
     const duplicate=applyCommand(s,{type:'TRAINING_ROUND',id:'legacy-or-new',index:games.length-1,game:games.at(-1)!,serverToday:day,round:{difficulty:10,q:1,passedAntiAfk:true,durationMs:1,interrupted:false}},at(8))
     expect(duplicate.ok).toBe(false)
   }
+})
+
+it('locks the rewarded evening slot at 21:59 even if finished at 22:10',()=>{
+ let state=start(initial(),21+59/60,'late')
+ expect(state.training?.zone).toBe('evening')
+ for(let i=0;i<4;i++)state=round(state,at(22+10/60)).state
+ const result=round(state,at(22+10/60))
+ expect(result.claims.map(c=>c.key)).toEqual(['training-evening:'+day])
+ expect(result.reward.crystals).toBe(economyConfig.training.crystals)
+ const free=finish(initial(),22,'free-evening')
+ expect(free.claims).toEqual([]);expect(free.reward.crystals).toBe(0)
 })

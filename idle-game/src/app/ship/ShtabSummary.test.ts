@@ -65,3 +65,16 @@ it('offers nothing and does not show claimed for a recorded sleep with both red 
  expect(w.get('[aria-label="Отбой, сегодня: Упущено"] .activity-dot').classes()).toContain('red')
  w.unmount()
 })
+it('shows one weekly progress line and hides it for a legacy feed',async()=>{
+ const state=createInitialState(1,0),feed={today:{...today,sleep_week:2},yesterday,server_now_ms:0}
+ const w=mount(ShtabSummary,{props:{state,feed}})
+ try{
+  expect(w.get('.sleep-week-summary').text()).toBe('Сон на неделе: 2 из 7 · до бонуса 1')
+  await w.setProps({feed:{...feed,today:{...today,sleep_week:7}}});expect(w.get('.sleep-week-summary').text()).toBe('Сон на неделе: 7 из 7')
+  await w.setProps({feed:{...feed,today}});expect(w.find('.sleep-week-summary').exists()).toBe(false)
+ }finally{w.unmount()}
+})
+it('declines all weekly thresholds in the rewards help',()=>{
+ const w=mount(RewardsInfo,{global:{stubs:{Teleport:true}}})
+ try{for(const phrase of ['3 ночи','5 ночей','7 ночей'])expect(w.text()).toContain(phrase)}finally{w.unmount()}
+})

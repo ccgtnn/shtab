@@ -77,7 +77,12 @@ insert into public.sleep(user_id,date,bed_at,wake_at,tz)
 set local role authenticated;
 select set_config('request.jwt.claim.sub','b2282222-bbbb-4bbb-8bbb-bbbbbbbbbbbb',true);
 select set_config('request.jwt.claims','{"sub":"b2282222-bbbb-4bbb-8bbb-bbbbbbbbbbbb","role":"authenticated"}',true);
-select is(public.game_status()->>'unclaimed_count','7','status includes ideal sleep and sixth-night reward');
+select is((public.game_status()->>'unclaimed_count')::integer,6+(
+ select count(*)::integer from (
+  select distinct date_trunc('week',(f->>'day')::date::timestamp)::date week_start,n
+  from jsonb_array_elements(jsonb_build_array(public.game_feed()->'today',public.game_feed()->'yesterday')) f
+  cross join (values(3),(5),(7)) b(n) where (f->>'sleep_week')::integer>=n
+ ) earned),'status includes regular and distinct weekly rewards');
 select lives_ok($$select pg_temp.write_claim(0,'sleep-streak')$$,'server accepts sixth-night milestone');
 select is((select count(*) from public.sleep where user_id='a2282222-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),0::bigint,'foreign sleep rows hidden');
 select is((select count(*) from public.settings where user_id='a2282222-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),0::bigint,'foreign settings hidden');

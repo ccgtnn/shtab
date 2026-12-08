@@ -46,22 +46,21 @@ it('rejects low points and non-SSR or unknown IDs',()=>{
   state.chest.points=60
   for(const heroId of ['mia','seira','missing'])expect(applyCommand(state,{type:'claim-chest',heroId},0)).toEqual({ok:false,error:'INVALID_COMMAND'})
 })
-it('pays only the long reward on six-day multiples and never repeats a day',()=>{
-  const baseline=claim(initial(),{sleep_streak:1})
-  for(const [streak,bonus] of [[0,0],[3,1000],[6,3000],[7,0],[9,1000],[12,3000]] as const){
-    const first=claim(initial(),{sleep_streak:streak})
-    expect(first.reward.crystals-baseline.reward.crystals).toBeCloseTo(bonus)
-    expect(first.claims.some(c=>c.key==='sleep-streak:'+day)).toBe(bonus>0)
-    expect(claim(first.state,{sleep_streak:streak}).reward.crystals).toBe(0)
-    expect(claim(initial(),{sleep_streak:streak},first.claims).reward.crystals).toBe(0)
-  }
-  expect(economyConfig.barbell.crystals).toBe(1000)
-  expect(economyConfig.barbell.prCrystals).toBe(500)
+it('does not create new streak rewards from a legacy feed',()=>{
+ const baseline=claim(initial(),{sleep_streak:1})
+ for(const streak of [0,3,6,7,9,12]){
+  const first=claim(initial(),{sleep_streak:streak})
+  expect(first.reward.crystals).toBe(baseline.reward.crystals)
+  expect(first.claims.some(c=>c.key.startsWith('sleep-streak:'))).toBe(false)
+  expect(claim(first.state,{sleep_streak:streak}).reward.crystals).toBe(0)
+ }
+ expect(economyConfig.barbell.crystals).toBe(400);expect(economyConfig.mainTask.crystals).toBe(400)
+ expect(economyConfig.barbell.prCrystals).toBe(500)
 })
 it('migrates v9 through v10 to v11 and initializes chest without losing state',()=>{
   const state=initial(),{chest,...old}=state
   const result=migrateEnvelope({schemaVersion:9,savedAtMs:0,data:{...old,schemaVersion:9}})
-  expect(result).toEqual({ok:true,value:{schemaVersion:23,savedAtMs:0,data:{...state,chest}}})
+  expect(result).toEqual({ok:true,value:{schemaVersion:24,savedAtMs:0,data:{...state,chest}}})
 })
 
 it('records openings atomically and retains exactly 90 source days on writes',()=>{
@@ -82,7 +81,7 @@ it('adds empty opening history when migrating v14',()=>{
  const current=initial()
  const old={...current,schemaVersion:14,chest:{points:17,log:{[day]:['barbell']}}}
  const result=migrateEnvelope({schemaVersion:14,savedAtMs:0,data:old})
- expect(result).toEqual({ok:true,value:{schemaVersion:23,savedAtMs:0,data:{...old,schemaVersion:23,safe:createInitialState(old.sessionSeed,0).safe,factionChest:createInitialState(old.sessionSeed,0).factionChest,towerConsolationsToday:0,bonusBoards:{},chest:{...old.chest,history:[]}}}})
+ expect(result).toEqual({ok:true,value:{schemaVersion:24,savedAtMs:0,data:{...old,schemaVersion:24,safe:createInitialState(old.sessionSeed,0).safe,factionChest:createInitialState(old.sessionSeed,0).factionChest,towerConsolationsToday:0,bonusBoards:{},chest:{...old.chest,history:[]}}}})
 })
 
 it('adds 250 crystals to yesterday’s eligible night once, independent of streak and season',()=>{
@@ -93,9 +92,8 @@ it('adds 250 crystals to yesterday’s eligible night once, independent of strea
     const cmd={type:'CLAIM_SHTAB_DAY' as const,day,serverToday,feedDay:{...feedDay,sleep_streak},claimed:prior}
     const result=applyCommand(initial(),cmd,0)
     if(!result.ok)throw Error(result.error)
-    const streak=sleep_streak===3?1000:sleep_streak===6?3000:0
-    expect(result.value.reward.crystals).toBe(250+streak)
-    expect(result.value.claims.map(c=>c.key)).toEqual([...(streak?['sleep-streak:'+day]:[]),'chest-ideal-sleep:'+day])
+    expect(result.value.reward.crystals).toBe(250)
+    expect(result.value.claims.map(c=>c.key)).toEqual(['chest-ideal-sleep:'+day])
     expect(result.value.state.chest.points).toBe(4)
     expect(applyCommand(result.value.state,cmd,0)).toMatchObject({ok:true,value:{reward:{crystals:0},claims:[]}})
     expect(applyCommand(initial(),{...cmd,claimed:[...prior,...result.value.claims]},0)).toMatchObject({ok:true,value:{reward:{crystals:0},claims:[]}})

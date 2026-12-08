@@ -29,7 +29,7 @@ it('does not retry refused identical work in a loop or send without feed',async(
 it('replays safe actions against the fresh server feed, never the queued phone date, and omits empty settles',()=>{
  const state=createInitialState(1,0);state.safe={...initialSafe(),principal:3000,lastDay:'2026-12-01',weekStart:'2026-12-01',lastNight:'2026-12-01'}
  const command={type:'safe-settle' as const,feed:{today:night('2026-12-02'),yesterday:night('2026-12-01')}}
- const record={snapshot:{version:1,schemaVersion:23,state,claims:[]},initial:state,pendingCommands:[{command,nowMs:0}],attempt:null}
+ const record={snapshot:{version:1,schemaVersion:24,state,claims:[]},initial:state,pendingCommands:[{command,nowMs:0}],attempt:null}
  const out=replay(record,{...feed,today:night('2026-12-11'),yesterday:night('2026-12-10')} as Parameters<typeof replay>[1])
  expect(out.state.safe.lastDay).toBe('2026-12-11');expect(out.state.safe.ready).toBe(120);expect(out.state.safe.accrued).toBe(36_000)
  const again=replay({...record,snapshot:{...record.snapshot,state:out.state},pendingCommands:out.kept},null)

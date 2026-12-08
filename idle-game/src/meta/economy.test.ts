@@ -117,3 +117,31 @@ it('old count-based claim is never recalculated or clawed back; only a positive 
   expect(top.reward.credits).toBeCloseTo(5*120*(1-.6666)*1.02)
   expect(top.reward.crystals).toBeCloseTo(10*(1-.6666)*1.02)
 })
+
+it.each([
+ [false,false,[]],
+ [true,false,['sleep']],
+ [false,true,['bedtime']],
+ [true,true,['sleep','bedtime','chest-ideal-sleep']],
+] as const)('pays only green wake/bedtime targets: wake=%s bed=%s',(wake,bed,keys)=>{
+ const f={...feed,wake_before_target:wake,bed_before_target:bed,workout_done:false,workout_is_pr:false,main_task_done:false,habits_done:0,habits_total:0,habits_points_done:0,habits_points_total:0}
+ const result=run(initial(),{type:'CLAIM_SHTAB_DAY',day,serverToday:day,feedDay:f,claimed:[]})
+ expect(result.claims.map(c=>c.key)).toEqual(keys.map(key=>key+':'+day))
+ const shares=Number(wake)+Number(bed),multiplier=1+config.wellbeing.streakRate
+ expect(result.reward.crystals).toBeCloseTo(shares*config.wellbeing.crystals/2*multiplier+(wake&&bed?config.idealSleep.crystals:0))
+ const hours=currenciesA.reduce((sum,c)=>sum+result.reward[c]/hourlyRate(c,1,config),0)
+ expect(hours).toBeCloseTo(shares*config.wellbeing.hours/2*multiplier*config.bagValueScale)
+ if(!shares)expect(result.reward).toEqual(zeroAmounts())
+})
+it('retains sleep receipts for wake rewards and requires a recorded sleep for both shares',()=>{
+ const f={...feed,bed_before_target:false,workout_done:false,workout_is_pr:false,main_task_done:false,habits_done:0,habits_total:0,habits_points_done:0,habits_points_total:0}
+ for(const local of [false,true]){
+  const s=initial();if(local)s.localClaims['sleep:'+day]=1
+  const result=run(s,{type:'CLAIM_SHTAB_DAY',day,serverToday:day,feedDay:f,claimed:local?[]:[{key:'sleep:'+day}]})
+  expect(result.claims).toEqual([]);expect(result.reward).toEqual(zeroAmounts())
+ }
+ for(const change of [{sleep_logged:false,bed_before_target:true},{wake_before_target:undefined}]){
+  const result=run(initial(),{type:'CLAIM_SHTAB_DAY',day,serverToday:day,feedDay:{...f,...change},claimed:[]})
+  expect(result.claims).toEqual([]);expect(result.reward).toEqual(zeroAmounts())
+ }
+})

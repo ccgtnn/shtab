@@ -19,7 +19,9 @@ const tab=ref<'owned'|'all'>('owned')
 const sorting=ref<CrewSort>('power')
 const filters=ref(emptyCrewFilters())
 const cards=computed(()=>selectCrew(tab.value==='owned'?owned.value:catalog.value,filters.value,sorting.value))
-const filtersActive=computed(()=>Object.values(filters.value).some(Boolean))
+const filtersCount=computed(()=>Object.values(filters.value).filter(Boolean).length)
+const filtersOpen=ref(false)
+const sortOptions:Record<CrewSort,string>={power:'Сила',level:'Уровень',stars:'Звёзды',rarity:'Редкость'}
 const storage=ref(false)
 const resonance=ref(false)
 const selected=ref<string|null>(null)
@@ -37,34 +39,47 @@ function move(offset:number){
   <EquipmentStorage v-else-if="storage" :state="state" :config="config" :busy="busy" :dispatch="dispatch" @back="storage=false" />
   <ResonanceView v-else-if="resonance&&state.resonanceLevel!==null" :state="state" :config="config" :busy="busy" :dispatch="dispatch" @back="resonance=false" />
   <section v-else class="crew-view">
-    <ScreenHeader title="Экипаж" @back="$emit('back')" />
-    <button class="ship-button" :disabled="busy" @click="$emit('summon')">Призыв</button>
-    <button class="ship-button" @click="storage=true">Хранилище экипировки · {{ state.equipment.items.length }}/{{ config.equipment.maxItems }}</button>
-    <button v-if="state.resonanceLevel!==null" class="ship-button" @click="resonance=true">Резонанс · {{ state.resonanceLevel }}</button>
-    <p>Осколки: {{ formatInteger(state.shards) }}</p>
+    <ScreenHeader title="Экипаж" class="crew-header" @back="$emit('back')">
+      <button class="crew-header-action" aria-label="Призыв" :disabled="busy" @click="$emit('summon')"><img :src="artUrl('nav-summon')" alt="" width="42" height="42"><span>Призыв</span></button>
+      <button class="crew-header-action" :aria-label="'Хранилище экипировки: '+state.equipment.items.length+' из '+config.equipment.maxItems" @click="storage=true">
+        <img :src="artUrl('equip-armor-legendary')" alt="" width="42" height="42"><span>Вещи</span>
+        <b v-if="state.equipment.items.length" class="crew-action-count" :class="{full:state.equipment.items.length>=config.equipment.maxItems}">{{ state.equipment.items.length }}</b>
+      </button>
+      <button v-if="state.resonanceLevel!==null" class="crew-header-action" :aria-label="'Резонанс, уровень: '+state.resonanceLevel" @click="resonance=true">
+        <svg width="42" height="42" viewBox="0 0 42 42" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><circle cx="16" cy="21" r="10" /><circle cx="26" cy="21" r="10" /></svg>
+        <span>Резонанс</span><b class="crew-action-count">{{ state.resonanceLevel }}</b>
+      </button>
+    </ScreenHeader>
     <div class="gallery-tabs" aria-label="Галерея героинь">
       <button class="ship-button" :aria-pressed="tab==='owned'" @click="tab='owned'">Мои · {{ owned.length }}</button>
       <button class="ship-button" :aria-pressed="tab==='all'" @click="tab='all'">Все · {{ owned.length }}/{{ config.heroes.catalog.length }}</button>
+      <button class="ship-button gallery-filter-toggle" :aria-label="'Фильтры, включено: '+filtersCount" :aria-expanded="filtersOpen" aria-controls="crew-filters" @click="filtersOpen=!filtersOpen">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 6h10m4 0h4M3 12h3m4 0h11M3 18h11m4 0h3" /><circle cx="15" cy="6" r="2" /><circle cx="8" cy="12" r="2" /><circle cx="16" cy="18" r="2" /></svg>
+        <b v-if="filtersCount" class="crew-action-count">{{ filtersCount }}</b>
+      </button>
     </div>
-    <div class="gallery-controls">
-      <label>Сортировка
-        <select v-model="sorting"><option value="power">Сила</option><option value="level">Уровень</option><option value="stars">Звёзды</option><option value="rarity">Редкость</option></select>
-      </label>
-      <label>Фракция
-        <select v-model="filters.faction"><option value="">Все</option><option v-for="(name,id) in factions" :key="id" :value="id">{{ name }}</option></select>
-      </label>
-      <label>Роль
-        <select v-model="filters.role"><option value="">Все</option><option v-for="(name,id) in roles" :key="id" :value="id">{{ name }}</option></select>
-      </label>
-      <label>Редкость
-        <select v-model="filters.rarity"><option value="">Любая</option><option v-for="id in rarities" :key="id">{{ id }}</option></select>
-      </label>
+    <div v-if="filtersOpen" id="crew-filters" class="gallery-controls">
+      <fieldset><legend>Сортировка</legend><div class="gallery-options">
+        <button v-for="(name,id) in sortOptions" :key="id" type="button" :aria-label="'Сортировка: '+name" :aria-pressed="sorting===id" @click="sorting=id">{{ name }}</button>
+      </div></fieldset>
+      <fieldset><legend>Фракция</legend><div class="gallery-options gallery-factions">
+        <button type="button" aria-label="Фракция: Все" :aria-pressed="filters.faction===''" @click="filters.faction=''">Все</button>
+        <button v-for="(name,id) in factions" :key="id" type="button" :aria-label="'Фракция: '+name" :aria-pressed="filters.faction===id" @click="filters.faction=id"><img :src="artUrl('faction-'+id)" alt="" width="28" height="28"></button>
+      </div></fieldset>
+      <fieldset><legend>Роль</legend><div class="gallery-options">
+        <button type="button" aria-label="Роль: Все" :aria-pressed="filters.role===''" @click="filters.role=''">Все</button>
+        <button v-for="(name,id) in roles" :key="id" type="button" :aria-label="'Роль: '+name" :aria-pressed="filters.role===id" @click="filters.role=id">{{ name }}</button>
+      </div></fieldset>
+      <fieldset><legend>Редкость</legend><div class="gallery-options">
+        <button type="button" aria-label="Редкость: Все" :aria-pressed="filters.rarity===''" @click="filters.rarity=''">Все</button>
+        <button v-for="id in rarities" :key="id" type="button" :aria-label="'Редкость: '+id" :aria-pressed="filters.rarity===id" @click="filters.rarity=id">{{ id }}</button>
+      </div></fieldset>
+      <button v-if="filtersCount" class="gallery-reset" @click="filters=emptyCrewFilters()">Сбросить</button>
     </div>
-    <button class="ship-button" :disabled="!filtersActive" @click="filters=emptyCrewFilters()">Сбросить</button>
     <p v-if="tab==='all'" class="ship-small gallery-caption">Сила при равной прокачке · уровень 100, 5★</p>
     <p v-if="!cards.length" class="ship-placeholder">{{ tab==='owned'&&!owned.length?'Экипаж пока пуст. Получите героинь в разделе «Призыв».':'По этим фильтрам героинь нет.' }}</p>
     <button v-for="card in cards" :key="card.def.id" type="button" class="ship-placeholder crew-row" :class="{unowned:!card.hero}" :data-hero-id="card.def.id" @click="selected=card.def.id">
-      <img class="crew-portrait" :class="'crew-rarity-'+card.def.rarity" :src="artUrl('hero-'+card.def.id+'-face')" alt="" width="64" height="64" loading="lazy">
+      <img class="crew-portrait" :class="'crew-rarity-'+card.def.rarity" :src="artUrl('hero-'+card.def.id+'-face')" alt="" width="60" height="60" loading="lazy">
       <span class="crew-row-info">
         <strong>{{ card.def.name }} <span v-if="card.inSquad" class="crew-squad-mark" title="В отряде" aria-label="В отряде">✓</span></strong>
         <span class="crew-row-meta"><img class="crew-emblem" :src="artUrl('faction-'+card.def.faction)" alt="">{{ factions[card.def.faction] }} · {{ roles[card.def.role] }} · {{ card.def.rarity }}</span>

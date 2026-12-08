@@ -10,12 +10,22 @@ import '../training/neurosync.css'
 import EquipmentRewards from '../crew/EquipmentRewards.vue'
 import BattlePortrait from './BattlePortrait.vue'
 import './campaign.css'
+import { battleScreenMs } from './battle-screen'
 const props=defineProps<{tower?:boolean;receipt:CampaignBattleReceipt;state:SaveState;busy:boolean;dispatch:(command:Command)=>Promise<boolean>}>()
 defineEmits<{back:[boolean]}>()
-interface VisualUnit {hp:number;maxHp:number;shield:number;energy:number;statuses:Record<string,number>;flash:string;float:string;floatKey:number}
-const time=ref(0),speed=ref(1),done=ref(false),working=ref(false),notice=ref('')
-const visuals=ref<Record<string,VisualUnit>>({})
-let events:BattleEvent[]=[],cursor=0,timer:ReturnType<typeof globalThis.setInterval>|undefined
+const FRAME_MS=40,FLOAT_GROUP_MS=250,FLOAT_VISIBLE_MS=700,ULT_VISIBLE_MS=900
+const SPEED_KEY='cs_battle_speed'
+type Speed=1|2|4
+interface FloatingAmount {kind:'damage'|'heal';amount:number;at:number;key:number;lane:number}
+interface VisualUnit {hp:number;maxHp:number;shield:number;energy:number;statuses:Record<string,number>;floats:FloatingAmount[];ultUntil:number}
+function storedSpeed():Speed {
+  try {const value=globalThis.localStorage.getItem(SPEED_KEY);if(value==='2'||value==='4')return Number(value) as Speed}catch{/* Storage can be unavailable. */}
+  return 1
+}
+const time=ref(0),speed=ref<Speed>(storedSpeed()),done=ref(false),working=ref(false),notice=ref('')
+const visuals=ref<Record<string,VisualUnit>>({}),screenTime=ref(0),paused=ref(false)
+let events:BattleEvent[]=[],cursor=0,floatKey=0,screenDuration=0,lastNow=0
+let timer:ReturnType<typeof globalThis.setInterval>|undefined
 const reduced=()=>globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches??false
 const all=computed(()=>[...props.receipt.teamA,...props.receipt.teamB])
 const name=(u:CampaignUnit)=>u.bossName||heroDefinition(u.heroId)?.name||u.heroId
@@ -26,7 +36,7 @@ const rows=computed(()=>[
   {enemy:false,units:props.receipt.teamA.filter(u=>u.position==='back')},
 ])
 const stop=()=>{if(timer!==undefined)globalThis.clearInterval(timer);timer=undefined}
-function apply(event:BattleEvent){
+function apply(event:BattleEvent,at:number,animate:boolean){
   const v=event.targetId?visuals.value[event.targetId]:undefined
   if(v){
     if(event.hp!==undefined)v.hp=event.hp
@@ -35,25 +45,60 @@ function apply(event:BattleEvent){
     if(event.energy!==undefined)v.energy=event.energy
     if(event.type==='status-add'&&event.status)v.statuses[event.status]=event.stacks??1
     if(event.type==='status-remove'&&event.status)delete v.statuses[event.status]
-    if(!reduced()&&(event.type==='damage'||event.type==='heal')&&(event.amount??0)>0){v.float=(event.type==='damage'?'−':'+')+formatInteger(event.amount!);v.floatKey++;v.flash=event.type}
+    if(animate&&!reduced()&&(event.type==='damage'||event.type==='heal')&&(event.amount??0)>0){
+      const group=v.floats.filter(f=>f.kind===event.type&&at-f.at<=FLOAT_GROUP_MS).at(-1)
+      if(group)group.amount+=event.amount!
+      else {
+        const occupied=new Set(v.floats.filter(f=>at-f.at<FLOAT_VISIBLE_MS).map(f=>f.lane))
+        let lane=0;while(occupied.has(lane))lane++
+        v.floats.push({kind:event.type,amount:event.amount!,at,key:++floatKey,lane})
+      }
+    }
   }
-  if(event.type==='ult'&&event.sourceId&&visuals.value[event.sourceId]){const actor=visuals.value[event.sourceId]!;actor.flash='ult';actor.floatKey++}
+  if(animate&&!reduced()&&event.type==='ult'&&event.sourceId&&visuals.value[event.sourceId])visuals.value[event.sourceId]!.ultUntil=at+ULT_VISIBLE_MS
 }
-function advance(target:number){
+function advance(target:number,screenStart:number,rate:number,animate=true){
+  const previous=time.value
   time.value=Math.min(props.receipt.durationMs,target)
-  while(cursor<events.length&&events[cursor]!.tMs<=time.value)apply(events[cursor++]!)
+  // Preserve log order and tMs; map each event to its actual presentation time,
+  // including when a delayed callback consumes several events at once.
+  while(cursor<events.length&&events[cursor]!.tMs<=time.value){
+    const event=events[cursor++]!
+    apply(event,screenStart+(rate>0?Math.max(0,event.tMs-previous)/rate:0),animate)
+  }
+  for(const unit of Object.values(visuals.value))unit.floats=unit.floats.filter(f=>screenTime.value-f.at<FLOAT_VISIBLE_MS)
   if(time.value>=props.receipt.durationMs){done.value=true;stop()}
 }
+function tick(){
+  const now=globalThis.performance.now(),elapsed=Math.max(0,now-lastNow)
+  lastNow=now
+  if(paused.value||done.value)return
+  const start=screenTime.value,rate=props.receipt.durationMs/screenDuration*speed.value
+  screenTime.value+=elapsed
+  advance(time.value+elapsed*rate,start,rate)
+}
+function start(){if(!done.value&&!paused.value&&timer===undefined)timer=globalThis.setInterval(tick,FRAME_MS)}
+function visibilityChanged(){
+  if(document.hidden){tick();paused.value=true;stop()}
+  else {paused.value=false;lastNow=globalThis.performance.now();start()}
+}
+function setSpeed(value:Speed){
+  tick() // Settle time at the previous speed before changing the multiplier.
+  speed.value=value
+  try {globalThis.localStorage.setItem(SPEED_KEY,String(value))}catch{/* Playback still works without storage. */}
+}
 function reset(){
-  stop();cursor=0;time.value=0;done.value=false
-  visuals.value=Object.fromEntries(all.value.map(u=>[u.id,{hp:u.stats.hp,maxHp:u.stats.hp,shield:0,energy:0,statuses:{},flash:'',float:'',floatKey:0}]))
+  stop();cursor=0;time.value=0;screenTime.value=0;done.value=false;notice.value=''
+  paused.value=document.hidden;lastNow=globalThis.performance.now()
+  visuals.value=Object.fromEntries(all.value.map(u=>[u.id,{hp:u.stats.hp,maxHp:u.stats.hp,shield:0,energy:0,statuses:{},floats:[],ultUntil:0}]))
   const result=replayCampaignBattle(props.receipt)
   if(result.winner!==props.receipt.winner||result.durationMs!==props.receipt.durationMs){events=[];done.value=true;notice.value='Доступен сохранённый итог боя.';return}
-  events=result.events;advance(0)
-  if(!done.value)timer=globalThis.setInterval(()=>advance(time.value+100*speed.value),100)
+  events=result.events;screenDuration=battleScreenMs(events);advance(0,0,0);start()
 }
-const skip=()=>advance(props.receipt.durationMs)
-onMounted(reset);watch(()=>props.receipt.seed,reset);onBeforeUnmount(stop)
+const skip=()=>advance(props.receipt.durationMs,screenTime.value,0,false)
+onMounted(()=>{document.addEventListener('visibilitychange',visibilityChanged);reset()})
+watch(()=>props.receipt.seed,reset)
+onBeforeUnmount(()=>{stop();document.removeEventListener('visibilitychange',visibilityChanged)})
 async function again(){
   if(props.busy||working.value)return
   working.value=true;notice.value=''
@@ -67,14 +112,13 @@ const pct=(n:number,d:number)=>Math.min(100,Math.max(0,d?n/d*100:0))
 <section class="campaign-view battle-view">
   <ScreenBackdrop v-if="tower" art="bg-tower" />
   <ScreenHeader :title="tower?'Башня Разлома':`Бой ${receipt.chapter}-${receipt.stage}`" @back="$emit('back',done)" />
-  <p>{{ formatDecimal((time/1000)) }} / 90 с</p>
-  <div v-if="!done" class="battle-controls"><button class="ship-button" :aria-pressed="speed===1" @click="speed=1">×1</button><button class="ship-button" :aria-pressed="speed===2" @click="speed=2">×2</button><button class="ship-button" @click="skip">Пропустить</button></div>
+  <div v-if="!done" class="battle-controls"><button v-for="value in ([1,2,4] as const)" :key="value" class="ship-button" :aria-pressed="speed===value" @click="setSpeed(value)">×{{ value }}</button><button class="ship-button" @click="skip">Пропустить</button></div>
   <div class="battle-field">
     <div v-for="(row,index) in rows" :key="index" class="battle-row" :class="{enemy:row.enemy}">
       <article v-for="u in row.units" :key="u.id" class="battle-unit" :class="['rarity-'+heroDefinition(u.heroId)?.rarity,{dead:visuals[u.id]?.hp===0}]">
-        <div class="battle-face"><BattlePortrait :unit="u" :enemy="row.enemy" />
-          <span v-if="visuals[u.id]?.float&&!done" :key="visuals[u.id]?.floatKey" class="battle-float" :class="visuals[u.id]?.flash">{{ visuals[u.id]?.float }}</span>
-          <span v-if="visuals[u.id]?.flash==='ult'&&!done" :key="'ult-'+visuals[u.id]?.floatKey" class="ult-flash">УЛЬТА</span>
+        <div class="battle-face" :class="{'ult-active':!done&&!reduced()&&(visuals[u.id]?.ultUntil??0)>screenTime,paused}"><BattlePortrait :unit="u" :enemy="row.enemy" />
+          <template v-if="!done"><span v-for="amount in visuals[u.id]?.floats" :key="amount.key" class="battle-float" :class="amount.kind" :style="{top:(8+amount.lane*18)+'%'}">{{ (amount.kind==='damage'?'−':'+')+formatInteger(amount.amount) }}</span></template>
+          <span v-if="!done&&!reduced()&&(visuals[u.id]?.ultUntil??0)>screenTime" class="ult-flash">Ульта</span>
         </div>
         <small>{{ name(u) }}</small>
         <div class="battle-hp-row"><img v-if="!row.enemy&&receipt.neuroSync>1" class="battle-neurosync" :src="artUrl('training-complete')" :alt="'Нейросинхрон +'+formatDecimal((receipt.neuroSync-1)*100)+'%'">
@@ -99,3 +143,15 @@ const pct=(n:number,d:number)=>Math.min(100,Math.max(0,d?n/d*100:0))
   </section>
 </section>
 </template>
+
+<style scoped>
+.battle-float {animation-duration:700ms}
+.battle-face.paused .battle-float {animation-play-state:paused}
+.battle-face.ult-active {box-shadow:0 0 14px 4px #ffd66c}
+.battle-face.ult-active :deep(img) {filter:brightness(1.4)}
+.ult-flash {animation:none;top:auto;bottom:0}
+@media(prefers-reduced-motion:reduce){
+  .battle-face.ult-active {box-shadow:none}
+  .battle-face.ult-active :deep(img) {filter:none}
+}
+</style>

@@ -1,21 +1,24 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed,ref } from 'vue'
 import type { HeroIdentity } from '../../core'
 import ScreenHeader from '../ScreenHeader.vue'
 import { artUrl } from '../ship/layout'
+import { eveningIndex,type EveningPhase } from '../../meta'
+import { eveningPhrases } from '../evening/phrases'
 import { greetingFor } from './greetings'
-defineProps<{hero:HeroIdentity}>()
+const props=withDefaults(defineProps<{hero:HeroIdentity;phase?:EveningPhase;nightDay?:string}>(),{phase:'day',nightDay:'1970-01-01'})
+const greeting=computed(()=>props.phase==='sleep'?'Спит. Загляни утром':props.phase==='evening'?eveningPhrases[eveningIndex(props.nightDay,eveningPhrases.length,props.hero.id)]:greetingFor(props.hero.id))
 defineEmits<{back:[]}>()
 const loaded=ref(false)
 </script>
 <template>
- <section class="cabin-room">
+ <section class="cabin-room" :class="{sleeping:phase==='sleep'}">
   <img class="cabin-background" :class="{loaded}" :src="artUrl('cabin-'+hero.faction)" alt="" loading="lazy" decoding="async" @load="loaded=true">
   <div class="cabin-shade" aria-hidden="true" />
   <ScreenHeader :title="'Каюта · '+hero.name" @back="$emit('back')" />
   <article class="cabin-greeting">
    <img :src="artUrl('hero-'+hero.id+'-face')" :alt="hero.name" width="92" height="92">
-   <div><h3>{{ hero.name }}</h3><p>{{ greetingFor(hero.id) }}</p></div>
+   <div><h3>{{ hero.name }}</h3><p>{{ greeting }}</p></div>
   </article>
  </section>
 </template>
@@ -29,5 +32,7 @@ const loaded=ref(false)
 .cabin-greeting img {flex:none;border-radius:50%;border:2px solid #cfae62;object-fit:cover}
 .cabin-greeting div {min-width:0}.cabin-greeting h3 {margin:0;color:#eed89c;font-size:1.1rem}
 .cabin-greeting p {margin:8px 0 0;line-height:1.45;font-size:.94rem;overflow-wrap:anywhere}
+.sleeping .cabin-background{filter:brightness(.25);transition:filter 2s ease}.sleeping .cabin-shade{background:#050a1466}.sleeping .cabin-greeting img{filter:brightness(.8)}
+@media(prefers-reduced-motion:reduce){.sleeping .cabin-background{transition:none}}
 @media(max-height:500px){.cabin-greeting {margin-top:24px}.cabin-room {gap:16px}}
 </style>

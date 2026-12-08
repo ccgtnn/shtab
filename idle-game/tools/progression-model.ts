@@ -1,3 +1,4 @@
+import { sleepWeekStart } from '../src/meta'
 import { DAY_MS,gameDayKeyFallback } from '../src/core'
 import type { Squad,CampaignUnit } from '../src/core'
 import { applyCommand,createInitialState,economyConfig,heroDefinition,heroStats,heroLevelCost,heroBreakthroughCost,heroLevelCap,needsHeroBreakthrough,positionFor,teamPower,globalStage,enemyCount,upgradeCost,compartmentIds,trainingAttempt,trainingZone,playerTeam,enemyTeam,shipBattleBonuses,neurosyncBonus,equipmentOwner,equipmentUpgradeCost,equipmentBonus,equipmentSlots,equipmentLevelCap,equipmentRefinement,equipmentSacrifices,initialEquipment,effectiveHeroLevel,resonanceCap,resonanceUpgrade,type EconomyConfig,type SaveState,type Command,type FeedDay } from '../src/meta'
@@ -222,7 +223,7 @@ export function runProgression(variant='current',seed=42,days=PLAYER.days,waves=
   const base=gearEnabled?configured:{...configured,resonance:{...configured.resonance,chapter:Infinity}}
   let config=base
   const started=Date.now()
-  let state=createInitialState(seed,START),now=START,day=gameDayKeyFallback(now),sleepStreak=0,summons=0,chests=0,crystals=0,battles=0,maxWall=0
+  let state=createInitialState(seed,START),now=START,day=gameDayKeyFallback(now),sleepStreak=0,sleepWeek=0,lastSleepWeek="",summons=0,chests=0,crystals=0,battles=0,maxWall=0
   const checkpoints:Row[]=[],walls:Wall[]=[]
   const dailySpend:Wallet[]=[],blockedDays=emptyWallet(),resonanceSpend=emptyWallet()
   let spentToday=emptyWallet()
@@ -396,8 +397,10 @@ export function runProgression(variant='current',seed=42,days=PLAYER.days,waves=
     if(loginEnabled)step({type:'daily-login'})
     const weekday=(n-1)%7,ideal=PLAYER.idealDays.includes(weekday)
     sleepStreak=ideal?sleepStreak+1:0
-    const feed:FeedDay={day,sleep_logged:ideal,bed_before_target:ideal,wake_before_target:ideal,sleep_streak:sleepStreak,workout_done:PLAYER.workoutDays.includes(weekday),workout_is_pr:false,main_task_done:PLAYER.taskDays.includes(weekday),habits_done:0,habits_total:0,habits_points_done:0,habits_points_total:0}
-    // Count the daily ideal-sleep crystals and streak rewards through the same claim as the game.
+    const week=sleepWeekStart(day);if(week!==lastSleepWeek){sleepWeek=0;lastSleepWeek=week}
+    if(ideal)sleepWeek++
+    const feed:FeedDay={day,sleep_logged:ideal,bed_before_target:ideal,wake_before_target:ideal,sleep_streak:sleepStreak,sleep_week:sleepWeek,workout_done:PLAYER.workoutDays.includes(weekday),workout_is_pr:false,main_task_done:PLAYER.taskDays.includes(weekday),habits_done:0,habits_total:0,habits_points_done:0,habits_points_total:0}
+    // Count the daily ideal-sleep crystals and weekly rewards through the same claim as the game.
     step({type:'CLAIM_SHTAB_DAY',day,serverToday:day,feedDay:feed,claimed:[]})
     const id='sim-'+day
     step({type:'START_TRAINING',id,day,correctedNowMs:now,attempt:trainingAttempt(state,day,trainingZone(now,config))})

@@ -12,3 +12,9 @@ it('accepts old feeds without claiming wake success and preserves the new flags 
 it('rebases a newly rejected ideal-sleep claim through the existing claim recovery path',()=>{
  expect(rpcError({code:'23514',message:'Ideal sleep requires bedtime and wake targets'})).toBeInstanceOf(ClaimRejected)
 })
+it('accepts an optional 0–7 weekly count and retains legacy streaks',()=>{
+ const old={server_now_ms:0,today:day,yesterday:{...day,day:'2026-12-07'}}
+ expect(feedSchema.parse(old).today.sleep_week).toBeUndefined()
+ expect(feedSchema.parse({...old,today:{...day,sleep_week:5}}).today).toMatchObject({sleep_week:5,sleep_streak:6})
+ for(const count of [-1,0.5,8])expect(feedSchema.safeParse({...old,today:{...day,sleep_week:count}}).success).toBe(false)
+})

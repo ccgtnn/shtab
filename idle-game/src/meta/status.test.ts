@@ -23,7 +23,7 @@ it('AFK full timestamp follows actual settlement, bank, engines and storage',()=
   expect(afkStatus(collected.value.state,economyConfig).afk_full_at_ms).toBe(status.afk_full_at_ms+12*hour)
 })
 it('SQL zone boundaries and UTC offset mirror the game config',()=>{
-  const sql=readFileSync('supabase/migrations/20261206203700_game_status.sql','utf8')
+  const sql=readFileSync('supabase/migrations/20261208170000_game_sleep_week.sql','utf8')
   const rows=[...sql.matchAll(/\('(morning|day|evening)',(\d+),(\d+)\)/g)]
   expect(Object.fromEntries(rows.map(m=>[m[1],[Number(m[2]),Number(m[3])]]))).toEqual(economyConfig.training.zones)
   expect(Number(sql.match(/interval '(\d+) hours'/)?.[1])).toBe(economyConfig.training.utcOffsetHours)

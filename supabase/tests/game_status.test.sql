@@ -48,7 +48,7 @@ select is((public.game_status()->>'afk_percent')::numeric,100::numeric,'zero int
 reset role;
 -- Exercise the same private zone projection as the RPC, at fixed UTC+5 times.
 select is((select string_agg(z->>'state',',' order by ord) from jsonb_array_elements(private.game_zones(pg_temp.d(),('2025-01-08 '||t||'+05')::timestamptz)) with ordinality a(z,ord)),expected,'zone boundary '||t)
-from (values ('00:30','missed,missed,missed'),('03:59','missed,missed,missed'),('04:00','ready,upcoming,upcoming'),('11:59','ready,upcoming,upcoming'),('12:00','missed,ready,upcoming'),('17:59','missed,ready,upcoming'),('18:00','missed,missed,ready'),('22:59','missed,missed,ready'),('23:00','missed,missed,missed')) v(t,expected);
+from (values ('00:30','missed,missed,missed'),('03:59','missed,missed,missed'),('04:00','ready,upcoming,upcoming'),('11:59','ready,upcoming,upcoming'),('12:00','missed,ready,upcoming'),('17:59','missed,ready,upcoming'),('18:00','missed,missed,ready'),('21:59','missed,missed,ready'),('22:00','missed,missed,missed')) v(t,expected);
 insert into public.game_claims(user_id,key,day) values ('d4444444-dddd-4ddd-8ddd-dddddddddddd','training-morning:'||pg_temp.d(),pg_temp.d());
 select is(private.game_zones(pg_temp.d(),'2025-01-08 20:00+05')->0->>'state','done','claim takes precedence over time');
 -- Night is the tail of the claimed day; at 04:00 the new day has no claims.

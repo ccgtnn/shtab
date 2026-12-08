@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { boardEffectKinds } from '../../core'
-import { itemDefinition, validGift, validWishlist, equipmentLevelCap, economyConfig } from '../../meta'
+import { itemDefinition, validGift, validWishlist, equipmentLevelCap, safeCapacity,economyConfig } from '../../meta'
 import { uint, ratio, daySchema } from '../../infra'
 const currencyA = z.enum(['credits','heroXp','essence'])
 export const amounts = <T extends z.ZodType>(value: T) => z.object({ credits:value, heroXp:value, essence:value, crystals:value })
@@ -124,4 +124,8 @@ export const safeV22Schema=z.object({
 export const validSafe=(s:z.infer<typeof safeV22Schema>)=>(s.principal>0)===(s.weekStart!==null)&&(s.principal>0||s.accrued===0)&&(!s.weekStart||s.lastDay!==null&&s.weekStart<=s.lastDay)
 export const stateV22Base=stateV21Base.extend({schemaVersion:z.literal(22),safe:safeV22Schema.refine(validSafe)})
 
-export const legacyStateSchemas = [stateV1Schema,stateV2Schema,stateV3Schema,stateV4Schema,stateV5Schema,stateV6Schema,stateV7Schema,stateV8Schema,stateV9Schema,stateV10Schema,stateV11Schema,stateV12Schema,stateV13Schema,stateV14Schema,stateV15Base.refine(s=>validAssignments(s)&&(s.resonanceLevel!==null)===(s.maxReachedChapter>=economyConfig.resonance.chapter)),stateV16Base.refine(s=>validAssignments(s)&&(s.resonanceLevel!==null)===(s.maxReachedChapter>=economyConfig.resonance.chapter)),stateV17Schema,stateV18Schema,stateV19Schema,stateV20Base.refine(validInventory),stateV21Base.refine(validInventory),stateV22Base.refine(validInventory)] as const
+export const safeV23Schema=safeV22Schema.extend({level:uint.min(economyConfig.safe.startLevel).max(economyConfig.safe.maxLevel),principal:uint})
+export const validLeveledSafe=(s:z.infer<typeof safeV23Schema>)=>validSafe(s)&&s.principal<=safeCapacity(s.level)
+export const stateV23Base=stateV22Base.extend({schemaVersion:z.literal(23),safe:safeV23Schema.refine(validLeveledSafe)})
+
+export const legacyStateSchemas = [stateV1Schema,stateV2Schema,stateV3Schema,stateV4Schema,stateV5Schema,stateV6Schema,stateV7Schema,stateV8Schema,stateV9Schema,stateV10Schema,stateV11Schema,stateV12Schema,stateV13Schema,stateV14Schema,stateV15Base.refine(s=>validAssignments(s)&&(s.resonanceLevel!==null)===(s.maxReachedChapter>=economyConfig.resonance.chapter)),stateV16Base.refine(s=>validAssignments(s)&&(s.resonanceLevel!==null)===(s.maxReachedChapter>=economyConfig.resonance.chapter)),stateV17Schema,stateV18Schema,stateV19Schema,stateV20Base.refine(validInventory),stateV21Base.refine(validInventory),stateV22Base.refine(validInventory),stateV23Base.refine(validInventory)] as const

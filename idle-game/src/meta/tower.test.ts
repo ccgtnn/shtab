@@ -61,7 +61,7 @@ it('migrates v15 without losing resonance or chest history',()=>{
   const result=migrateEnvelope({schemaVersion:15,savedAtMs:now,data:old})
   if(!result.ok)throw Error(result.error)
   const state=result.value.data as SaveState
-  expect([state.schemaVersion,state.towerFloor,state.towerWinsToday,state.towerDay]).toEqual([23,0,0,null])
+  expect([state.schemaVersion,state.towerFloor,state.towerWinsToday,state.towerDay]).toEqual([24,0,0,null])
   expect(state.balances).toEqual(old.balances)
 })
 

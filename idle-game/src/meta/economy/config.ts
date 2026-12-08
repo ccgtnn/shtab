@@ -21,10 +21,11 @@ export const economyConfig = {
     bagSlots: { credits: 5, heroXp: 4, essence: 3 },
     training: {
         hours: 7, crystals: 75, repeat: 0.3, further: 0.02, completionWeight: 0.75,
-        utcOffsetHours: 5, zones: { morning: [4, 12], day: [12, 18], evening: [18, 23] }
+        utcOffsetHours: 5, zones: { morning: [4, 12], day: [12, 18], evening: [18, 22] }
     },
-    barbell: { hours: 5, slots: 3, crystals: 1000, prHours: 2, prSlots: 1, prCrystals: 500, streakRate: 0.03, streakCap: 0.30, maxGapDays: 3 },
+    barbell: { hours: 5, slots: 3, crystals: 400, prHours: 2, prSlots: 1, prCrystals: 500, streakRate: 0.03, streakCap: 0.30, maxGapDays: 3 },
     idealSleep: { crystals: 250 },
+    sleepWeek: [{nights:3,crystals:1000},{nights:5,crystals:2000},{nights:7,crystals:1000}],
     sleepStreak: { short: { every: 3, crystals: 1000 }, long: { every: 6, crystals: 3000 } },
     tower: {
         unlockChapter: 10, dailyWins: 10, towerEssenceHours: 8, creditHours: .1, bossCrystals: 300, match3: {
@@ -54,7 +55,7 @@ export const economyConfig = {
     },
     chest: { threshold: 60, points: { barbell: 2, ideal_sleep: 2, main_task: 1 } },
     wellbeing: { hours: 5, crystals: 30, streakRate: 0.02, streakCap: 0.25 },
-    mainTask: { hours: 1, crystals: 20 },
+    mainTask: { hours: 1, crystals: 400 },
     ship: {
         minLevel: 1, maxLevel: 35, creditBase: 400, creditGrowth: 1.14, essenceEvery: 5, essencePerLevel: 20,
         afkMin: 4, afkMax: 6, storageMin: 12, storageMax: 48,

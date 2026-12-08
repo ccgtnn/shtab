@@ -15,6 +15,7 @@ import UpdatePrompt from './UpdatePrompt.vue'
 import CurrencyBar from './ship/CurrencyBar.vue'
 import { artUrl } from './ship/layout'
 import { systemClock } from '../infra'
+import { gameClockKey } from './evening/clock'
 import { trainingClock } from './training/clock'
 let swRegistration:globalThis.ServiceWorkerRegistration|undefined
 const { needRefresh,updateServiceWorker }=useRegisterSW({onRegisteredSW(_url,registration){swRegistration=registration}})
@@ -41,7 +42,9 @@ watch(()=>game.view.rewardToast,toast=>{
   if(toast)toastTimer=globalThis.setTimeout(()=>{rewardToast.value=''},6000)
 })
 const now=ref(systemClock.nowMs())
-const day=computed(()=>game.view.sandboxDay??trainingClock(now.value,game.serverOffsetMs,game.view.feed).day)
+const clock=computed(()=>trainingClock(now.value,game.serverOffsetMs,game.view.feed,game.view.sandboxDay))
+provide(gameClockKey,clock)
+const day=computed(()=>clock.value.day)
 const winter=computed(()=>activeSeason(day.value).id==='new-year')
 const navigation=useScreenNavigation(game,day)
 const {page,focusedBoard,currenciesVisible,openBonus,showBossPreview,previewBoss}=navigation

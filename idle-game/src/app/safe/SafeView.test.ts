@@ -27,7 +27,7 @@ it('renders empty/no feed, starts top-up at zero, accepts the exact remainder un
  }finally{w.unmount()}
 })
 it('shows principal, accrued crystals, days left, ready payout right below the deposit and withdrawal at the bottom',async()=>{
- const state=createInitialState(42,0);state.safe={level:12,principal:3000,rate:7,accrued:149800,ready:450,weekStart:'2026-12-04',lastDay:'2026-12-08',lastNight:'2026-12-07'}
+ const state=createInitialState(42,0);state.safe={missed:false,level:12,principal:3000,rate:7,accrued:149800,ready:450,weekStart:'2026-12-04',lastDay:'2026-12-08',lastNight:'2026-12-07'}
  const dispatch=vi.fn(async()=>true),w=mount(SafeView,{props:{state,feed,busy:false,dispatch}})
  try{
   expect(w.text()).toContain('Вклад 3 000 из 3 840');expect(w.text()).toContain('Начислено за неделю: 214');expect(w.text()).toContain('Выплата через 3 дн.')
@@ -72,10 +72,21 @@ it.each([
  [false,false,4,'Сон за сегодня ещё не записан'],
  [true,true,5,'Сегодня ночь вовремя: +1%'],
  [true,true,15,'Сегодня ночь вовремя. Ставка на максимуме'],
- [true,false,8,'Сегодня поздний сон. Завтра ставка снизится на 1%'],
+ [true,false,8,'Сегодня поздний сон. Один срыв прощается'],
  [true,false,4,'Сегодня поздний сон. Ставка уже на минимуме'],
 ] as const)('shows one current-night message for logged=%s good=%s rate=%s',(logged,good,rate,message)=>{
  const state=createInitialState(42,0);state.safe.rate=rate
  const w=mount(SafeView,{props:{state,feed:{...feed,today:{...feed.today,sleep_logged:logged,bed_before_target:good,wake_before_target:good}},busy:false,dispatch:vi.fn()}})
  try{expect(w.get('.safe-night').text()).toBe(message);expect(w.text()).not.toContain('Последняя учтённая ночь')}finally{w.unmount()}
+})
+it('explains the first forgiven late night and a second consecutive one',async()=>{
+ const state=createInitialState(42,0);state.safe.rate=8
+ const late={...feed,today:{...feed.today,sleep_logged:true}}
+ const w=mount(SafeView,{props:{state,feed:late,busy:false,dispatch:vi.fn()}})
+ try{
+  expect(w.get('.safe-night').text()).toBe('Сегодня поздний сон. Один срыв прощается')
+  await w.setProps({state:{...state,safe:{...state.safe,missed:true,lastNight:feed.yesterday.day}}})
+  expect(w.get('.safe-night').text()).toBe('Второй поздний сон подряд. Завтра ставка снизится на 1%')
+  expect(w.text()).toContain('Ночь вовремя +1%. Один срыв прощается, второй подряд −1%')
+ }finally{w.unmount()}
 })

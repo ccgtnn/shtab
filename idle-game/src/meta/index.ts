@@ -12,7 +12,7 @@ export * from './battle'
 export * from './campaign'
 export * from './neurosync'
 
-export { sleepStreakReward } from './shtab'
+export { sleepStreakReward,sleepWeekStart,sleepWeekClaimed } from './shtab'
 
 export * from './equipment'
 export * from './resonance'
@@ -36,3 +36,6 @@ export type { FactionChestEvent,FactionChestCommand } from './faction-chests'
 
 export { safeCapacity,safeUpgradeCost,safeSummary,initialSafe,isSafeCommand,safeGoodNight,safeNeedsSettle,safeFeedSnapshot,sameSafe,settleSafe } from './safe'
 export type { SafeState,SafeCommand,SafeFeed } from './safe'
+
+export { eveningPhase,eveningIndex,eveningCompanion } from './evening'
+export type { EveningPhase } from './evening'

@@ -17,7 +17,7 @@ it('keeps a stalled check pending, then opens the late session without dropping 
  let resolve!:(value:{user:{id:string}})=>void
  mock.session.mockReturnValue(new Promise(r=>{resolve=r}))
  const state=createInitialState(42,0)
- const record={snapshot:{version:1,schemaVersion:23,state,claims:[]},initial:state,
+ const record={snapshot:{version:1,schemaVersion:24,state,claims:[]},initial:state,
   pendingCommands:[{command:{type:'COLLECT_AFK'},nowMs:0}],attempt:null}
  mock.cache.mockReturnValue(record)
  mock.load.mockRejectedValue(new Error('offline'))

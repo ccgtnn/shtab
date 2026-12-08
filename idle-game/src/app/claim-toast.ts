@@ -18,6 +18,8 @@ export function claimToast(state:SaveState,claims:Claim[],commands:Command[],tod
   }
   const b=economyConfig.barbell,multiplier=streakMultiplier(cloneState(state),'barbell',command.day,b.streakRate,b.streakCap,b.maxGapDays)
   if(has('barbell'))lines.push('+'+formatInteger(Math.floor(economyConfig.barbell.crystals*multiplier))+' 💎 за штангу'+suffix)
+  if(has('main-task'))lines.push('+'+formatInteger(economyConfig.mainTask.crystals)+' 💎 за главное дело'+suffix)
+  for(const bonus of economyConfig.sleepWeek)if(has('sleep-week-'+bonus.nights))lines.push(bonus.nights+' ночей вовремя на этой неделе: +'+formatInteger(bonus.crystals)+' 💎'+suffix)
   if(has('barbell-pr'))lines.push('+'+formatInteger(Math.floor(economyConfig.barbell.prCrystals*multiplier))+' 💎 за рекорд'+suffix)
   if(has('sleep-streak')){
    const streak=command.feedDay.sleep_streak??0

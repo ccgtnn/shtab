@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { towerUnlocked,factionChestWindow } from '../meta'
+import { towerUnlocked,factionChestWindow,eveningCompanion,eveningIndex } from '../meta'
 import type { GameDay } from '../core'
 import type { GameStore,ScreenNavigation } from './use-screen-navigation'
 import SeasonBanner from './SeasonBanner.vue'
@@ -9,17 +9,23 @@ import TrainingPanel from './training/TrainingPanel.vue'
 import ChosenChest from './ship/ChosenChest.vue'
 import ShtabSummary from './ship/ShtabSummary.vue'
 import { artUrl } from './ship/layout'
+import { useEveningClock } from './evening/clock'
+import { eveningPhrases,sleepingPhrases } from './evening/phrases'
 import { availableClaims } from './ship/shtab-summary'
 const props=defineProps<{game:GameStore;day:GameDay;navigation:ScreenNavigation}>()
 const {page,homeNav,openHomeNav,openFactionChests,openBonus,trainingBack}=props.navigation
+const {clock,phase}=useEveningClock()
+const companion=computed(()=>props.game.view.state?eveningCompanion(props.game.view.state,clock.value.day):null)
+const phrase=computed(()=>{const lines=phase.value==='sleep'?sleepingPhrases:eveningPhrases;return lines[eveningIndex(clock.value.day,lines.length,'phrase')]})
 const cargoCount=computed(()=>Object.values(props.game.view.state?.inventory??{}).reduce((sum,count)=>sum+count,0))
 const canClaim=computed(()=>availableClaims(props.game.view.state,props.game.view.feed))
 </script>
 <template>
       <SeasonBanner :day="day" @calendar="page='season-calendar'" @chests="openFactionChests" />
       <p v-if="game.view.blocked" class="ship-warning blocked-reason" role="alert">{{ game.view.notice||'Сохранение остановлено. Дождитесь восстановления доступа к сохранению.' }}</p>
-      <ShipPanel class="home-ship" :class="{'with-faction-event':factionChestWindow(day)}" v-if="game.view.state" :day="day" :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch">
+      <ShipPanel class="home-ship" :class="{'with-faction-event':factionChestWindow(day),'soft-evening':phase!=='day'}" v-if="game.view.state" :day="day" :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch">
         <template #cargo>
+          <aside v-if="phase!=='day'&&companion" class="evening-remark" aria-label="Вечер на корабле"><img :src="artUrl('hero-'+companion.id+'-face')" :alt="companion.name" width="28" height="28"><span>{{ phrase }}</span></aside>
           <button class="safe-link" type="button" aria-label="Сейф режима" @click="page='safe'"><img :src="artUrl('nav-safe')" alt="" width="60" height="60"><span v-if="game.view.state.safe.ready>0" class="safe-ready" aria-label="Есть выплата"></span></button>
           <button class="cabins-link" type="button" aria-label="Каюты" @click="page='cabins'"><img :src="artUrl('nav-cabins')" alt="" width="60" height="60"></button>
           <button class="cargo-link" type="button" :aria-label="'Трюм, предметов: '+cargoCount" @click="page='cargo'">
@@ -45,6 +51,10 @@ const canClaim=computed(()=>availableClaims(props.game.view.state,props.game.vie
       <p v-if="game.view.notice&&!game.view.blocked" class="ship-warning" role="status">{{ game.view.notice }}</p>
 </template>
 <style scoped>
+.evening-remark{position:absolute;z-index:5;top:0;left:calc(50% - 82px);width:164px;min-height:36px;padding:4px;display:flex;align-items:center;gap:5px;border-radius:12px;background:#101827ee;color:#f1e2bf;font-size:10px;line-height:1.3;pointer-events:none}.evening-remark img{flex:none;border-radius:50%;object-fit:cover;border:1px solid #bca378}.evening-remark span{min-width:0;overflow-wrap:anywhere}
+.home-ship :deep(.ship-space),.home-ship :deep(.ship-base),.home-ship :deep(.ship-lit),.home-ship :deep(.ship-life){transition:filter 2s ease,opacity 2s ease}
+.soft-evening :deep(.ship-space){filter:brightness(.4)}.soft-evening :deep(.ship-base){filter:brightness(.65)}.soft-evening :deep(.ship-lit){filter:sepia(.6) brightness(.55)}.soft-evening :deep(.ship-life){filter:sepia(1);opacity:.35}.soft-evening :deep(.ship-garland){opacity:.35;filter:sepia(1)}
+@media(prefers-reduced-motion:reduce){.home-ship :deep(.ship-space),.home-ship :deep(.ship-base),.home-ship :deep(.ship-lit),.home-ship :deep(.ship-life){transition:none}}
 /* Keep ship controls and navigation above the currency bar on short screens. */
 .home-ship:not(.with-faction-event) :deep(.ship-art){width:min(100%,calc((100dvh - 330px - env(safe-area-inset-top) - env(safe-area-inset-bottom))*1080/1935))}
 .home-ship.with-faction-event :deep(.ship-art){width:min(100%,calc((100dvh - 360px - env(safe-area-inset-top) - env(safe-area-inset-bottom))*1080/1935))}

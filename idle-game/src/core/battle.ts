@@ -12,23 +12,26 @@ export const starValue=(value:StarValue,stars:number,rarity?:Rarity):number=>{
   const [first,second]=upgradeThresholds(rarity)
   return (stars>=second?value.second:undefined)??(stars>=first?value.first:undefined)??(stars>=5?value.at5:undefined)??(stars>=3?value.at3:undefined)??value.base
 }
-export type Target = 'self'|'target'|'lowestHpAlly'|'lowestHpEnemy'|'allAllies'|'allEnemies'|'backRowEnemy'|'frontEnemy'|'frontRowEnemies'|'highestAttackEnemy'|'highestEnergyAlly'|'lowestEnergyAllies'|'attacker'|'frontRowAllies'|'lowestEnergyAlly'|{nearestEnemies:StarValue}|{randomEnemies:StarValue}|{randomDistinctEnemies:StarValue;group?:string}|{lowestEnergyAlly:StarValue}
-export type Modifier = 'attack'|'defense'|'attackSpeed'|'damageTaken'|'miss'|'energy'|'redirect'|'lifesteal'|'reflect'|'cleanse'|'copy'|'shieldDamage'|'lowHpDamage'|'taunt'
+export type Target = 'self'|'target'|'lowestHpAlly'|'lowestHpEnemy'|'allAllies'|'allEnemies'|'backRowEnemy'|'frontEnemy'|'frontRowEnemies'|'highestAttackEnemy'|'highestEnergyAlly'|'lowestEnergyAllies'|'attacker'|'frontRowAllies'|'lowestEnergyAlly'|'attackTarget'|'lowestHpBackEnemy'|{nearestEnemies:StarValue}|{randomEnemies:StarValue}|{randomDistinctEnemies:StarValue;group?:string}|{lowestEnergyAlly:StarValue}
+export type Modifier = 'attack'|'defense'|'attackSpeed'|'damageTaken'|'miss'|'energy'|'redirect'|'lifesteal'|'reflect'|'cleanse'|'copy'|'shieldDamage'|'lowHpDamage'|'taunt'|'backRowDamage'|'healingReceived'|'reverseHealing'|'deferDamage'
 interface EffectBase { target:Target; chance?:number; minStars?:number; minUpgrade?:1|2 }
 interface StatusFields { key:string; durationMs?:StarValue; maxStacks?:number; stacks?:StarValue }
 export type Effect =
-  | (EffectBase & {kind:'damage'; amount:StarValue; scale?:'attack'|'maxHp'|'damage'; hits?:StarValue; perDeathStack?:string; bonusPerStack?:{key:string;amount:StarValue}; consumeStacks?:string})
+  | (EffectBase & {kind:'damage'; amount:StarValue; scale?:'attack'|'maxHp'|'damage'; hits?:StarValue; perDeathStack?:string; bonusPerStack?:{key:string;amount:StarValue}; consumeStacks?:string; shieldBonus?:{fraction:StarValue;cap:StarValue}; dispelMissBonus?:StarValue; mark?:{durationMs:StarValue;damageTaken:StarValue}})
   | (EffectBase & {kind:'heal'|'shield'; amount:StarValue; scale:'attack'|'maxHp'; durationMs?:StarValue; key?:string; shieldBurst?:{fraction:StarValue;cap:StarValue}})
-  | (EffectBase & StatusFields & {kind:'buff'|'debuff'; modifier:Modifier; amount:StarValue; lowHpBonus?:number; targetHpBelow?:number; condition?:'shielded'})
+  | (EffectBase & StatusFields & {kind:'buff'|'debuff'; modifier:Modifier; amount:StarValue; lowHpBonus?:number; targetHpBelow?:number; condition?:'shielded'; healingDamageCap?:number})
   | (EffectBase & StatusFields & {kind:'control'; control:'stun'|'blind'|'taunt'; amount:StarValue})
   | (EffectBase & StatusFields & {kind:'dot'; amount:StarValue; intervalMs:number})
+  | (EffectBase & {kind:'dispel';amount:StarValue})
+  | (EffectBase & {kind:'deferDamage';key:string;amount:StarValue;intervalMs:number;ticks:number})
+  | (EffectBase & {kind:'clearDebt';amount:StarValue})
   | (EffectBase & {kind:'rescue';key:string;amount:StarValue;durationMs:StarValue})
   | (EffectBase & {kind:'exile';amount:StarValue;durationMs:StarValue;bossDurationFactor:number})
   | (EffectBase & {kind:'recoil';amount:StarValue})
   | (EffectBase & {kind:'summon'; key:string; durationMs:StarValue; amount:StarValue; speedBonus:StarValue})
-export type Trigger = 'onAttack'|'onAttacked'|'onHitTaken'|'onAllyDamaged'|'onTick'|'onEnemyBuffGained'|'onTargetDeath'|'always'|'onAllyLethal'
+export type Trigger = 'onAttack'|'onAttacked'|'onHitTaken'|'onAllyDamaged'|'onTick'|'onEnemyBuffGained'|'onTargetDeath'|'always'|'onAllyLethal'|'onDispel'|'onAnyDeath'
 export interface Passive {
-  trigger:Trigger; effects:readonly Effect[]; every?:StarValue; includeMissOrKill?:boolean; intervalMs?:StarValue; cooldownMs?:StarValue; cause?:'ult'; oncePerBattle?:boolean; connectedHits?:boolean
+  trigger:Trigger; effects:readonly Effect[]; every?:StarValue; includeMissOrKill?:boolean; intervalMs?:StarValue; cooldownMs?:StarValue; cause?:'ult'; oncePerBattle?:boolean; connectedHits?:boolean; uniqueTargets?:boolean; whileExiled?:boolean
 }
 export interface SkillSet { passive:readonly Passive[]; ult:readonly Effect[] }
 export interface SkillTextDetail { passive:string; ult:string; firstUpgrade:string; secondUpgrade:string }

@@ -36,7 +36,7 @@ it('stores normalized new campaign/tower snapshots and replays old receipts with
 it('preserves the golden replay of a v20 battle with board effects from main 425149f',async()=>{
  const {createHash}=await import('node:crypto')
  const snapshot=(ids:string[],side:string)=>ids.map((id,i)=>{
-  const u=battleUnit(id,30,1,side+'-'+i)
+  const u=battleUnit(id,30,1,side+'-'+i,{...economyConfig,heroes:{...economyConfig.heroes,statFactors:economyConfig.heroes.enemyStatFactors}})
   return {id:u.id,heroId:id,position:u.position,stats:u.stats,stars:1,level:30,scale:1}
  })
  const result=replayCampaignBattle({seed:42,teamA:snapshot(['seira','gretta','ingrid','pix','runa'],'A'),teamB:snapshot(['echo','vale','lyra','mia','nox'],'B'),neuroSync:1,attackMultiplier:1,startingEnergy:0,skillRules:'rarity',boardEffects:[{tMs:1000,kind:'strike',amount:10},{tMs:2000,kind:'shield',amount:10}]})

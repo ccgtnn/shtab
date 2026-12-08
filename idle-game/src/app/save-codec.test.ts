@@ -364,3 +364,11 @@ it('round-trips an open-gifts queued command and its exact v20 attempt',()=>{
  expect(decoded.attempt).toEqual(record.attempt)
  expect(decoded.initial.schemaVersion).toBe(20)
 })
+
+it('reads existing v20 wishlists and round-trips five released SSR without a migration',()=>{
+ const old=createInitialState(42,0);old.wishlist=['lyra','nox']
+ expect(decodeState(JSON.parse(JSON.stringify(old)),20).wishlist).toEqual(['lyra','nox'])
+ const expanded={...old,wishlist:['talia','dina','bastia','mirazh','lu']}
+ expect(decodeState(JSON.parse(JSON.stringify(expanded)),20).wishlist).toEqual(expanded.wishlist)
+ expect(decodeState(expanded,20).schemaVersion).toBe(20)
+})

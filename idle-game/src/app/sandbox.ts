@@ -1,3 +1,4 @@
+import { actionErrorMessage } from './action-errors'
 import { dayOrdinal } from '../core'
 import { applyCommand, cloneState, type Command, type SaveState } from '../meta'
 import { systemClock } from '../infra'
@@ -12,6 +13,7 @@ export const sandboxAdapters = () => ({
 export class SandboxSync {
   private state:SaveState
   private stopped=false
+  private actionError:SyncView['actionError']
   private day:string|null=null
   private adapters=sandboxAdapters()
   constructor(state:SaveState,private publish:(view:SyncView)=>void,private now=systemClock.nowMs) {
@@ -19,12 +21,12 @@ export class SandboxSync {
     this.render()
   }
   private render() {
-    if(!this.stopped)this.publish({state:cloneState(this.state),feed:null,pending:0,busy:false,offline:false,notice:'',blocked:false,sessionLost:false,...(this.day?{sandboxDay:this.day}:{})})
+    if(!this.stopped)this.publish({state:cloneState(this.state),feed:null,pending:0,busy:false,offline:false,notice:'',blocked:false,sessionLost:false,actionError:this.actionError,...(this.day?{sandboxDay:this.day}:{})})
   }
   dispatch(command:Command,bonusDay?:string) {
     if(this.stopped||command.type==='CLAIM_SHTAB_DAY')return false
     const result=applyCommand(this.state,command,this.now(),undefined,this.day??undefined,true,bonusDay)
-    if(!result.ok)return false
+    if(!result.ok){this.actionError={sequence:(this.actionError?.sequence??0)+1,message:actionErrorMessage(result.error)};this.render();return false}
     this.state=result.value.state
     this.adapters.persist()
     this.render()

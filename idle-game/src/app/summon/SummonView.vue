@@ -12,6 +12,7 @@ const c=economyConfig.summon
 const tab=ref<'summon'|'shop'>('summon')
 const working=ref(false),message=ref('')
 const ssrs=economyConfig.heroes.catalog.filter(h=>h.rarity==='SSR')
+const factions=[{id:'aurora',name:'Аврора'},{id:'abyss',name:'Бездна'},{id:'forge',name:'Кузня'},{id:'nebula',name:'Туманность'}] as const
 const wishes=computed(()=>ssrs.filter(h=>props.state.wishlist.includes(h.id)))
 const results=computed(()=>props.state.lastSummon.flatMap((result,index)=>{
   const hero=heroDefinition(result.id)
@@ -39,8 +40,8 @@ onBeforeUnmount(stop)
 async function act(command:Command){
   if(locked.value)return
   working.value=true;message.value=''
-  try{if(!await props.dispatch(command))message.value='Действие недоступно.'
-    else if(command.type==='shard-buy')message.value='Покупка обработана. Проверьте экипаж.'
+  try{const ok=await props.dispatch(command)
+    if(ok&&command.type==='shard-buy')message.value='Покупка обработана. Проверьте экипаж.'
   }finally{working.value=false}
 }
 function toggle(id:string){
@@ -69,7 +70,15 @@ function toggle(id:string){
       <section class="ship-placeholder summon-wishlist">
         <h3>Список желаемых ({{ state.wishlist.length }}/{{ c.wishlistLimit }})</h3>
         <p class="ship-small">При SSR: {{ c.wishlistChance*100 }}% — из списка, иначе из всех SSR.</p>
-        <button v-for="hero in ssrs" :key="hero.id" class="ship-button" :aria-pressed="state.wishlist.includes(hero.id)" :disabled="locked||(!state.wishlist.includes(hero.id)&&state.wishlist.length>=c.wishlistLimit)" @click="toggle(hero.id)">{{ hero.name }} {{ state.wishlist.includes(hero.id)?'✓':'' }}</button>
+        <div v-if="wishes.length" class="wishlist-selected" aria-label="Выбранные героини">
+          <button v-for="hero in wishes" :key="hero.id" class="ship-button" :disabled="locked" @click="toggle(hero.id)">{{ hero.name }} ×</button>
+        </div>
+        <section v-for="faction in factions" :key="faction.id" class="wishlist-faction" :aria-label="faction.name">
+          <h4><img :src="artUrl('faction-'+faction.id)" alt="">{{ faction.name }}</h4>
+          <div class="wishlist-grid">
+            <button v-for="hero in ssrs.filter(h=>h.faction===faction.id)" :key="hero.id" :data-hero="hero.id" class="ship-button" :aria-pressed="state.wishlist.includes(hero.id)" :disabled="locked||(!state.wishlist.includes(hero.id)&&state.wishlist.length>=c.wishlistLimit)" @click="toggle(hero.id)">{{ hero.name }} {{ state.wishlist.includes(hero.id)?'✓':'' }}</button>
+          </div>
+        </section>
       </section>
       <section v-if="results.length" aria-label="Результат призыва">
         <h3>Последний призыв</h3>
@@ -93,3 +102,11 @@ function toggle(id:string){
     <p v-if="message||notice" role="status">{{ message||notice }}</p>
   </section>
 </template>
+
+<style scoped>
+.wishlist-selected{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.wishlist-faction h4{display:flex;align-items:center;gap:6px;margin:14px 0 6px}
+.wishlist-faction h4 img{width:24px;height:24px;object-fit:contain}
+.wishlist-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.wishlist-grid .ship-button{padding:8px 3px;min-width:0;font-size:12px}
+</style>

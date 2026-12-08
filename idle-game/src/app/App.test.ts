@@ -194,3 +194,28 @@ it('disables Shtab claim when a recorded sleep meets neither target and no other
  expect(app.get('.shtab-card').text()).not.toContain('Забрано')
  app.unmount()
 })
+
+it('shows action errors on any screen for four seconds while preserving sync notices',async()=>{
+ vi.useFakeTimers()
+ const pinia=createPinia(),game=useGameStore(pinia)
+ game.auth='signed-in';game.view={...game.view,state:createInitialState(42,0)}
+ vi.spyOn(game,'start').mockResolvedValue(undefined)
+ const app=mount(App,{global:{plugins:[pinia]}})
+ try{
+  await app.findAll('.home-nav-tile').find(b=>b.text()==='Призыв')!.trigger('click')
+  await vi.dynamicImportSettled();await flushPromises()
+  game.view={...game.view,notice:'Сохранение остановлено.',blocked:true,actionError:{sequence:1,message:'Не хватает ресурсов'}}
+  await flushPromises()
+  expect(app.get('.game-action-error').text()).toBe('Не хватает ресурсов')
+  expect(app.findAll('.currency-bar')).toHaveLength(1)
+  await vi.advanceTimersByTimeAsync(3999)
+  expect(app.find('.game-action-error').exists()).toBe(true)
+  game.view={...game.view,actionError:{sequence:2,message:'Не хватает ресурсов'}}
+  await flushPromises();await vi.advanceTimersByTimeAsync(3999)
+  expect(app.find('.game-action-error').exists()).toBe(true)
+  await vi.advanceTimersByTimeAsync(1)
+  expect(app.find('.game-action-error').exists()).toBe(false)
+  expect(game.view.notice).toBe('Сохранение остановлено.')
+  expect(game.view.blocked).toBe(true)
+ }finally{app.unmount();vi.restoreAllMocks();vi.useRealTimers()}
+})

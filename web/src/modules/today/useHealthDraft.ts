@@ -1,6 +1,6 @@
 import { computed, reactive, ref, type Ref } from 'vue'
 import type { JsonValue, TodaySnapshot } from '@/api'
-import { draftsFor } from '@/shared'
+import { draftsFor,DEFAULT_SLEEP_TARGETS,nightBedMinute,nightWakeMinute,notifySleepChanged } from '@/shared'
 
 type Body = Record<string, JsonValue | undefined>
 type Part = 'sleep' | 'day'
@@ -24,8 +24,8 @@ export function useHealthDraft(
   pending: Ref<boolean>,
 ) {
   const health = reactive({
-    bedMinute: 1380,
-    wakeMinute: 1920,
+    bedMinute: nightBedMinute(snapshot.value?.settings.targetBedtime??DEFAULT_SLEEP_TARGETS.bedtime),
+    wakeMinute: nightWakeMinute(snapshot.value?.settings.targetWake??DEFAULT_SLEEP_TARGETS.wake),
     mood: 5,
     energy: 5,
     wellbeing: 5,
@@ -92,11 +92,11 @@ export function useHealthDraft(
     health.bedMinute =
       typeof sleepDraft?.bed_minute === 'number'
         ? sleepDraft.bed_minute
-        : (data.sleep?.bedMinute ?? 1380)
+        : (data.sleep?.bedMinute ?? nightBedMinute(data.settings.targetBedtime))
     health.wakeMinute =
       typeof sleepDraft?.wake_minute === 'number'
         ? sleepDraft.wake_minute
-        : (data.sleep?.wakeMinute ?? 1920)
+        : (data.sleep?.wakeMinute ?? nightWakeMinute(data.settings.targetWake??DEFAULT_SLEEP_TARGETS.wake))
     for (const field of ratings)
       health[field] =
         typeof dayDraft?.[field] === 'number'
@@ -178,11 +178,12 @@ export function useHealthDraft(
         revision: revisions.get(key(date, `symptom:${id}`)),
       })
     saving.value = true
-    let ok = true
+    let ok = true,sleepChanged=false
     try {
       for (const job of jobs) {
         const saved = await write(job.kind, job.body, date)
         ok = saved && ok
+        if(saved&&job.part==='sleep')sleepChanged=true
         if (saved && revisions.get(key(date, job.part)) === job.revision) {
           if (job.tracker) {
             const current = draftsFor(userId.value).read(key(date, 'symptoms'), isBody) ?? {}
@@ -197,6 +198,7 @@ export function useHealthDraft(
           if (snapshot.value?.date === date) hydrate(snapshot.value)
         }
       }
+      if(sleepChanged)notifySleepChanged()
       return { ok }
     } finally {
       saving.value = false

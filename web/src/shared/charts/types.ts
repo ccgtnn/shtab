@@ -11,6 +11,7 @@ export interface PlotSeries {
   showLine?: boolean
   showValues?: boolean
   pointStyle?: 'circle' | 'star'
+  pointColors?: string[]
   pointRadius?: number
 }
 export interface PlotLabel { x: number; day: string; label: string; tooltipTitle?: string }

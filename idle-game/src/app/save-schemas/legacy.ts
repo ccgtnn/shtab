@@ -116,4 +116,12 @@ export const stateV20Base=stateV19Base.extend({
 
 export const stateV21Base=stateV20Base.extend({schemaVersion:z.literal(21),summonPity:uint.max(49),factionChest:z.object({eventId:daySchema.nullable(),bought:uint.max(5),rng:word}).refine(v=>v.eventId!==null||v.bought===0)})
 
-export const legacyStateSchemas = [stateV1Schema,stateV2Schema,stateV3Schema,stateV4Schema,stateV5Schema,stateV6Schema,stateV7Schema,stateV8Schema,stateV9Schema,stateV10Schema,stateV11Schema,stateV12Schema,stateV13Schema,stateV14Schema,stateV15Base.refine(s=>validAssignments(s)&&(s.resonanceLevel!==null)===(s.maxReachedChapter>=economyConfig.resonance.chapter)),stateV16Base.refine(s=>validAssignments(s)&&(s.resonanceLevel!==null)===(s.maxReachedChapter>=economyConfig.resonance.chapter)),stateV17Schema,stateV18Schema,stateV19Schema,stateV20Base.refine(validInventory),stateV21Base.refine(validInventory)] as const
+// Frozen v22 wire shape: pending writes keep the old 3000 limit and no level field.
+export const safeV22Schema=z.object({
+ principal:uint.max(3000),rate:uint.min(economyConfig.safe.minRate).max(economyConfig.safe.maxRate),
+ accrued:uint,ready:uint,weekStart:daySchema.nullable(),lastDay:daySchema.nullable(),lastNight:daySchema.nullable(),
+})
+export const validSafe=(s:z.infer<typeof safeV22Schema>)=>(s.principal>0)===(s.weekStart!==null)&&(s.principal>0||s.accrued===0)&&(!s.weekStart||s.lastDay!==null&&s.weekStart<=s.lastDay)
+export const stateV22Base=stateV21Base.extend({schemaVersion:z.literal(22),safe:safeV22Schema.refine(validSafe)})
+
+export const legacyStateSchemas = [stateV1Schema,stateV2Schema,stateV3Schema,stateV4Schema,stateV5Schema,stateV6Schema,stateV7Schema,stateV8Schema,stateV9Schema,stateV10Schema,stateV11Schema,stateV12Schema,stateV13Schema,stateV14Schema,stateV15Base.refine(s=>validAssignments(s)&&(s.resonanceLevel!==null)===(s.maxReachedChapter>=economyConfig.resonance.chapter)),stateV16Base.refine(s=>validAssignments(s)&&(s.resonanceLevel!==null)===(s.maxReachedChapter>=economyConfig.resonance.chapter)),stateV17Schema,stateV18Schema,stateV19Schema,stateV20Base.refine(validInventory),stateV21Base.refine(validInventory),stateV22Base.refine(validInventory)] as const

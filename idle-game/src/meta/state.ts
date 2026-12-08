@@ -97,16 +97,17 @@ export interface SaveStateV20 extends Omit<SaveStateV19,'schemaVersion'> {
  schemaVersion:20; towerConsolationsToday:number; bonusBoards:Record<string,BonusBoardReward>
 }
 export interface SaveStateV21 extends Omit<SaveStateV20,'schemaVersion'> {schemaVersion:21;factionChest:{eventId:string|null;bought:number;rng:number}}
-export interface SaveState extends Omit<SaveStateV21,'schemaVersion'> {schemaVersion:22;safe:SafeState}
+export interface SaveStateV22 extends Omit<SaveStateV21,'schemaVersion'> {schemaVersion:22;safe:Omit<SafeState,'level'>}
+export interface SaveState extends Omit<SaveStateV22,'schemaVersion'|'safe'> {schemaVersion:23;safe:SafeState}
 export const initialFactionChest=(summonRng:number):SaveState['factionChest']=>({eventId:null,bought:0,rng:next((summonRng^0xfac71021)>>>0).nextState})
 export const initialTower = () => ({towerFloor:0,towerWinsToday:0,towerDay:null})
 export const initialCampaign=(seed:number):Pick<SaveState,'campaign'|'campaignRng'|'freeSummons'|'lastBattle'>=>({
   campaign:{chapter:1,stage:1},campaignRng:Math.floor(next((seed^0x85ebca6b)>>>0).value*4294967296),freeSummons:0,lastBattle:null
 })
-export type WireSaveState = SaveStateV1 | SaveStateV2 | SaveStateV3 | SaveStateV4 | SaveStateV5 | SaveStateV6 | SaveStateV7 | SaveStateV8 | SaveStateV9 | SaveStateV10 | SaveStateV11 | SaveStateV12 | SaveStateV13 | SaveStateV14 | SaveStateV15 | SaveStateV16 | SaveStateV17 | SaveStateV18 | SaveStateV19 | SaveStateV20 | SaveStateV21 | SaveState
+export type WireSaveState = SaveStateV1 | SaveStateV2 | SaveStateV3 | SaveStateV4 | SaveStateV5 | SaveStateV6 | SaveStateV7 | SaveStateV8 | SaveStateV9 | SaveStateV10 | SaveStateV11 | SaveStateV12 | SaveStateV13 | SaveStateV14 | SaveStateV15 | SaveStateV16 | SaveStateV17 | SaveStateV18 | SaveStateV19 | SaveStateV20 | SaveStateV21 | SaveStateV22 | SaveState
 export function createInitialState(seed: number, nowMs: number): SaveState {
   return {
-    schemaVersion: 22, safe:initialSafe(),factionChest:initialFactionChest(initialSummon(seed).summonRng),towerConsolationsToday:0,bonusBoards:{}, adventClaimed:{},afkStoredHours:0, ...initialInventory(), ...initialTower(), resonanceLevel:null,equipment:initialEquipment(seed),lastDailyLogin:null,chest:{...initialChest(),history:[]}, neurosync:initialNeurosync(), ...initialCrew(), ...initialSummon(seed), ...initialCampaign(seed), training:null, zoneCounts:{}, brain: initialBrain(), configVersion: economyConfig.configVersion,
+    schemaVersion: 23, safe:initialSafe(),factionChest:initialFactionChest(initialSummon(seed).summonRng),towerConsolationsToday:0,bonusBoards:{}, adventClaimed:{},afkStoredHours:0, ...initialInventory(), ...initialTower(), resonanceLevel:null,equipment:initialEquipment(seed),lastDailyLogin:null,chest:{...initialChest(),history:[]}, neurosync:initialNeurosync(), ...initialCrew(), ...initialSummon(seed), ...initialCampaign(seed), training:null, zoneCounts:{}, brain: initialBrain(), configVersion: economyConfig.configVersion,
     balances: zeroAmounts(), pendingFractions: zeroAmounts(), rng: createRngStates(seed), bag: [],
     compartments: { bridge: 1, synchronizer: 1, reactor: 1, armory: 1, cabins: 1, storage: 1, engines: 1 },
     afkBank: 0, afkLastSettledAtMs: nowMs, lastSeenNowMs: nowMs, clockRollback: false,

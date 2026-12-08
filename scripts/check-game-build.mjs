@@ -27,6 +27,15 @@ for (const path of ['art/ship-on.webp','art/ship-off.webp','art/space-bg.webp','
   await readFile(new URL('idle-game/' + path, root))
   assert.ok(gameSW.includes(path), path + ' must be precached')
 }
+for(const name of ['nav-cabins','cabin-aurora','cabin-abyss','cabin-forge','cabin-nebula']){
+  const path='art/'+name+'.webp'
+  const bytes=await readFile(new URL('idle-game/'+path,root))
+  assert.equal(bytes.toString('ascii',0,4),'RIFF')
+  assert.equal(bytes.toString('ascii',8,12),'WEBP')
+  const navigation=name==='nav-cabins'
+  assert.equal(gameSW.includes(path),navigation,path+' must '+(navigation?'be precached':'load on opening a cabin'))
+  if(!navigation)assert.ok(bytes.length<=180000,path+' must fit 180 KB')
+}
 for(const id of ['lyra','seira','mia','nox','vale','tara','airi','gretta','pix','selena','echo','runa','kaeli','oriel','morra','sirin','bronnie','volta','tea','astrid','ingrid','kira','ferra','snezhana','eliana','vespera','ragna','yunona']) {
   for(const suffix of ['', '-face']) {
     const path='art/hero-'+id+suffix+'.webp'

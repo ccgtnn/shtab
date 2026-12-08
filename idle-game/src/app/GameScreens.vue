@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { defineAsyncComponent } from 'vue'
+import { lazyScreen } from './lazy-screen'
 import type { GameDay } from '../core'
 import type { GameStore,ScreenNavigation } from './use-screen-navigation'
 import { availableGames } from '../meta'
@@ -13,24 +13,24 @@ import TrainingPanel from './training/TrainingPanel.vue'
 import HomeScreen from './HomeScreen.vue'
 const props=defineProps<{game:GameStore;day:GameDay;navigation:ScreenNavigation}>()
 const {page,summonTab,summonBack,trainingBack,battleBack,boardBattle,bonusBoard,boardRun,openBoardBattle,closeBoardBattle,openBonus,closeBonus,story,storyEnding,finishStoryEnding,closeBattle}=props.navigation
-const StroopView=defineAsyncComponent(()=>import('./brain/StroopView.vue'))
-const MemoryView=defineAsyncComponent(()=>import('./brain/MemoryView.vue'))
-const HiddenRuleView=defineAsyncComponent(()=>import('./brain/HiddenRuleView.vue'))
-const NbackView=defineAsyncComponent(()=>import('./brain/NbackView.vue'))
-const TowerView=defineAsyncComponent(()=>import('./brain/TowerView.vue'))
-const ProfileView=defineAsyncComponent(()=>import('./profile/ProfileRoute.vue'))
-const BonusBoardView=defineAsyncComponent(()=>import('./rift/BonusBoardView.vue'))
-const TrainingView=defineAsyncComponent(()=>import('./training/TrainingView.vue'))
-const RiftTower=defineAsyncComponent(()=>import('./rift/RiftTower.vue'))
-const TowerBoardBattle=defineAsyncComponent(()=>import('./rift/TowerBoardBattle.vue'))
-const CabinsView=defineAsyncComponent(()=>import('./cabins/CabinsView.vue'))
-const CargoView=defineAsyncComponent(()=>import('./cargo/CargoView.vue'))
-const SeasonCalendar=defineAsyncComponent(()=>import('./SeasonCalendar.vue'))
-const CrewView=defineAsyncComponent(()=>import('./crew/CrewView.vue'))
-const SafeView=defineAsyncComponent(()=>import('./safe/SafeView.vue'))
-const SummonView=defineAsyncComponent(()=>import('./summon/SummonView.vue'))
-const CampaignView=defineAsyncComponent(()=>import('./campaign/CampaignView.vue'))
-const BattleView=defineAsyncComponent(()=>import('./campaign/BattleView.vue'))
+const StroopView=lazyScreen(()=>import('./brain/StroopView.vue'))
+const MemoryView=lazyScreen(()=>import('./brain/MemoryView.vue'))
+const HiddenRuleView=lazyScreen(()=>import('./brain/HiddenRuleView.vue'))
+const NbackView=lazyScreen(()=>import('./brain/NbackView.vue'))
+const TowerView=lazyScreen(()=>import('./brain/TowerView.vue'))
+const ProfileView=lazyScreen(()=>import('./profile/ProfileRoute.vue'))
+const BonusBoardView=lazyScreen(()=>import('./rift/BonusBoardView.vue'))
+const TrainingView=lazyScreen(()=>import('./training/TrainingView.vue'))
+const RiftTower=lazyScreen(()=>import('./rift/RiftTower.vue'))
+const TowerBoardBattle=lazyScreen(()=>import('./rift/TowerBoardBattle.vue'))
+const CabinsView=lazyScreen(()=>import('./cabins/CabinsView.vue'))
+const CargoView=lazyScreen(()=>import('./cargo/CargoView.vue'))
+const SeasonCalendar=lazyScreen(()=>import('./SeasonCalendar.vue'))
+const CrewView=lazyScreen(()=>import('./crew/CrewView.vue'))
+const SafeView=lazyScreen(()=>import('./safe/SafeView.vue'))
+const SummonView=lazyScreen(()=>import('./summon/SummonView.vue'))
+const CampaignView=lazyScreen(()=>import('./campaign/CampaignView.vue'))
+const BattleView=lazyScreen(()=>import('./campaign/BattleView.vue'))
 </script>
 <template>
     <template v-if="page==='brain'">

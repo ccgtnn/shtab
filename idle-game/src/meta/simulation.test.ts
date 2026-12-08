@@ -27,7 +27,7 @@ function simulate(seed: number,zones:number,attempts:number) {
     const points=completed.reduce((sum,done,index)=>sum+(done?index+1:0),0)
     step({type:'CLAIM_SHTAB_DAY',day,serverToday:day,claimed:[],feedDay:{
       day, workout_done:n%2===0,workout_is_pr:n%14===0,sleep_logged:weekday<5,
-      bed_before_target:weekday<5,habits_done:completed.filter(Boolean).length,habits_total:3,habits_points_done:points,habits_points_total:6,main_task_done:weekday<5,
+      bed_before_target:weekday<5,wake_before_target:weekday<5,habits_done:completed.filter(Boolean).length,habits_total:3,habits_points_done:points,habits_points_total:6,main_task_done:weekday<5,
     }},now,'shtab')
     step({type:'COLLECT_AFK'},now,'afk')
     // Greedy: engines, storage, then remaining compartments, as long as affordable.

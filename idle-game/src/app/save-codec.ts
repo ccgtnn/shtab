@@ -165,7 +165,7 @@ const cacheSchema = z.object({
   initial:wireSchema,
   pendingCommands:z.array(z.object({command:commandSchema,nowMs:uint,currentDay:daySchema.optional()})),
   attempt:z.object({key:z.string().uuid(),eventAt:z.string().datetime(),count:uint.positive(),payload:z.object({
-    status:afkStatusSchema.optional(),expected_version:uint,schema_version:uint.min(1).max(CURRENT_SCHEMA),state:wireSchema,claims:z.array(claimSchema),sessions:z.array(sessionSchema),
+    sleep_rules_version:z.literal(2).optional(),status:afkStatusSchema.optional(),expected_version:uint,schema_version:uint.min(1).max(CURRENT_SCHEMA),state:wireSchema,claims:z.array(claimSchema),sessions:z.array(sessionSchema),
   })}).nullable(),
 })
 function checkFuture(raw: unknown) {

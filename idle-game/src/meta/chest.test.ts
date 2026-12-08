@@ -1,7 +1,7 @@
 import { expect,it } from 'vitest'
 import { applyCommand,createInitialState,economyConfig,migrateEnvelope,type SaveState,type FeedDay,type Claimed } from './index'
 const day='1970-01-01'
-const feed:FeedDay={day,sleep_logged:true,bed_before_target:true,sleep_streak:1,workout_done:true,workout_is_pr:true,habits_done:0,habits_total:0,habits_points_done:0,habits_points_total:0,main_task_done:true}
+const feed:FeedDay={day,sleep_logged:true,bed_before_target:true,wake_before_target:true,sleep_streak:1,workout_done:true,workout_is_pr:true,habits_done:0,habits_total:0,habits_points_done:0,habits_points_total:0,main_task_done:true}
 const initial=()=>createInitialState(42,0)
 function claim(state:SaveState,delta:Partial<FeedDay>={},claimed:Claimed[]=[]){
   const f={...feed,...delta}
@@ -110,4 +110,13 @@ it('requires recorded sleep and target bedtime, and skips already received chest
   const state=initial()
   state.chest.log[day]=['ideal_sleep']
   expect(claim(state,{},prior).reward.crystals).toBe(0)
+})
+
+it('requires explicit wake success; old feeds and late wake keep ordinary sleep and bedtime rewards',()=>{
+ const prior=[{key:'sleep:'+day},{key:'bedtime:'+day},{key:'barbell:'+day},{key:'barbell-pr:'+day},{key:'main-task:'+day},{key:'chest-barbell:'+day},{key:'chest-main-task:'+day}]
+ for(const wake_before_target of [undefined,false]){
+  const result=claim(initial(),{wake_before_target,sleep_streak:6},prior)
+  expect(result.reward.crystals).toBe(0)
+  expect(result.claims.some(c=>c.key.startsWith('sleep-streak:')||c.key.startsWith('chest-ideal-sleep:'))).toBe(false)
+ }
 })

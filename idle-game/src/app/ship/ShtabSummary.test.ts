@@ -4,7 +4,7 @@ import { applyCommand,createInitialState,economyConfig,type FeedDay } from '../.
 import { activityStatus,availableClaims,dayClaimed } from './shtab-summary'
 import ShtabSummary from './ShtabSummary.vue'
 import RewardsInfo from './RewardsInfo.vue'
-const yesterday:FeedDay={day:'2026-12-06',sleep_logged:true,bed_before_target:true,workout_done:true,workout_is_pr:false,habits_done:0,habits_total:0,habits_points_done:0,habits_points_total:0,main_task_done:false}
+const yesterday:FeedDay={day:'2026-12-06',sleep_logged:true,bed_before_target:true,wake_before_target:true,workout_done:true,workout_is_pr:false,habits_done:0,habits_total:0,habits_points_done:0,habits_points_total:0,main_task_done:false}
 const today={...yesterday,day:'2026-12-07',workout_done:false}
 it('renders columns compactly, marks claims and labels every status',()=>{
  const state=createInitialState(1,0)
@@ -14,7 +14,7 @@ it('renders columns compactly, marks claims and labels every status',()=>{
  const w=mount(ShtabSummary,{props:{feed,state:result.value.state}})
  expect(w.findAll('thead th').map(h=>h.text())).toEqual(['Дела','ВчераЗабрано','Сегодня'])
  expect(w.findAll('tbody tr')).toHaveLength(6)
- expect(w.get('[aria-label="Сон, вчера: Сделано"] .activity-dot').classes()).toContain('green')
+ expect(w.get('[aria-label="Отбой, вчера: Сделано"] .activity-dot').classes()).toContain('green')
  expect(w.get('[aria-label="Дело дня, вчера: Упущено"] .activity-dot').classes()).toContain('red')
  expect(w.get('[aria-label="Штанга, сегодня: Не отмечено"] .activity-dot').classes()).toContain('gray')
  expect(availableClaims(result.value.state,feed)).toBe(true)
@@ -22,8 +22,8 @@ it('renders columns compactly, marks claims and labels every status',()=>{
 })
 it('distinguishes a missed bedtime from today’s still available activities',()=>{
  const missing={...today,sleep_logged:false,bed_before_target:false,habits_done:0,habits_total:1}
- expect(activityStatus(missing,true,'sleep').color).toBe('gray')
- expect(activityStatus(missing,false,'sleep').color).toBe('red')
+ expect(activityStatus(missing,true,'wake').color).toBe('gray')
+ expect(activityStatus(missing,false,'wake').color).toBe('red')
  expect(activityStatus({...missing,sleep_logged:true},true,'bedtime').color).toBe('red')
  expect(activityStatus({...missing,habits_done:1},true,'habits').color).toBe('green')
  expect(activityStatus(missing,false,'workout').color).toBe('gray')
@@ -42,4 +42,14 @@ it('opens reward amounts from the economy config',async()=>{
 it('does not label an empty day as already claimed',()=>{
  const empty={...today,sleep_logged:false,bed_before_target:false}
  expect(dayClaimed(createInitialState(1,0),{today:empty,yesterday,server_now_ms:0},empty)).toBe(false)
+})
+
+it('shows separate bedtime and wake outcomes for today and yesterday',()=>{
+ for(const row of ['bedtime','wake'] as const){
+  expect(activityStatus({...today,sleep_logged:false},true,row).color).toBe('gray')
+  expect(activityStatus({...today,sleep_logged:false},false,row).color).toBe('red')
+ }
+ expect(activityStatus({...today,wake_before_target:false},true,'wake').color).toBe('red')
+ expect(activityStatus({...today,wake_before_target:undefined},true,'wake').color).toBe('red')
+ expect(activityStatus(today,true,'wake').color).toBe('green')
 })

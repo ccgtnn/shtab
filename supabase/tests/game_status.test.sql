@@ -67,19 +67,19 @@ insert into public.sleep(user_id,date,bed_at,wake_at,tz) values
 insert into public.tasks(user_id,title,list,date,is_main,done_at) values
  ('d4444444-dddd-4ddd-8ddd-dddddddddddd','Test','today',pg_temp.d(-1),true,now());
 set local role authenticated;
-select is(public.game_status()->>'unclaimed_count','5','sleep, bedtime, two habit days and main task');
+select is(public.game_status()->>'unclaimed_count','7','sleep, bedtime, two habit days, main task and two chest rewards');
 reset role;
 insert into public.game_claims(user_id,key,day,ratio) values
  ('d4444444-dddd-4ddd-8ddd-dddddddddddd','habits:'||pg_temp.d(),pg_temp.d(),0.3333),
  ('d4444444-dddd-4ddd-8ddd-dddddddddddd','habits:'||pg_temp.d(-1),pg_temp.d(-1),0.3),
  ('d4444444-dddd-4ddd-8ddd-dddddddddddd','sleep:'||pg_temp.d(),pg_temp.d(),null);
 set local role authenticated;
-select is(public.game_status()->>'unclaimed_count','3','rounded paid ratio not phantom; yesterday top-up remains');
+select is(public.game_status()->>'unclaimed_count','5','rounded paid ratio not phantom; yesterday top-up remains');
 reset role;
 insert into public.tracker_entries(user_id,tracker_id,date,value_bool) values
  ('d4444444-dddd-4ddd-8ddd-dddddddddddd','55555555-0000-4000-8000-000000000001',pg_temp.d(),true);
 set local role authenticated;
-select is(public.game_status()->>'unclaimed_count','4','new weighted top-up');
+select is(public.game_status()->>'unclaimed_count','6','new weighted top-up');
 select set_config('request.jwt.claim.sub','e4444444-eeee-4eee-8eee-eeeeeeeeeeee',true);
 select set_config('request.jwt.claims','{"sub":"e4444444-eeee-4eee-8eee-eeeeeeeeeeee","role":"authenticated"}',true);
 select is(public.game_status()->>'has_save','false','other owner save hidden');

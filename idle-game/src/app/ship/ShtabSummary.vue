@@ -26,7 +26,7 @@ const columns=computed(()=>props.feed?[
   </tr></tbody>
  </table>
  <p v-else>Сводка пока недоступна.</p>
- <RewardsInfo v-if="info" @close="info=false" />
+ <RewardsInfo :settings="feed?.settings" v-if="info" @close="info=false" />
 </template>
 <style scoped>
 .summary-heading{display:flex;justify-content:space-between;align-items:center}.summary-heading h2{margin:0;font-size:1rem}

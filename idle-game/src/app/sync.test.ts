@@ -69,6 +69,7 @@ it('persists an offline queue and retries the same payload/key/eventAt after res
   expect(h.cache.load()?.pendingCommands).toHaveLength(1)
   const attempt=h.cache.load()?.attempt
   expect(attempt?.key).toBeTruthy()
+  expect(attempt?.payload.sleep_rules_version).toBe(2)
   expect(attempt?.payload.status).toEqual(afkStatus(h.view.state!,economyConfig))
   expect(decodeCache(JSON.parse(JSON.stringify(h.cache.load()))).attempt).toEqual(attempt)
   s.dispose()
@@ -232,4 +233,17 @@ it('reuses the bonus-board commit after an uncertain write and consumes the zone
   expect(h.write.mock.calls[1]).toEqual(h.write.mock.calls[0])
   expect(await sync.submitBonusBoard({...command})).toBeNull()
   expect(h.write).toHaveBeenCalledTimes(2)
+})
+
+it('does not add the wake-rule marker to a restored legacy in-flight payload',async()=>{
+  const h=harness(),s=h.make();await s.sync();s.dispatch(claim)
+  h.write.mockRejectedValueOnce(new Offline())
+  await s.sync()
+  const record=h.cache.load()!
+  delete record.attempt!.payload.sleep_rules_version
+  h.cache.save(record);s.dispose()
+  const legacy=JSON.parse(JSON.stringify(record.attempt))
+  const restored=h.make();restored.hydrate();await restored.sync()
+  expect(h.write.mock.calls.at(-1)).toEqual([legacy.payload,legacy.key,legacy.eventAt])
+  expect(h.view.pending).toBe(0)
 })

@@ -120,7 +120,7 @@ export class GameSync {
       }
       const base = this.record!
       this.persist({...base,attempt:{key:this.deps.key(),eventAt:this.deps.eventAt(this.deps.clock.nowMs()),count,
-        payload:{expected_version:base.snapshot.version,schema_version:CURRENT_SCHEMA,state:result.state,claims:result.claims,sessions:result.sessions,status:afkStatus(result.state,economyConfig)}}})
+        payload:{sleep_rules_version:2,expected_version:base.snapshot.version,schema_version:CURRENT_SCHEMA,state:result.state,claims:result.claims,sessions:result.sessions,status:afkStatus(result.state,economyConfig)}}})
     }
     const attempt = this.record!.attempt!
     const version = await this.deps.save.write(attempt.payload,attempt.key,attempt.eventAt)

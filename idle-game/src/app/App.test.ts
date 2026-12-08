@@ -183,3 +183,14 @@ it('keeps a blocked reason visible without opening the cloud, even while offline
  expect(app.find('.sync-explanation').exists()).toBe(false)
  app.unmount()
 })
+
+it('disables Shtab claim when a recorded sleep meets neither target and no other reward is available',()=>{
+ const pinia=createPinia(),game=useGameStore(pinia),day='2026-12-08'
+ const red={day,sleep_logged:true,bed_before_target:false,wake_before_target:false,workout_done:false,workout_is_pr:false,main_task_done:false,habits_done:0,habits_total:0,habits_points_done:0,habits_points_total:0}
+ game.auth='signed-in';game.view={...game.view,state:createInitialState(42,0),feed:{today:red,yesterday:{...red,day:'2026-12-07'},server_now_ms:0}}
+ vi.spyOn(game,'start').mockResolvedValue(undefined)
+ const app=mount(App,{global:{plugins:[pinia]}})
+ expect(app.get('.shtab-card > button').attributes('disabled')).toBeDefined()
+ expect(app.get('.shtab-card').text()).not.toContain('Забрано')
+ app.unmount()
+})

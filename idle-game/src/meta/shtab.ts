@@ -46,7 +46,8 @@ export function shtabReward(state: SaveState, feed: FeedDay, claimed: Claimed[],
   }
   const shares = feed.habits_points_total ? 3 : 2
   const shareHours = w.hours / shares, shareCrystals = w.crystals / shares
-  for (const [prefix, active] of [['sleep', feed.sleep_logged], ['bedtime', feed.bed_before_target]] as const) {
+  // Keep legacy 'sleep' claim/streak keys for wake rewards so paid days cannot be paid again.
+  for (const [prefix, active] of [['sleep', feed.sleep_logged&&feed.wake_before_target===true], ['bedtime', feed.sleep_logged&&feed.bed_before_target]] as const) {
     if (!active) continue
     const multiplier = streakMultiplier(state, prefix, day, w.streakRate, w.streakCap, 0)
     if (previous(prefix)) continue

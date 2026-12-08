@@ -53,3 +53,15 @@ it('shows separate bedtime and wake outcomes for today and yesterday',()=>{
  expect(activityStatus({...today,wake_before_target:undefined},true,'wake').color).toBe('red')
  expect(activityStatus(today,true,'wake').color).toBe('green')
 })
+
+it('offers nothing and does not show claimed for a recorded sleep with both red targets',()=>{
+ const red={...today,sleep_logged:true,bed_before_target:false,wake_before_target:false,workout_done:false,workout_is_pr:false,main_task_done:false}
+ const feed={today:red,yesterday:{...red,day:yesterday.day},server_now_ms:0},state=createInitialState(42,0)
+ expect(availableClaims(state,feed)).toBe(false)
+ expect(dayClaimed(state,feed,red)).toBe(false)
+ const w=mount(ShtabSummary,{props:{state,feed}})
+ expect(w.text()).not.toContain('Забрано')
+ expect(w.get('[aria-label="Подъём, сегодня: Упущено"] .activity-dot').classes()).toContain('red')
+ expect(w.get('[aria-label="Отбой, сегодня: Упущено"] .activity-dot').classes()).toContain('red')
+ w.unmount()
+})

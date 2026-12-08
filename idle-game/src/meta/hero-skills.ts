@@ -44,9 +44,9 @@ export const heroSkills:Readonly<Record<string,Entry>>={
   },
 
   eliana:{
-    text:{passive:'Феникс: один раз за бой спасает другую союзницу от смертельного урона с 1 HP и щитом 20% maxHp на 4 с, пока Элиана жива',ult:'Лечит всех союзниц на 25% maxHp',firstUpgrade:'Щит Феникса 30% maxHp',secondUpgrade:'Лечение 32% maxHp'},
+    text:{passive:'Феникс: один раз за бой спасает другую союзницу от смертельного урона с 1 HP и щитом 20% maxHp на 4 с, пока Элиана жива',ult:'Лечит всех союзниц на 18% maxHp',firstUpgrade:'Щит Феникса 30% maxHp',secondUpgrade:'Лечение 24% maxHp'},
     skills:{passive:[{trigger:'onAllyLethal',oncePerBattle:true,effects:[{kind:'rescue',target:'target',key:'phoenix',amount:{base:.20,first:.30},durationMs:4000}]}],
-      ult:[{kind:'heal',target:'allAllies',scale:'maxHp',amount:{base:.25,second:.32}}]}
+      ult:[{kind:'heal',target:'allAllies',scale:'maxHp',amount:{base:.18,second:.24}}]}
   },
   vespera:{
     text:{passive:'Каждая 4-я атака отнимает у цели 10 энергии',ult:'Чёрная дверь: изгоняет врагиню с наибольшей атакой на 2,5 с (босса на 1,25 с), затем наносит 250% атаки; последней доступной — урон сразу',firstUpgrade:'Урон Чёрной двери 300% атаки',secondUpgrade:'Отнимает 15 энергии; изгнание 3 с (босса на 1,5 с)'},

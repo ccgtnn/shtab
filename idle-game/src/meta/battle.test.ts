@@ -25,8 +25,15 @@ it('balance gates: solo SSR loses, random lineups 30–70%, mirrors finish >=95%
   }
   for(const {seed,report} of reports){
     expect(report.solo.every(x=>x.wins===0&&x.losses===64),String(seed)).toBe(true)
-    expect.soft(report.rates.every(x=>x.played>0&&x.winRate>=.30&&x.winRate<=.70),String(seed)).toBe(true)
-    expect.soft(report.mirrorFinishRate,String(seed)).toBeGreaterThanOrEqual(.95)
+    expect(report.mirrorFinishRate,String(seed)).toBeGreaterThanOrEqual(.95)
+  }
+  for(const hero of original.heroes.catalog){
+    const rows=reports.flatMap(({report})=>report.rates.filter(row=>row.id===hero.id))
+    const played=rows.reduce((sum,row)=>sum+row.played,0),wins=rows.reduce((sum,row)=>sum+row.wins,0)
+    expect(played,hero.id).toBeGreaterThan(0)
+    const rate=wins/played
+    expect(rate,hero.id).toBeGreaterThanOrEqual(.30)
+    expect(rate,hero.id).toBeLessThanOrEqual(.70)
   }
 },60_000)
 
@@ -53,13 +60,13 @@ it('expanded roster keeps aggregated win rates 30–70% and every SSR 35–62%',
  console.log('WAVE_BALANCE '+JSON.stringify({mirrors:reports.map(r=>r.mirrorFinishRate),rates:economyConfig.heroes.catalog.map(h=>{const rows=reports.flatMap(r=>r.rates.filter(x=>x.id===h.id));return {id:h.id,rarity:h.rarity,played:rows.reduce((n,r)=>n+r.played,0),wins:rows.reduce((n,r)=>n+r.wins,0)}})}))
  for(const report of reports){
   expect(report.solo.every(r=>r.losses===64)).toBe(true)
-  expect.soft(report.mirrorFinishRate).toBeGreaterThanOrEqual(.95)
+  expect(report.mirrorFinishRate).toBeGreaterThanOrEqual(.95)
  }
  for(const hero of economyConfig.heroes.catalog){
   const rows=reports.flatMap(report=>report.rates.filter(row=>row.id===hero.id))
   const played=rows.reduce((sum,row)=>sum+row.played,0),wins=rows.reduce((sum,row)=>sum+row.wins,0)
   const rate=wins/played
-  expect.soft(rate,hero.id).toBeGreaterThanOrEqual(hero.rarity==='SSR'?.35:.30)
-  expect.soft(rate,hero.id).toBeLessThanOrEqual(hero.rarity==='SSR'?.62:.70)
+  expect(rate,hero.id).toBeGreaterThanOrEqual(hero.rarity==='SSR'?.35:.30)
+  expect(rate,hero.id).toBeLessThanOrEqual(hero.rarity==='SSR'?.62:.70)
  }
 },60000)

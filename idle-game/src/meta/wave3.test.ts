@@ -1,6 +1,6 @@
 import { expect,it } from 'vitest'
 import { applyCommand,createInitialState,drawSummon,economyConfig,validWishlist } from './index'
-const ids=['ingrid','kira','ferra','snezhana','eliana','vespera']
+const ids=['ingrid','kira','ferra','snezhana','eliana','vespera','ragna','yunona']
 it('makes both SSR waves available in random draws, wishlists, chosen chests and SSR tokens',()=>{
  const found=new Set<string>()
  for(let seed=1;seed<=1000;seed++)found.add(drawSummon({rng:seed,pity:29},[]).hero.id)
@@ -16,5 +16,5 @@ it('makes both SSR waves available in random draws, wishlists, chosen chests and
   expect(token.ok&&token.value.state.heroes[id]?.stars).toBe(1)
  }
  expect(economyConfig.heroes.catalog.filter(h=>h.rarity==='R').map(h=>h.id)).toEqual(['mia','tara','pix','runa','kaeli','morra','bronnie','tea'])
- expect(economyConfig.heroes.catalog.filter(h=>h.rarity==='SR').map(h=>h.id)).toEqual(['seira','vale','gretta','echo','oriel','sirin','volta','astrid','ragna','yunona'])
+ expect(economyConfig.heroes.catalog.filter(h=>h.rarity==='SR').map(h=>h.id)).toEqual(['seira','vale','gretta','echo','oriel','sirin','volta','astrid'])
 })

@@ -108,11 +108,12 @@ it('matches twenty-eight approved catalog rows verbatim, with unique IDs and sev
     .map(line=>line.split('|').slice(1,-1).map(cell=>cell.trim()))
   expect(heroCatalog).toHaveLength(28)
   expect(new Set(heroCatalog.map(h=>h.id)).size).toBe(28)
+  expect(['R','SR','SSR'].map(rarity=>heroCatalog.filter(h=>h.rarity===rarity).length)).toEqual([8,8,12])
   expect(heroCatalog.map(h=>[h.id,h.name,h.faction,h.role,h.rarity,h.skillText])).toEqual(rows)
   for(const faction of ['aurora','abyss','forge','nebula'] as const){
     const members=heroCatalog.filter(h=>h.faction===faction)
     expect(members).toHaveLength(7)
-    expect(members.map(h=>h.rarity).sort()).toEqual(faction==='aurora'||faction==='abyss'?['R','R','SR','SR','SSR','SSR','SSR']:['R','R','SR','SR','SR','SSR','SSR'])
+    expect(members.map(h=>h.rarity).sort()).toEqual(['R','R','SR','SR','SSR','SSR','SSR'])
     for(const h of members)expect(heroDefinition(h.id)?.baseStats.hp).toBeGreaterThan(0)
     expect(factionBonus(members.map(h=>h.faction))).toBe(.20)
   }

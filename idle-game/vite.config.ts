@@ -46,7 +46,7 @@ export default defineConfig(({ mode }) => {
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,webp,woff2}'],
-        globIgnores: ['**/art/bg-*.webp',...actTwoLocations.flatMap(loc=>[
+        globIgnores: ['**/art/bg-*.webp','**/art/cabin-*.webp',...actTwoLocations.flatMap(loc=>[
           '**/art/loc-'+loc.id+'.webp','**/art/boss-'+loc.bossArtId+'.webp',
         ])],
         navigateFallback: 'index.html', cleanupOutdatedCaches: true, runtimeCaching: [],

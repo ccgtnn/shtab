@@ -134,6 +134,21 @@ def hero_art():
             raise ValueError(f"Crop outside image: {name}")
         image.resize((128, 128), RESAMPLE, box=box).save(ART / f"{name}-face.webp", "WEBP", quality=90, method=6)
         ImageOps.fit(image, (720, 1080), RESAMPLE).save(ART / f"{name}.webp", "WEBP", quality=85, method=6)
+def cabin_art():
+    currency("nav-cabins", size=256)
+    for faction in ("aurora", "abyss", "forge", "nebula"):
+        image = ImageOps.exif_transpose(Image.open(SOURCE / f"cabin-{faction}.jpg")).convert("RGB")
+        image = image.resize((900, round(image.height * 900 / image.width)), RESAMPLE)
+        path = ART / f"cabin-{faction}.webp"
+        for quality in range(85, 34, -5):
+            image.save(path, "WEBP", quality=quality, method=6)
+            if path.stat().st_size <= 180_000:
+                break
+        else:
+            raise ValueError(f"Cabin background exceeds 180 KB: {path.name}")
+        print(f"{path.name}: {image.size}, {path.stat().st_size} bytes, quality {quality}")
+
+
 def campaign_art():
     hero_art()
     for faction in ("aurora", "abyss", "forge", "nebula"):
@@ -195,6 +210,7 @@ if __name__ == "__main__":
     parser.add_argument("--profile-art-only", action="store_true")
     parser.add_argument("--campaign-art-only", action="store_true")
     parser.add_argument("--heroes-only", action="store_true")
+    parser.add_argument("--cabins-only", action="store_true")
     parser.add_argument("--act1-only", action="store_true")
     parser.add_argument("--act2-only", action="store_true")
     parser.add_argument("--equipment-only", action="store_true")
@@ -215,6 +231,9 @@ if __name__ == "__main__":
         raise SystemExit(0)
     if args.navigation_only:
         navigation_art()
+        raise SystemExit(0)
+    if args.cabins_only:
+        cabin_art()
         raise SystemExit(0)
     if args.heroes_only:
         hero_art()

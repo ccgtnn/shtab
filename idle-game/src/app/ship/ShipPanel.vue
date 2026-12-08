@@ -9,15 +9,17 @@ import { afkPreview } from './afk-preview'
 import CompartmentSheet from './CompartmentSheet.vue'
 import EquipmentRewards from '../crew/EquipmentRewards.vue'
 import CurrencyIcon from './CurrencyIcon.vue'
+import ShipLife from './ShipLife.vue'
 const props=defineProps<{state:SaveState;day?:GameDay;busy:boolean;dispatch:(command:Command)=>Promise<boolean>}>()
-const collected=ref(false)
+const collected=ref(false),paused=ref(document.hidden)
+const visibility=()=>{paused.value=document.hidden}
 const selected=ref<CompartmentId|null>(null),working=ref(false),now=ref(systemClock.nowMs())
 const dailyReady=computed(()=>props.state.lastDailyLogin===null||props.state.lastDailyLogin<(props.day??gameDayKeyFallback(now.value)))
 const lit=computed(()=>new Set(visibleBands(props.state.compartments).map(b=>b.id)))
 const afk=computed(()=>afkPreview(props.state,now.value,props.day))
 let timer:ReturnType<typeof globalThis.setInterval>|undefined
-onMounted(()=>{timer=globalThis.setInterval(()=>{now.value=systemClock.nowMs()},1000)})
-onBeforeUnmount(()=>{if(timer!==undefined)globalThis.clearInterval(timer)})
+onMounted(()=>{document.addEventListener('visibilitychange',visibility);timer=globalThis.setInterval(()=>{now.value=systemClock.nowMs()},1000)})
+onBeforeUnmount(()=>{document.removeEventListener('visibilitychange',visibility);if(timer!==undefined)globalThis.clearInterval(timer)})
 async function upgrade(id:CompartmentId){
   if(working.value||props.busy)return
   working.value=true
@@ -33,7 +35,7 @@ async function collect(){
 </script>
 <template>
   <section aria-label="Корабль Mk.I" class="ship-panel">
-    <div class="ship-art">
+    <div class="ship-art" :class="{'ship-paused':paused}">
       <svg v-if="activeSeason(day??gameDayKeyFallback(now)).id==='new-year'" class="ship-garland" viewBox="0 0 400 40" aria-hidden="true">
         <path d="M0 6 Q100 38 200 6 Q300 38 400 6" fill="none" stroke="#9b864b" stroke-width="2" />
         <circle v-for="n in 15" :key="n" :cx="n*25" :cy="6+16*Math.abs(Math.sin(n*Math.PI/8))" r="4" :style="{animationDelay:n*.17+'s'}" />
@@ -42,6 +44,7 @@ async function collect(){
       <img class="ship-space" :src="artUrl('space-bg')" :width="SHIP_WIDTH" :height="SHIP_HEIGHT" decoding="async" alt="">
       <img class="ship-base" :src="artUrl('ship-off')" :width="SHIP_WIDTH" :height="SHIP_HEIGHT" decoding="async" alt="Корабль Mk.I">
       <img v-for="band in shipBands" :key="band.id" class="ship-lit" :class="{lit:lit.has(band.id)}" :src="artUrl('ship-on')" :width="SHIP_WIDTH" :height="SHIP_HEIGHT" decoding="async" alt="" :style="{clipPath:bandClip(band)}">
+      <ShipLife :levels="state.compartments" />
       <button v-for="band in shipBands" :key="band.id" type="button" class="ship-band" :style="bandPosition(band)" :aria-label="band.label+', уровень '+state.compartments[band.id]" @click="selected=band.id">
         <span class="ship-level-badge" :class="{muted:!lit.has(band.id)}">ур. {{ state.compartments[band.id] }}</span>
       </button>
@@ -65,6 +68,8 @@ async function collect(){
 </template>
 
 <style scoped>
+.ship-band {z-index:2}
+.ship-paused .ship-garland circle {animation-play-state:paused}
 .ship-garland {position:absolute;top:0;left:0;width:100%;z-index:4;pointer-events:none}
 .ship-garland circle {fill:#ffe5a0;filter:drop-shadow(0 0 4px #ffcf65);animation:garland-glow 2.4s ease-in-out infinite alternate}
 @keyframes garland-glow {from{opacity:.5}to{opacity:1}}

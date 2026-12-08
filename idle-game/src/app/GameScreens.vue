@@ -23,6 +23,7 @@ const BonusBoardView=defineAsyncComponent(()=>import('./rift/BonusBoardView.vue'
 const TrainingView=defineAsyncComponent(()=>import('./training/TrainingView.vue'))
 const RiftTower=defineAsyncComponent(()=>import('./rift/RiftTower.vue'))
 const TowerBoardBattle=defineAsyncComponent(()=>import('./rift/TowerBoardBattle.vue'))
+const CabinsView=defineAsyncComponent(()=>import('./cabins/CabinsView.vue'))
 const CargoView=defineAsyncComponent(()=>import('./cargo/CargoView.vue'))
 const SeasonCalendar=defineAsyncComponent(()=>import('./SeasonCalendar.vue'))
 const CrewView=defineAsyncComponent(()=>import('./crew/CrewView.vue'))
@@ -40,6 +41,7 @@ const BattleView=defineAsyncComponent(()=>import('./campaign/BattleView.vue'))
       </button>
     </template>
     <SeasonCalendar v-else-if="page==='season-calendar'&&game.view.state" :state="game.view.state" :day="day" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" @back="page='home'" />
+    <CabinsView v-else-if="page==='cabins'&&game.view.state" :state="game.view.state" @back="page='home'" />
     <CargoView v-else-if="page==='cargo'&&game.view.state" :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" :notice="game.view.notice" @back="page='home'" />
     <CrewView v-else-if="page==='crew'&&game.view.state" :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" @back="page='home'" @summon="summonBack='crew';page='summon'" />
     <SummonView v-else-if="page==='summon'&&game.view.state" :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" :notice="game.view.notice" @back="page=summonBack" />

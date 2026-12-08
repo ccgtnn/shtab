@@ -78,7 +78,7 @@ export function applyCommand(state: SaveState, cmd: Command, nowMs: number, conf
   resetNeurosync(draft,bonusDay)
   let reward = zeroAmounts(), claims: Claim[] = [], sessions: GameSession[] = []
   switch (cmd.type) {
-    case 'safe-settle':case 'safe-deposit':case 'safe-withdraw':case 'safe-collect': {
+    case 'safe-upgrade':case 'safe-settle':case 'safe-deposit':case 'safe-withdraw':case 'safe-collect': {
       const error=applySafeAction(draft,cmd,config)
       if(error==='NO_OP')return ok({state,claims:[],sessions:[],reward:zeroAmounts()})
       if(error)return err(error)

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref,watch } from 'vue'
 import { artUrl } from './ship/layout'
-const props=defineProps<{art:'bg-tower'|'bg-new-year'|'bg-cargo'}>()
+const props=defineProps<{art:'bg-tower'|'bg-new-year'|'bg-cargo'|'bg-safe'}>()
 const loaded=ref(false)
 watch(()=>props.art,()=>{loaded.value=false})
 </script>

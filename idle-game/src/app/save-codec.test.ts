@@ -36,7 +36,7 @@ void training;void zoneCounts
 const v1:SaveStateV1={...old,schemaVersion:1}
 it('decodes live v1 server shape and rejects future schemas',()=>{
   expect(decodeState(v1,1)).toEqual(current)
-  expect(()=>decodeState({...current,schemaVersion:23},23)).toThrow(FutureSchema)
+  expect(()=>decodeState({...current,schemaVersion:24},24)).toThrow(FutureSchema)
 })
 it('migrates cached state but preserves exact uncertain v1 request',()=>{
   const attempt={key:'00000000-0000-4000-8000-000000000001',eventAt:'1970-01-01T00:00:00.000Z',count:1,payload:{expected_version:1,schema_version:1,state:v1,claims:[],sessions:[]}}
@@ -396,4 +396,30 @@ it('migrates an exact v21 uncertain request while preserving its faction chest a
  expect(out.attempt).toEqual(attempt);expect(out.initial.safe).toEqual(current.safe)
  expect(out.initial.factionChest).toEqual(old.factionChest);expect(out.initial.summonPity).toBe(29)
  expect(out.pendingCommands[0]!.command).toEqual(command)
+})
+
+it('migrates v22 safe losslessly while preserving its uncertain payload and queued upgrade',()=>{
+ const current=createInitialState(42,0)
+ const legacySafe={principal:2700,rate:11,accrued:823400,ready:480,weekStart:'2026-12-04',lastDay:'2026-12-08',lastNight:'2026-12-07'}
+ const old={...current,schemaVersion:22 as const,safe:legacySafe}
+ const attempt={key:'00000000-0000-4000-8000-000000000022',eventAt:'2026-12-08T12:00:00.000Z',count:1,payload:{expected_version:1,schema_version:22,state:old,claims:[],sessions:[]}}
+ const upgrade={type:'safe-upgrade',levels:10,expectedLevel:0}
+ const raw={snapshot:{version:1,schemaVersion:22,state:old,claims:[]},initial:old,pendingCommands:[{command:{type:'safe-deposit',amount:100,expectedPrincipal:2600},nowMs:0},{command:upgrade,nowMs:0}],attempt}
+ const before=JSON.stringify(raw),out=decodeCache(raw)
+ expect(out.initial).toEqual({...old,schemaVersion:23,safe:{...legacySafe,level:0}})
+ expect(out.snapshot.state).toEqual(out.initial);expect(out.snapshot.schemaVersion).toBe(23)
+ expect(out.attempt).toEqual(attempt);expect(Object.hasOwn(out.attempt!.payload.state,'safe')).toBe(true)
+ expect(Object.hasOwn((out.attempt!.payload.state as typeof old).safe,'level')).toBe(false)
+ expect(out.pendingCommands[1]!.command).toEqual(upgrade)
+ expect(decodeCache(JSON.parse(JSON.stringify(out))).attempt).toEqual(attempt)
+ expect(JSON.stringify(raw)).toBe(before)
+ expect(()=>decodeState({...old,safe:{...legacySafe,principal:3001}},22)).toThrow()
+ expect(()=>decodeCache({...raw,pendingCommands:[{command:{...upgrade,levels:2},nowMs:0}]})).toThrow()
+})
+it.each([[0,3000],[1,3070],[50,6500],[100,10000]])('v23 caps deposits at the capacity of level %s',(level,capacity)=>{
+ const state=createInitialState(42,0)
+ state.safe={...state.safe,level,principal:capacity!,weekStart:'2026-12-08',lastDay:'2026-12-08'}
+ expect(decodeState(state,23)).toEqual(state)
+ expect(()=>decodeState({...state,safe:{...state.safe,principal:capacity!+1}},23)).toThrow()
+ for(const invalidLevel of [-1,0.5,101])expect(()=>decodeState({...state,safe:{...state.safe,level:invalidLevel}},23)).toThrow()
 })

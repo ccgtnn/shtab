@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest'
 import { afkStatus,economyConfig,createInitialState, type Command, type SaveState, type WireSaveState } from '../meta'
-import { VersionConflict, ClaimRejected, Offline, type GameFeed, type ServerSnapshot, type CacheRecord, type CommitPayload } from '../infra'
+import { VersionConflict, ClaimRejected, Offline, rpcError, type GameFeed, type ServerSnapshot, type CacheRecord, type CommitPayload } from '../infra'
 import { GameSync, type SyncView } from './sync'
 import { replay } from './replay'
 import { decodeState, decodeCache } from './save-codec'
@@ -23,7 +23,7 @@ function harness() {
   const deps={clock:{nowMs:()=>now},seed:()=>42,key:()=>`00000000-0000-4000-8000-${String(++id).padStart(12,'0')}`,eventAt:()=> '1970-01-02T00:00:00.000Z',
     feed:{load:vi.fn(async()=>feed)},save:{load,write},cache}
   const make=()=>new GameSync(deps,v=>{view=v})
-  return {make,load,write,cache,get view(){return view},setCurrent:(s:ServerSnapshot<SaveState>)=>{current=s}}
+  return {make,load,write,cache,feedLoad:deps.feed.load,get view(){return view},setCurrent:(s:ServerSnapshot<SaveState>)=>{current=s}}
 }
 it('rebases commands once after VersionConflict',async()=>{
   const h=harness(), s=h.make();s.hydrate();await s.sync()
@@ -308,4 +308,33 @@ it('sends the exact uncertain v22 safe payload before replaying an upgrade in v2
  expect(next.schema_version).toBe(24)
  expect(next.state).toMatchObject({safe:{...old.safe,level:1},balances:{credits:0}})
  expect(h.view.pending).toBe(0)
+})
+
+it('removes a weekly bonus after corrected sleep, preserves adjacent actions and never retries the rejected batch in a loop',async()=>{
+ const h=harness(),base=createInitialState(42,0)
+ base.balances.crystals=200
+ for(const prefix of ['sleep','bedtime','chest-ideal-sleep'])base.localClaims[prefix+':'+today]=1
+ h.setCurrent(snapshot(1,base))
+ const ideal={...blank(today),sleep_logged:true,bed_before_target:true,wake_before_target:true,sleep_week:3}
+ h.feedLoad.mockResolvedValue({...feed,today:ideal})
+ const s=h.make();await s.sync()
+ expect(s.dispatch({type:'CLAIM_SHTAB_DAY',day:today,feedDay:ideal,serverToday:today,claimed:[]})).toBe(true)
+ expect(s.dispatch({type:'COLLECT_AFK'})).toBe(true)
+ expect(s.dispatch({type:'wishlist-set',ids:['lyra']})).toBe(true)
+ expect(h.view.state?.balances.crystals).toBe(1200)
+ h.write.mockImplementationOnce(async()=>{
+  h.feedLoad.mockResolvedValue({...feed,today:{...ideal,sleep_week:2,wake_before_target:false}})
+  throw rpcError({code:'23514',message:'Sleep week threshold not earned'})
+ })
+ await s.sync()
+ expect(h.write).toHaveBeenCalledTimes(2)
+ expect(h.write.mock.calls[0]![0].claims).toEqual([{key:'sleep-week-3:'+today,day:today}])
+ expect(h.write.mock.calls[1]![0].claims).toEqual([])
+ expect(h.view.state?.balances.crystals).toBe(200)
+ expect(h.view.state?.balances.credits).toBe(480)
+ expect(h.view.state?.wishlist).toEqual(['lyra'])
+ expect(h.view.state?.localClaims['sleep-week-3:'+today]).toBeUndefined()
+ expect(h.cache.load()?.pendingCommands).toEqual([]);expect(h.cache.load()?.attempt).toBeNull()
+ await s.sync();await s.sync()
+ expect(h.write).toHaveBeenCalledTimes(2);expect(h.view.pending).toBe(0)
 })

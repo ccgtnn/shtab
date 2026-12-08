@@ -6,3 +6,9 @@ const normalize=(text:string)=>text.replace(/[\u00a0\u202f]/g,' ').replace(/^[�
 export const formatInteger=(value:number)=>normalize(integer.format(value))
 export const formatDecimal=(value:number)=>normalize(decimal.format(value))
 export const formatSpeed=(value:number)=>normalize(speed.format(value))
+
+const plural=new Intl.PluralRules(locale)
+export function formatNights(count:number){
+ const form=plural.select(count)
+ return formatInteger(count)+' '+(form==='one'?'ночь':form==='few'?'ночи':'ночей')
+}

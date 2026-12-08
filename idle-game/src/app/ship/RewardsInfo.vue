@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { economyConfig as config } from '../../meta'
-import { formatInteger,formatDecimal } from '../format-number'
+import { formatInteger,formatDecimal,formatNights } from '../format-number'
 defineProps<{settings?:{target_bedtime:string;target_wake:string}}>()
 const clock=(value:string)=>value.slice(0,5).replace(/^0/,'')
 defineEmits<{close:[]}>()
@@ -14,7 +14,7 @@ defineEmits<{close:[]}>()
    <dt>Отбой до цели</dt><dd>Одна доля общего бюджета {{ formatInteger(config.wellbeing.crystals) }} 💎 и {{ formatDecimal(config.wellbeing.hours) }} часов ресурсов. Если есть привычки, бюджет делится на три части, иначе на две.</dd>
    <dt>Подъём до цели</dt><dd>Ещё одна такая же доля общего бюджета за записанный сон и подъём не позже цели.</dd>
    <dt>Идеальный сон</dt><dd>Ещё {{ formatInteger(config.idealSleep.crystals) }} 💎 за ночь, один раз за день.</dd>
-   <dt>Сон на неделе</dt><dd>С понедельника по воскресенье, подряд не обязательно. <span v-for="bonus in config.sleepWeek" :key="bonus.nights">{{ bonus.nights }} ночей — ещё {{ formatInteger(bonus.crystals) }} 💎. </span>Каждый бонус выдаётся один раз за неделю.</dd>
+   <dt>Сон на неделе</dt><dd>С понедельника по воскресенье, подряд не обязательно. <span v-for="bonus in config.sleepWeek" :key="bonus.nights">{{ formatNights(bonus.nights) }} — ещё {{ formatInteger(bonus.crystals) }} 💎. </span>Каждый бонус выдаётся один раз за неделю.</dd>
    <dt>Штанга</dt><dd>{{ formatInteger(config.barbell.crystals) }} 💎 и {{ formatDecimal(config.barbell.hours) }} часов ресурсов.</dd>
    <dt>Рекорд в штанге</dt><dd>Ещё {{ formatInteger(config.barbell.prCrystals) }} 💎 и {{ formatDecimal(config.barbell.prHours) }} часа ресурсов.</dd>
    <dt>Привычки</dt><dd>Треть бюджета подъёма, отбоя и привычек, пропорционально выполненным очкам. Награду можно добрать после новых отметок.</dd>

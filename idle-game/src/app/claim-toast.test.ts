@@ -30,3 +30,9 @@ it('reports the configured main-task and weekly rewards',()=>{
  const text=claimToast(out.value.state,out.value.claims,[cmd],day)
  expect(text).toContain('+400 💎 за главное дело');expect(text).toContain('5 ночей вовремя на этой неделе: +2 000 💎')
 })
+it.each([[3,'3 ночи'],[5,'5 ночей'],[7,'7 ночей']] as const)('declines the weekly toast for %s nights',(count,phrase)=>{
+ const day='2026-12-13',state=createInitialState(42,0)
+ const feedDay:FeedDay={day,sleep_logged:true,bed_before_target:true,wake_before_target:true,sleep_week:count,workout_done:false,workout_is_pr:false,habits_done:0,habits_total:0,habits_points_done:0,habits_points_total:0,main_task_done:false}
+ const cmd={type:'CLAIM_SHTAB_DAY' as const,day,feedDay,serverToday:day,claimed:[]}
+ expect(claimToast(state,[{key:'sleep-week-'+count+':'+day,day}],[cmd],day)).toContain(phrase+' вовремя на этой неделе:')
+})

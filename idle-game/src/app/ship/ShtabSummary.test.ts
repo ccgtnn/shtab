@@ -74,3 +74,7 @@ it('shows one weekly progress line and hides it for a legacy feed',async()=>{
   await w.setProps({feed:{...feed,today}});expect(w.find('.sleep-week-summary').exists()).toBe(false)
  }finally{w.unmount()}
 })
+it('declines all weekly thresholds in the rewards help',()=>{
+ const w=mount(RewardsInfo,{global:{stubs:{Teleport:true}}})
+ try{for(const phrase of ['3 ночи','5 ночей','7 ночей'])expect(w.text()).toContain(phrase)}finally{w.unmount()}
+})

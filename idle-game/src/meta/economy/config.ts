@@ -94,7 +94,7 @@ export const economyConfig = {
         endlessMidGrowth: 1.00164 as number | undefined, afkPerStage: .03, afkCap: 3, hours: { normal: .5, stageBoss: 1,
             chapterBoss: 2 }, crystals: { normal: 10, stageBoss: 30, chapterBoss: 50 }
     },
-    battle: { ...defaultBattleRules },
+    battle: { ...defaultBattleRules, meanAttackSpeed:1.2 },
     summon: {
         singleCost: 150, batchCost: 1350, batchSize: 10, chances: { R: .655, SR: .30, SSR: .045 }, pityLimit: 30,
         wishlistLimit: 2, wishlistChance: .75, starterUnique: 5, starterBalanced: true, shardCost: 30

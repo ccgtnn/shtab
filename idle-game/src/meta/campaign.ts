@@ -1,3 +1,4 @@
+import { normalizeBattleSpeed } from './battle-tempo'
 import { activeSeason } from './seasons'
 import { grantItems } from './items'
 import { next, type Squad,type BattleUnitInput,type CampaignUnit,type CampaignBattleReceipt,type SkillRulesVersion,type GameDay } from '../core'
@@ -142,7 +143,7 @@ export function applyCampaignAction(draft:SaveState,cmd:CampaignAction,nowMs:num
   const g=globalStage(cmd.chapter,cmd.stage),current=globalStage(draft.campaign.chapter,draft.campaign.stage)
   if(g>current)return null
   if(!Number.isFinite(enemyGrowth(g,config)))return null
-  const teamA=playerTeam(draft,config,day),teamB=enemyTeam(cmd.chapter,cmd.stage,config)
+  const {teamA,teamB}=normalizeBattleSpeed(playerTeam(draft,config,day),enemyTeam(cmd.chapter,cmd.stage,config),config)
   if(teamA.length<enemyCount(cmd.chapter,cmd.stage))return null
   const draw=next(draft.campaignRng),seed=Math.floor(draw.value*4294967296)
   const neuroSync=1+neurosyncBonus(draft,day,config)

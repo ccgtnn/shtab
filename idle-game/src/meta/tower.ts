@@ -1,3 +1,4 @@
+import { normalizeBattleSpeed } from './battle-tempo'
 import { dayOrdinal, next, type GameDay } from '../core'
 import { enemyGrowth, enemyTeam, playerTeam, replayCampaignBattle, validSquad } from './campaign'
 import { economyConfig, hourlyRate, zeroAmounts, type EconomyConfig } from './economy/config'
@@ -50,9 +51,9 @@ export function prepareTowerBattle(state: SaveState, floor: number, day: GameDay
   if(wins>=config.tower.dailyWins)return null
   const teamA=playerTeam(state,config,day)
   if(teamA.length!==5)return null
-  const seed=towerSeed(floor),teamB=towerEnemies(floor,config)
+  const seed=towerSeed(floor),teams=normalizeBattleSpeed(teamA,towerEnemies(floor,config),config)
   const neuroSync=1+neurosyncBonus(state,day,config),bonuses=shipBattleBonuses(state,config)
-  const receipt={seed,teamA,teamB,neuroSync,...bonuses,skillRules:'rarity' as const}
+  const receipt={seed,...teams,neuroSync,...bonuses,skillRules:'rarity' as const}
   return {receipt,wins,consolations}
 }
 export function simulateTowerBattle(receipt: NonNullable<ReturnType<typeof prepareTowerBattle>>['receipt'], floor:number, moves?:readonly TowerMatch3Move[], config:EconomyConfig=economyConfig) {

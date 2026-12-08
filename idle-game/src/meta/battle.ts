@@ -1,3 +1,4 @@
+import { normalizeBattleSpeed } from './battle-tempo'
 import { next,type BattleTeam,type BattleUnitInput,type HeroIdentity,type Position } from '../core'
 import { simulateBattle } from '../engines'
 import { economyConfig,type EconomyConfig } from './economy/config'
@@ -20,6 +21,10 @@ export function battleUnit(id:string,level:number,stars:number,combatId:string,c
   return {id:combatId,heroId:id,rarity:hero.rarity,faction:hero.faction,position:positionFor(hero),stats:state?equipmentStats(stats,state,id,config):stats,stars,skills:hero.skills}
 }
 export function runBalance(config:EconomyConfig=economyConfig,seed=20261207):BalanceReport{
+  const fight=(a:BattleTeam,b:BattleTeam,seed:number)=>{
+    const {teamA,teamB}=normalizeBattleSpeed(a.units,b.units,config)
+    return simulateBattle({...a,units:teamA},{...b,units:teamB},seed,rules)
+  }
   const catalog=config.heroes.catalog
   const rules={...config.battle,faction:config.heroes.factionBonus}
   let rng=seed>>>0
@@ -36,7 +41,7 @@ export function runBalance(config:EconomyConfig=economyConfig,seed=20261207):Bal
     // Exactly five different R heroes on each of 64 seeded trials.
     if(rare.length<5)throw Error('Balance requires at least five distinct R heroes')
     for(let i=0;i<64;i++){
-      const result=simulateBattle(team([h.id],'A'),team(shuffle(rare).slice(0,5),'B'),word(),rules)
+      const result=fight(team([h.id],'A'),team(shuffle(rare).slice(0,5),'B'),word())
       if(result.winner==='A')record.wins++
       else if(result.winner==='B')record.losses++
       else record.timeouts++
@@ -52,7 +57,7 @@ export function runBalance(config:EconomyConfig=economyConfig,seed=20261207):Bal
   }
   let randomTimeouts=0,mirrorFinished=0
   for(let i=0;i<200;i++){
-    const [a,b]=sample(),result=simulateBattle(team(a,'A'),team(b,'B'),word(),rules)
+    const [a,b]=sample(),result=fight(team(a,'A'),team(b,'B'),word())
     if(result.winner==='timeout')randomTimeouts++
     for(const row of rates){
       const side=a.includes(row.id)?'A':b.includes(row.id)?'B':null
@@ -61,7 +66,7 @@ export function runBalance(config:EconomyConfig=economyConfig,seed=20261207):Bal
   }
   for(let i=0;i<200;i++){
     const [a]=sample()
-    const result=simulateBattle(team(a,'A'),team(a,'B'),word(),rules)
+    const result=fight(team(a,'A'),team(a,'B'),word())
     if(result.winner!=='timeout'&&result.durationMs<rules.limitMs)mirrorFinished++
   }
   for(const row of rates)row.winRate=row.played?row.wins/row.played:0

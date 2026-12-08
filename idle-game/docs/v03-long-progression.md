@@ -1,6 +1,6 @@
 # v0.3 — Долгая прогрессия (2 года игры)
 
-Ориентир — Mobile Legends: Adventure ([исследование MLA](research-mla.md)). Цель темпа — медиана в [симуляторе прогрессии](progression-sim.md).
+Ориентир — Mobile Legends: Adventure ([исследование MLA](archive/research-mla.md)). Цель темпа — медиана в [симуляторе прогрессии](archive/progression-sim.md).
 
 | Срок | Целевая глава |
 | --- | --- |

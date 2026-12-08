@@ -1,11 +1,14 @@
 import { expect,it } from 'vitest'
 import { readFileSync,existsSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
 import { resolve } from 'node:path'
 import { cwd } from 'node:process'
 import { bossArtId,chapterLocation,locations,enemyTeam,storyChapters,storyActs,echoArrival } from './index'
 
 it('matches the approved chapter art table, including each boss portrait crop',()=>{
   const root=resolve(cwd(),'idle-game')
+  // Sparse checkouts retain source entries in Git even when JPGs are not materialized.
+  const sources=new Map(execFileSync('git',['ls-files','-v','--','idle-game/art-src/'],{cwd:resolve(root,'..'),encoding:'utf8'}).trim().split('\n').map(line=>[line.slice(2),line[0]]))
   const spec=readFileSync(resolve(root,'docs/v02-crew-campaign.md'),'utf8')
   const rows=spec.split('\n').filter(line=>/^\| [a-z-]+ \| [a-z-]+ \| [\d.]+,/.test(line)).map(line=>line.split('|').slice(1,-1).map(cell=>cell.trim()))
   expect(rows).toHaveLength(10)
@@ -20,7 +23,10 @@ it('matches the approved chapter art table, including each boss portrait crop',(
     expect(cy-size/3).toBeGreaterThanOrEqual(0)
     expect(cy+size/3).toBeLessThanOrEqual(1)
     for(const name of ['loc-'+loc.id,'boss-'+loc.bossArtId]){
-      expect(existsSync(resolve(root,'art-src',name+'.jpg'))).toBe(true)
+      const source='idle-game/art-src/'+name+'.jpg'
+      expect(sources.has(source)).toBe(true)
+      // Full checkouts still require the original file; only Git's skip-worktree permits absence.
+      expect(existsSync(resolve(root,'art-src',name+'.jpg'))||sources.get(source)==='S').toBe(true)
       expect(existsSync(resolve(root,'public/art',name+'.webp'))).toBe(true)
     }
     expect(existsSync(resolve(root,'public/art','boss-'+loc.bossArtId+'-face.webp'))).toBe(true)

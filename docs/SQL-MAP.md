@@ -85,10 +85,10 @@
 | `money_snapshot` | M21:125 | — | money, ai_security_catalog |
 | `money_write` | M21:183 | — | money, ai_security_catalog |
 
-| `game_feed` | M27:88 | M22, M26 | game_core, game_sleep_streak, ai_security_catalog |
+| `game_feed` | M27:88 | M22, M26 | game_core, game_sleep_streak, game_wake_target, ai_security_catalog |
 | `game_load` | M22:126 | — | game_core, ai_security_catalog |
-| `game_write` | M27:110 | M22, M23, M24, M25 | game_core, game_weighted_habits, game_status, ai_security_catalog |
-| `game_status` | M27:225 | M24 | game_status, ai_security_catalog |
+| `game_write` | M27:110 | M22, M23, M24, M25 | game_core, game_weighted_habits, game_status, game_wake_target, ai_security_catalog |
+| `game_status` | M27:225 | M24 | game_status, game_wake_target, ai_security_catalog |
 | `game_profile` | M25:111 | — | game_profile, ai_security_catalog |
 
 ## Private helpers

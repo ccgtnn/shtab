@@ -711,6 +711,7 @@ export type Database = {
           id: string
           source: string
           target_bedtime: string
+          target_wake: string
           target_weight: number
           timezone: string
           updated_at: string
@@ -723,6 +724,7 @@ export type Database = {
           id?: string
           source?: string
           target_bedtime?: string
+          target_wake?: string
           target_weight?: number
           timezone?: string
           updated_at?: string
@@ -735,6 +737,7 @@ export type Database = {
           id?: string
           source?: string
           target_bedtime?: string
+          target_wake?: string
           target_weight?: number
           timezone?: string
           updated_at?: string

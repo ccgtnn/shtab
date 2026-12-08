@@ -11,7 +11,7 @@ const busy = ref(false),
   error = ref('')
 const sleepTargets=ref({bedtime:'23:00',wake:'09:00'}),sleepLoading=ref(true),sleepBusy=ref(false),sleepError=ref(''),sleepSaved=ref(false)
 watch(()=>session.session?.userId,async userId=>{
-  sleepLoading.value=true;sleepError.value='';sleepSaved.value=false
+  sleepLoading.value=true;sleepError.value='';sleepSaved.value=false;sleepTargets.value={bedtime:'23:00',wake:'09:00'}
   if(!userId)return
   try{
     const result=await loadSleepTargets(userId)

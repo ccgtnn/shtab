@@ -396,7 +396,7 @@ export function runProgression(variant='current',seed=42,days=PLAYER.days,waves=
     if(loginEnabled)step({type:'daily-login'})
     const weekday=(n-1)%7,ideal=PLAYER.idealDays.includes(weekday)
     sleepStreak=ideal?sleepStreak+1:0
-    const feed:FeedDay={day,sleep_logged:ideal,bed_before_target:ideal,sleep_streak:sleepStreak,workout_done:PLAYER.workoutDays.includes(weekday),workout_is_pr:false,main_task_done:PLAYER.taskDays.includes(weekday),habits_done:0,habits_total:0,habits_points_done:0,habits_points_total:0}
+    const feed:FeedDay={day,sleep_logged:ideal,bed_before_target:ideal,wake_before_target:ideal,sleep_streak:sleepStreak,workout_done:PLAYER.workoutDays.includes(weekday),workout_is_pr:false,main_task_done:PLAYER.taskDays.includes(weekday),habits_done:0,habits_total:0,habits_points_done:0,habits_points_total:0}
     // Count the daily ideal-sleep crystals and streak rewards through the same claim as the game.
     step({type:'CLAIM_SHTAB_DAY',day,serverToday:day,feedDay:feed,claimed:[]})
     const id='sim-'+day

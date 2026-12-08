@@ -48,7 +48,6 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run check:types
-        continue-on-error: true # Temporary: collect generated types for the additive schema.
       - name: Test Shtab
         if: steps.projects.outputs.web == 'true'
         run: npm run test:web
@@ -92,7 +91,6 @@ jobs:
         if: steps.database.outputs.enabled == 'true'
         run: supabase start
       - name: Database tests
-        continue-on-error: true # Temporary: collect pgTAP feedback and generated types together.
         if: steps.database.outputs.enabled == 'true'
         run: |
           supabase test db

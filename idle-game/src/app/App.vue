@@ -9,12 +9,19 @@ import { useGameStore } from './store'
 import { useScreenNavigation } from './use-screen-navigation'
 import GameScreens from './GameScreens.vue'
 import SyncStatus from './SyncStatus.vue'
+import UpdatePrompt from './UpdatePrompt.vue'
 import CurrencyBar from './ship/CurrencyBar.vue'
 import { artUrl } from './ship/layout'
 import { systemClock } from '../infra'
 import { trainingClock } from './training/clock'
 const { needRefresh,updateServiceWorker }=useRegisterSW()
 const game=useGameStore()
+const updateDismissed=ref(false),updating=ref(false)
+async function installUpdate(){
+ if(updating.value)return
+ updating.value=true
+ try{await updateServiceWorker(true)}finally{updating.value=false}
+}
 const rewardToast=ref('')
 let toastTimer:ReturnType<typeof globalThis.setTimeout>|undefined
 watch(()=>game.view.rewardToast,toast=>{
@@ -49,6 +56,7 @@ onBeforeUnmount(()=>{
   <SandboxPanel v-if="game.sandbox&&!focusedBoard" :dispatch="game.dispatch" :set-day="game.setSandboxDay" @bonus="openBonus()" @boss="showBossPreview" />
   <StoryOverlay v-if="previewBoss" :key="previewBoss.key" :scene="previewBoss" intro @done="previewBoss=null" />
   <SeasonSnow v-if="winter&&game.auth==='signed-in'" />
+  <UpdatePrompt v-if="needRefresh&&!updateDismissed&&page==='home'&&game.auth==='signed-in'&&game.view.state&&!previewBoss" :pending="game.view.pending>0" :busy="updating" @later="updateDismissed=true" @update="installUpdate" />
   <main class="ship-shell" :class="{'in-sandbox':game.sandbox&&!focusedBoard,'winter-theme':winter,'with-currencies':currenciesVisible,'with-campaign':page==='campaign'}">
     <header v-if="page==='home'||game.auth!=='signed-in'" :class="{'home-header':page==='home'&&game.auth==='signed-in'}">
       <a v-if="page==='home'&&game.auth==='signed-in'" class="hq-link" href="/shtab/" aria-label="Вернуться в Штаб"><img :src="artUrl('nav-hq')" alt="" width="36" height="36"></a>
@@ -68,14 +76,11 @@ onBeforeUnmount(()=>{
     </section>
     <GameScreens v-else :game="game" :day="day" :navigation="navigation" />
     <CurrencyBar v-if="currenciesVisible&&game.view.state" :balances="game.view.state.balances" />
-    <div v-if="rewardToast||needRefresh" class="game-notifications">
+    <div v-if="rewardToast" class="game-notifications">
     <aside v-if="rewardToast" class="game-reward-toast" role="status">
       <span>{{ rewardToast }}</span><button type="button" aria-label="Закрыть уведомление" @click="rewardToast=''">×</button>
     </aside>
-    <aside v-if="needRefresh" class="ship-update" role="status">
-      <p>Доступно обновление</p>
-      <button type="button" @click="updateServiceWorker(true)">Обновить</button>
-    </aside>
+
     </div>
   </main>
 </template>
@@ -85,7 +90,7 @@ onBeforeUnmount(()=>{
 .ship-shell.with-campaign{padding:0;gap:0}
 .ship-shell.with-campaign.in-sandbox{padding-top:calc(24px + env(safe-area-inset-top))}
 .ship-shell.with-campaign.in-sandbox :deep(.campaign-polished){height:calc(100dvh - 24px - env(safe-area-inset-top));padding-top:0}
-.ship-shell.in-sandbox {padding-top:calc(24px + env(safe-area-inset-top) + var(--ship-space))}
+.ship-shell.in-sandbox {--cabin-top:calc(24px + env(safe-area-inset-top));padding-top:calc(24px + env(safe-area-inset-top) + var(--ship-space))}
 .winter-theme {--ship-bg:#102333;--ship-accent:#efd080;--ship-text:#e4f5ff;color:var(--ship-text)}
 .home-header { display:flex; align-items:center; gap:10px; }
 

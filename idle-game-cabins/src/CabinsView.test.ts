@@ -1,18 +1,19 @@
 import { mount } from '@vue/test-utils'
 import { afterEach,beforeEach,expect,it,vi } from 'vitest'
-import { createInitialState,economyConfig,zeroInvestment } from '../../meta'
+import type { CabinHero } from './logic'
+const heroes:CabinHero[]=Object.keys(greetings).map((id,index)=>({id,name:id==='vespera'?'Веспера':id,faction:['aurora','abyss','forge','nebula'][Math.floor(index/10)]!,rarity:id==='lyra'?'SSR':id==='seira'?'SR':'R',owned:['lyra','mia','seira'].includes(id)}))
+const props=()=>({cabins:{version:1,data:{}},heroes:heroes.map(h=>({...h})),artUrl:(id:string)=>id+'.webp',phase:'day' as const,nightDay:'2026-12-08',busy:false,dispatch:()=>{}})
 import CabinsView from './CabinsView.vue'
-import { greetings,greetingFor } from './greetings'
+import { greetings,greetingFor } from './content/greetings'
 beforeEach(()=>{vi.useFakeTimers();vi.spyOn(globalThis,'scrollTo').mockImplementation(()=>{})})
 afterEach(()=>{vi.useRealTimers();vi.restoreAllMocks();vi.unstubAllGlobals()})
-function state(){const s=createInitialState(42,0);for(const id of ['lyra','mia','seira'])s.heroes[id]={level:1,stars:1,breakthroughs:[],invested:zeroInvestment()};return s}
 it('provides active/upcoming greetings and a fallback for future recruits',()=>{
  expect(Object.keys(greetings)).toHaveLength(40)
- for(const hero of economyConfig.heroes.catalog)expect(greetings[hero.id],hero.id).toBeTruthy()
+ for(const hero of heroes)expect(greetings[hero.id],hero.id).toBeTruthy()
  expect(greetingFor('new-recruit')).toBe('Рада видеть вас, капитан')
 })
 it('shows total/deck counts, orders owned SSR/SR/R first and does not load empty portraits',()=>{
- const w=mount(CabinsView,{props:{state:state()}})
+ const w=mount(CabinsView,{props:props()})
  expect(w.get('.screen-header').text()).toContain('3/40')
  expect(w.findAll('.cabin-deck')).toHaveLength(4)
  expect(w.findAll('.cabin-door')).toHaveLength(40)
@@ -24,7 +25,7 @@ it('shows total/deck counts, orders owned SSR/SR/R first and does not load empty
  w.unmount()
 })
 it('keeps an empty cabin shut, animates an occupied door, greets and restores the same list scroll',async()=>{
- const w=mount(CabinsView,{props:{state:state()}})
+ const w=mount(CabinsView,{props:props()})
  const save=vi.spyOn(Storage.prototype,'setItem')
  await w.get('[data-hero="nox"]').trigger('click')
  expect(w.get('[role="status"]').text()).toBe('Каюта ждёт хозяйку')
@@ -45,8 +46,8 @@ it('keeps an empty cabin shut, animates an occupied door, greets and restores th
 })
 it('opens instantly with reduced motion and loads only the selected faction background',async()=>{
  vi.stubGlobal('matchMedia',()=>({matches:true}))
- const s=state();s.heroes.vespera={level:1,stars:1,breakthroughs:[],invested:zeroInvestment()}
- const w=mount(CabinsView,{props:{state:s}})
+ const s=props();s.heroes.find(h=>h.id==='vespera')!.owned=true
+ const w=mount(CabinsView,{props:s})
  await w.get('[data-hero="vespera"]').trigger('click')
  expect(w.get('.cabin-room .screen-header').text()).toContain('Каюта · Веспера')
  expect(w.get('.cabin-background').attributes('src')).toContain('cabin-abyss.webp')

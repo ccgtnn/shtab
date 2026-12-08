@@ -74,6 +74,7 @@
 git clone --filter=blob:none --sparse https://github.com/ccgtnn/shtab.git
 cd shtab
 git sparse-checkout set --no-cone '/*' '!/idle-game/art-src/'
+# Включает idle-game-cabins/; исходники арта исключены.
 ```
 Для задачи про исходный арт: git sparse-checkout disable (загрузит исходники).
 
@@ -95,3 +96,5 @@ git sparse-checkout set --no-cone '/*' '!/idle-game/art-src/'
 - База: supabase start; supabase test db.
 - После изменения схемы: supabase gen types typescript --local > web/src/api/database.types.ts.
 - Рабочие секреты хранятся в GitHub Actions Secrets, локально только игнорируемый .env.
+
+Если задача меняет только idle-game-cabins/, локально достаточно `npm run check:cabins`; полный `npm run check` делает CI.

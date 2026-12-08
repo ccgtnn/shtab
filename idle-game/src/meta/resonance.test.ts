@@ -42,7 +42,7 @@ it('initializes unlocked old saves and keeps locked old saves at null',()=>{
   expect(resonanceLevel).toBeNull()
   for(const [chapter,level] of [[24,null],[25,40]] as const){
     const old={...s,maxReachedChapter:chapter,schemaVersion:13}
-    const result=migrateEnvelope({schemaVersion:13,savedAtMs:0,data:old})
+    const result=migrateEnvelope({schemaVersion:13,savedAtMs:0,data:old},24)
     expect(result).toEqual({ok:true,value:{schemaVersion:24,savedAtMs:0,data:{...old,schemaVersion:24,safe:createInitialState(old.sessionSeed,0).safe,factionChest:createInitialState(old.sessionSeed,0).factionChest,towerConsolationsToday:0,bonusBoards:{},resonanceLevel:level,chest:{...old.chest,history:[]}}}})
   }
 })

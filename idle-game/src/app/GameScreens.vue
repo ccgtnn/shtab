@@ -2,6 +2,10 @@
 import { lazyScreen } from './lazy-screen'
 import type { GameDay } from '../core'
 import type { GameStore,ScreenNavigation } from './use-screen-navigation'
+import { computed } from 'vue'
+import { useEveningClock } from './evening/clock'
+import { artUrl } from './ship/layout'
+import { economyConfig } from '../meta'
 import { availableGames } from '../meta'
 import { gameIcons } from './brain/game-icons'
 import { gameNames,rankLabel } from './training/labels'
@@ -23,7 +27,9 @@ const BonusBoardView=lazyScreen(()=>import('./rift/BonusBoardView.vue'))
 const TrainingView=lazyScreen(()=>import('./training/TrainingView.vue'))
 const RiftTower=lazyScreen(()=>import('./rift/RiftTower.vue'))
 const TowerBoardBattle=lazyScreen(()=>import('./rift/TowerBoardBattle.vue'))
-const CabinsView=lazyScreen(()=>import('./cabins/CabinsView.vue'))
+const CabinsView=lazyScreen(()=>import('../../../idle-game-cabins/src/ui'))
+const {clock,phase}=useEveningClock()
+const cabinHeroes=computed(()=>economyConfig.heroes.catalog.map(hero=>({...hero,owned:!!props.game.view.state?.heroes[hero.id]})))
 const CargoView=lazyScreen(()=>import('./cargo/CargoView.vue'))
 const SeasonCalendar=lazyScreen(()=>import('./SeasonCalendar.vue'))
 const CrewView=lazyScreen(()=>import('./crew/CrewView.vue'))
@@ -42,7 +48,7 @@ const BattleView=lazyScreen(()=>import('./campaign/BattleView.vue'))
       </button>
     </template>
     <SeasonCalendar v-else-if="page==='season-calendar'&&game.view.state" :state="game.view.state" :day="day" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" @back="page='home'" />
-    <CabinsView v-else-if="page==='cabins'&&game.view.state" :state="game.view.state" @back="page='home'" />
+    <CabinsView v-else-if="page==='cabins'&&game.view.state" :cabins="game.view.state.cabins" :heroes="cabinHeroes" :art-url="artUrl" :phase="phase" :night-day="clock.day" :busy="game.view.busy||game.view.blocked" :dispatch="(action:unknown)=>game.dispatch({type:'cabins',action})" @back="page='home'" />
     <CargoView v-else-if="page==='cargo'&&game.view.state" :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" :notice="game.view.notice" @back="page='home'" />
     <SafeView v-else-if="page==='safe'&&game.view.state" :state="game.view.state" :feed="game.view.feed" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" @back="page='home'" />
     <CrewView v-else-if="page==='crew'&&game.view.state" :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" @back="page='home'" @summon="summonTab='summon';summonBack='crew';page='summon'" />

@@ -70,7 +70,7 @@ export class GameSync {
     }
     const nowMs = this.deps.clock.nowMs()
     const currentDay=trainingClock(nowMs,this.serverOffsetMs,this.view.feed).day
-    const result = applyCommand(this.view.state,command,nowMs,undefined,currentDay,false,bonusDay)
+    const result = applyCommand(this.view.state,command,nowMs,undefined,currentDay,false,bonusDay,this.view.feed?{serverDay:this.view.feed.today.day,today:{...this.view.feed.today},yesterday:{...this.view.feed.yesterday}}:undefined)
     if (!result.ok) { this.update({actionError:{sequence:(this.view.actionError?.sequence??0)+1,message:actionErrorMessage(result.error)}}); return false }
     if(command.type==='safe-settle'&&sameSafe(this.view.state.safe,result.value.state.safe))return false
     if (command.type === 'CLAIM_SHTAB_DAY' && !result.value.claims.length) return false

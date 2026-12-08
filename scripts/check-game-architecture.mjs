@@ -4,6 +4,12 @@ import console from 'node:console'
 
 const eslint = new ESLint()
 const checks = [
+  ['idle-game-cabins/src/logic.ts', "import '../../idle-game/src/meta'", true],
+  ['idle-game-cabins/src/ui.ts', "import '../../web/src/app'", true],
+  ['idle-game/src/meta/index.ts', "import '../../../idle-game-cabins/src/ui'", true],
+  ['idle-game/src/meta/index.ts', "import '../../../idle-game-cabins/src/logic'", false],
+  ['idle-game/src/app/index.ts', "import '../../../idle-game-cabins/src/CabinsView.vue'", true],
+  ['idle-game/src/app/index.ts', "import '../../../idle-game-cabins/src/ui'", false],
   ['idle-game/src/core/index.ts', "import '../engines'", true],
   ['idle-game/src/core/index.ts', "import '../infra'", true],
   ['idle-game/src/core/index.ts', "import '../meta'", true],

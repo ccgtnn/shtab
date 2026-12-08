@@ -58,7 +58,7 @@ it('losses are free and unlimited with a fixed replay',()=>{
 })
 it('migrates v15 without losing resonance or chest history',()=>{
   const old={...strong(),schemaVersion:15}
-  const result=migrateEnvelope({schemaVersion:15,savedAtMs:now,data:old})
+  const result=migrateEnvelope({schemaVersion:15,savedAtMs:now,data:old},24)
   if(!result.ok)throw Error(result.error)
   const state=result.value.data as SaveState
   expect([state.schemaVersion,state.towerFloor,state.towerWinsToday,state.towerDay]).toEqual([24,0,0,null])

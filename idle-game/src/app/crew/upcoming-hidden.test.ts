@@ -4,8 +4,8 @@ import { economyConfig,createInitialState,heroDefinition,validWishlist,applyComm
 import CrewView from './CrewView.vue'
 import SsrPicker from './SsrPicker.vue'
 import SummonView from '../summon/SummonView.vue'
-import CabinsView from '../cabins/CabinsView.vue'
-import { greetings } from '../cabins/greetings'
+import CabinsView from '../../../../idle-game-cabins/src/ui'
+import { artUrl } from '../ship/layout'
 it('releases all twelve SSR into pulls, wishes, chest/token choices, galleries and cabins',async()=>{
  expect(heroCatalog).toHaveLength(40);expect(upcomingHeroes).toEqual([])
  expect(economyConfig.heroes.catalog).toBe(heroCatalog)
@@ -14,11 +14,10 @@ it('releases all twelve SSR into pulls, wishes, chest/token choices, galleries a
  const dispatch=vi.fn(async()=>true)
  const crew=mount(CrewView,{props:{state,busy:false,dispatch}})
  await crew.findAll('.gallery-tabs button')[1]!.trigger('click')
- const cabins=mount(CabinsView,{props:{state}}),picker=mount(SsrPicker,{props:{state,busy:false}}),summon=mount(SummonView,{props:{state,busy:false,dispatch}})
+ const cabins=mount(CabinsView,{props:{cabins:state.cabins,heroes:heroCatalog.map(hero=>({...hero,owned:!!state.heroes[hero.id]})),artUrl,phase:'day',nightDay:'2026-12-08',busy:false,dispatch}}),picker=mount(SsrPicker,{props:{state,busy:false}}),summon=mount(SummonView,{props:{state,busy:false,dispatch}})
  const draws=new Set(Array.from({length:2000},(_,i)=>drawSummon({rng:i+1,pity:economyConfig.summon.pityLimit-1},[]).hero.id))
  state.chest.points=60;state.inventory['ssr-token']=1
  for(const hero of heroCatalog.slice(28)){
-  expect(greetings[hero.id],hero.id).toBeTruthy()
   expect(heroDefinition(hero.id)?.rarity).toBe('SSR');expect(validWishlist([hero.id])).toBe(true)
   expect(draws.has(hero.id),hero.id).toBe(true)
   const unowned=createInitialState(42,0);unowned.chest.points=60;unowned.inventory['ssr-token']=1

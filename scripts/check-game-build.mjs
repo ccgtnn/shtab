@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { readFile,readdir } from 'node:fs/promises'
 import process from 'node:process'
 import { URL } from 'node:url'
 
@@ -69,3 +69,9 @@ assert.ok(manifest.icons.some(icon => icon.src === 'icon-maskable-512.png' && ic
 assert.ok(!gameSW.includes('art-src/'))
 await assert.rejects(readFile(new URL('idle-game/art-src/ship-on.jpg', root)), { code: 'ENOENT' })
 process.stdout.write('Both Pages applications, game manifest, CSP and SW checks passed\n')
+
+const assets=await readdir(new URL('idle-game/assets/',root))
+const cabinsChunk=assets.find(name=>/^ui-.*\.js$/.test(name))
+assert.ok(cabinsChunk,'Cabins UI must remain a separate lazy chunk')
+assert.ok((await read('idle-game/assets/'+cabinsChunk)).includes('cabin-room'))
+assert.ok(!game.includes(cabinsChunk),'Cabins must load on entry')

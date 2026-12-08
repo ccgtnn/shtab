@@ -50,7 +50,7 @@ it('rejects excess, fractional, unfunded and repeated deposits/withdrawals/colle
 it('migrates v21 losslessly with an empty safe',()=>{
  const s=createInitialState(42,0);s.balances.crystals=1234;s.summonPity=29;s.wishlist=['lyra'];s.factionChest.bought=2;s.factionChest.eventId='2026-12-21';s.heroes.lyra={level:3,stars:2,breakthroughs:[],invested:{credits:0,heroXp:0,essence:0}}
  const {safe,...rest}=s;void safe
- const old={...rest,schemaVersion:21},copy=structuredClone(old),result=migrateEnvelope({schemaVersion:21,savedAtMs:0,data:old})
+ const old={...rest,schemaVersion:21},copy=structuredClone(old),result=migrateEnvelope({schemaVersion:21,savedAtMs:0,data:old},24)
  expect(result).toEqual({ok:true,value:{schemaVersion:24,savedAtMs:0,data:{...old,schemaVersion:24,safe:initialSafe()}}});expect(old).toEqual(copy)
 })
 it('delays a recorded late night, rejects a repeated sub-limit deposit, and never compounds ready money',()=>{

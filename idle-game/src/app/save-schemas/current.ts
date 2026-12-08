@@ -1,3 +1,3 @@
 import { z } from 'zod'
-import { stateV23Base,safeV23Schema,validLeveledSafe,validInventory } from './legacy'
-export const stateSchema=stateV23Base.extend({schemaVersion:z.literal(24),safe:safeV23Schema.extend({missed:z.boolean()}).refine(validLeveledSafe)}).refine(validInventory)
+import { stateV24Base,validInventory } from './legacy'
+export const stateSchema=stateV24Base.extend({schemaVersion:z.literal(25),cabins:z.object({version:z.number().int().positive(),data:z.record(z.string(),z.unknown())}).strict()}).refine(validInventory)

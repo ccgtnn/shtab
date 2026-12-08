@@ -22,6 +22,13 @@ async function installUpdate(){
  updating.value=true
  try{await updateServiceWorker(true)}finally{updating.value=false}
 }
+const actionError=ref('')
+let errorTimer:ReturnType<typeof globalThis.setTimeout>|undefined
+watch(()=>game.view.actionError,error=>{
+ globalThis.clearTimeout(errorTimer)
+ actionError.value=error?.message??''
+ if(error)errorTimer=globalThis.setTimeout(()=>{actionError.value=''},4000)
+})
 const rewardToast=ref('')
 let toastTimer:ReturnType<typeof globalThis.setTimeout>|undefined
 watch(()=>game.view.rewardToast,toast=>{
@@ -48,7 +55,7 @@ onMounted(()=>{
 onBeforeUnmount(()=>{
   globalThis.removeEventListener('online',sync)
   document.removeEventListener('visibilitychange',visible)
-  globalThis.clearTimeout(toastTimer)
+  globalThis.clearTimeout(toastTimer);globalThis.clearTimeout(errorTimer)
   globalThis.clearInterval(timer);globalThis.clearInterval(dayTimer);game.stop()
 })
 </script>
@@ -76,7 +83,8 @@ onBeforeUnmount(()=>{
     </section>
     <GameScreens v-else :game="game" :day="day" :navigation="navigation" />
     <CurrencyBar v-if="currenciesVisible&&game.view.state" :balances="game.view.state.balances" />
-    <div v-if="rewardToast" class="game-notifications">
+    <div v-if="rewardToast||actionError" class="game-notifications">
+    <aside v-if="actionError" class="game-reward-toast game-action-error" role="status">{{ actionError }}</aside>
     <aside v-if="rewardToast" class="game-reward-toast" role="status">
       <span>{{ rewardToast }}</span><button type="button" aria-label="Закрыть уведомление" @click="rewardToast=''">×</button>
     </aside>

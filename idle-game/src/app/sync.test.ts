@@ -263,3 +263,18 @@ it('retries an uncertain open-gifts command with its original payload and key wi
  expect(h.view.state?.balances).toEqual(optimistic.balances)
  expect(restored.dispatch(command)).toBe(false)
 })
+
+it('reports translated action errors separately from persistent network notices',async()=>{
+ const h=harness(),s=h.make();await s.sync()
+ h.load.mockRejectedValueOnce(new Error('unavailable'));await s.sync()
+ const notice=h.view.notice
+ expect(notice).toContain('Не удалось синхронизировать')
+ expect(s.dispatch({type:'summon-1'})).toBe(false)
+ expect(h.view.actionError?.message).toBe('Не хватает ресурсов')
+ expect(h.view.notice).toBe(notice)
+ const sequence=h.view.actionError!.sequence
+ expect(s.dispatch({type:'summon-1'})).toBe(false)
+ expect(h.view.actionError?.sequence).toBe(sequence+1)
+ expect(h.write).not.toHaveBeenCalled()
+ s.dispose()
+})

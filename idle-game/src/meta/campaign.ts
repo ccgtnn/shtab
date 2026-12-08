@@ -56,11 +56,16 @@ export function enemyLevel(g:number,config:EconomyConfig){
  const late=d*c.enemyLevelLateLinear+c.enemyLevelLateLog*Math.log((g+c.enemyLevelLogScale)/(p+c.enemyLevelLogScale))
  return 1+Math.floor((early+late)*(1-c.enemyLevelEarlyRelief*Math.max(0,1-g/c.enemyLevelReliefStages)))
 }
+export function campaignReleaseGrowth(g:number,config:EconomyConfig=economyConfig){
+  const c=config.campaign
+  return 1+c.releaseGrowthBonus*Math.max(0,Math.min(1,(g-c.releaseGrowthStart)/c.releaseGrowthSpan))
+}
 export function enemyTeam(chapter:number,stage:number,config:EconomyConfig=economyConfig):CampaignUnit[]{
   if(!validStage(chapter,stage))throw Error('Invalid campaign stage')
   const g=globalStage(chapter,stage),level=enemyLevel(g,config),count=enemyCount(chapter,stage)
   // Continue scaling beyond the player cap; use finite numbers only.
-  const growth=enemyGrowth(g,config)
+  const growth=enemyGrowth(g,config)*campaignReleaseGrowth(g,config)
+  const enemyConfig={...config,heroes:{...config.heroes,statFactors:config.heroes.enemyStatFactors}}
   if(!Number.isFinite(growth))throw Error('Campaign stat overflow')
   let rng=g>>>0
   const pick=(pool:string[])=>{const d=next(rng);rng=d.nextState;return pool.splice(Math.floor(d.value*pool.length),1)[0]!}
@@ -71,7 +76,7 @@ export function enemyTeam(chapter:number,stage:number,config:EconomyConfig=econo
   const units=layout.map((row,i)=>{
     const id=pick(row==='front'?front:back)
     const boss=i===0&&stage%5===0,scale=growth
-    const u=snapshot(battleUnit(id,level,1,'B-'+i,config),level,scale)
+    const u=snapshot(battleUnit(id,level,1,'B-'+i,enemyConfig),level,scale)
     if(boss&&stage===20){
       const loc=chapterLocation(chapter)
       u.bossId=loc.bossId;u.bossName=loc.bossName
@@ -81,7 +86,7 @@ export function enemyTeam(chapter:number,stage:number,config:EconomyConfig=econo
   })
   const normalize=config.campaign.enemyPowerNormalization
   if(normalize>0&&count===5){
-    const baseline=catalog.map(h=>snapshot(battleUnit(h.id,level,1,h.id,config),level))
+    const baseline=catalog.map(h=>snapshot(battleUnit(h.id,level,1,h.id,enemyConfig),level))
     const raw=(u:CampaignUnit)=>u.stats.hp/10+u.stats.attack*2+u.stats.defense*1.5
     const average=(row:'front'|'back')=>{
       const pool=baseline.filter(u=>u.position===row)

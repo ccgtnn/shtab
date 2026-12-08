@@ -1,5 +1,5 @@
 import { expect,it } from 'vitest'
-import { applyCommand,createInitialState,globalStage,enemyCount,enemyTeam,enemyGrowth,teamPower,teamFaction,chapterLocation,campaignAfkMultiplier,campaignReward,afkRate,economyConfig,replayCampaignBattle,zeroAmounts,type SaveState,type Command } from './index'
+import { applyCommand,createInitialState,globalStage,enemyCount,enemyTeam,enemyGrowth,campaignReleaseGrowth,teamPower,teamFaction,chapterLocation,campaignAfkMultiplier,campaignReward,afkRate,economyConfig,replayCampaignBattle,zeroAmounts,type SaveState,type Command } from './index'
 import type { Squad } from '../core'
 const run=(s:SaveState,cmd:Command,now=0)=>{
   const r=applyCommand(s,cmd,now)
@@ -48,7 +48,17 @@ it('loops all 20 locations after act II and preserves endless enemy strength',()
   expect(chapterLocation(20)).toMatchObject({id:'architects-prison',loop:0,hue:0})
   expect(chapterLocation(21)).toMatchObject({id:'aurora-harbor',name:'Пристань Авроры — Эхо Разлома',loop:1,hue:35})
   expect(chapterLocation(41)).toMatchObject({id:'aurora-harbor',loop:2,hue:70})
-  expect([1,10,11,20,21,41].map(chapter=>teamPower(enemyTeam(chapter,20)))).toEqual([4487,15305,16041,21297,21789,43954])
+  const original={...economyConfig,campaign:{...economyConfig.campaign,releaseGrowthBonus:0}}
+  for(const [chapter,power] of [[1,4487],[10,15305],[11,16041],[20,21297],[21,21789],[41,43954]] as const){
+    const before=enemyTeam(chapter,20,original),growth=campaignReleaseGrowth(globalStage(chapter,20))
+    expect(teamPower(before)).toBe(power)
+    // Scale the unrounded fixture stats, then round power once, as in the game.
+    const expected=before.map(unit=>({...unit,scale:unit.scale*growth,stats:{
+      hp:unit.stats.hp*growth,attack:unit.stats.attack*growth,
+      defense:unit.stats.defense*growth,attackSpeed:unit.stats.attackSpeed*growth,
+    }}))
+    expect(teamPower(enemyTeam(chapter,20))).toBe(teamPower(expected))
+  }
   expect(enemyGrowth(200,economyConfig)).toBe(1)
   expect(enemyGrowth(201,economyConfig)).toBeCloseTo(1.00065,10)
   expect(enemyGrowth(240,economyConfig)).toBeCloseTo(1.00065**40,10)

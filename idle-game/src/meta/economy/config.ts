@@ -69,8 +69,8 @@ export const economyConfig = {
                 attackSpeed: 1 }, shooter: { hp: 750, attack: 170, defense: 60, attackSpeed: 1.2 }, mage: { hp: 700, attack: 180,
                 defense: 55, attackSpeed: .9 }, support: { hp: 1000, attack: 100, defense: 90, attackSpeed: 1 }
         } satisfies Record<Role, HeroStats>,
-        // Per-hero stat factors; keep approved skill parameters and rarity multipliers separate.
-        statFactors: {
+        // Frozen pre-release profile for campaign enemies and golden fixtures.
+        enemyStatFactors: {
             eliana:{attack:1.1,hp:.85}, ragna:{attack:1.05,hp:1.1},
             vespera:{attack:.78,hp:.90}, yunona:{hp:.75,attack:.75,defense:.9},
             ingrid: { hp: .80, defense: .80, attack: .70, attackSpeed: .55 }, snezhana: { attack: .65, attackSpeed: .70 },
@@ -78,6 +78,48 @@ export const economyConfig = {
             mia: { attack: 1.1 }, runa: { attack: 1.2 }, echo: { attack: 1.15, hp: 1.15 }, vale: { attack: 1.2 }, gretta: { hp: .85,
                 defense: .95 }, kaeli: { attack: 1.30, hp: 1.20 }, sirin: { attack: 1.30, hp: 1.08 }, bronnie: { attack: 1.18,
                 hp: 1.20 }, tea: { hp: 1.18, attack: 1.12 }, morra: { hp: .95 }
+        } as Readonly<Record<string, Partial<HeroStats>>>,
+        // Approved release profile for player heroes; skills and rarity multipliers are separate.
+        statFactors: {
+            lyra: { hp: 1.69, attack: 1.69 },
+            seira: { hp: .95, attack: .95 },
+            mia: { attack: 1.03, hp: .93 },
+            nox: { attack: 1.08, attackSpeed: .95, hp: 1.66 },
+            vale: { attack: 1.39, hp: 1.16 },
+            tara: { hp: .97, attack: .97 },
+            airi: { attack: 1.21, hp: 1.68 },
+            gretta: { hp: .81, defense: .95, attack: .96 },
+            pix: { attack: 1.4, hp: .93 },
+            selena: { attackSpeed: .52, attack: 1.89, hp: 1.98 },
+            echo: { attack: 1.26, hp: 1.26 },
+            runa: { attack: 1.3, hp: 1.08 },
+            kaeli: { attack: 1.3, hp: 1.2 },
+            oriel: { hp: 1.27, attack: 1.27 },
+            morra: { hp: .6, attack: .63 },
+            sirin: { attack: 1.73, hp: 1.44 },
+            bronnie: { attack: 1.13, hp: 1.15 },
+            volta: { hp: 1.18, attack: 1.18 },
+            tea: { hp: .9, attack: .85 },
+            astrid: { hp: 1.02, attack: 1.02 },
+            ingrid: { hp: 1.19, defense: .8, attack: 1.04, attackSpeed: .55 },
+            kira: { hp: 1.41, attack: 1.41 },
+            ferra: { hp: 1.56, attack: 1.56 },
+            snezhana: { attack: 1.17, attackSpeed: .7, hp: 1.8 },
+            eliana: { attack: 1.72, hp: 1.32 },
+            vespera: { attack: 1.19, hp: 1.37 },
+            ragna: { attack: 1.42, hp: 1.49 },
+            yunona: { hp: 1.07, attack: 1.07, defense: .9 },
+            talia: { hp: 1.4, attack: 1.4 },
+            deya: { hp: 1.15, attack: 1.15 },
+            sola: { hp: 1.29, attack: 1.29 },
+            neris: { hp: 1.82, attack: 1.82 },
+            korvi: { hp: 1.07, attack: 1.07 },
+            dina: { hp: 1.34, attack: 1.34 },
+            jun: { hp: 1.13, attack: 1.13 },
+            bastia: { hp: .96, attack: .96 },
+            khrony: { hp: 1.87, attack: 1.87 },
+            mirazh: { hp: 1.38, attack: 1.38 },
+            lu: { hp: 1.15, attack: 1.15 }
         } as Readonly<Record<string, Partial<HeroStats>>>,
         maxLevel: 100, capBase: 20, capPerStar: 15, finalStars: 5, finalBreakthroughLevel: 95, breakthroughEvery: 10,
         levelHours: 2.4, levelCreditsFactor: .65, levelXpFactor: 1.45, breakthroughHours: 20, costGrowth: 1.05, shardsPerDuplicate: 1,
@@ -91,6 +133,7 @@ export const economyConfig = {
     campaign: {
         enemyLevelLinear: .025, enemyLevelLog: 20, enemyLevelLogScale: 10, enemyLevelEarlyRelief: .95,
         enemyLevelReliefStages: 110, enemyLevelLateStart: 540, enemyLevelLateLinear: .008, enemyLevelLateLog: 20,
+        releaseGrowthStart: 40, releaseGrowthSpan: 260, releaseGrowthBonus: .35,
         enemyPowerNormalization: 1, enemyCatalogIds: campaignEnemyCatalogIds as readonly string[] | undefined, endlessLateGrowth: 1.000235,
         endlessLateStart: 900, bossSpeedExponent: 0, stageBossScale: 1.15, chapterBossScale: 1.3, endlessGrowth: 1.00065,
         endlessMidGrowth: 1.00164 as number | undefined, afkPerStage: .03, afkCap: 3, hours: { normal: .5, stageBoss: 1,
@@ -99,7 +142,7 @@ export const economyConfig = {
     battle: { ...defaultBattleRules, meanAttackSpeed:1.2 },
     summon: {
         singleCost: 150, batchCost: 1350, batchSize: 10, chances: { R: .655, SR: .30, SSR: .045 }, pityLimit: 30,
-        wishlistLimit: 2, wishlistChance: .75, starterUnique: 5, starterBalanced: true, shardCost: 30
+        wishlistLimit: 5, wishlistChance: .75, starterUnique: 5, starterBalanced: true, shardCost: 30
     },
     rollbackToleranceMs: 60000,
 };

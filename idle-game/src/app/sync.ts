@@ -1,3 +1,4 @@
+import { actionErrorMessage } from './action-errors'
 import { claimToast } from './claim-toast'
 import { gameDayKeyFallback,type Clock,type GameDay } from '../core'
 import { afkStatus, economyConfig, applyCommand, bonusBoardKey, createInitialState, CURRENT_SCHEMA, type BonusBoardCommand,type BonusBoardReward,type Command, type SaveState, type WireSaveState,type TowerMatch3Move } from '../meta'
@@ -15,6 +16,7 @@ export interface SyncView {
   state: SaveState | null; feed: GameFeed | null; pending: number; busy: boolean; offline: boolean
   notice: string; blocked: boolean; sessionLost: boolean
   sandboxDay?:string
+  actionError?:{sequence:number;message:string}
   rewardToast?: {key:string;message:string}
 }
 export class GameSync {
@@ -63,7 +65,7 @@ export class GameSync {
     const nowMs = this.deps.clock.nowMs()
     const currentDay=trainingClock(nowMs,this.serverOffsetMs,this.view.feed).day
     const result = applyCommand(this.view.state,command,nowMs,undefined,currentDay,false,bonusDay)
-    if (!result.ok) { this.update({notice:'Действие недоступно: '+result.error}); return false }
+    if (!result.ok) { this.update({actionError:{sequence:(this.view.actionError?.sequence??0)+1,message:actionErrorMessage(result.error)}}); return false }
     if (command.type === 'CLAIM_SHTAB_DAY' && !result.value.claims.length) return false
     if ((command.type === 'RECORD_PRACTICE'||command.type==='TRAINING_ROUND') && command.round.interrupted) return false
     try {

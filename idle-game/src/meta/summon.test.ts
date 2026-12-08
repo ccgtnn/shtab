@@ -106,7 +106,7 @@ it('spends 150/1350, persists RNG, refuses insufficient crystals without mutatio
 })
 it('validates wishlist, buys only listed SSR for 30 shards, grants stars and overflow shards',()=>{
   const s=funded();s.shards=180
-  for(const ids of [['mia'],['lyra','lyra'],['lyra','nox','airi'],['unknown']])
+  for(const ids of [['mia'],['lyra','lyra'],['lyra','nox','airi','selena','ingrid','kira'],['unknown']])
     expect(applyCommand(s,{type:'wishlist-set',ids},0).ok).toBe(false)
   expect(applyCommand(s,{type:'shard-buy',id:'lyra'},0).ok).toBe(false)
   let a=run(s,{type:'wishlist-set',ids:['lyra','nox']})

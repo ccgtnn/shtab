@@ -1,12 +1,12 @@
 import { expect,it } from 'vitest'
 import { defaultBattleRules,next,type BattleUnitInput,type SkillSet } from '../core'
 import { simulateBattle } from '../engines'
-import { heroCatalog,upcomingHeroes } from './hero-catalog'
+import { heroCatalog } from './hero-catalog'
 import { battleUnit } from './battle'
 import { normalizeBattleSpeed } from './battle-tempo'
 import { heroDefinition } from './heroes'
 import { economyConfig } from './economy/config'
-const config={...economyConfig,heroes:{...economyConfig.heroes,catalog:[...heroCatalog,...upcomingHeroes.slice(0,6)]}}
+const config={...economyConfig,heroes:{...economyConfig.heroes,catalog:heroCatalog.slice(0,34)}}
 const empty:SkillSet={passive:[],ult:[]}
 const stats=(hp=10000,attack=0,attackSpeed=0)=>({hp,attack,defense:0,attackSpeed})
 const unit=(id:string,heroId?:string,overrides:Partial<BattleUnitInput>={}):BattleUnitInput=>({id,faction:'aurora',position:'front',stats:stats(10000,100,1),stars:1,rarity:'SSR',skills:heroId?heroDefinition(heroId,config)!.skills!:empty,...overrides})

@@ -36,25 +36,18 @@ for(const name of ['nav-cabins','cabin-aurora','cabin-abyss','cabin-forge','cabi
   assert.equal(gameSW.includes(path),navigation,path+' must '+(navigation?'be precached':'load on opening a cabin'))
   if(!navigation)assert.ok(bytes.length<=180000,path+' must fit 180 KB')
 }
-for(const id of ['lyra','seira','mia','nox','vale','tara','airi','gretta','pix','selena','echo','runa','kaeli','oriel','morra','sirin','bronnie','volta','tea','astrid','ingrid','kira','ferra','snezhana','eliana','vespera','ragna','yunona']) {
-  for(const suffix of ['', '-face']) {
+const heroData=await readFile(new URL('../idle-game/src/meta/hero-catalog.ts',import.meta.url),'utf8')
+const live=heroData.split('export const heroCatalog')[1].split('\n]')[0]
+const upcoming=heroData.split('export const upcomingHeroes')[1]?.split('\n]')[0]??''
+for(const [block,released] of [[live,true],[upcoming,false]]){
+  const ids=[...block.matchAll(/id:"([a-z]+)"/g)].map(match=>match[1])
+  for(const id of ids)for(const suffix of ['', '-face']){
     const path='art/hero-'+id+suffix+'.webp'
     const bytes=await readFile(new URL('idle-game/'+path,root))
     assert.equal(bytes.toString('ascii',0,4),'RIFF')
     assert.equal(bytes.toString('ascii',8,12),'WEBP')
-    assert.ok(gameSW.includes(path),path+' must be precached')
+    assert.equal(gameSW.includes(path),released&&suffix==='-face',path+' must cache only released faces')
   }
-}
-const heroData=await readFile(new URL('../idle-game/src/meta/hero-catalog.ts',import.meta.url),'utf8')
-const upcoming=heroData.split('export const upcomingHeroes')[1]?.split('\n]')[0]??''
-const hiddenIds=[...upcoming.matchAll(/id:"([a-z]+)"/g)].map(match=>match[1])
-assert.ok(hiddenIds.length>0,'Upcoming catalog must declare its hidden assets')
-for(const id of hiddenIds)for(const suffix of ['', '-face']){
-  const path='art/hero-'+id+suffix+'.webp'
-  const bytes=await readFile(new URL('idle-game/'+path,root))
-  assert.equal(bytes.toString('ascii',0,4),'RIFF')
-  assert.equal(bytes.toString('ascii',8,12),'WEBP')
-  assert.ok(!gameSW.includes(path),path+' must not be precached before release')
 }
 for(const path of ['art/faction-aurora.webp','art/faction-abyss.webp','art/faction-forge.webp','art/faction-nebula.webp','art/summon-bg.webp','art/loc-aurora-harbor.webp','art/loc-khara-canyons.webp','art/loc-selva-moon.webp']){
   await readFile(new URL('idle-game/'+path,root))

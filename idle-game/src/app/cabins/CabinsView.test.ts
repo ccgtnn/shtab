@@ -13,10 +13,10 @@ it('provides active/upcoming greetings and a fallback for future recruits',()=>{
 })
 it('shows total/deck counts, orders owned SSR/SR/R first and does not load empty portraits',()=>{
  const w=mount(CabinsView,{props:{state:state()}})
- expect(w.get('.screen-header').text()).toContain('3/28')
+ expect(w.get('.screen-header').text()).toContain('3/40')
  expect(w.findAll('.cabin-deck')).toHaveLength(4)
- expect(w.findAll('.cabin-door')).toHaveLength(28)
- expect(w.findAll('.cabin-deck')[0]!.get('header').text()).toContain('3/7')
+ expect(w.findAll('.cabin-door')).toHaveLength(40)
+ expect(w.findAll('.cabin-deck')[0]!.get('header').text()).toContain('3/10')
  expect(w.findAll('.cabin-deck')[0]!.findAll('.cabin-door').slice(0,3).map(d=>d.attributes('data-hero'))).toEqual(['lyra','seira','mia'])
  expect(w.findAll('.cabin-door.empty img')).toHaveLength(0)
  expect(w.findAll('.cabin-door img')).toHaveLength(3)

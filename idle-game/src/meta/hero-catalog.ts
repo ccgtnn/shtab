@@ -32,13 +32,6 @@ export const heroCatalog: readonly HeroIdentity[] = [
   {id:"vespera",name:"Веспера",faction:"abyss",role:"mage",rarity:"SSR",skillText:heroSkills.vespera!.text.ult,portraitCrop:{cx:.51,cy:.205,size:.29},skills:heroSkills.vespera!.skills,skillDetails:heroSkills.vespera!.text},
   {id:"ragna",name:"Рагна",faction:"forge",role:"fighter",rarity:"SSR",skillText:heroSkills.ragna!.text.ult,portraitCrop:{cx:.545,cy:.175,size:.30},skills:heroSkills.ragna!.skills,skillDetails:heroSkills.ragna!.text},
   {id:"yunona",name:"Юнона",faction:"nebula",role:"tank",rarity:"SSR",skillText:heroSkills.yunona!.text.ult,portraitCrop:{cx:.50,cy:.225,size:.28},skills:heroSkills.yunona!.skills,skillDetails:heroSkills.yunona!.text},
-]
-
-// Frozen campaign templates: adding recruits must never reshuffle existing enemies.
-export const campaignEnemyCatalogIds = ["lyra", "seira", "mia", "nox", "vale", "tara", "airi", "gretta", "pix", "selena", "echo", "runa", "kaeli", "oriel", "morra", "sirin", "bronnie", "volta", "tea", "astrid", "ingrid", "kira", "ferra", "snezhana"] as const
-
-/** Unreleased recruits: never included in the production economy catalog. */
-export const upcomingHeroes: readonly HeroIdentity[] = [
   {id:"talia",name:"Талия",faction:"aurora",role:"fighter",rarity:"SSR",skillText:upcomingSkills.talia!.text.ult,portraitCrop:{cx:.50,cy:.205,size:.30},skills:upcomingSkills.talia!.skills,skillDetails:upcomingSkills.talia!.text},
   {id:"deya",name:"Дея",faction:"aurora",role:"shooter",rarity:"SSR",skillText:upcomingSkills.deya!.text.ult,portraitCrop:{cx:.52,cy:.33,size:.28},skills:upcomingSkills.deya!.skills,skillDetails:upcomingSkills.deya!.text},
   {id:"sola",name:"Сола",faction:"aurora",role:"mage",rarity:"SSR",skillText:upcomingSkills.sola!.text.ult,portraitCrop:{cx:.52,cy:.22,size:.30},skills:upcomingSkills.sola!.skills,skillDetails:upcomingSkills.sola!.text},
@@ -51,4 +44,11 @@ export const upcomingHeroes: readonly HeroIdentity[] = [
   {id:"khrony",name:"Хрони",faction:"nebula",role:"support",rarity:"SSR",skillText:upcomingSkills.khrony!.text.ult,portraitCrop:{cx:.48,cy:.215,size:.28},skills:upcomingSkills.khrony!.skills,skillDetails:upcomingSkills.khrony!.text},
   {id:"mirazh",name:"Мираж",faction:"nebula",role:"mage",rarity:"SSR",skillText:upcomingSkills.mirazh!.text.ult,portraitCrop:{cx:.515,cy:.235,size:.28},skills:upcomingSkills.mirazh!.skills,skillDetails:upcomingSkills.mirazh!.text},
   {id:"lu",name:"Лу",faction:"nebula",role:"fighter",rarity:"SSR",skillText:upcomingSkills.lu!.text.ult,portraitCrop:{cx:.5,cy:.5,size:1},portraitSource:"hero-lu-face",skills:upcomingSkills.lu!.skills,skillDetails:upcomingSkills.lu!.text},
+]
+
+// Frozen campaign templates: adding recruits must never reshuffle existing enemies.
+export const campaignEnemyCatalogIds = ["lyra", "seira", "mia", "nox", "vale", "tara", "airi", "gretta", "pix", "selena", "echo", "runa", "kaeli", "oriel", "morra", "sirin", "bronnie", "volta", "tea", "astrid", "ingrid", "kira", "ferra", "snezhana"] as const
+
+/** Reserved for future unreleased recruits. */
+export const upcomingHeroes: readonly HeroIdentity[] = [
 ]

@@ -45,4 +45,10 @@ export const upcomingHeroes: readonly HeroIdentity[] = [
   {id:"gekla",name:"Гекла",faction:"abyss",role:"tank",rarity:"SSR",skillText:upcomingSkills.gekla!.text.ult,portraitCrop:{cx:.495,cy:.155,size:.30},skills:upcomingSkills.gekla!.skills,skillDetails:upcomingSkills.gekla!.text},
   {id:"neris",name:"Нерис",faction:"abyss",role:"support",rarity:"SSR",skillText:upcomingSkills.neris!.text.ult,portraitCrop:{cx:.52,cy:.205,size:.34},skills:upcomingSkills.neris!.skills,skillDetails:upcomingSkills.neris!.text},
   {id:"korvi",name:"Корви",faction:"abyss",role:"shooter",rarity:"SSR",skillText:upcomingSkills.korvi!.text.ult,portraitCrop:{cx:.51,cy:.225,size:.30},skills:upcomingSkills.korvi!.skills,skillDetails:upcomingSkills.korvi!.text},
+  {id:"dina",name:"Дина",faction:"forge",role:"mage",rarity:"SSR",skillText:upcomingSkills.dina!.text.ult,portraitCrop:{cx:.50,cy:.205,size:.32},skills:upcomingSkills.dina!.skills,skillDetails:upcomingSkills.dina!.text},
+  {id:"jun",name:"Джун",faction:"forge",role:"shooter",rarity:"SSR",skillText:upcomingSkills.jun!.text.ult,portraitCrop:{cx:.425,cy:.205,size:.28},skills:upcomingSkills.jun!.skills,skillDetails:upcomingSkills.jun!.text},
+  {id:"bastia",name:"Бастия",faction:"forge",role:"tank",rarity:"SSR",skillText:upcomingSkills.bastia!.text.ult,portraitCrop:{cx:.505,cy:.215,size:.30},skills:upcomingSkills.bastia!.skills,skillDetails:upcomingSkills.bastia!.text},
+  {id:"khrony",name:"Хрони",faction:"nebula",role:"support",rarity:"SSR",skillText:upcomingSkills.khrony!.text.ult,portraitCrop:{cx:.48,cy:.215,size:.28},skills:upcomingSkills.khrony!.skills,skillDetails:upcomingSkills.khrony!.text},
+  {id:"mirazh",name:"Мираж",faction:"nebula",role:"mage",rarity:"SSR",skillText:upcomingSkills.mirazh!.text.ult,portraitCrop:{cx:.515,cy:.235,size:.28},skills:upcomingSkills.mirazh!.skills,skillDetails:upcomingSkills.mirazh!.text},
+  {id:"lu",name:"Лу",faction:"nebula",role:"fighter",rarity:"SSR",skillText:upcomingSkills.lu!.text.ult,portraitCrop:{cx:.5,cy:.5,size:1},portraitSource:"hero-lu-face",skills:upcomingSkills.lu!.skills,skillDetails:upcomingSkills.lu!.text},
 ]

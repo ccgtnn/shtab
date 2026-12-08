@@ -11,6 +11,7 @@ import type { TowerBattleSettlement, TowerBoardCommand } from '../sync'
 import ScreenBackdrop from '../ScreenBackdrop.vue'
 import ScreenHeader from '../ScreenHeader.vue'
 import BattlePortrait from '../campaign/BattlePortrait.vue'
+import BombTimers from '../campaign/BombTimers.vue'
 import BattleStatuses from '../campaign/BattleStatuses.vue'
 import EquipmentRewards from '../crew/EquipmentRewards.vue'
 import Match3Board from './Match3Board.vue'
@@ -34,6 +35,7 @@ const battle=shallowRef(simulateTowerBattle(prepared.receipt,floor,[])!)
 const playbackScale=towerBoardPlaybackScale(battle.value.result.durationMs)
 const units=ref<Record<string,BattleEvent>>({})
 const statuses=ref<Record<string,Record<string,number>>>({})
+const statusExpires=ref<Record<string,Record<string,number>>>({})
 const hits=ref<Record<string,{label:string;type:'damage'|'heal'|'ult'|'rage'|'shield'|'strike';event:number;until:number;art?:string}>>({})
 const screenElapsed=ref(0)
 const screenDuration=computed(()=>battle.value.result.durationMs/playbackScale)
@@ -80,8 +82,8 @@ function playEvents(){
     const event=events[cursor++]!
     if(event.targetId&&event.status){
       const active=statuses.value[event.targetId]??= {}
-      if(event.type==='status-add')active[event.status]=event.stacks??1
-      if(event.type==='status-remove')delete active[event.status]
+      if(event.type==='status-add'){active[event.status]=event.stacks??1;if(event.expiresAtMs!==undefined)(statusExpires.value[event.targetId]??={})[event.status]=event.expiresAtMs}
+      if(event.type==='status-remove'){delete active[event.status];if(statusExpires.value[event.targetId])delete statusExpires.value[event.targetId]![event.status]}
     }
     if(event.targetId&&event.hp!==undefined)units.value[event.targetId]=event
     if(event.targetId&&event.boardEffect&&event.boardEffect!=='energy'){
@@ -173,13 +175,13 @@ onBeforeUnmount(()=>{
     <div class="rift-combat" aria-label="Ход боя">
       <div v-for="(team,index) in [prepared.receipt.teamB,prepared.receipt.teamA]" :key="index" class="rift-team" :aria-label="index===0?'Противники':'Экипаж'">
         <div v-for="unit in team" :key="unit.id" class="rift-unit" :class="{fallen:units[unit.id]?.hp===0,exiled:!!statuses[unit.id]?.exile}">
-          <BattlePortrait :unit="unit" :enemy="index===0" />
+          <div class="rift-face"><BattlePortrait :unit="unit" :enemy="index===0" /><BombTimers :statuses="statuses[unit.id]" :expires="statusExpires[unit.id]" :now-ms="battleElapsed" /></div>
           <span v-if="hits[unit.id]&&hits[unit.id]!.until>screenElapsed" :key="hits[unit.id]!.event" class="rift-hit" :class="hits[unit.id]!.type">
             <img v-if="hits[unit.id]!.art" :src="artUrl(hits[unit.id]!.art!)" alt="">
             {{ hits[unit.id]!.label }}
           </span>
           <progress class="rift-hp" aria-label="Здоровье" :value="units[unit.id]?.hp??unit.stats.hp" :max="units[unit.id]?.maxHp??unit.stats.hp" />
-          <BattleStatuses class="rift-statuses" :statuses="statuses[unit.id]" />
+          <BattleStatuses class="rift-statuses" :statuses="statuses[unit.id]" :expires="statusExpires[unit.id]" :now-ms="battleElapsed" />
           <progress class="rift-energy" aria-label="Энергия бойца" :value="units[unit.id]?.energy??0" max="100" />
         </div>
       </div>
@@ -250,6 +252,7 @@ onBeforeUnmount(()=>{
 .rift-team {display:flex;justify-content:center;gap:6px}
 .rift-unit {position:relative;width:42px;display:grid;gap:2px}
 .rift-unit :deep(img) {width:42px;height:36px;object-fit:cover;object-position:50% 32%;border-radius:4px}
+.rift-face {position:relative;height:36px}
 .rift-unit.fallen {opacity:.38}
 .rift-unit.exiled :deep(img) {opacity:.35}
 .rift-statuses {font-size:9px;text-align:center;overflow-wrap:anywhere}

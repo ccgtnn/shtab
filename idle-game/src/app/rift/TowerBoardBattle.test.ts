@@ -168,3 +168,19 @@ it('shows the new skill labels, heat and exile opacity in the live tower battle'
  expect(wrapper.find('.rift-unit.exiled').exists()).toBe(true)
  wrapper.unmount()
 })
+
+
+it('places an independent bomb countdown on the tower portrait',async()=>{
+ const simulation=simulateTowerBattle(prepared.receipt,floor,[])!
+ const ally=prepared.receipt.teamA[0]!.id
+ vi.spyOn(meta,'simulateTowerBattle').mockReturnValue({...simulation,result:{...simulation.result,events:[
+  {tMs:0,type:'status-add',targetId:ally,status:'bomb:1',stacks:1,expiresAtMs:3000},
+  {tMs:100,type:'status-remove',targetId:ally,status:'bomb:1'},
+ ]}})
+ const {wrapper}=screen()
+ vi.advanceTimersByTime(40);await nextTick()
+ expect(wrapper.get('.rift-face .bomb-timers').text()).toBe('Бомба 3с')
+ vi.advanceTimersByTime(1000);await nextTick()
+ expect(wrapper.find('.bomb-timers').exists()).toBe(false)
+ wrapper.unmount()
+})

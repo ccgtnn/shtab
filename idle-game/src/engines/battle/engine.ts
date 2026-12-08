@@ -1,4 +1,5 @@
 import { boardEffectKinds,calculateFactionBonus,defaultBattleRules,next,starValue,type BoardEffect,type BattleResult,type BattleRules,type BattleTeam,type Side,type Trigger,type Winner } from '../../core'
+import { tickBombs,detonateDeathBombs } from './timed-effects'
 import { applyBoardEffect } from './board-effects'
 import { executeEffect,targets } from './effects'
 import { attack,damage,defense,emit,energy,living,mitigatedDamage,modifier,remove,speed,stunned,updateExiles,returnStrandedExiles,tickDebt,type Context,type Runtime,type Unit } from './runtime'
@@ -20,6 +21,8 @@ export function triggerPassives(r:Runtime,u:Unit,kind:Trigger,ctx:Context){
   for(const [i,p] of u.skills.passive.entries()){
     if(u.exile&&!p.whileExiled)continue
     if(p.trigger!==kind||(p.cause&&p.cause!==ctx.cause))continue
+    if(p.targetPosition&&ctx.target?.position!==p.targetPosition)continue
+    if(p.targetHpBelow!==undefined&&(!ctx.target||ctx.target.hp<=0||ctx.target.hp/ctx.target.maxHp>=starValue(p.targetHpBelow,u.stars,u.rarity)))continue
     if(kind==='onAttack'&&((p.connectedHits?ctx.attackLanded===false:ctx.attackConnected===false&&!p.includeMissOrKill)||u.attacks%starValue(p.every??1,u.stars,u.rarity)!==0))continue
     if(kind==='onTick'&&(r.tMs===0||r.tMs%starValue(p.intervalMs??r.rules.tickMs,u.stars,u.rarity)!==0))continue
     if(p.oncePerBattle&&u.cooldowns.has(i))continue
@@ -66,10 +69,10 @@ function act(r:Runtime,u:Unit){
       u.attacks++
       const missed=modifier(u,'miss')>0&&r.roll()<Math.min(1,modifier(u,'miss'))
       emit(r,'attack',u,target,{missed})
-      if(!missed){
-        damage(r,u,target,mitigatedDamage(attack(u),defense(target),r.rules.damageK),'attack')
-      }
-      r.trigger(u,'onAttack',{target,cause:'attack',attackConnected:!missed&&target.hp>0,attackLanded:!missed})
+      const attackEvent=r.events[r.events.length-1]!
+      const connected=!missed&&damage(r,u,target,mitigatedDamage(attack(u),defense(target),r.rules.damageK),'attack')
+      if(!connected)attackEvent.missed=true
+      r.trigger(u,'onAttack',{target,cause:'attack',attackConnected:connected&&target.hp>0,attackLanded:connected})
       energy(r,u,u,r.rules.attackEnergy)
       for(const s of u.statuses.filter(s=>s.kind==='summon')){
         const victim=target.hp>0&&!target.exile?target:targets(r,u,'frontEnemy',{})[0]
@@ -95,6 +98,8 @@ export function simulateBattle(teamA:BattleTeam,teamB:BattleTeam,seed:number,rul
     if(active.has(key))return
     active.add(key);try{triggerPassives(r,u,k,c)}finally{active.delete(key)}
   },effect:(u,e,c)=>executeEffect(r,u,e,c)}
+  r.lossWindowMs=Math.max(0,...units.flatMap(u=>[...u.skills.ult,...u.skills.passive.flatMap(p=>p.effects)].flatMap(e=>e.kind==='rewind'?[starValue(e.windowMs,u.stars,u.rarity)]:[])))
+  r.onDeath=u=>detonateDeathBombs(r,u)
   // Log initial state so UI can reproduce scaled max HP and initial energy.
   for(const u of units)emit(r,'energy',u,u,{amount:0})
   for(const u of units)r.trigger(u,'always',{})
@@ -102,7 +107,9 @@ export function simulateBattle(teamA:BattleTeam,teamB:BattleTeam,seed:number,rul
   let injectionIndex=0,effectIndex=0
   let result:Winner|undefined
   for(r.tMs=rules.tickMs;r.tMs<=rules.limitMs;r.tMs+=rules.tickMs){
+    const previousBombs=r.bombDetonations??0
     updateExiles(r)
+    tickBombs(r)
     while(injectionIndex<energyInjections.length&&energyInjections[injectionIndex]!.tMs<=r.tMs){
       const injection=energyInjections[injectionIndex++]!
       if(injection.tMs===r.tMs&&Number.isFinite(injection.amount)&&injection.amount>0)
@@ -116,7 +123,7 @@ export function simulateBattle(teamA:BattleTeam,teamB:BattleTeam,seed:number,rul
         struck||=effect.kind==='strike'
       }
     }
-    if(struck&&(result=winner(r)))break
+    if((struck||(r.bombDetonations??0)!==previousBombs)&&(result=winner(r)))break
     const order=units.filter(u=>u.hp>0)
     // Seeded Fisher–Yates avoids systematic A-first advantage on simultaneous ticks.
     for(let i=order.length-1;i>0;i--){const j=Math.floor(r.roll()*(i+1));[order[i],order[j]]=[order[j]!,order[i]!]}

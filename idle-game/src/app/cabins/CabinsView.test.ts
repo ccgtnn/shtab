@@ -7,7 +7,7 @@ beforeEach(()=>{vi.useFakeTimers();vi.spyOn(globalThis,'scrollTo').mockImplement
 afterEach(()=>{vi.useRealTimers();vi.restoreAllMocks();vi.unstubAllGlobals()})
 function state(){const s=createInitialState(42,0);for(const id of ['lyra','mia','seira'])s.heroes[id]={level:1,stars:1,breakthroughs:[],invested:zeroInvestment()};return s}
 it('provides active/upcoming greetings and a fallback for future recruits',()=>{
- expect(Object.keys(greetings)).toHaveLength(34)
+ expect(Object.keys(greetings)).toHaveLength(40)
  for(const hero of economyConfig.heroes.catalog)expect(greetings[hero.id],hero.id).toBeTruthy()
  expect(greetingFor('new-recruit')).toBe('Рада видеть вас, капитан')
 })

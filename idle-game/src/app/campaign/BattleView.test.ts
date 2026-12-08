@@ -144,3 +144,11 @@ it('shows Phoenix, exile opacity and a visible heat counter from the battle log'
  await click('Пропустить')
  expect(wrapper!.find('.battle-unit.exiled').exists()).toBe(false)
 })
+
+it('places the bomb countdown over the portrait and removes it on detonation',async()=>{
+ show([{type:'status-add',tMs:0,targetId:'a',status:'bomb:1',stacks:1,expiresAtMs:1200},{type:'status-remove',tMs:1200,targetId:'a',status:'bomb:1'},{type:'end',tMs:1500,winner:'A'}])
+ await nextTick()
+ expect(wrapper!.get('.battle-face .bomb-timers').text()).toBe('Бомба 2с')
+ await click('Пропустить')
+ expect(wrapper!.find('.bomb-timers').exists()).toBe(false)
+})

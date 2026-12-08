@@ -24,13 +24,13 @@ const stars=Array.from({length:10},(_,i)=>({left:(i%2?78+(i*7)%20:2+(i*7)%20)+'%
 .ship-life {position:absolute;inset:0;z-index:1;pointer-events:none;overflow:hidden}
 .life-band {position:absolute;transform:translateY(-50%);pointer-events:none}
 .life-light {position:absolute;inset:15% 22%;border-radius:50%;opacity:.4}
-.life-reactor {background:radial-gradient(ellipse,#c6b4ff99,#8a72ff44 35%,transparent 70%);animation:life-pulse 4s ease-in-out infinite alternate}
+.life-reactor {background:radial-gradient(ellipse,#fff0b0aa,#ffa53a66 35%,transparent 70%);animation:life-pulse 4s ease-in-out infinite alternate}
 .life-synchronizer {inset:12% 28%;border:2px solid #b0e8ff88;border-top-color:transparent;box-shadow:0 0 8px #8ddcff88;animation:life-ring 18s linear infinite}
 .life-bridge {inset:30% 28%;background:linear-gradient(90deg,#98eaff66,transparent,#98eaff44);animation:life-screen 5.3s ease-in-out infinite alternate}
 .life-cabins {inset:25% 18%;background:radial-gradient(ellipse,#ffcf6b55,transparent 70%);animation:life-warm 7s ease-in-out infinite alternate}
 .life-engines {background:radial-gradient(ellipse,#5ad9ff66,transparent 70%);animation:life-pulse 3.2s ease-in-out infinite alternate}
-.engine-flame {position:absolute;top:78%;width:13%;height:58%;border-radius:25% 25% 65% 65%;background:linear-gradient(#ddffffcc,#62d9ff88 35%,#3e80ff33 70%,transparent);transform-origin:50% 0;animation:life-flame 1.3s ease-in-out infinite alternate}
-.engine-flame.first {left:20%}.engine-flame.second {right:20%;animation-delay:-.5s}
+.engine-flame {position:absolute;top:196%;width:18%;height:50%;clip-path:polygon(8% 0,92% 0,72% 60%,50% 100%,28% 60%);background:linear-gradient(#ddffffdd,#62d9ff99 35%,#3e80ff33 70%,transparent);filter:blur(1px);transform-origin:50% 0;animation:life-flame 1.3s ease-in-out infinite alternate}
+.engine-flame.first {left:11.8%}.engine-flame.second {right:12%;animation-delay:-.5s}
 .life-star {position:absolute;width:2px;height:2px;border-radius:50%;background:#d6e9ff;box-shadow:0 0 4px #a1ccff;animation:life-star 4s ease-in-out infinite alternate}
 .paused * {animation-play-state:paused}
 @keyframes life-pulse {from{opacity:.22;transform:scale(.96)}to{opacity:.65;transform:scale(1.08)}}

@@ -122,7 +122,7 @@ function engineTeam(units:readonly CampaignUnit[],config:EconomyConfig,skillRule
     const hero=heroDefinition(u.heroId,config)
     const ult=u.ultimateHeroId?heroDefinition(u.ultimateHeroId,config)?.skills?.ult:undefined
     if(!hero?.skills)throw Error('Unknown combat template')
-    return {id:u.id,heroId:u.heroId,position:u.position,faction:hero.faction,rarity:skillRules==='rarity'?hero.rarity:undefined,stats:{...u.stats},stars:u.stars,skills:ult?{passive:hero.skills.passive,ult}:hero.skills}
+    return {id:u.id,heroId:u.heroId,position:u.position,faction:hero.faction,rarity:skillRules==='rarity'?hero.rarity:undefined,stats:{...u.stats},stars:u.stars,...(u.bossName?{boss:true}:{}),skills:ult?{passive:hero.skills.passive,ult}:hero.skills}
   })}
 }
 export function replayCampaignBattle(receipt:Pick<CampaignBattleReceipt,'seed'|'teamA'|'teamB'|'neuroSync'|'attackMultiplier'|'startingEnergy'|'skillRules'|'energyInjections'|'boardEffects'>,config:EconomyConfig=economyConfig){

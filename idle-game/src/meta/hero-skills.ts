@@ -43,4 +43,25 @@ export const heroSkills:Readonly<Record<string,Entry>>={
       ult:[{kind:'damage',target:'allEnemies',amount:{base:1.2,second:1.5}},{kind:'debuff',target:'allEnemies',key:'blizzard',modifier:'attackSpeed',amount:{base:-.20,second:-.25},durationMs:4000}]}
   },
 
+  eliana:{
+    text:{passive:'Феникс: один раз за бой спасает другую союзницу от смертельного урона с 1 HP и щитом 20% maxHp на 4 с, пока Элиана жива',ult:'Лечит всех союзниц на 25% maxHp',firstUpgrade:'Щит Феникса 30% maxHp',secondUpgrade:'Лечение 32% maxHp'},
+    skills:{passive:[{trigger:'onAllyLethal',oncePerBattle:true,effects:[{kind:'rescue',target:'target',key:'phoenix',amount:{base:.20,first:.30},durationMs:4000}]}],
+      ult:[{kind:'heal',target:'allAllies',scale:'maxHp',amount:{base:.25,second:.32}}]}
+  },
+  vespera:{
+    text:{passive:'Каждая 4-я атака отнимает у цели 10 энергии',ult:'Чёрная дверь: изгоняет врагиню с наибольшей атакой на 2,5 с (босса на 1,25 с), затем наносит 250% атаки; последней доступной — урон сразу',firstUpgrade:'Урон Чёрной двери 300% атаки',secondUpgrade:'Отнимает 15 энергии; изгнание 3 с (босса на 1,5 с)'},
+    skills:{passive:[{trigger:'onAttack',every:4,effects:[{kind:'debuff',target:'target',key:'energy-drain',modifier:'energy',amount:{base:-10,second:-15}}]}],
+      ult:[{kind:'exile',target:'highestAttackEnemy',amount:{base:2.5,first:3},durationMs:{base:2500,second:3000},bossDurationFactor:.5}]}
+  },
+  ragna:{
+    text:{passive:'Перегрев: каждое попадание даёт 1 жар (+6% атаки, до 10) и обжигает на 1% maxHp; ожог не убивает и не даёт энергии',ult:'80% + 10% атаки за каждый жар по переднему ряду врагинь (если пуст — по заднему), затем жар сбрасывается',firstUpgrade:'Ульта: +13% атаки за каждый жар',secondUpgrade:'Ожог снижен до 0,5% maxHp'},
+    skills:{passive:[{trigger:'onAttack',connectedHits:true,effects:[{kind:'buff',target:'self',key:'heat',modifier:'attack',amount:.06,maxStacks:10},{kind:'recoil',target:'self',amount:{base:.01,second:.005}}]}],
+      ult:[{kind:'damage',target:'frontRowEnemies',amount:.8,bonusPerStack:{key:'heat',amount:{base:.10,first:.13}},consumeStacks:'heat'}]}
+  },
+  yunona:{
+    text:{passive:'Пока есть щит, защита +15%',ult:'Гравитация: щит себе 35% maxHp на 4 с и провокация всех врагинь на 3 с; при разрушении или истечении щита 40% поглощённого урона делится между живыми врагинями (не более 200% атаки каждой)',firstUpgrade:'Щит Гравитации 45% maxHp',secondUpgrade:'Взрыв возвращает 60% поглощённого урона'},
+    skills:{passive:[{trigger:'always',effects:[{kind:'buff',target:'self',key:'shield-defense',modifier:'defense',amount:.15,condition:'shielded'}]}],
+      ult:[{kind:'shield',target:'self',key:'gravity-shield',scale:'maxHp',amount:{base:.35,first:.45},durationMs:4000,shieldBurst:{fraction:{base:.40,second:.60},cap:2}},{kind:'control',target:'allEnemies',key:'taunt',control:'taunt',amount:1,durationMs:3000}]}
+  },
+
 }

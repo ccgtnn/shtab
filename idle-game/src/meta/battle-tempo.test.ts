@@ -32,3 +32,14 @@ it('stores normalized new campaign/tower snapshots and replays old receipts with
  const old={...receipt,teamA:team}
  expect(replayCampaignBattle(old)).toEqual(replayCampaignBattle(old,{...economyConfig,battle:{...economyConfig.battle,meanAttackSpeed:.01}}))
 })
+
+it('preserves the golden replay of a v20 battle with board effects from main 425149f',async()=>{
+ const {createHash}=await import('node:crypto')
+ const snapshot=(ids:string[],side:string)=>ids.map((id,i)=>{
+  const u=battleUnit(id,30,1,side+'-'+i)
+  return {id:u.id,heroId:id,position:u.position,stats:u.stats,stars:1,level:30,scale:1}
+ })
+ const result=replayCampaignBattle({seed:42,teamA:snapshot(['seira','gretta','ingrid','pix','runa'],'A'),teamB:snapshot(['echo','vale','lyra','mia','nox'],'B'),neuroSync:1,attackMultiplier:1,startingEnergy:0,skillRules:'rarity',boardEffects:[{tMs:1000,kind:'strike',amount:10},{tMs:2000,kind:'shield',amount:10}]})
+ expect(result.winner).toBe('A');expect(result.durationMs).toBe(16700)
+ expect(createHash('sha256').update(JSON.stringify(result.events)).digest('hex')).toBe('15f959daa07eafdae5191944c2d05e9407873b77b4a085c8957b0ad4c026e297')
+})

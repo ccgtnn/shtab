@@ -11,6 +11,7 @@ import type { TowerBattleSettlement, TowerBoardCommand } from '../sync'
 import ScreenBackdrop from '../ScreenBackdrop.vue'
 import ScreenHeader from '../ScreenHeader.vue'
 import BattlePortrait from '../campaign/BattlePortrait.vue'
+import BattleStatuses from '../campaign/BattleStatuses.vue'
 import EquipmentRewards from '../crew/EquipmentRewards.vue'
 import Match3Board from './Match3Board.vue'
 import { towerTiles } from './board-tiles'
@@ -32,6 +33,7 @@ let board=initialBoard
 const battle=shallowRef(simulateTowerBattle(prepared.receipt,floor,[])!)
 const playbackScale=towerBoardPlaybackScale(battle.value.result.durationMs)
 const units=ref<Record<string,BattleEvent>>({})
+const statuses=ref<Record<string,Record<string,number>>>({})
 const hits=ref<Record<string,{label:string;type:'damage'|'heal'|'ult'|'rage'|'shield'|'strike';event:number;until:number;art?:string}>>({})
 const screenElapsed=ref(0)
 const screenDuration=computed(()=>battle.value.result.durationMs/playbackScale)
@@ -76,6 +78,11 @@ function playEvents(){
   const events=battle.value.result.events
   while(cursor<events.length&&events[cursor]!.tMs<=battleElapsed.value){
     const event=events[cursor++]!
+    if(event.targetId&&event.status){
+      const active=statuses.value[event.targetId]??= {}
+      if(event.type==='status-add')active[event.status]=event.stacks??1
+      if(event.type==='status-remove')delete active[event.status]
+    }
     if(event.targetId&&event.hp!==undefined)units.value[event.targetId]=event
     if(event.targetId&&event.boardEffect&&event.boardEffect!=='energy'){
       const effect=event.boardEffect
@@ -165,13 +172,14 @@ onBeforeUnmount(()=>{
     </ScreenHeader>
     <div class="rift-combat" aria-label="Ход боя">
       <div v-for="(team,index) in [prepared.receipt.teamB,prepared.receipt.teamA]" :key="index" class="rift-team" :aria-label="index===0?'Противники':'Экипаж'">
-        <div v-for="unit in team" :key="unit.id" class="rift-unit" :class="{fallen:units[unit.id]?.hp===0}">
+        <div v-for="unit in team" :key="unit.id" class="rift-unit" :class="{fallen:units[unit.id]?.hp===0,exiled:!!statuses[unit.id]?.exile}">
           <BattlePortrait :unit="unit" :enemy="index===0" />
           <span v-if="hits[unit.id]&&hits[unit.id]!.until>screenElapsed" :key="hits[unit.id]!.event" class="rift-hit" :class="hits[unit.id]!.type">
             <img v-if="hits[unit.id]!.art" :src="artUrl(hits[unit.id]!.art!)" alt="">
             {{ hits[unit.id]!.label }}
           </span>
           <progress class="rift-hp" aria-label="Здоровье" :value="units[unit.id]?.hp??unit.stats.hp" :max="units[unit.id]?.maxHp??unit.stats.hp" />
+          <BattleStatuses class="rift-statuses" :statuses="statuses[unit.id]" />
           <progress class="rift-energy" aria-label="Энергия бойца" :value="units[unit.id]?.energy??0" max="100" />
         </div>
       </div>
@@ -243,6 +251,8 @@ onBeforeUnmount(()=>{
 .rift-unit {position:relative;width:42px;display:grid;gap:2px}
 .rift-unit :deep(img) {width:42px;height:36px;object-fit:cover;object-position:50% 32%;border-radius:4px}
 .rift-unit.fallen {opacity:.38}
+.rift-unit.exiled :deep(img) {opacity:.35}
+.rift-statuses {font-size:9px;text-align:center;overflow-wrap:anywhere}
 .rift-hit {position:absolute;top:8px;inset-inline:0;text-align:center;font-size:.68rem;font-weight:800;color:#ffb0a4;text-shadow:0 1px 2px #000,0 1px 4px #000;animation:rift-hit-in 120ms ease-out}
 .rift-hit.heal {color:#a9f3bf}.rift-hit.ult {color:#ffe698}
 .rift-hit :deep(img) {position:absolute;width:22px;height:22px;inset:-7px auto auto -5px;object-fit:contain}

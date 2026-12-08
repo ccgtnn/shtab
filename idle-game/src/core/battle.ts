@@ -12,24 +12,27 @@ export const starValue=(value:StarValue,stars:number,rarity?:Rarity):number=>{
   const [first,second]=upgradeThresholds(rarity)
   return (stars>=second?value.second:undefined)??(stars>=first?value.first:undefined)??(stars>=5?value.at5:undefined)??(stars>=3?value.at3:undefined)??value.base
 }
-export type Target = 'self'|'target'|'lowestHpAlly'|'lowestHpEnemy'|'allAllies'|'allEnemies'|'backRowEnemy'|'frontEnemy'|'highestEnergyAlly'|'lowestEnergyAllies'|'attacker'|'frontRowAllies'|'lowestEnergyAlly'|{nearestEnemies:StarValue}|{randomEnemies:StarValue}|{randomDistinctEnemies:StarValue;group?:string}|{lowestEnergyAlly:StarValue}
-export type Modifier = 'attack'|'defense'|'attackSpeed'|'damageTaken'|'miss'|'energy'|'redirect'|'lifesteal'|'reflect'|'cleanse'|'copy'|'shieldDamage'|'lowHpDamage'
+export type Target = 'self'|'target'|'lowestHpAlly'|'lowestHpEnemy'|'allAllies'|'allEnemies'|'backRowEnemy'|'frontEnemy'|'frontRowEnemies'|'highestAttackEnemy'|'highestEnergyAlly'|'lowestEnergyAllies'|'attacker'|'frontRowAllies'|'lowestEnergyAlly'|{nearestEnemies:StarValue}|{randomEnemies:StarValue}|{randomDistinctEnemies:StarValue;group?:string}|{lowestEnergyAlly:StarValue}
+export type Modifier = 'attack'|'defense'|'attackSpeed'|'damageTaken'|'miss'|'energy'|'redirect'|'lifesteal'|'reflect'|'cleanse'|'copy'|'shieldDamage'|'lowHpDamage'|'taunt'
 interface EffectBase { target:Target; chance?:number; minStars?:number; minUpgrade?:1|2 }
 interface StatusFields { key:string; durationMs?:StarValue; maxStacks?:number; stacks?:StarValue }
 export type Effect =
-  | (EffectBase & {kind:'damage'; amount:StarValue; scale?:'attack'|'maxHp'|'damage'; hits?:StarValue; perDeathStack?:string})
-  | (EffectBase & {kind:'heal'|'shield'; amount:StarValue; scale:'attack'|'maxHp'; durationMs?:StarValue})
-  | (EffectBase & StatusFields & {kind:'buff'|'debuff'; modifier:Modifier; amount:StarValue; lowHpBonus?:number; targetHpBelow?:number})
-  | (EffectBase & StatusFields & {kind:'control'; control:'stun'|'blind'; amount:StarValue})
+  | (EffectBase & {kind:'damage'; amount:StarValue; scale?:'attack'|'maxHp'|'damage'; hits?:StarValue; perDeathStack?:string; bonusPerStack?:{key:string;amount:StarValue}; consumeStacks?:string})
+  | (EffectBase & {kind:'heal'|'shield'; amount:StarValue; scale:'attack'|'maxHp'; durationMs?:StarValue; key?:string; shieldBurst?:{fraction:StarValue;cap:StarValue}})
+  | (EffectBase & StatusFields & {kind:'buff'|'debuff'; modifier:Modifier; amount:StarValue; lowHpBonus?:number; targetHpBelow?:number; condition?:'shielded'})
+  | (EffectBase & StatusFields & {kind:'control'; control:'stun'|'blind'|'taunt'; amount:StarValue})
   | (EffectBase & StatusFields & {kind:'dot'; amount:StarValue; intervalMs:number})
+  | (EffectBase & {kind:'rescue';key:string;amount:StarValue;durationMs:StarValue})
+  | (EffectBase & {kind:'exile';amount:StarValue;durationMs:StarValue;bossDurationFactor:number})
+  | (EffectBase & {kind:'recoil';amount:StarValue})
   | (EffectBase & {kind:'summon'; key:string; durationMs:StarValue; amount:StarValue; speedBonus:StarValue})
-export type Trigger = 'onAttack'|'onAttacked'|'onHitTaken'|'onAllyDamaged'|'onTick'|'onEnemyBuffGained'|'onTargetDeath'|'always'
+export type Trigger = 'onAttack'|'onAttacked'|'onHitTaken'|'onAllyDamaged'|'onTick'|'onEnemyBuffGained'|'onTargetDeath'|'always'|'onAllyLethal'
 export interface Passive {
-  trigger:Trigger; effects:readonly Effect[]; every?:StarValue; includeMissOrKill?:boolean; intervalMs?:StarValue; cooldownMs?:StarValue; cause?:'ult'
+  trigger:Trigger; effects:readonly Effect[]; every?:StarValue; includeMissOrKill?:boolean; intervalMs?:StarValue; cooldownMs?:StarValue; cause?:'ult'; oncePerBattle?:boolean; connectedHits?:boolean
 }
 export interface SkillSet { passive:readonly Passive[]; ult:readonly Effect[] }
 export interface SkillTextDetail { passive:string; ult:string; firstUpgrade:string; secondUpgrade:string }
-export interface BattleUnitInput { id:string; heroId?:string; rarity?:Rarity; faction:Faction; position:Position; stats:HeroStats; stars:number; skills:SkillSet; energy?:number }
+export interface BattleUnitInput { id:string; heroId?:string; rarity?:Rarity; faction:Faction; position:Position; stats:HeroStats; stars:number; skills:SkillSet; energy?:number; boss?:boolean }
 export interface BattleTeam { units:readonly BattleUnitInput[]; neuroSync?:number; attackMultiplier?:number; startingEnergy?:number }
 export interface FactionRules { minCount:number; bonus:number; fullCount:number; fullBonus:number }
 export const defaultFactionRules:FactionRules={minCount:3,bonus:.10,fullCount:5,fullBonus:.20}

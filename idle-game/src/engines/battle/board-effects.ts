@@ -1,5 +1,5 @@
 import type { BoardEffect } from '../../core'
-import { absorbShield,add,emit,energy,heal,living,remove,type Runtime } from './runtime'
+import { add,damage,emit,energy,heal,living,type Runtime } from './runtime'
 
 export function applyBoardEffect(r:Runtime,effect:BoardEffect){
   const {kind,amount}=effect
@@ -31,14 +31,7 @@ export function applyBoardEffect(r:Runtime,effect:BoardEffect){
     }
     case 'strike':
       for(const unit of living(r,'B')){
-        const remaining=absorbShield(r,undefined,unit,unit.maxHp*amount/100)
-        const loss=Math.min(unit.hp,remaining)
-        unit.hp-=loss
-        emit(r,'damage',undefined,unit,{amount:loss,cause:'board',boardEffect:kind})
-        if(unit.hp===0){
-          emit(r,'death',undefined,unit)
-          for(const status of [...unit.statuses])remove(r,unit,status)
-        }
+        damage(r,undefined,unit,unit.maxHp*amount/100,'board',false,false)
       }
       break
   }

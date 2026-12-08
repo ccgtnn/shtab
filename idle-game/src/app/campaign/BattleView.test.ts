@@ -128,3 +128,19 @@ it('keeps the timeout explanation in the result',async()=>{
   show([{type:'end',tMs:90_000,winner:'timeout'}],{...receipt,durationMs:90_000,winner:'timeout'})
   await click('Пропустить');expect(wrapper!.text()).toContain('Время вышло.')
 })
+
+it('shows Phoenix, exile opacity and a visible heat counter from the battle log',async()=>{
+ show([
+  {type:'status-add',tMs:0,targetId:'a',status:'phoenix',stacks:1},
+  {type:'status-add',tMs:0,targetId:'a',status:'heat',stacks:10},
+  {type:'status-add',tMs:0,targetId:'b',status:'exile',stacks:1},
+  {type:'status-remove',tMs:100,targetId:'b',status:'exile'},
+ ])
+ await nextTick()
+ expect(wrapper!.text()).toContain('Феникс')
+ expect(wrapper!.text()).toContain('За дверью')
+ expect(wrapper!.get('[title="heat"]').text()).toBe('♨ Жар10')
+ expect(wrapper!.findAll('.battle-unit')[0]!.classes()).toContain('exiled')
+ await click('Пропустить')
+ expect(wrapper!.find('.battle-unit.exiled').exists()).toBe(false)
+})

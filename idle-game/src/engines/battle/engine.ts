@@ -1,7 +1,7 @@
 import { boardEffectKinds,calculateFactionBonus,defaultBattleRules,next,starValue,type BoardEffect,type BattleResult,type BattleRules,type BattleTeam,type Side,type Trigger,type Winner } from '../../core'
 import { applyBoardEffect } from './board-effects'
 import { executeEffect,targets } from './effects'
-import { attack,damage,defense,emit,energy,living,mitigatedDamage,modifier,remove,speed,stunned,type Context,type Runtime,type Unit } from './runtime'
+import { attack,damage,defense,emit,energy,living,mitigatedDamage,modifier,remove,speed,stunned,updateExiles,returnStrandedExiles,type Context,type Runtime,type Unit } from './runtime'
 
 function init(team:BattleTeam,side:Side,rules:BattleRules):Unit[]{
   if(team.units.length<1||team.units.length>5)throw Error('Battle team must contain 1–5 units')
@@ -16,19 +16,22 @@ function init(team:BattleTeam,side:Side,rules:BattleRules):Unit[]{
   })
 }
 function trigger(r:Runtime,u:Unit,kind:Trigger,ctx:Context){
-  if(u.hp<=0)return
+  if(u.hp<=0||u.exile)return
   for(const [i,p] of u.skills.passive.entries()){
     if(p.trigger!==kind||(p.cause&&p.cause!==ctx.cause))continue
-    if(kind==='onAttack'&&((ctx.attackConnected===false&&!p.includeMissOrKill)||u.attacks%starValue(p.every??1,u.stars,u.rarity)!==0))continue
+    if(kind==='onAttack'&&((p.connectedHits?ctx.attackLanded===false:ctx.attackConnected===false&&!p.includeMissOrKill)||u.attacks%starValue(p.every??1,u.stars,u.rarity)!==0))continue
     if(kind==='onTick'&&(r.tMs===0||r.tMs%starValue(p.intervalMs??r.rules.tickMs,u.stars,u.rarity)!==0))continue
+    if(p.oncePerBattle&&u.cooldowns.has(i))continue
     const cooldown=starValue(p.cooldownMs??0,u.stars,u.rarity)
     if((u.cooldowns.get(i)??0)>r.tMs)continue
-    if(cooldown>0)u.cooldowns.set(i,r.tMs+cooldown)
+    if(p.oncePerBattle)u.cooldowns.set(i,Infinity)
+    else if(cooldown>0)u.cooldowns.set(i,r.tMs+cooldown)
     const effectContext:Context={...ctx,selections:new Map(),...(kind==='onTargetDeath'?{cause:'death-trigger'}:{})}
     for(const e of p.effects)r.effect(u,e,effectContext)
   }
 }
 function tickStatuses(r:Runtime,u:Unit){
+  if(u.exile)return
   for(const s of [...u.statuses]){
     if(u.hp<=0)break
     if(s.kind==='dot'&&s.nextTick!==undefined&&s.nextTick<=r.tMs&&s.nextTick<=s.expires){
@@ -40,10 +43,10 @@ function tickStatuses(r:Runtime,u:Unit){
   }
 }
 function act(r:Runtime,u:Unit){
-  if(u.hp<=0)return
+  if(u.hp<=0||u.exile)return
   if(stunned(u)){u.clock=0;return}
   u.clock+=speed(u)*r.rules.tickMs/1000
-  while(u.clock>=1-1e-9&&u.hp>0&&!stunned(u)){
+  while(u.clock>=1-1e-9&&u.hp>0&&!u.exile&&!stunned(u)){
     const target=targets(r,u,'frontEnemy',{})[0]
     if(!target)return
     u.clock=Math.max(0,u.clock-1)
@@ -59,17 +62,18 @@ function act(r:Runtime,u:Unit){
       if(!missed){
         damage(r,u,target,mitigatedDamage(attack(u),defense(target),r.rules.damageK),'attack')
       }
-      r.trigger(u,'onAttack',{target,cause:'attack',attackConnected:!missed&&target.hp>0})
+      r.trigger(u,'onAttack',{target,cause:'attack',attackConnected:!missed&&target.hp>0,attackLanded:!missed})
       energy(r,u,u,r.rules.attackEnergy)
       for(const s of u.statuses.filter(s=>s.kind==='summon')){
-        const victim=target.hp>0?target:targets(r,u,'frontEnemy',{})[0]
+        const victim=target.hp>0&&!target.exile?target:targets(r,u,'frontEnemy',{})[0]
         if(victim&&u.hp>0)damage(r,u,victim,mitigatedDamage(attack(u),defense(victim),r.rules.damageK)*s.amount,'summon')
       }
     }
   }
 }
 function winner(r:Runtime):Winner|undefined{
-  const a=living(r,'A').length,b=living(r,'B').length
+  returnStrandedExiles(r)
+  const a=r.units.filter(u=>u.side==='A'&&u.hp>0).length,b=r.units.filter(u=>u.side==='B'&&u.hp>0).length
   return !a&&!b?'timeout':!a?'B':!b?'A':undefined
 }
 export interface EnergyInjection { readonly tMs:number; readonly amount:number }
@@ -91,6 +95,7 @@ export function simulateBattle(teamA:BattleTeam,teamB:BattleTeam,seed:number,rul
   let injectionIndex=0,effectIndex=0
   let result:Winner|undefined
   for(r.tMs=rules.tickMs;r.tMs<=rules.limitMs;r.tMs+=rules.tickMs){
+    updateExiles(r)
     while(injectionIndex<energyInjections.length&&energyInjections[injectionIndex]!.tMs<=r.tMs){
       const injection=energyInjections[injectionIndex++]!
       if(injection.tMs===r.tMs&&Number.isFinite(injection.amount)&&injection.amount>0)
@@ -111,7 +116,7 @@ export function simulateBattle(teamA:BattleTeam,teamB:BattleTeam,seed:number,rul
     for(const u of order)tickStatuses(r,u)
     result=winner(r);if(result)break
     for(const u of order){
-      if(u.hp>0&&!stunned(u))r.trigger(u,'onTick',{})
+      if(u.hp>0&&!u.exile&&!stunned(u))r.trigger(u,'onTick',{})
       act(r,u)
       result=winner(r);if(result)break
     }

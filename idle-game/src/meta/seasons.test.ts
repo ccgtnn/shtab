@@ -1,3 +1,6 @@
+import { normalizeBattleSpeed } from './battle-tempo'
+import { enemyTeam } from './campaign'
+import { towerEnemies } from './tower'
 import { expect,it } from 'vitest'
 import { dayOrdinal,dayFromOrdinal,DAY_MS,next } from '../core'
 import { activeSeason,isoWeek,seasonGameDay,adventAvailability,applyCommand,createInitialState,economyConfig,
@@ -49,10 +52,10 @@ it('applies faction stats only to the weekly faction and stores deterministic ba
  expect(playerTeam(state,economyConfig,dayFor('rift'))).toEqual(plain)
  const battle={type:'battle-resolve' as const,chapter:1,stage:1,seed:state.campaignRng}
  const first=command(state,battle,day).state
- expect(first.lastBattle?.teamA).toEqual(boosted)
+ expect(first.lastBattle?.teamA).toEqual(normalizeBattleSpeed(boosted,enemyTeam(1,1)).teamA)
  expect(command(state,battle,day).state.lastBattle).toEqual(first.lastBattle)
  const tower=command(state,{type:'tower-battle',floor:1},day).state
- expect(tower.lastBattle?.teamA).toEqual(boosted)
+ expect(tower.lastBattle?.teamA).toEqual(normalizeBattleSpeed(boosted,towerEnemies(1)).teamA)
 })
 it('doubles faction SSR weights inside the existing selected pool with one deterministic selection draw',()=>{
  const day=dayFor('forge'),off=dayFor('mind')

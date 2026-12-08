@@ -129,6 +129,7 @@ def hero_art():
         crops.extend(entries)
     if len({row[0] for row in crops}) != len(crops):
         raise ValueError("Duplicate hero art ID")
+    portrait_sources = dict(re.findall(r'id:"([a-z]+)"[^\n]*?portraitSource:"([a-z-]+)"', catalog))
     for hero_id, cx, cy, side in crops:
         name = f"hero-{hero_id}"
         image = ImageOps.exif_transpose(Image.open(SOURCE / f"{name}.jpg")).convert("RGB")
@@ -140,7 +141,13 @@ def hero_art():
         box = (x-half, y-half, x+half, y+half)
         if box[0] < 0 or box[1] < 0 or box[2] > w or box[3] > h:
             raise ValueError(f"Crop outside image: {name}")
-        image.resize((128, 128), RESAMPLE, box=box).save(ART / f"{name}-face.webp", "WEBP", quality=90, method=6)
+        if hero_id in portrait_sources:
+            face = ImageOps.exif_transpose(Image.open(SOURCE / f"{portrait_sources[hero_id]}.jpg")).convert("RGB")
+            if face.width != face.height:
+                raise ValueError(f"Prepared portrait must be square: {hero_id}")
+            face.resize((128, 128), RESAMPLE).save(ART / f"{name}-face.webp", "WEBP", quality=90, method=6)
+        else:
+            image.resize((128, 128), RESAMPLE, box=box).save(ART / f"{name}-face.webp", "WEBP", quality=90, method=6)
         ImageOps.fit(image, (720, 1080), RESAMPLE).save(ART / f"{name}.webp", "WEBP", quality=85, method=6)
 def cabin_art():
     currency("nav-cabins", size=256)

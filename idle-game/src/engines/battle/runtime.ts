@@ -1,12 +1,16 @@
 import type { BattleEvent,BattleRules,BattleUnitInput,Effect,Modifier,Side } from '../../core'
 
 export interface Status {
+  energyOnBlock?:number
   order?:number; focusSide?:Side; healingDamageCap?:number; deferral?:{key:string;intervalMs:number;ticks:number}
   key:string; sourceId:string; kind:'buff'|'debuff'|'control'|'dot'|'summon'|'shield'; modifier?:Modifier|'stun'
   amount:number; stacks:number; expires:number; nextTick?:number; interval?:number; lowHpBonus?:number; targetHpBelow?:number; speedBonus?:number; condition?:'shielded'; shieldBurst?:{fraction:number;cap:number}; absorbed?:number
 }
 export interface Debt {sourceId?:string;remaining:number;share:number;ticks:number;nextTick:number;intervalMs:number;key:string}
+export interface Bomb {key:string;expires:number;attack:number;multiplier:number;stunMs:number}
+export interface HpLoss {tMs:number;amount:number;used:boolean}
 export interface Unit extends BattleUnitInput {
+  bombs?:Bomb[]; hpLosses?:HpLoss[]
   debts?:Debt[]; observedTargets?:Map<number,Set<string>>
   survivesHit?:boolean
   exile?:{until:number;sourceId:string;attack:number;multiplier:number}
@@ -18,6 +22,7 @@ export interface Context {
   target?:Unit; attacker?:Unit; damage?:number; cause?:string; deadStatuses?:readonly Status[]; gained?:Status; attackConnected?:boolean; attackLanded?:boolean; selections?:Map<string,Unit[]>
 }
 export interface Runtime {
+  bombSerial?:number; bombDetonations?:number; lossWindowMs?:number; onDeath?:(u:Unit)=>void
   statusSerial?:number
   units:Unit[]; tMs:number; rules:BattleRules; events:BattleEvent[]; roll:()=>number
   trigger:(unit:Unit,trigger:import('../../core').Trigger,context:Context)=>void
@@ -56,6 +61,7 @@ export function remove(r:Runtime,u:Unit,status:Status,suppressBurst=false){
 }
 export function add(r:Runtime,source:Unit,target:Unit,status:Status,maxStacks=1,notify=true,allowExiled=false){
   if(target.hp<=0||target.exile&&!allowExiled)return
+  if(status.modifier==='illusion')for(const old of [...target.statuses])if(old.modifier==='illusion')remove(r,target,old,true)
   status.order=r.statusSerial=(r.statusSerial??0)+1
   const old=target.statuses.find(s=>s.key===status.key&&s.sourceId===status.sourceId&&s.kind===status.kind)
   if(old){
@@ -90,14 +96,24 @@ function weakest(r:Runtime,allies:Unit[]){
   return pick(r,allies.filter(u=>u.hp/u.maxHp===minimum))
 }
 export function damage(r:Runtime,source:Unit|undefined,target:Unit,amount:number,cause:string,allowRedirect=true,allowReflect=true){
-  if(target.hp<=0||target.exile||amount<=0)return
-  if(cause==='debt'||cause==='healing-reversal'){applyHpLoss(r,source,target,amount,cause,true);return}
+  if(target.hp<=0||target.exile)return false
+  if(amount<=0)return true
+  const directHit=cause==='attack'||cause==='ult'||cause==='effect'||cause==='summon'||cause==='counter'
+  if(directHit){
+    const illusion=target.statuses.find(s=>s.modifier==='illusion')
+    if(illusion){remove(r,target,illusion);if(illusion.energyOnBlock)energy(r,target,target,illusion.energyOnBlock,true);return false}
+  }
+  if(cause==='attack'&&source&&!stunned(target)){
+    const dodge=Math.min(.6,Math.max(0,modifier(target,'dodge')))
+    if(dodge>0&&r.roll()<dodge){r.trigger(target,'onDodge',{attacker:source,target:source,cause:'counter'});return false}
+  }
+  if(cause==='debt'||cause==='healing-reversal'){applyHpLoss(r,source,target,amount,cause,true);return true}
   // The conditional multiplier is evaluated before any shield is consumed.
   if(source&&cause!=='redirect'&&cause!=='reflect'&&shieldTotal(target)>0){
     const bonus=modifier(source,'shieldDamage')
     if(bonus!==0)amount*=Math.max(0,1+bonus)
   }
-  if(source&&(cause==='attack'||cause==='ult'||cause==='effect'||cause==='summon')){
+  if(source&&directHit){
     const bonus=source.statuses.filter(s=>s.modifier==='lowHpDamage'&&target.hp/target.maxHp<(s.targetHpBelow??0))
       .reduce((sum,s)=>sum+s.amount*s.stacks,0)
     if(bonus!==0)amount*=Math.max(0,1+bonus)
@@ -124,9 +140,9 @@ export function damage(r:Runtime,source:Unit|undefined,target:Unit,amount:number
   let remaining=absorbShield(r,source,target,modified)
   // React to the connected hit even when shield absorbed all of it or it is lethal.
   // Its incoming amount is already determined; derived damage and DoT do not trigger this.
-  if(cause==='attack'||cause==='ult'||cause==='effect'||cause==='summon')
+  if(directHit)
     r.trigger(target,'onAttacked',{target,attacker:source,damage:Math.min(target.hp,remaining),cause})
-  if(target.hp<=0||target.exile)return
+  if(target.hp<=0||target.exile)return false
   const deferral=target.statuses.filter(s=>s.modifier==='deferDamage'&&s.deferral).sort((a,b)=>b.amount-a.amount)[0]
   if(deferral&&remaining>0){
     const deferred=remaining*Math.min(1,Math.max(0,deferral.amount))
@@ -138,6 +154,7 @@ export function damage(r:Runtime,source:Unit|undefined,target:Unit,amount:number
     const reflected=reflect*hpLoss
     if(reflected>0)damage(r,target,source,reflected,'reflect',false,false)
   }
+  return true
 }
 
 /** The only HP-loss/kill path. Direct losses retain death/Phoenix, never hit reactions. */
@@ -149,7 +166,9 @@ function applyHpLoss(r:Runtime,source:Unit|undefined,target:Unit,amount:number,c
     if(target.survivesHit){delete target.survivesHit;hpLoss=Math.min(hpLoss,target.hp-1);break}
   }
   target.hp-=hpLoss
+  recordHpLoss(r,target,hpLoss)
   emit(r,'damage',source,target,{amount:hpLoss,cause,...(cause==='board'?{boardEffect:'strike' as const}:{})})
+  if(hpLoss>0&&!direct&&target.hp>0)for(const ally of living(r,target.side))if(ally!==target)r.trigger(ally,'onAllySurvivedHit',{target,attacker:source,damage:hpLoss,cause})
   if(hpLoss>0){
     if(!direct&&cause!=='board')energy(r,source??target,target,hpLoss/target.maxHp*100*r.rules.damageEnergyPerPercent)
     if(!direct&&source&&source.hp>0&&cause!=='reflect'&&cause!=='redirect'){
@@ -164,6 +183,7 @@ function applyHpLoss(r:Runtime,source:Unit|undefined,target:Unit,amount:number,c
     clearDebt(r,target)
     for(const observer of r.units)r.trigger(observer,'onAnyDeath',{target,attacker:source,cause})
     if(!direct&&source&&source.hp>0)r.trigger(source,'onTargetDeath',{target,damage:hpLoss,cause,deadStatuses})
+    r.onDeath?.(target)
   }else if(hpLoss>0&&!direct&&cause!=='board')r.trigger(target,'onHitTaken',{target,attacker:source,damage:hpLoss,cause})
   if(hpLoss>0&&!direct&&cause!=='board')for(const ally of living(r,target.side))if(ally!==target)r.trigger(ally,'onAllyDamaged',{target,attacker:source,damage:hpLoss,cause})
   return hpLoss
@@ -192,6 +212,10 @@ export function returnExile(r:Runtime,u:Unit){
 }
 export function updateExiles(r:Runtime){
   for(const u of r.units)if(u.exile){
+    for(const bomb of u.bombs??[]){
+      bomb.expires+=r.rules.tickMs
+      emit(r,'status-add',u,u,{status:bomb.key,stacks:1,expiresAtMs:bomb.expires})
+    }
     for(const debt of u.debts??[])debt.nextTick+=r.rules.tickMs
     for(const status of u.statuses){
       if(status.expires<Infinity)status.expires+=r.rules.tickMs
@@ -231,4 +255,19 @@ export function tickDebt(r:Runtime,u:Unit){
     debtCounter(r,u,debt.key)
     damage(r,r.units.find(source=>source.id===debt.sourceId),u,share,'debt',false,false)
   }
+}
+
+export function recordHpLoss(r:Runtime,u:Unit,amount:number){
+  if(!r.lossWindowMs||amount<=0)return
+  u.hpLosses=(u.hpLosses??[]).filter(loss=>loss.tMs>=r.tMs-r.lossWindowMs!)
+  u.hpLosses.push({tMs:r.tMs,amount,used:false})
+}
+export function rewind(r:Runtime,source:Unit,target:Unit,fraction:number,windowMs:number,cap:number){
+  const eligible=(target.hpLosses??[]).filter(loss=>!loss.used&&loss.tMs>=r.tMs-windowMs)
+  const lost=eligible.reduce((sum,loss)=>sum+loss.amount,0)
+  // A loss event can be sampled by rewind once, including capped or cursed healing.
+  for(const loss of eligible)loss.used=true
+  if(lost<=0)return
+  emit(r,'status-add',source,target,{status:'rewind',stacks:1,expiresAtMs:r.tMs+600})
+  heal(r,source,target,Math.min(lost*fraction,target.maxHp*cap))
 }

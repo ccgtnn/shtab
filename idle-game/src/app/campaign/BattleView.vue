@@ -9,6 +9,7 @@ import { artUrl } from '../ship/layout'
 import '../training/neurosync.css'
 import EquipmentRewards from '../crew/EquipmentRewards.vue'
 import BattlePortrait from './BattlePortrait.vue'
+import BombTimers from './BombTimers.vue'
 import BattleStatuses from './BattleStatuses.vue'
 import './campaign.css'
 import { battleScreenMs } from './battle-screen'
@@ -18,7 +19,7 @@ const FRAME_MS=40,FLOAT_GROUP_MS=250,FLOAT_VISIBLE_MS=700,ULT_VISIBLE_MS=900
 const SPEED_KEY='cs_battle_speed'
 type Speed=1|2|4
 interface FloatingAmount {kind:'damage'|'heal';amount:number;at:number;key:number;lane:number}
-interface VisualUnit {hp:number;maxHp:number;shield:number;energy:number;statuses:Record<string,number>;floats:FloatingAmount[];ultUntil:number}
+interface VisualUnit {hp:number;maxHp:number;shield:number;energy:number;statuses:Record<string,number>;statusExpires:Record<string,number>;floats:FloatingAmount[];ultUntil:number}
 function storedSpeed():Speed {
   try {const value=globalThis.localStorage.getItem(SPEED_KEY);if(value==='2'||value==='4')return Number(value) as Speed}catch{/* Storage can be unavailable. */}
   return 1
@@ -44,8 +45,8 @@ function apply(event:BattleEvent,at:number,animate:boolean){
     if(event.maxHp!==undefined)v.maxHp=event.maxHp
     if(event.shield!==undefined)v.shield=event.shield
     if(event.energy!==undefined)v.energy=event.energy
-    if(event.type==='status-add'&&event.status)v.statuses[event.status]=event.stacks??1
-    if(event.type==='status-remove'&&event.status)delete v.statuses[event.status]
+    if(event.type==='status-add'&&event.status){v.statuses[event.status]=event.stacks??1;if(event.expiresAtMs!==undefined)v.statusExpires[event.status]=event.expiresAtMs}
+    if(event.type==='status-remove'&&event.status){delete v.statuses[event.status];delete v.statusExpires[event.status]}
     if(animate&&!reduced()&&(event.type==='damage'||event.type==='heal')&&(event.amount??0)>0){
       const group=v.floats.filter(f=>f.kind===event.type&&at-f.at<=FLOAT_GROUP_MS).at(-1)
       if(group)group.amount+=event.amount!
@@ -91,7 +92,7 @@ function setSpeed(value:Speed){
 function reset(){
   stop();cursor=0;time.value=0;screenTime.value=0;done.value=false;notice.value=''
   paused.value=document.hidden;lastNow=globalThis.performance.now()
-  visuals.value=Object.fromEntries(all.value.map(u=>[u.id,{hp:u.stats.hp,maxHp:u.stats.hp,shield:0,energy:0,statuses:{},floats:[],ultUntil:0}]))
+  visuals.value=Object.fromEntries(all.value.map(u=>[u.id,{hp:u.stats.hp,maxHp:u.stats.hp,shield:0,energy:0,statuses:{},statusExpires:{},floats:[],ultUntil:0}]))
   const result=replayCampaignBattle(props.receipt)
   if(result.winner!==props.receipt.winner||result.durationMs!==props.receipt.durationMs){events=[];done.value=true;notice.value='Доступен сохранённый итог боя.';return}
   events=result.events;screenDuration=battleScreenMs(events);advance(0,0,0);start()
@@ -117,7 +118,7 @@ const pct=(n:number,d:number)=>Math.min(100,Math.max(0,d?n/d*100:0))
   <div class="battle-field">
     <div v-for="(row,index) in rows" :key="index" class="battle-row" :class="{enemy:row.enemy}">
       <article v-for="u in row.units" :key="u.id" class="battle-unit" :class="['rarity-'+heroDefinition(u.heroId)?.rarity,{dead:visuals[u.id]?.hp===0,exiled:!!visuals[u.id]?.statuses.exile}]">
-        <div class="battle-face" :class="{'ult-active':!done&&!reduced()&&(visuals[u.id]?.ultUntil??0)>screenTime,paused}"><BattlePortrait :unit="u" :enemy="row.enemy" />
+        <div class="battle-face" :class="{'ult-active':!done&&!reduced()&&(visuals[u.id]?.ultUntil??0)>screenTime,paused}"><BattlePortrait :unit="u" :enemy="row.enemy" /><BombTimers :statuses="visuals[u.id]?.statuses" :expires="visuals[u.id]?.statusExpires" :now-ms="time" />
           <template v-if="!done"><span v-for="amount in visuals[u.id]?.floats" :key="amount.key" class="battle-float" :class="amount.kind" :style="{top:(8+amount.lane*18)+'%'}">{{ (amount.kind==='damage'?'−':'+')+formatInteger(amount.amount) }}</span></template>
           <span v-if="!done&&!reduced()&&(visuals[u.id]?.ultUntil??0)>screenTime" class="ult-flash">Ульта</span>
         </div>
@@ -126,7 +127,7 @@ const pct=(n:number,d:number)=>Math.min(100,Math.max(0,d?n/d*100:0))
         <div class="battle-bar hp" role="meter" aria-label="HP" :aria-valuenow="Math.round(visuals[u.id]?.hp??0)" :aria-valuemax="Math.round(visuals[u.id]?.maxHp??1)" aria-valuemin="0"><span :style="{width:pct(visuals[u.id]?.hp??0,visuals[u.id]?.maxHp??1)+'%'}"></span></div></div>
         <div class="battle-bar shield" aria-label="Щит"><span :style="{width:pct(visuals[u.id]?.shield??0,visuals[u.id]?.maxHp??1)+'%'}"></span></div>
         <div class="battle-bar energy" aria-label="Энергия"><span :style="{width:pct(visuals[u.id]?.energy??0,100)+'%'}"></span></div>
-        <BattleStatuses :statuses="visuals[u.id]?.statuses" />
+        <BattleStatuses :statuses="visuals[u.id]?.statuses" :expires="visuals[u.id]?.statusExpires" :now-ms="time" />
       </article>
     </div>
   </div>

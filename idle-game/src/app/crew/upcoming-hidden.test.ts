@@ -6,8 +6,8 @@ import SsrPicker from './SsrPicker.vue'
 import SummonView from '../summon/SummonView.vue'
 import CabinsView from '../cabins/CabinsView.vue'
 import { greetings } from '../cabins/greetings'
-it('keeps all six upcoming SSR out of production data, pulls, wishes, chest/token choices, galleries, cabins and enemies',async()=>{
- expect(heroCatalog).toHaveLength(28);expect(upcomingHeroes).toHaveLength(6)
+it('keeps all twelve upcoming SSR out of production data, pulls, wishes, chest/token choices, galleries, cabins and enemies',async()=>{
+ expect(heroCatalog).toHaveLength(28);expect(upcomingHeroes).toHaveLength(12)
  expect(upcomingHeroes.every(hero=>hero.rarity==='SSR')).toBe(true)
  expect(economyConfig.heroes.catalog).toBe(heroCatalog)
  const state=createInitialState(42,0),dispatch=vi.fn(async()=>true)

@@ -1,5 +1,6 @@
+import { plantBomb } from './timed-effects'
 import { starValue,upgradeThresholds,type Effect,type Target } from '../../core'
-import { add,attack,damage,defense,emit,enemy,energy,heal,living,mitigatedDamage,pick,remove,shieldTotal,clearDebt,type Context,type Runtime,type Status,type Unit } from './runtime'
+import { add,attack,damage,defense,emit,enemy,energy,heal,living,mitigatedDamage,pick,remove,shieldTotal,clearDebt,recordHpLoss,rewind,type Context,type Runtime,type Status,type Unit } from './runtime'
 
 export function targets(r:Runtime,u:Unit,target:Target,ctx:Context):Unit[]{
   const allies=living(r,u.side),enemies=living(r,enemy(u.side))
@@ -15,6 +16,7 @@ export function targets(r:Runtime,u:Unit,target:Target,ctx:Context):Unit[]{
   const lowestEnergy=(count:number)=>allies.filter(a=>a!==u).sort((a,b)=>a.energy-b.energy||
     Number(a.position==='back')-Number(b.position==='back')).slice(0,count)
   if(typeof target==='object'){
+    if('lowestHpOtherAllies' in target)return allies.filter(a=>a!==u).sort((a,b)=>a.hp/a.maxHp-b.hp/b.maxHp).slice(0,value(target.lowestHpOtherAllies))
     if('nearestEnemies' in target)return [...front,...back].slice(0,value(target.nearestEnemies))
     if('lowestEnergyAlly' in target)return lowestEnergy(value(target.lowestEnergyAlly))
     if('randomEnemies' in target)return Array.from({length:value(target.randomEnemies)},()=>nearest()).filter((x):x is Unit=>!!x)
@@ -29,6 +31,10 @@ export function targets(r:Runtime,u:Unit,target:Target,ctx:Context):Unit[]{
   switch(target){
     case 'self':return ctx.allowExiled&&u.hp>0?[u]:one(u)
     case 'attackTarget':return one(ctx.target)
+    case 'randomBackEnemy':return one(pick(r,back))
+    case 'backRowEnemiesExceptTarget':return back.filter(e=>e!==ctx.target)
+    case 'lowestHpOtherAlly':return one(least(allies.filter(a=>a!==u),a=>a.hp/a.maxHp))
+    case 'lowestHpDebuffedAlly':return one(least(allies.filter(a=>a.statuses.some(s=>s.kind==='debuff'||s.kind==='control'||s.kind==='dot')),a=>a.hp/a.maxHp))
     case 'lowestHpBackEnemy':return single(least(back.length?back:enemies,x=>x.hp/x.maxHp))
     case 'target':return single(ctx.target?.hp&&!ctx.target.exile?ctx.target:nearest())
     case 'attacker':return one(ctx.attacker)
@@ -65,7 +71,7 @@ export function executeEffect(r:Runtime,u:Unit,e:Effect,ctx:Context){
       const amount=e.scale==='damage'?(ctx.damage??0):e.scale==='maxHp'?target.maxHp:mitigatedDamage(attack(u),defense(target),r.rules.damageK)
       const shields=e.shieldBonus?Math.min(r.units.filter(a=>a.side===u.side&&a.hp>0).reduce((sum,a)=>sum+shieldTotal(a),0)*starValue(e.shieldBonus.fraction,u.stars,u.rarity),attack(u)*starValue(e.shieldBonus.cap,u.stars,u.rarity)):0
       const dispelBonus=e.dispelMissBonus&&ctx.dispelled?.get(target.id)===0?starValue(e.dispelMissBonus,u.stars,u.rarity):0
-      damage(r,u,target,amount*(val+bonus+dispelBonus)*stackFactor+shields,ctx.cause==='ult'?'ult':'effect')
+      damage(r,u,target,amount*(val+bonus+dispelBonus)*stackFactor+shields,ctx.cause==='ult'?'ult':ctx.cause==='counter'?'counter':'effect')
       if(e.mark&&target.hp>0&&!target.exile)add(r,u,target,{kind:'debuff',key:'focus-mark',sourceId:u.id,focusSide:u.side,modifier:'damageTaken',amount:starValue(e.mark.damageTaken,u.stars,u.rarity),stacks:1,expires:expires(e.mark.durationMs)},1,false)
     }
     if(e.consumeStacks)for(const s of [...u.statuses])if(s.key===e.consumeStacks)remove(r,u,s)
@@ -74,6 +80,9 @@ export function executeEffect(r:Runtime,u:Unit,e:Effect,ctx:Context){
   for(const target of targets(r,u,e.target,ctx)){
     const status=(kind:Status['kind'],key:string,duration?:import('../../core').StarValue,stacks=1):Status=>({kind,key,sourceId:u.id,amount:val,stacks,expires:expires(duration)})
     switch(e.kind){
+      case 'bomb':plantBomb(r,target,val,starValue(e.delayMs,u.stars,u.rarity),starValue(e.stunMs??0,u.stars,u.rarity));break
+      case 'rewind':rewind(r,u,target,val,starValue(e.windowMs,u.stars,u.rarity),e.cap);break
+      case 'illusion':add(r,u,target,{...status('buff','illusion',e.durationMs),modifier:'illusion',energyOnBlock:starValue(e.energyOnBlock,u.stars,u.rarity)},1);break
       case 'dispel':{
         const fresh=target.statuses.filter(s=>s.kind==='shield'||s.kind==='buff'&&s.expires<Infinity).sort((a,b)=>(b.order??0)-(a.order??0)).slice(0,val)
         ;(ctx.dispelled??=new Map()).set(target.id,fresh.length)
@@ -92,6 +101,7 @@ export function executeEffect(r:Runtime,u:Unit,e:Effect,ctx:Context){
       case 'recoil':{
         const loss=Math.min(Math.max(0,target.hp-1),val*target.maxHp)
         target.hp-=loss
+        recordHpLoss(r,target,loss)
         emit(r,'damage',u,target,{amount:loss,cause:'burn'});break
       }
       case 'exile':{

@@ -135,7 +135,7 @@ it('holiday income is doubled only for credited holiday hours, with real storage
  expect(towerReward(10,20,economyConfig,'2026-12-20').crystals).toBe(300)
 })
 it('winter doubles ideal-sleep chest points for the activity day, without doubling other chest points',()=>{
- const day='2026-12-20',feed={day,sleep_logged:true,bed_before_target:true,workout_done:true,workout_is_pr:false,main_task_done:true,habits_done:0,habits_total:0,habits_points_done:0,habits_points_total:0}
+ const day='2026-12-20',feed={day,sleep_logged:true,bed_before_target:true,wake_before_target:true,workout_done:true,workout_is_pr:false,main_task_done:true,habits_done:0,habits_total:0,habits_points_done:0,habits_points_total:0}
  const result=command(createInitialState(42,nowFor(day)),{type:'CLAIM_SHTAB_DAY',day,feedDay:feed,claimed:[],serverToday:day},day)
  expect(result.state.chest.points).toBe(4+2+1)
  const off='2027-01-15'

@@ -1,16 +1,16 @@
 import { applyCommand,type SaveState,type FeedDay } from '../../meta'
 import type { GameFeed } from '../../infra'
 export const summaryRows=[
- {id:'sleep',label:'Сон'},{id:'bedtime',label:'Отбой'},{id:'workout',label:'Штанга'},
+ {id:'bedtime',label:'Отбой'},{id:'wake',label:'Подъём'},{id:'workout',label:'Штанга'},
  {id:'record',label:'Рекорд'},{id:'habits',label:'Привычки'},{id:'task',label:'Дело дня'},
 ] as const
 export type SummaryRow=typeof summaryRows[number]['id']
 export function activityStatus(feed:FeedDay,today:boolean,row:SummaryRow){
- const done={sleep:feed.sleep_logged,bedtime:feed.sleep_logged&&feed.bed_before_target,workout:feed.workout_done,
+ const done={wake:feed.sleep_logged&&feed.wake_before_target===true,bedtime:feed.sleep_logged&&feed.bed_before_target,workout:feed.workout_done,
   record:feed.workout_is_pr,habits:feed.habits_total>0&&feed.habits_done===feed.habits_total,task:feed.main_task_done}[row]
  if(done)return {color:'green',label:'Сделано'}
  const optional=row==='workout'||row==='record'||(row==='habits'&&feed.habits_total===0)
- const missed=!optional&&(!today||(row==='bedtime'&&feed.sleep_logged))
+ const missed=!optional&&(!today||((row==='bedtime'||row==='wake')&&feed.sleep_logged))
  return missed?{color:'red',label:'Упущено'}:{color:'gray',label:optional?'Не отмечено':'Ещё можно сделать'}
 }
 export function availableClaims(state:SaveState|null,feed:GameFeed|null){

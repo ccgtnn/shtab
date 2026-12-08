@@ -12,7 +12,7 @@ export type StreakKind = 'barbell' | 'sleep' | 'bedtime' | 'habits'
 export type Claim = { key: string; day: GameDay; ratio?: number }
 export type Claimed = { key: string; ratio?: number | null }
 export interface FeedDay {
-  day: GameDay; sleep_streak?: number; sleep_logged: boolean; bed_before_target: boolean; workout_done: boolean
+  day: GameDay; sleep_streak?: number; sleep_logged: boolean; bed_before_target: boolean; wake_before_target?: boolean; workout_done: boolean
   workout_is_pr: boolean; habits_done: number; habits_total: number; habits_points_done: number; habits_points_total: number; main_task_done: boolean
 }
 // Old pending commands may lack weights; require a fresh feed before rewarding them.

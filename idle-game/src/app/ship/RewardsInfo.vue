@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { economyConfig as config } from '../../meta'
 import { formatInteger,formatDecimal } from '../format-number'
+defineProps<{settings?:{target_bedtime:string;target_wake:string}}>()
+const clock=(value:string)=>value.slice(0,5).replace(/^0/,'')
 defineEmits<{close:[]}>()
 </script>
 <template>
  <Teleport to="body"><div class="rewards-overlay" @click.self="$emit('close')" @keydown.esc="$emit('close')">
  <section class="rewards-info" role="dialog" aria-modal="true" aria-label="За что награды">
   <header><h2>За что награды</h2><button class="ship-button" aria-label="Закрыть" @click="$emit('close')">×</button></header>
-  <p>Отбой — время, когда ты лёг спать. «До цели» значит не позже времени, которое ты выбрал в Штабе. Идеальный сон — сон записан и отбой был до цели.</p>
+  <p>Отбой — время, когда ты лёг спать. «До цели» значит не позже времени, которое ты выбрал в Штабе. Идеальный сон: лёг до {{ clock(settings?.target_bedtime??'23:00') }} и встал до {{ clock(settings?.target_wake??'09:00') }}. Обе границы включительно; сон должен быть записан. За подъём отдельной награды нет.</p>
   <dl>
    <dt>Запись сна и отбой до цели</dt><dd>Доли общего бюджета {{ formatInteger(config.wellbeing.crystals) }} 💎 и {{ formatDecimal(config.wellbeing.hours) }} часов ресурсов. Если есть привычки, бюджет делится на три части, иначе на две.</dd>
    <dt>Идеальный сон</dt><dd>Ещё {{ formatInteger(config.idealSleep.crystals) }} 💎 за ночь, один раз за день.</dd>

@@ -35,6 +35,8 @@
 - M25: [20261206224000_game_profile.sql](../supabase/migrations/20261206224000_game_profile.sql)
 - M26: [20261207063000_game_sleep_streak.sql](../supabase/migrations/20261207063000_game_sleep_streak.sql)
 
+- M27: [20261208070000_game_wake_target.sql](../supabase/migrations/20261208070000_game_wake_target.sql)
+
 ## Публичные функции
 
 Строки указывают на начало определения. Последующие изменения — изменения определения или прав после этой точки, включая динамические патчи; общие изменения таблиц/RLS см. отдельно в миграциях. Тесты — стартовые точки, не гарантия полного покрытия, имена относительно supabase/tests/<имя>.test.sql.
@@ -83,10 +85,10 @@
 | `money_snapshot` | M21:125 | — | money, ai_security_catalog |
 | `money_write` | M21:183 | — | money, ai_security_catalog |
 
-| `game_feed` | M26:23 | M22 | game_core, game_sleep_streak, ai_security_catalog |
+| `game_feed` | M27:88 | M22, M26 | game_core, game_sleep_streak, ai_security_catalog |
 | `game_load` | M22:126 | — | game_core, ai_security_catalog |
-| `game_write` | M25:4 | M22, M23, M24 | game_core, game_weighted_habits, game_status, ai_security_catalog |
-| `game_status` | M24:127 | — | game_status, ai_security_catalog |
+| `game_write` | M27:110 | M22, M23, M24, M25 | game_core, game_weighted_habits, game_status, ai_security_catalog |
+| `game_status` | M27:225 | M24 | game_status, ai_security_catalog |
 | `game_profile` | M25:111 | — | game_profile, ai_security_catalog |
 
 ## Private helpers
@@ -108,8 +110,8 @@
 | `private.money_defaults` | M21:82 |
 | `private.money_balances` | M21:100 |
 
-| `private.game_day` | M23:3 |
-| `private.game_sleep_streak` | M26:3 |
+| `private.game_day` | M27:6 |
+| `private.game_sleep_streak` | M27:66 |
 | `private.game_zones` | M24:115 |
 
 ## Зависимости
@@ -125,3 +127,5 @@
 ## Поддержка карты
 
 При новой миграции добавь её в индекс, обнови затронутые строки и перечисли поздние ALTER/динамические патчи. Не копируй тела функций или сгенерированные типы. Поиск: `rg -n 'имя_функции' supabase/migrations supabase/tests`.
+
+M27: target_wake (09:00 включительно), game_day/streak/feed/status используют обе цели; game_write проверяет идеальный сон для новых конвертов sleep_rules_version=2. Неизменные старые in-flight конверты сохраняют прежний протокол, чтобы очередь не блокировалась. Настройки меняются в «Ещё» рядом с отбоем.

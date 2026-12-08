@@ -6,7 +6,8 @@ import { streakMultiplier } from './streaks'
 
 export function validFeed(day: FeedDay | LegacyFeedDay): day is FeedDay {
   if (!('habits_points_done' in day) || !('habits_points_total' in day)) return false
-  return (day.sleep_streak===undefined||(Number.isSafeInteger(day.sleep_streak)&&day.sleep_streak>=0))
+  return (day.wake_before_target===undefined||typeof day.wake_before_target==='boolean')
+    && (day.sleep_streak===undefined||(Number.isSafeInteger(day.sleep_streak)&&day.sleep_streak>=0))
     && Number.isSafeInteger(day.habits_done) && Number.isSafeInteger(day.habits_total)
     && day.habits_done >= 0 && day.habits_done <= day.habits_total
     && Number.isSafeInteger(day.habits_points_done) && Number.isSafeInteger(day.habits_points_total)
@@ -72,7 +73,7 @@ export function shtabReward(state: SaveState, feed: FeedDay, claimed: Claimed[],
     reward.crystals += config.mainTask.crystals
     claim('main-task')
   }
-  const ideal=feed.sleep_logged&&feed.bed_before_target
+  const ideal=feed.sleep_logged&&feed.bed_before_target&&feed.wake_before_target===true
   const streakReward=ideal?sleepStreakReward(feed.sleep_streak??0,config):0
   if(streakReward&&!previous('sleep-streak')){
     reward.crystals+=streakReward

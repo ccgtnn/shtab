@@ -14,7 +14,7 @@ it('labels yesterday rewards and uses the credited barbell streak multiplier',()
 
 it('notifies once about the ideal-sleep crystals and omits them for a legacy receipt',()=>{
  const day='2026-12-06'
- const feedDay:FeedDay={day,sleep_logged:true,bed_before_target:true,workout_done:false,workout_is_pr:false,
+ const feedDay:FeedDay={day,sleep_logged:true,bed_before_target:true,wake_before_target:true,workout_done:false,workout_is_pr:false,
    habits_done:0,habits_total:0,habits_points_done:0,habits_points_total:0,main_task_done:false}
  const command={type:'CLAIM_SHTAB_DAY' as const,day,feedDay,serverToday:'2026-12-07',claimed:[]}
  const result=applyCommand(createInitialState(42,0),command,0)

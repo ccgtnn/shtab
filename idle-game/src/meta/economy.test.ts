@@ -5,7 +5,7 @@ import { drawSlot, creditReward, bagReward, allReward } from './economy/rewards'
 import { currenciesA, hourlyRate, zeroAmounts, type Amounts } from './economy/config'
 const now = 0, day = '1970-01-01'
 const initial = () => createInitialState(42, now)
-const feed: FeedDay = { day, sleep_logged: true, bed_before_target: true, workout_done: true, workout_is_pr: true, habits_done: 1, habits_total: 3, habits_points_done:2, habits_points_total:6, main_task_done: true }
+const feed: FeedDay = { day, sleep_logged: true, bed_before_target: true, wake_before_target: true, workout_done: true, workout_is_pr: true, habits_done: 1, habits_total: 3, habits_points_done:2, habits_points_total:6, main_task_done: true }
 function run(s: SaveState, cmd: Command, ms = now) {
   const result = applyCommand(s, cmd, ms, config)
   if (!result.ok) throw new Error(result.error)

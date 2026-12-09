@@ -92,8 +92,8 @@
 
 | `game_feed` | M31 | M22, M26, M29 | game_core, game_sleep_streak, game_sleep_week, game_wake_target, ai_security_catalog |
 | `game_load` | M22:126 | — | game_core, ai_security_catalog |
-| `game_write` | M31 | M22, M23, M24, M25, M29 | game_core, game_weighted_habits, game_status, game_sleep_week, game_wake_target, ai_security_catalog |
-| `game_status` | M31 | M24, M29 | game_status, game_sleep_week, game_wake_target, ai_security_catalog |
+| `game_write` | M32 | M22, M23, M24, M25, M29, M31 | game_core, game_weighted_habits, game_status, game_sleep_week, game_wake_target, game_claim_audit, ai_security_catalog |
+| `game_status` | M32 | M24, M29, M31 | game_status, game_sleep_week, game_wake_target, game_claim_audit, ai_security_catalog |
 | `game_profile` | M25:111 | — | game_profile, ai_security_catalog |
 
 ## Private helpers
@@ -147,3 +147,5 @@ M30: [20261209064000_gym_bodyweight.sql](../supabase/migrations/20261209064000_g
 ## Награды за повторы
 
 M31: [20261209073400_game_reps_rewards.sql](../supabase/migrations/20261209073400_game_reps_rewards.sql) — game_feed, game_write, game_status. pushups/squats читаются только из gym_bodyweight для сегодня/вчера. game_claims.ratio хранит оплаченные повторы / 200; ограничение типа доли расширено на два новых ключа. Точный отказ `Invalid repetitions claim ratio` (23514) обрабатывается как ClaimRejected. Накопленный максимум сохраняется при исправлении вниз.
+
+M32: [20261209194000_game_claim_audit.sql](../supabase/migrations/20261209194000_game_claim_audit.sql) — только CREATE OR REPLACE game_write/game_status, прежние владельцы и ACL сохранены. sleep требует sleep_logged AND wake_before_target, bedtime — sleep_logged AND bed_before_target. game_write проверяет факты для обычных наград, workout_is_pr при наличии поля, идеальный сон и legacy sleep-streak для всех конвертов независимо от sleep_rules_version; старые in-flight payload не переписываются. Белый список: 20 текущих префиксов клиента (14 Штаба и 6 тренировок: morning/day/evening, первая и вторая попытки) плюс legacy sleep-streak; тренировки не сверяются с фактами Штаба, повторы отклоняет game_claims. Отказы claims: P0422 и claim_rejected:, клиент также понимает старые тексты. reps_daily_limit=200 проверяется контрактом с economyConfig.reps.dailyLimit. pgTAP: game_claim_audit и прежние игровые контракты.

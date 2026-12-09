@@ -26,7 +26,7 @@ select is(public.game_feed()->'today'->>'bed_before_target','true','23:00 inclus
 select is(public.game_feed()->'today'->>'sleep_streak','1','both targets make an ideal night');
 select is(public.game_feed()->'settings'->>'target_wake','09:00:00','feed contains configured wake goal');
 select lives_ok($$select pg_temp.write_claim(0,'chest-ideal-sleep')$$,'server accepts both targets');
-select throws_ok($$select pg_temp.write_claim(1,'sleep-streak')$$,'23514',null,'one night is not a streak milestone');
+select throws_ok($$select pg_temp.write_claim(1,'sleep-streak')$$,'P0422',null,'one night is not a streak milestone');
 reset role;
 update public.sleep set wake_at=(pg_temp.d()+time '09:01') at time zone 'Asia/Yekaterinburg'
  where user_id='a2282222-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -34,7 +34,7 @@ set local role authenticated;
 select is(public.game_feed()->'today'->>'wake_before_target','false','09:01 misses wake');
 select is(public.game_feed()->'today'->>'bed_before_target','true','only bedtime remains true');
 select is(public.game_feed()->'today'->>'sleep_streak','0','late wake breaks ideal streak');
-select throws_ok($$select pg_temp.write_claim(1,'chest-ideal-sleep')$$,'23514',null,'server rejects late wake before duplicate check');
+select throws_ok($$select pg_temp.write_claim(1,'chest-ideal-sleep')$$,'P0422',null,'server rejects late wake before duplicate check');
 select is((select count(*) from public.game_claims where key='chest-ideal-sleep:'||pg_temp.d()),1::bigint,'previously granted award retained');
 select lives_ok($$select pg_temp.write_claim(1,'bedtime')$$,'ordinary bedtime reward still accepted after late wake');
 reset role;
@@ -45,7 +45,7 @@ set local role authenticated;
 select is(public.game_feed()->'today'->>'bed_before_target','false','23:01 misses bedtime');
 select is(public.game_feed()->'today'->>'wake_before_target','true','only wake remains true');
 select is(public.game_feed()->'today'->>'sleep_streak','0','wake alone not ideal');
-select throws_ok($$select pg_temp.write_claim(2,'sleep-streak')$$,'23514',null,'server rejects wake alone');
+select throws_ok($$select pg_temp.write_claim(2,'sleep-streak')$$,'P0422',null,'server rejects wake alone');
 select lives_ok($$select pg_temp.write_claim(2,'sleep')$$,'ordinary sleep reward unchanged');
 reset role;
 update public.sleep set bed_at=(pg_temp.d(-1)+time '23:00') at time zone 'Asia/Yekaterinburg'
@@ -93,11 +93,11 @@ update public.settings set target_wake='08:59' where user_id='b2282222-bbbb-4bbb
 set local role authenticated;
 select is(public.game_feed()->'today'->>'wake_before_target','false','custom wake target used');
 select is(public.game_feed()->'today'->>'sleep_streak','0','custom goal applied to streak');
--- Legacy pre-upgrade payloads must drain exactly once without retroactive clawbacks.
-select lives_ok($$select pg_temp.write_claim(1,'chest-ideal-sleep',false,'22800000-0000-4000-8000-000000000001')$$,'legacy queued award acknowledged');
-select lives_ok($$select pg_temp.write_claim(1,'chest-ideal-sleep',false,'22800000-0000-4000-8000-000000000001')$$,'legacy retry returns same receipt');
-select lives_ok($$select public.game_write('{"expected_version":2,"schema_version":20,"state":{},"claims":[],"sessions":[],"sleep_rules_version":2}',gen_random_uuid(),now())$$,'subsequent modern queue commit is not blocked');
-select throws_ok($$select pg_temp.write_claim(3,'chest-ideal-sleep')$$,'23514',null,'modern claims require current two-target rule');
+-- Frozen legacy payloads are unchanged, but all envelopes now validate current facts.
+select throws_ok($$select pg_temp.write_claim(1,'chest-ideal-sleep',false,'22800000-0000-4000-8000-000000000001')$$,'P0422',null,'legacy queued award requires both targets');
+select throws_ok($$select pg_temp.write_claim(1,'chest-ideal-sleep',false,'22800000-0000-4000-8000-000000000001')$$,'P0422',null,'unchanged legacy retry still validates facts');
+select lives_ok($$select public.game_write('{"expected_version":1,"schema_version":20,"state":{},"claims":[],"sessions":[],"sleep_rules_version":2}',gen_random_uuid(),now())$$,'subsequent modern queue commit is not blocked');
+select throws_ok($$select pg_temp.write_claim(2,'chest-ideal-sleep')$$,'P0422',null,'modern claims require current two-target rule');
 select set_config('request.jwt.claims','{"sub":"b2282222-bbbb-4bbb-8bbb-bbbbbbbbbbbb","role":"authenticated","client_id":"wake-ai"}',true);
 select throws_ok($$select public.game_feed()$$,'42501','AI connections are read-only','feed OAuth guard retained');
 select throws_ok($$select public.game_status()$$,'42501','AI connections are read-only','status OAuth guard retained');

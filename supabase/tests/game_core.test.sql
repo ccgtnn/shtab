@@ -30,7 +30,15 @@ select is(public.game_feed()->'yesterday'->>'day',pg_temp.day(-1)::text,'yesterd
 select is((public.game_feed()->>'server_now_ms')::bigint,floor(extract(epoch from now())*1000)::bigint,'server time in milliseconds');
 select is(public.logical_date('2025-01-08 03:59Z','UTC',4),'2025-01-07'::date,'before boundary');
 select is(public.logical_date('2025-01-08 04:00Z','UTC',4),'2025-01-08'::date,'at boundary');
-select throws_ok($$select pg_temp.w(pg_temp.payload(0,jsonb_build_array(pg_temp.claim('habits',pg_temp.day(),0.1))))$$,'23514','Invalid habits claim ratio','zero denominator forbids reward');
+select throws_ok($$select pg_temp.w(pg_temp.payload(0,jsonb_build_array(pg_temp.claim('habits',pg_temp.day(),0.1))))$$,'P0422','claim_rejected:Invalid habits claim ratio','zero denominator forbids reward');
+-- Earn the sleep/bedtime claims used below; empty-feed assertions remain above.
+reset role;
+insert into public.sleep(user_id,date,bed_at,wake_at,tz)
+ select 'a2222222-aaaa-4aaa-8aaa-aaaaaaaaaaaa',pg_temp.day(n),
+ (pg_temp.day(n-1)+time '22:00') at time zone 'UTC',
+ (pg_temp.day(n)+time '08:00') at time zone 'UTC','UTC'
+ from generate_series(-1,0) n;
+set local role authenticated;
 select lives_ok($$select pg_temp.w(pg_temp.payload(0,jsonb_build_array(pg_temp.claim('sleep',pg_temp.day())),jsonb_build_array(pg_temp.session('11111111-0000-4000-8000-000000000001'))),'11111111-0000-4000-8000-000000000002')$$,'first commit');
 select is(public.game_load()->>'version','1','version advanced');
 select is(public.game_load()->>'schema_version','1','schema version');
@@ -46,25 +54,26 @@ select is(public.game_load()->'state','{"test":true}'::jsonb,'conflict did not c
 select is((select count(*) from public.game_claims),1::bigint,'conflict wrote no claim');
 select is((select count(*) from public.game_sessions),1::bigint,'conflict wrote no session');
 select is((select count(*) from public.operation_receipts where idempotency_key='11111111-0000-4000-8000-000000000003'),0::bigint,'conflict receipt rolled back');
-select throws_ok($$select pg_temp.w(pg_temp.payload(1,jsonb_build_array(pg_temp.claim('new',pg_temp.day()),pg_temp.claim('sleep',pg_temp.day())),jsonb_build_array(pg_temp.session()),'{"bad":2}'))$$,'23505','game_claim_already_used','duplicate claim rolls back earlier claim');
+select throws_ok($$select pg_temp.w(pg_temp.payload(1,jsonb_build_array(pg_temp.claim('bedtime',pg_temp.day()),pg_temp.claim('sleep',pg_temp.day())),jsonb_build_array(pg_temp.session()),'{"bad":2}'))$$,'P0422','claim_rejected:game_claim_already_used','duplicate claim rolls back earlier claim');
 select is((select count(*) from public.game_claims),1::bigint,'no partial claim');
 select is((select count(*) from public.game_sessions),1::bigint,'no partial session');
 select is(public.game_load()->>'version','1','duplicate claim no version change');
 select is(public.game_load()->'state','{"test":true}'::jsonb,'duplicate claim no state change');
-select throws_ok($$select pg_temp.w(pg_temp.payload(1,jsonb_build_array(pg_temp.claim('old',pg_temp.day(-2)))))$$,'22023','Invalid game claim day or key','day before yesterday rejected');
-select throws_ok($$select pg_temp.w(pg_temp.payload(1,jsonb_build_array(pg_temp.claim('future',pg_temp.day(1)))))$$,'22023','Invalid game claim day or key','future claim rejected');
-select throws_ok($$select pg_temp.w(pg_temp.payload(1,jsonb_build_array(jsonb_build_object('key','bad:'||pg_temp.day(-1),'day',pg_temp.day()))))$$,'22023','Invalid game claim day or key','key must match day');
-select throws_ok($$select pg_temp.w(pg_temp.payload(1,jsonb_build_array(pg_temp.claim('sleep',pg_temp.day(-1),0.5))))$$,'22023','Ratio allowed only for habits','other rewards cannot carry ratio');
-select throws_ok($$select pg_temp.w(pg_temp.payload(1,jsonb_build_array(pg_temp.claim('habits',pg_temp.day(-1)))))$$,'22023','Habits ratio required','habits needs ratio');
+select throws_ok($$select pg_temp.w(pg_temp.payload(1,jsonb_build_array(pg_temp.claim('old',pg_temp.day(-2)))))$$,'P0422','claim_rejected:Invalid game claim day or key','day before yesterday rejected');
+select throws_ok($$select pg_temp.w(pg_temp.payload(1,jsonb_build_array(pg_temp.claim('future',pg_temp.day(1)))))$$,'P0422','claim_rejected:Invalid game claim day or key','future claim rejected');
+select throws_ok($$select pg_temp.w(pg_temp.payload(1,jsonb_build_array(jsonb_build_object('key','bad:'||pg_temp.day(-1),'day',pg_temp.day()))))$$,'P0422','claim_rejected:Invalid game claim day or key','key must match day');
+select throws_ok($$select pg_temp.w(pg_temp.payload(1,jsonb_build_array(pg_temp.claim('sleep',pg_temp.day(-1),0.5))))$$,'P0422','claim_rejected:Ratio allowed only for habits','other rewards cannot carry ratio');
+select throws_ok($$select pg_temp.w(pg_temp.payload(1,jsonb_build_array(pg_temp.claim('habits',pg_temp.day(-1)))))$$,'P0422','claim_rejected:Habits ratio required','habits needs ratio');
 select throws_ok($$select pg_temp.w(pg_temp.payload(1,'[]','[]',jsonb_build_object('x',(select string_agg(md5(i::text),'') from generate_series(1,17000) i))))$$,'23514','Game state too large','oversize state rejected');
-select throws_ok($$select pg_temp.w(pg_temp.payload(1,jsonb_build_array(pg_temp.claim('new',pg_temp.day())),jsonb_build_array(pg_temp.session()||'{"q":2}'::jsonb)))$$,'23514',null,'bad session rolls back claims');
+select throws_ok($$select pg_temp.w(pg_temp.payload(1,jsonb_build_array(pg_temp.claim('bedtime',pg_temp.day())),jsonb_build_array(pg_temp.session()||'{"q":2}'::jsonb)))$$,'23514',null,'bad session rolls back claims');
 select is((select count(*) from public.game_claims),1::bigint,'bad session no partial claim');
 
 -- Synthetic data only; exercise fixtures bypass write RPC for testing the projection.
 reset role;
 insert into public.sleep(user_id,date,bed_at,wake_at,tz) values
  ('a2222222-aaaa-4aaa-8aaa-aaaaaaaaaaaa',pg_temp.day(),(pg_temp.day()+time '00:30') at time zone 'UTC',(pg_temp.day()+time '08:00') at time zone 'UTC','UTC'),
- ('a2222222-aaaa-4aaa-8aaa-aaaaaaaaaaaa',pg_temp.day(-1),(pg_temp.day(-2)+time '22:30') at time zone 'UTC',(pg_temp.day(-1)+time '07:00') at time zone 'UTC','UTC');
+ ('a2222222-aaaa-4aaa-8aaa-aaaaaaaaaaaa',pg_temp.day(-1),(pg_temp.day(-2)+time '22:30') at time zone 'UTC',(pg_temp.day(-1)+time '07:00') at time zone 'UTC','UTC')
+on conflict (user_id,date) where is_main and deleted_at is null do update set bed_at=excluded.bed_at,wake_at=excluded.wake_at;
 insert into public.gym_exercises(user_id,id,name,kind) values
  ('a2222222-aaaa-4aaa-8aaa-aaaaaaaaaaaa','22222222-0000-4000-8000-000000000001','Test lift','weighted');
 insert into public.gym_workouts(user_id,date,version) select 'a2222222-aaaa-4aaa-8aaa-aaaaaaaaaaaa',pg_temp.day(n),1 from generate_series(-3,0) n;
@@ -102,10 +111,10 @@ select is(public.game_feed()->'yesterday'->>'habits_total','1','interval not due
 select is(public.game_feed()->'yesterday'->>'habits_done','0','false not counted');
 select is(public.game_feed()->'today'->>'main_task_done','true','main task done');
 select is(public.game_feed()->'yesterday'->>'main_task_done','false','no main task');
-select lives_ok($$select pg_temp.w(pg_temp.payload(1,jsonb_build_array(pg_temp.claim('habits',pg_temp.day(),0.3333),pg_temp.claim('other',pg_temp.day(-1)))))$$,'first habits claim and yesterday accepted');
-select throws_ok($$select pg_temp.w(pg_temp.payload(2,jsonb_build_array(pg_temp.claim('habits',pg_temp.day(),0.3333))))$$,'23514','Invalid habits claim ratio','equal ratio rejected');
-select throws_ok($$select pg_temp.w(pg_temp.payload(2,jsonb_build_array(pg_temp.claim('habits',pg_temp.day(),0.3))))$$,'23514','Invalid habits claim ratio','lower ratio rejected');
-select throws_ok($$select pg_temp.w(pg_temp.payload(2,jsonb_build_array(pg_temp.claim('habits',pg_temp.day(),0.3334))))$$,'23514','Invalid habits claim ratio','above actual rejected');
+select lives_ok($$select pg_temp.w(pg_temp.payload(1,jsonb_build_array(pg_temp.claim('habits',pg_temp.day(),0.3333),pg_temp.claim('bedtime',pg_temp.day(-1)))))$$,'first habits claim and yesterday accepted');
+select throws_ok($$select pg_temp.w(pg_temp.payload(2,jsonb_build_array(pg_temp.claim('habits',pg_temp.day(),0.3333))))$$,'P0422','claim_rejected:Invalid habits claim ratio','equal ratio rejected');
+select throws_ok($$select pg_temp.w(pg_temp.payload(2,jsonb_build_array(pg_temp.claim('habits',pg_temp.day(),0.3))))$$,'P0422','claim_rejected:Invalid habits claim ratio','lower ratio rejected');
+select throws_ok($$select pg_temp.w(pg_temp.payload(2,jsonb_build_array(pg_temp.claim('habits',pg_temp.day(),0.3334))))$$,'P0422','claim_rejected:Invalid habits claim ratio','above actual rejected');
 select is((select ratio from public.game_claims where key like 'habits:%'),0.3333::numeric,'failed ratios unchanged');
 reset role;
 update public.settings set target_bedtime='01:00' where user_id='a2222222-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -136,6 +145,12 @@ select is(public.game_feed()->'today'->>'habits_points_done','0','foreign comple
 select is(public.game_feed()->'today'->>'workout_done','false','foreign workout hidden');
 select is(public.game_feed()->'today'->>'sleep_logged','false','foreign sleep hidden');
 select is(public.game_feed()->'today'->>'main_task_done','false','foreign task hidden');
+reset role;
+insert into public.sleep(user_id,date,bed_at,wake_at,tz) values
+ ('b2222222-bbbb-4bbb-8bbb-bbbbbbbbbbbb',pg_temp.day(),
+ (pg_temp.day(-1)+time '22:00') at time zone 'UTC',
+ (pg_temp.day()+time '08:00') at time zone 'UTC','UTC');
+set local role authenticated;
 select lives_ok($$select pg_temp.w(pg_temp.payload(0,jsonb_build_array(pg_temp.claim('sleep',pg_temp.day()))))$$,'different owner can use same claim key');
 select set_config('request.jwt.claims','{"sub":"b2222222-bbbb-4bbb-8bbb-bbbbbbbbbbbb","role":"authenticated","client_id":"test-game-ai"}',true);
 select throws_ok($$select public.game_feed()$$,'42501','AI connections are read-only','OAuth feed blocked');

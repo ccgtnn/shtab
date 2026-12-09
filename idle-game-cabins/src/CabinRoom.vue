@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed,ref,watch } from 'vue'
+import { computed,onMounted,onBeforeUnmount,ref,watch } from 'vue'
 import { cabinBackgroundFor,figureFor,sceneAccess,valeScenes,holidayGreeting,newYearGiftAvailable,newYearSceneAvailable,phraseIndex as eveningIndex,relationship,activeEvents,initialCabins,newChapters,type CabinHero,type EveningPhase,type CabinsState,type CabinsFacts,type CabinEvent } from './logic'
 import { comfortPrices } from './content/trust'
 import { storyFor } from './content/stories'
@@ -11,6 +11,29 @@ import { eveningPhrases } from './content/evening'
 import { greetingFor } from './content/greetings'
 const props=withDefaults(defineProps<{hero:CabinHero;heroes?:readonly CabinHero[];artUrl:(id:string)=>string;phase?:EveningPhase;nightDay?:string;cabins?:CabinsState;facts?:CabinsFacts;busy?:boolean;dispatch?:(action:unknown)=>unknown}>(),{phase:'day',nightDay:'1970-01-01',busy:false})
 defineEmits<{back:[]}>()
+const headerElement=ref<globalThis.HTMLElement|null>(null),headerHeight=ref<number|null>(null)
+const figureSize=ref<Record<string,string>>({})
+let headerObserver:globalThis.ResizeObserver|undefined
+function measureHeader(){
+ const height=headerElement.value?.getBoundingClientRect().height
+ if(height&&height>0)headerHeight.value=height
+}
+function measureFigure(event:globalThis.Event){
+ const image=event.target as globalThis.HTMLImageElement
+ if(image.naturalWidth&&image.naturalHeight)figureSize.value={
+  '--cabin-figure-source-height':image.naturalHeight+'px',
+  '--cabin-figure-ratio':String(image.naturalWidth/image.naturalHeight),
+ }
+}
+onMounted(()=>{
+ measureHeader()
+ if(typeof globalThis.ResizeObserver!=='undefined'){
+  headerObserver=new globalThis.ResizeObserver(measureHeader)
+  if(headerElement.value)headerObserver.observe(headerElement.value)
+ }
+ globalThis.addEventListener('resize',measureHeader)
+})
+onBeforeUnmount(()=>{headerObserver?.disconnect();globalThis.removeEventListener('resize',measureHeader)})
 const state=computed(()=>props.cabins??initialCabins())
 const room=computed(()=>relationship(state.value,props.hero.id))
 const facts=computed<CabinsFacts>(()=>props.facts??{serverDay:null,nowMs:0,ownedHeroes:[props.hero.id],today:null,yesterday:null,balances:{credits:0,heroXp:0,essence:0,crystals:0}})
@@ -52,17 +75,13 @@ async function upgrade(){
 }
 </script>
 <template>
- <section class="cabin-room" :class="{sleeping:phase==='sleep','with-figure':!!figure}">
+ <section class="cabin-room" :class="{sleeping:phase==='sleep','with-figure':!!figure}" :style="headerHeight?{'--cabin-header-height':headerHeight+'px'}:undefined">
   <img class="cabin-background" :class="{loaded}" :src="artUrl(background)" alt="" loading="lazy" decoding="async" @load="loaded=true">
   <div class="cabin-shade" aria-hidden="true" />
+  <img v-if="figure" class="cabin-figure cabin-figure-fixed" :style="figureSize" :src="artUrl(figure)" :alt="hero.name" loading="lazy" decoding="async" @load="measureFigure">
+  <div ref="headerElement" class="cabin-room-header"><ScreenHeader :title="'Каюта · '+hero.name" @back="$emit('back')" /></div>
   <div class="room-content">
-   <ScreenHeader :title="'Каюта · '+hero.name" @back="$emit('back')" />
-   <div v-if="figure" class="cabin-stage">
-    <img class="cabin-stage-background" :src="artUrl(background)" alt="" loading="lazy" decoding="async">
-    <span class="figure-shadow" aria-hidden="true" />
-    <img class="cabin-figure" :src="artUrl(figure)" :alt="hero.name" loading="lazy" decoding="async">
-   </div>
-   <div v-else class="cabin-hero-art"><img :src="artUrl(story?.roomArt??'hero-'+hero.id)" :alt="hero.name" loading="lazy" decoding="async"></div>
+   <div class="cabin-content-spacer" :class="{'cabin-content-spacer-compact':!figure}" aria-hidden="true" />
    <article class="cabin-greeting"><img :src="artUrl('hero-'+hero.id+'-face')" :alt="hero.name" width="64" height="64"><div><h3>{{ hero.name }} · Уют {{ room.comfort }}</h3><p>{{ greeting }}</p></div></article>
    <section v-if="holidayGift||holidayChapter" class="trust-panel holiday-actions">
     <button v-if="holidayGift" class="trust-button" :disabled="busy||working" @click="claimHolidayGift">🎁 Подарок тебе</button>
@@ -99,15 +118,20 @@ async function upgrade(){
  </section>
 </template>
 <style scoped>
-.cabin-stage{--cabin-floor:78%;--cabin-figure-height:62%;position:relative;isolation:isolate;width:calc(100% + 32px);margin-inline:-16px;aspect-ratio:2/3;max-height:70dvh;overflow:hidden}.cabin-stage-background{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.cabin-figure{position:absolute;z-index:2;left:50%;bottom:calc(100% - var(--cabin-floor));height:var(--cabin-figure-height);width:auto;max-width:100%;object-fit:contain;object-position:center bottom;transform:translateX(-50%)}.figure-shadow{position:absolute;z-index:1;left:50%;top:var(--cabin-floor);width:26%;height:3%;border-radius:50%;background:#07030b66;filter:blur(4px);transform:translate(-50%,-50%)}.sleeping .cabin-stage-background,.sleeping .cabin-figure{filter:brightness(.25)}
+.cabin-room{--cabin-figure-top:calc(var(--cabin-top,0px) + max(16px,env(safe-area-inset-top)) + var(--cabin-header-height,56px) + 16px);--cabin-figure-height:108dvh}
+.cabin-figure-fixed{position:fixed;z-index:1;left:50%;top:var(--cabin-figure-top);height:min(var(--cabin-figure-height),var(--cabin-figure-source-height,1080px));width:auto;max-width:none;object-fit:contain;object-position:center top;transform:translateX(-50%);pointer-events:none}
+.cabin-room-header{position:sticky;top:0;z-index:3;max-width:430px;margin:auto;padding-bottom:12px;background:#111722}
+.cabin-content-spacer{height:max(0px,calc(62dvh - var(--cabin-top,0px) - max(16px,env(safe-area-inset-top)) - var(--cabin-header-height,56px) - 14px));pointer-events:none}
+.cabin-content-spacer-compact{height:min(12dvh,88px)}
+@media(min-width:600px){.cabin-figure-fixed{height:min(var(--cabin-figure-height),var(--cabin-figure-source-height,1080px),calc(45vw / var(--cabin-figure-ratio,.275)))}}
 
 .trust-button.primary{font-size:22px;text-align:center}.trust-button.primary small{font-size:12px}
 .cabin-room{position:fixed;inset:var(--cabin-top,0px) 0 calc(var(--currency-bar-height,58px) + env(safe-area-inset-bottom));z-index:3;overflow:auto;background:#111722;color:#e6edf7;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 24px max(16px,env(safe-area-inset-left))}
-.cabin-background,.cabin-shade{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}.cabin-background{object-fit:cover;opacity:0}.cabin-background.loaded{opacity:1}.cabin-shade{background:linear-gradient(#0005,transparent 35%,#000b)}
-.room-content{position:relative;max-width:430px;margin:auto;display:grid;gap:14px;padding-bottom:16px}.cabin-hero-art{height:min(65dvh,520px);margin:0 -8px -95px;mask-image:linear-gradient(#000 65%,transparent 100%)}.cabin-hero-art img{width:100%;height:100%;object-fit:contain;object-position:center top}
-.cabin-greeting{position:relative;display:flex;align-items:center;gap:12px;padding:14px;border:1px solid #cfae6277;border-radius:18px;background:#111722df;backdrop-filter:blur(6px)}.cabin-greeting img{border-radius:50%;border:2px solid #cfae62;object-fit:cover}.cabin-greeting div{min-width:0}.cabin-greeting h3{margin:0;color:#eed89c;font-size:1.1rem}.cabin-greeting p{margin:8px 0 0;line-height:1.45;font-size:.94rem;overflow-wrap:anywhere}
-.trust-panel{display:grid;gap:10px;background:#111722e0;border:1px solid #cfae623d;border-radius:16px;padding:14px;backdrop-filter:blur(6px)}.trust-panel h3,.trust-panel p{margin:0;line-height:1.4}.trust-panel p{font-size:.9rem;color:#ccd6e7}.trust-meter{position:relative;height:9px;background:#364255;border-radius:6px;overflow:hidden}.trust-meter span{display:block;height:100%;background:#75b7ec}.trust-meter i{position:absolute;top:0;bottom:0;width:2px;background:#111722}
+.cabin-background,.cabin-shade{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}.cabin-background{z-index:0;object-fit:cover;opacity:0}.cabin-background.loaded{opacity:1}.cabin-shade{z-index:0;background:linear-gradient(#0005,transparent 35%,#000b)}
+.room-content{position:relative;z-index:2;max-width:430px;margin:auto;display:grid;gap:14px;padding-bottom:16px}
+.cabin-greeting{position:relative;display:flex;align-items:center;gap:12px;padding:14px;border:1px solid #cfae6277;border-radius:18px;background:#111722}.cabin-greeting img{border-radius:50%;border:2px solid #cfae62;object-fit:cover}.cabin-greeting div{min-width:0}.cabin-greeting h3{margin:0;color:#eed89c;font-size:1.1rem}.cabin-greeting p{margin:8px 0 0;line-height:1.45;font-size:.94rem;overflow-wrap:anywhere}
+.trust-panel{display:grid;gap:10px;background:#111722;border:1px solid #cfae623d;border-radius:16px;padding:14px}.trust-panel h3,.trust-panel p{margin:0;line-height:1.4}.trust-panel p{font-size:.9rem;color:#ccd6e7}.trust-meter{position:relative;height:9px;background:#364255;border-radius:6px;overflow:hidden}.trust-meter span{display:block;height:100%;background:#75b7ec}.trust-meter i{position:absolute;top:0;bottom:0;width:2px;background:#111722}
 .trust-button{width:100%;min-height:44px;font:inherit;padding:10px 12px;border:1px solid #9b8c73;background:#253147;border-radius:12px;color:inherit;text-align:left;cursor:pointer}.trust-button.primary{background:#395e7d}.trust-button:disabled{opacity:.5;cursor:default}
-.sleeping .cabin-background,.sleeping .cabin-hero-art{filter:brightness(.25)}.sleeping .cabin-greeting img{filter:brightness(.8)}
+.sleeping .cabin-background,.sleeping .cabin-figure{filter:brightness(.25)}.sleeping .cabin-greeting img{filter:brightness(.8)}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
 </style>

@@ -16,7 +16,7 @@ const roles={support:'Поддержка',mage:'Маг',tank:'Танк',fighter:
    <div v-else class="silhouette" role="img" aria-label="Силуэт героини"></div>
    <h2>{{ hero.name }}</h2><p>{{ roles[hero.role] }} · SSR · Таинства</p>
    <template v-if="hero.chapter<=maxReachedChapter"><p>{{ hero.skillDetails?.ult }}</p><p>{{ hero.skillDetails?.passive }}</p><small>Только призыв</small></template>
-   <p v-else>Появится в начале акта {{ actLabel(hero.chapter) }}</p>
+   <p v-else>Появится в начале акта {{ actLabel(hero.chapter) }} · глава {{ hero.chapter }}</p>
   </article>
  </section>
 </template>

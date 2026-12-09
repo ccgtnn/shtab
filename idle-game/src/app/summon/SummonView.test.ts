@@ -64,13 +64,13 @@ it('honors reduced motion without waiting on reveal timers',async()=>{
     w.unmount()
   }finally{vi.unstubAllGlobals()}
 })
-it('shows Beyond odds only after chapter 21 and never offers them in the wishlist',async()=>{
+it('shows Beyond odds only from chapter 11 and never offers them in the wishlist',async()=>{
  const state=createInitialState(1,0),screen=mount(SummonView,{props:{state,busy:false,dispatch:async()=>true}})
  expect(screen.text()).not.toContain('Таинства 0,5%')
  expect(screen.text()).toContain('R '+formatDecimal((economyConfig.summon.chances.R+economyConfig.summon.chances.beyond)*100)+'%')
- await screen.setProps({state:{...state,maxReachedChapter:20}})
+ await screen.setProps({state:{...state,maxReachedChapter:10}})
  expect(screen.text()).not.toContain('Таинства 0,5%')
- await screen.setProps({state:{...state,maxReachedChapter:21}})
+ await screen.setProps({state:{...state,maxReachedChapter:11}})
  expect(screen.text()).toContain('Таинства 0,5%')
  expect(screen.text()).toContain('R '+formatDecimal(economyConfig.summon.chances.R*100)+'%')
  expect(screen.find('[data-hero="zovushchaya"]').exists()).toBe(false)

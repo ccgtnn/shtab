@@ -1,21 +1,23 @@
 <script setup lang="ts">
 import { computed,ref,watch } from 'vue'
 import { phraseIndex as eveningIndex,relationship,activeEvents,initialCabins,newChapters,type CabinHero,type EveningPhase,type CabinsState,type CabinsFacts,type CabinEvent } from './logic'
-import { comfortPrices,valeTopics,valeChapters } from './content/trust'
+import { comfortPrices } from './content/trust'
+import { storyFor } from './content/stories'
 import ScreenHeader from './ScreenHeader.vue'
 import TrustInteraction from './TrustInteraction.vue'
 import { eveningPhrases } from './content/evening'
 import { greetingFor } from './content/greetings'
-const props=withDefaults(defineProps<{hero:CabinHero;artUrl:(id:string)=>string;phase?:EveningPhase;nightDay?:string;cabins?:CabinsState;facts?:CabinsFacts;busy?:boolean;dispatch?:(action:unknown)=>unknown}>(),{phase:'day',nightDay:'1970-01-01',busy:false})
+const props=withDefaults(defineProps<{hero:CabinHero;heroes?:readonly CabinHero[];artUrl:(id:string)=>string;phase?:EveningPhase;nightDay?:string;cabins?:CabinsState;facts?:CabinsFacts;busy?:boolean;dispatch?:(action:unknown)=>unknown}>(),{phase:'day',nightDay:'1970-01-01',busy:false})
 defineEmits<{back:[]}>()
 const state=computed(()=>props.cabins??initialCabins())
 const room=computed(()=>relationship(state.value,props.hero.id))
 const facts=computed<CabinsFacts>(()=>props.facts??{serverDay:null,nowMs:0,ownedHeroes:[props.hero.id],today:null,yesterday:null,balances:{credits:0,heroXp:0,essence:0,crystals:0}})
 const greeting=computed(()=>props.phase==='sleep'?'Спит. Загляни утром':props.phase==='evening'?eveningPhrases[eveningIndex(props.nightDay,eveningPhrases.length,props.hero.id)]:greetingFor(props.hero.id))
 const events=computed(()=>props.phase==='sleep'?[]:activeEvents(state.value,facts.value).filter(e=>e.heroId===props.hero.id))
-const topics=computed(()=>props.hero.id==='vale'?valeTopics.map((t,i)=>({...t,index:i})).filter(t=>t.trust<=room.value.trust):[])
-const chapters=computed(()=>props.hero.id==='vale'?valeChapters.map((c,i)=>({...c,index:i})).filter(c=>c.trust<=room.value.trust):[])
-const nextChapter=computed(()=>props.hero.id==='vale'?valeChapters.find(c=>c.trust>room.value.trust):null)
+const story=computed(()=>storyFor(props.hero.id))
+const topics=computed(()=>(story.value?.topics??[]).map((t,i)=>({...t,index:i})).filter(t=>t.trust<=room.value.trust))
+const chapters=computed(()=>(story.value?.chapters??[]).map((c,i)=>({...c,index:i})).filter(c=>c.trust<=room.value.trust))
+const nextChapter=computed(()=>story.value?.chapters.find(c=>c.trust>room.value.trust)??null)
 const price=computed(()=>comfortPrices[room.value.comfort-1])
 const loaded=ref(false),confirm=ref(false),working=ref(false),notice=ref('')
 const interaction=ref<{event?:CabinEvent;topic?:number;chapter?:number}|null>(null)
@@ -32,7 +34,7 @@ async function upgrade(){
   <div class="cabin-shade" aria-hidden="true" />
   <div class="room-content">
    <ScreenHeader :title="'Каюта · '+hero.name" @back="$emit('back')" />
-   <div class="cabin-hero-art"><img :src="artUrl(hero.id==='vale'?'hero-vale-home':'hero-'+hero.id)" :alt="hero.name" loading="lazy" decoding="async"></div>
+   <div class="cabin-hero-art"><img :src="artUrl(story?.roomArt??'hero-'+hero.id)" :alt="hero.name" loading="lazy" decoding="async"></div>
    <article class="cabin-greeting"><img :src="artUrl('hero-'+hero.id+'-face')" :alt="hero.name" width="64" height="64"><div><h3>{{ hero.name }} · Уют {{ room.comfort }}</h3><p>{{ greeting }}</p></div></article>
    <section class="trust-panel">
     <h3>Доверие {{ room.trust }}</h3>
@@ -45,7 +47,7 @@ async function upgrade(){
     <button v-for="topic in topics" :key="topic.index" class="trust-button" :disabled="busy||!facts.serverDay||room.topics.includes(topic.index)||room.failedTopics[String(topic.index)]===facts.serverDay" @click="interaction={topic:topic.index}">{{ topic.question }}{{ room.topics.includes(topic.index)?' · ✓':room.failedTopics[String(topic.index)]===facts.serverDay?' · Завтра':'' }}</button>
    </section>
    <section class="trust-panel">
-    <template v-if="hero.id==='vale'"><h3>Последний с Ноктюрна</h3><p>История {{ room.chapters.length }}/4</p>
+    <template v-if="story"><h3>{{ story.title }}</h3><p>История {{ room.chapters.length }}/{{ story.chapters.length }}</p>
      <button v-for="chapter in chapters" :key="chapter.index" class="trust-button" :disabled="busy" @click="interaction={chapter:chapter.index}">{{ chapter.index+1 }}. {{ chapter.title }}{{ room.chapters.includes(chapter.index)?' · Перечитать':newChapters(state,hero.id).some(c=>c.index===chapter.index)?' · Новая глава':'' }}</button>
     </template><p v-else>История ещё пишется</p>
    </section>
@@ -56,7 +58,7 @@ async function upgrade(){
     </template><p v-if="notice" role="status">{{ notice }}</p>
    </section>
   </div>
-  <TrustInteraction v-if="interaction" :key="JSON.stringify(interaction)" v-bind="interaction" :state="state" :hero-id="hero.id" :trust="room.trust" :art-url="artUrl" :day="facts.serverDay??nightDay" :busy="busy" :dispatch="dispatch??(()=>false)" @close="interaction=null" />
+  <TrustInteraction v-if="interaction" :key="JSON.stringify(interaction)" v-bind="interaction" :state="state" :heroes="heroes" :owned-heroes="facts.ownedHeroes" :hero-id="hero.id" :trust="room.trust" :art-url="artUrl" :day="facts.serverDay??nightDay" :busy="busy" :dispatch="dispatch??(()=>false)" @close="interaction=null" />
  </section>
 </template>
 <style scoped>

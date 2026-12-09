@@ -1,5 +1,7 @@
 import type { CabinsState,CabinsFacts,CabinsAmounts,CabinsEffect } from './logic'
-import { dialogues,valeLines,valeTopics,valeChapters,gifts,comfortPrices } from './content/trust'
+import { dialogues,gifts,comfortPrices } from './content/trust'
+import { storyFor } from './content/stories'
+import { greetings } from './content/greetings'
 export interface Relationship {trust:number;comfort:number;topics:number[];failedTopics:Record<string,string>;chapters:number[]}
 export interface TrustData extends Record<string,unknown> {heroes:Record<string,Relationship>;completed:{day:string;line:string;heroId:string}[];requestAnchor:string|null}
 export type TrustAction =
@@ -25,9 +27,10 @@ export const emptyRelationship=():Relationship=>({trust:0,comfort:1,topics:[],fa
 export function validateTrustData(data:unknown):data is TrustData {
  if(!record(data)||!exact(data,['heroes','completed','requestAnchor'])||!record(data.heroes)||!Array.isArray(data.completed)||data.requestAnchor!==null&&!validDay(data.requestAnchor))return false
  for(const [id,room] of Object.entries(data.heroes)){
-  if(!heroId(id)||!record(room)||!exact(room,['trust','comfort','topics','failedTopics','chapters'])||!integer(room.trust,0,100)||!integer(room.comfort,1,5)||!uniqueIndices(room.topics,7)||!uniqueIndices(room.chapters,3)||!record(room.failedTopics))return false
-  if(id!=='vale'&&(room.topics.length||room.chapters.length||Object.keys(room.failedTopics).length))return false
-  if(!Object.entries(room.failedTopics).every(([key,day])=>/^[0-7]$/.test(key)&&validDay(day)))return false
+  const story=storyFor(id)
+  if(!heroId(id)||!record(room)||!exact(room,['trust','comfort','topics','failedTopics','chapters'])||!integer(room.trust,0,100)||!integer(room.comfort,1,5)||!uniqueIndices(room.topics,(story?.topics.length??0)-1)||!uniqueIndices(room.chapters,(story?.chapters.length??0)-1)||!record(room.failedTopics))return false
+  if(room.topics.some(i=>!story?.topics[i])||room.chapters.some(i=>!story?.chapters[i]))return false
+  if(!Object.entries(room.failedTopics).every(([key,day])=>/^(0|[1-9]\d*)$/.test(key)&&!!story?.topics[Number(key)]&&validDay(day)))return false
  }
  const seen=new Set<string>()
  for(const event of data.completed){
@@ -42,8 +45,8 @@ export function validateTrustAction(action:unknown):action is TrustAction {
   case 'dialogue':return exact(action,['type','day','line','heroId','answer'])&&validDay(action.day)&&typeof action.line==='string'&&/^dialogue-[0-2]$/.test(action.line)&&typeof action.answer==='string'
   case 'gift':return exact(action,['type','day','line','heroId','gift'])&&validDay(action.day)&&typeof action.line==='string'&&/^gift-[0-1]$/.test(action.line)&&gifts.some(g=>g.id===action.gift)
   case 'request':return exact(action,['type','day','heroId'])&&validDay(action.day)
-  case 'topic':return exact(action,['type','day','heroId','topic','answer'])&&validDay(action.day)&&integer(action.topic,0,7)&&typeof action.answer==='string'
-  case 'chapter':return exact(action,['type','heroId','chapter'])&&integer(action.chapter,0,3)
+  case 'topic':return exact(action,['type','day','heroId','topic','answer'])&&validDay(action.day)&&integer(action.topic,0,(storyFor(action.heroId)?.topics.length??0)-1)&&typeof action.answer==='string'
+  case 'chapter':return exact(action,['type','heroId','chapter'])&&integer(action.chapter,0,(storyFor(action.heroId)?.chapters.length??0)-1)
   case 'comfort':return exact(action,['type','heroId','level'])&&integer(action.level,2,5)
   default:return false
  }
@@ -76,15 +79,23 @@ export function activeEvents(state:CabinsState,facts:CabinsFacts){
  const data=trustData(state)
  return dailyEvents(facts.serverDay,facts.ownedHeroes).filter(e=>facts.nowMs>=e.startMs&&facts.nowMs<e.endMs&&!data.completed.some(done=>done.day===e.day&&done.line===e.line))
 }
-export function dialogueFor(event:CabinEvent,state:CabinsState){
- const salt=event.day+'|'+event.line+'|'+event.heroId
- if(event.heroId==='vale'&&relationship(state,'vale').trust>=50){
-  const line=valeLines[hash(salt)%valeLines.length]!
-  return {story:line.text,question:'Правда или нет?',answers:['Правда','Врёт'],correct:line.lie?'Врёт':'Правда',lie:line.lie,vale:true}
+export interface CabinDialogue {story:string;question:string;answers:string[];correct:string;lie:boolean;vale:boolean;special:'truth'|'voice'|null;title:string;success:string;failure:string;art?:string;artAlt?:string;sparkLabel?:string;caption?:string}
+export function dialogueFor(event:CabinEvent,state:CabinsState,ownedHeroes:readonly string[]=[]):CabinDialogue {
+ const salt=event.day+'|'+event.line+'|'+event.heroId,special=storyFor(event.heroId)?.special
+ if(special&&relationship(state,event.heroId).trust>=special.trust){
+  if(special.type==='truth'){
+   const line=special.lines[hash(salt)%special.lines.length]!
+   return {story:line.text,question:special.question,answers:['Правда','Врёт'],correct:line.lie?'Врёт':'Правда',lie:line.lie,vale:true,special:'truth',title:special.title,success:special.success,failure:special.failure,art:special.art,artAlt:special.artAlt,sparkLabel:special.sparkLabel}
+  }
+  const others=[...new Set(ownedHeroes)].filter(id=>id!==event.heroId&&Object.hasOwn(greetings,id)).sort((a,b)=>hash(salt+'|voice|'+a)-hash(salt+'|voice|'+b)||a.localeCompare(b))
+  if(others.length>=3){
+   const correct=others[0]!,answers=others.slice(0,3).sort((a,b)=>hash(salt+'|answer|'+a)-hash(salt+'|answer|'+b)||a.localeCompare(b))
+   return {story:greetings[correct]!,question:special.question,answers,correct,lie:false,vale:false,special:'voice',title:special.title,success:special.success,failure:special.failure,caption:special.caption}
+  }
  }
  const row=dialogues[event.topic]!
  const answers:string[]=[row[2],row[3],row[4]].sort((a,b)=>hash(salt+a)-hash(salt+b)||a.localeCompare(b))
- return {story:row[0],question:row[1],answers,correct:row[2],lie:false,vale:false}
+ return {story:row[0],question:row[1],answers,correct:row[2],lie:false,vale:false,special:null,title:'Разговор',success:'Вы правда слушали!',failure:'Почти. Расскажу ещё раз в другой день'}
 }
 export const sparkDuration=(trust:number)=>700-350*Math.max(0,Math.min(1,(trust-50)/50))
 export function requestFor(state:CabinsState,facts:CabinsFacts){
@@ -101,7 +112,7 @@ export function requestFor(state:CabinsState,facts:CabinsFacts){
  const text=['Сделай главное дело дня','Потренируйся со штангой',n===first?'Ляг сегодня вовремя':'Запиши сон, посмотрим','20 отжиманий. Я считаю','20 приседаний. Можно со мной'][kind]!
  return {day,heroId:hero,kind,ready,text,endDay:dayFromNumber(first+1)}
 }
-export function newChapters(state:CabinsState,id:string){const room=relationship(state,id);return id==='vale'?valeChapters.map((c,i)=>({index:i,...c})).filter(c=>room.trust>=c.trust&&!room.chapters.includes(c.index)):[]}
+export function newChapters(state:CabinsState,id:string){const room=relationship(state,id);return (storyFor(id)?.chapters??[]).map((c,i)=>({index:i,...c})).filter(c=>room.trust>=c.trust&&!room.chapters.includes(c.index))}
 export function cabinsActivity(state:CabinsState,facts:CabinsFacts){
  return activeEvents(state,facts).length>0||!!requestFor(state,facts)?.ready||facts.ownedHeroes.some(id=>newChapters(state,id).length>0)
 }
@@ -118,7 +129,7 @@ export function applyTrust(data:Record<string,unknown>,raw:unknown,facts:CabinsF
    const gift=gifts.find(g=>g.id===action.gift)!
    spend[gift.currency]=gift.cost;trust(3)
   }else{
-   const dialogue=dialogueFor(event,state)
+   const dialogue=dialogueFor(event,state,facts.ownedHeroes)
    if(!dialogue.answers.includes(action.answer))return null
    if(dialogue.correct===action.answer)trust(2)
   }
@@ -128,12 +139,12 @@ export function applyTrust(data:Record<string,unknown>,raw:unknown,facts:CabinsF
   if(!request?.ready||request.day!==action.day||request.heroId!==action.heroId)return null
   trust(5);next.requestAnchor=dayFromNumber(dayNumber(facts.serverDay)+1)
  }else if(action.type==='topic'){
-  const topic=valeTopics[action.topic]
-  if(action.heroId!=='vale'||!topic||room.trust<topic.trust||room.topics.includes(action.topic)||room.failedTopics[String(action.topic)]===facts.serverDay||action.day!==facts.serverDay||action.answer!==topic.good&&action.answer!==topic.bad)return null
+  const topic=storyFor(action.heroId)?.topics[action.topic]
+  if(!topic||room.trust<topic.trust||room.topics.includes(action.topic)||room.failedTopics[String(action.topic)]===facts.serverDay||action.day!==facts.serverDay||action.answer!==topic.good&&action.answer!==topic.bad)return null
   if(action.answer===topic.good){target.topics.push(action.topic);trust(2)}else target.failedTopics[String(action.topic)]=facts.serverDay
  }else if(action.type==='chapter'){
-  const chapter=valeChapters[action.chapter]
-  if(action.heroId!=='vale'||!chapter||room.trust<chapter.trust||room.chapters.includes(action.chapter))return null
+  const chapter=storyFor(action.heroId)?.chapters[action.chapter]
+  if(!chapter||room.trust<chapter.trust||room.chapters.includes(action.chapter))return null
   target.chapters.push(action.chapter)
  }else{
   if(action.level!==room.comfort+1)return null

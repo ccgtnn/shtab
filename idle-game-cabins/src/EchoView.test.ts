@@ -6,7 +6,7 @@ import CabinRoom from './CabinRoom.vue'
 import { stories } from './content/stories'
 import { greetings } from './content/greetings'
 const heroes:CabinHero[]=[['echo','Эхо'],['lyra','Лира'],['seira','Сэйра'],['mia','Мия']].map(([id,name])=>({id:id!,name:name!,faction:'forge',rarity:'SR',owned:true}))
-const state:CabinsState={version:3,data:{...{heroes:{},completed:[],requestAnchor:null},heroes:{echo:{...emptyRelationship(),trust:75}}}}
+const state:CabinsState={version:5,data:{...{heroes:{},completed:[],requestAnchor:null,nyGifts:{},nyScenes:{}},heroes:{echo:{...emptyRelationship(),trust:75}}}}
 const event={...dailyEvents('2026-12-09',['echo'])[0]!,heroId:'echo'}
 const base={state,heroId:'echo',heroes,trust:75,artUrl:(id:string)=>id+'.webp',day:event.day,busy:false,event}
 it.each([true,false])('renders names/portraits and sends an id with Echo feedback for a %s answer',async correct=>{
@@ -32,7 +32,7 @@ it('renders the registered story and topics and keeps unregistered rooms empty',
  const w=mount(CabinRoom,{props:{hero:heroes[0]!,heroes,cabins:state,phase:'day',artUrl:base.artUrl}})
  expect(w.text()).toContain('Отражение, которое отвернулось')
  expect(w.text()).toContain('Хочешь снять маску?')
- expect(w.find('[aria-label="Подсмотреть"]').exists()).toBe(true)
+ expect(w.find('[aria-label="Подслушать"]').exists()).toBe(true)
  expect(w.get('.cabin-hero-art img').attributes('src')).toContain('hero-echo-home')
  w.unmount()
  const empty=mount(CabinRoom,{props:{hero:heroes[1]!,cabins:state,artUrl:base.artUrl}})
@@ -41,12 +41,12 @@ it('renders the registered story and topics and keeps unregistered rooms empty',
 
 it('keeps the new topic flow, Echo reactions and clue marker',async()=>{
  const room={...emptyRelationship(),trust:75,clues:[0]}
- const current={version:3,data:{...{heroes:{},completed:[],requestAnchor:null},heroes:{echo:room}}},topic=stories.echo!.topics[0]!
+ const current={version:5,data:{...{heroes:{},completed:[],requestAnchor:null,nyGifts:{},nyScenes:{}},heroes:{echo:room}}},topic=stories.echo!.topics[0]!
  const w=mount(TrustInteraction,{props:{...base,state:current,event:undefined,topic:0,dispatch:()=>true}})
  try{
   expect(w.text()).toContain(topic.question);expect(w.text()).not.toContain(topic.reply)
   await w.get('.trust-button').trigger('click');expect(w.text()).toContain(topic.reply)
-  await w.get('.trust-button').trigger('click');expect(w.get('[aria-label="Есть подсказка"]').text()).toBe('👁')
+  await w.get('.trust-button').trigger('click');expect(w.get('[aria-label="Есть подсказка"]').text()).toBe('🎧')
   await w.findAll('.trust-button')[0]!.trigger('click')
   expect(w.text()).toContain(topic.goodReaction);expect(w.text()).toContain('✓ Тема открыта · +2 доверия')
  }finally{w.unmount()}

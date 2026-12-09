@@ -168,7 +168,19 @@ def new_year_art():
         ART / "event-tree.webp", "WEBP", quality=85, method=6)
 
 
+def vale_mood_art():
+    ART.mkdir(parents=True, exist_ok=True)
+    for mood in ("home", "mood-calm", "mood-angry", "mood-happy", "mood-confused", "mood-sad"):
+        name = f"hero-vale-{mood}"
+        source = SOURCE / f"{name}.jpg"
+        if not source.exists():
+            continue  # UI falls back to hero-vale-home.
+        image = ImageOps.exif_transpose(Image.open(source)).convert("RGB")
+        ImageOps.fit(image, (720, 1080), RESAMPLE).save(ART / f"{name}.webp", "WEBP", quality=85, method=6)
+
+
 def cabin_art():
+    vale_mood_art()
     currency("nav-cabins", size=256)
     for faction in ("aurora", "abyss", "forge", "nebula"):
         image = ImageOps.exif_transpose(Image.open(SOURCE / f"cabin-{faction}.jpg")).convert("RGB")

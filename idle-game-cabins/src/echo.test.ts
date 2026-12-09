@@ -3,7 +3,7 @@ import { applyCabins,emptyRelationship,dailyEvents,dayNumber,dayFromNumber,dialo
 import { stories,echoTopics,echoChapters,valeTopics,valeChapters } from './content/stories'
 import { greetings } from './content/greetings'
 const own=['echo','lyra','seira','mia']
-const state=(trust:number,id='echo'):CabinsState=>({version:3,data:{...{heroes:{},completed:[],requestAnchor:null},heroes:{[id]:{...emptyRelationship(),trust}}}})
+const state=(trust:number,id='echo'):CabinsState=>({version:5,data:{...{heroes:{},completed:[],requestAnchor:null,nyGifts:{},nyScenes:{}},heroes:{[id]:{...emptyRelationship(),trust}}}})
 function fixture(trust=50){
  const s=state(trust)
  for(let n=0;n<365;n++){
@@ -64,7 +64,7 @@ it('uses registry thresholds for all Echo topics, tomorrow retries and chapter u
   const action={type:'chapter',heroId:'echo',chapter:i}
   expect(applyCabins(state(c.trust-1),action,f)).toBeNull()
   const out=applyCabins(state(c.trust),action,f)!
-  expect(out.state.version).toBe(4);expect(relationship(out.state,'echo')).toMatchObject({trust:c.trust,chapters:[i]})
+  expect(out.state.version).toBe(5);expect(relationship(out.state,'echo')).toMatchObject({trust:c.trust,chapters:[i]})
   expect(applyCabins(out.state,action,f)).toBeNull()
   expect(newChapters(state(c.trust),'echo').some(ch=>ch.index===i)).toBe(true)
  }
@@ -92,7 +92,7 @@ it('gives Echo ordered peek clues, preserves trust/resources and accepts all Ech
   const out=applyCabins(s,{type:'peek',day,heroId:'echo'},f)!
   expect(out.balances).toEqual(f.balances)
   expect(relationship(out.state,'echo')).toMatchObject({trust:100,clues:Array.from({length:i+1},(_,j)=>j),peekDay:day})
-  expect(out.state.version).toBe(4);expect(validateTrustData(out.state.data)).toBe(true)
+  expect(out.state.version).toBe(5);expect(validateTrustData(out.state.data)).toBe(true)
   s=out.state
  }
  expect(peekFor(s,f,'echo')).toBeNull()

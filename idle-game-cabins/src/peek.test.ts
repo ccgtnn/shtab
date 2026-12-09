@@ -1,5 +1,5 @@
 import { afterEach,expect,it } from 'vitest'
-import { applyCabins,initialCabins,emptyRelationship,peekWindows,peekFor,relationship,upgradeCabins,dayFromNumber,dayNumber,hash,type CabinsFacts,type CabinsState } from './logic'
+import { applyCabins,initialCabins,emptyRelationship,peekWindows,peekFor,relationship,upgradeCabins,dayFromNumber,dayNumber,hash,valeHeard,type CabinsFacts,type CabinsState } from './logic'
 import { stories } from './content/stories'
 const added:string[]=[]
 afterEach(()=>{for(const id of added.splice(0))delete stories[id]})
@@ -35,9 +35,9 @@ it('keeps a year of windows before 21:00 with at most two simultaneous windows; 
  expect(shifted).toBe(true);expect(omitted).toBe(true)
 })
 it('grants one ordered clue per day, preserves trust/resources, rejects repeats/outside windows and hides after all clues',()=>{
- let s:CabinsState={version:3,data:{...{heroes:{},completed:[],requestAnchor:null},heroes:{vale:{...emptyRelationship(),trust:50}}}}
+ let s:CabinsState={version:5,data:{...{heroes:{},completed:[],requestAnchor:null,nyGifts:{},nyScenes:{}},heroes:{vale:{...emptyRelationship(),trust:50}}}}
  let f=facts()
- for(let i=0;i<8;i++){
+ for(let i=0;i<9;i++){
   const day=dayFromNumber(dayNumber('2026-12-09')+i);f={...f,serverDay:day,nowMs:peekWindows(day,['vale'])[0]!.startMs}
   const action={type:'peek',day,heroId:'vale'},before=JSON.stringify(s)
   expect(peekFor(s,f,'vale')?.clueIndex).toBe(i)
@@ -45,7 +45,7 @@ it('grants one ordered clue per day, preserves trust/resources, rejects repeats/
   const out=applyCabins(s,action,f)!
   expect(JSON.stringify(s)).toBe(before);expect(out.balances).toEqual(f.balances);expect(out.grant).toEqual({credits:0,heroXp:0,essence:0,crystals:0})
   s=out.state
-  expect(relationship(s,'vale')).toMatchObject({trust:50,clues:Array.from({length:i+1},(_,j)=>j),peekDay:day})
+  expect(relationship(s,'vale')).toMatchObject({trust:50,flags:valeHeard.slice(0,i+1).map(clue=>clue.flag),peekDay:day})
   expect(applyCabins(s,action,f)).toBeNull()
  }
  expect(peekFor(s,f,'vale')).toBeNull()
@@ -53,7 +53,7 @@ it('grants one ordered clue per day, preserves trust/resources, rejects repeats/
 it('upgrades frozen module v2 on a copy without changing existing values',()=>{
  const old={version:2,data:{heroes:{vale:{trust:62,comfort:3,topics:[0],failedTopics:{'1':'2026-12-08'},chapters:[0]}},completed:[],requestAnchor:'2026-12-10'}},copy=JSON.stringify(old)
  const out=upgradeCabins(old)
- expect(out).toEqual({version:4,data:{...old.data,nyGifts:{},nyScenes:{},heroes:{vale:{...old.data.heroes.vale,clues:[],peekDay:null}}}})
+ expect(out).toEqual({version:5,data:{...old.data,nyGifts:{},nyScenes:{},heroes:{vale:{...old.data.heroes.vale,clues:[],peekDay:null,arcs:{},flags:[],sceneDay:null}}}})
  expect(JSON.stringify(old)).toBe(copy)
 })
 it('keeps one clue and two short reactions per registered topic',()=>{

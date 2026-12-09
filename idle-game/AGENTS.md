@@ -3,6 +3,7 @@
 Сначала нужная строка [docs/DEV-MAP.md](docs/DEV-MAP.md), затем только нужные файлы. Детали механик и тесты — там. Архив docs/archive/ не читать без прямой задачи.
 
 ## Слои
+- Ленивые загрузчики UI модулей живут только в соответствующих мостах meta/{cabins,beyond,brain}.ts: именованный load… → import публичного src/ui.ts; app вызывает lazyScreen(load…).
 - core: типы/инварианты; engines → core; infra → core; meta → core/engines; app → публичные index.ts слоёв. Между web/ и игрой импортов нет.
 - core/engines/meta чистые: без Vue, Pinia, DOM, localStorage, Supabase, сети и часов. Время — переданный целый nowMs. Ввод тренажёров с performance.now только в app; hidden прерывает раунд.
 - Экономика только через applyCommand и meta/economy/config.ts; входной SaveState не мутировать. RNG-потоки сериализуемы и изолированы (bag, summon, equipment и прочие).

@@ -1,5 +1,5 @@
 import { cabinHeroIds } from './beyond'
-export { upgradeCabins,CABINS_VERSION } from '../../../idle-game-cabins/src/logic'
+export { initialCabins,cloneCabins,applyCabins,cabinsRejection,cabinsErrorMessage,upgradeCabins,CABINS_VERSION } from '../../../idle-game-cabins/src/logic'
 export type CabinsLogic = typeof import('../../../idle-game-cabins/src/logic')
 
 import type { SaveState } from './state'
@@ -11,4 +11,6 @@ export function cabinScreenFacts(state:SaveState,feed:{today:CabinsDayFacts;yest
 }
 
 export { battleBark } from '../../../idle-game-cabins/src/logic'
-export type { BattleBark,CabinsFacts } from '../../../idle-game-cabins/src/logic'
+export type { BattleBark,CabinsFacts,CabinsState,CabinsRejection } from '../../../idle-game-cabins/src/logic'
+
+export const loadCabinsScreen=()=>import('../../../idle-game-cabins/src/ui')

@@ -1,11 +1,10 @@
 import { dayOrdinal,dayFromOrdinal } from '../../idle-game/src/core'
-import type { FeedDay } from '../../idle-game/src/meta/state'
-import { validFeed } from '../../idle-game/src/meta/shtab'
-import { feedRewardFacts } from '../../idle-game/src/meta/feed-rewards'
+import type { TreeDayFacts } from './contracts'
+export type { TreeDayFacts } from './contracts'
 export interface TreeYear {lights:number;lit:Record<string,number>;level:number}
 export type EventsData = Record<string,TreeYear>
 export interface EventsState {version:number;data:Record<string,unknown>}
-export interface TreeFacts {serverDay:string|null;today:FeedDay|null;yesterday:FeedDay|null}
+export interface TreeFacts {serverDay:string|null;today:TreeDayFacts|null;yesterday:TreeDayFacts|null}
 export const EVENTS_VERSION=1
 export const treeLevels=[
  {lights:30,crystals:300,items:{}},{lights:70,crystals:0,items:{ticket:1}},
@@ -56,23 +55,21 @@ export function treeFor(state:EventsState,day:string|null|undefined):TreeYear|nu
  return (current.data as EventsData)[year]??{lights:0,lit:{},level:0}
 }
 export const treeStar=(state:EventsState,day:string|null|undefined)=>treeFor(state,day)?.level===10
-export function treeBreakdown(feed:FeedDay){
- if(!validFeed(feed))return null
- const facts=feedRewardFacts(feed)
+export function treeBreakdown(facts:TreeDayFacts){
  return [
   {label:'Сон',lights:(facts.bedtime?10:0)+(facts.idealSleep?5:0)},
   {label:'Главное',lights:facts.mainTask?15:0},{label:'Штанга',lights:facts.barbell?10:0},
   {label:'Привычки',lights:Math.floor(facts.habitsRatio*10)},
-  {label:'Отжимания и приседания',lights:Math.min(10,Math.floor(((feed.pushups??0)+(feed.squats??0))/5))},
+  {label:'Отжимания и приседания',lights:Math.min(10,Math.floor((facts.pushups+facts.squats)/5))},
  ]
 }
 export function treeAvailable(state:EventsState,day:string,facts:TreeFacts){
  if(!treeAccruing(facts.serverDay)||!treeAccruing(day)||day.slice(0,4)!==facts.serverDay?.slice(0,4))return null
  const distance=dayOrdinal(facts.serverDay!)-dayOrdinal(day)
  if(distance!==0&&distance!==1)return null
- const feed=[facts.today,facts.yesterday].find(feed=>feed?.day===day)
- if(!feed)return null
- const breakdown=treeBreakdown(feed);if(!breakdown)return null
+ const dayFacts=[facts.today,facts.yesterday].find(facts=>facts?.day===day)
+ if(!dayFacts)return null
+ const breakdown=treeBreakdown(dayFacts)
  const total=breakdown.reduce((sum,part)=>sum+part.lights,0),tree=treeFor(state,facts.serverDay)!
  const delta=total-(tree.lit[day]??0)
  return delta>0?{delta,total,breakdown}:null

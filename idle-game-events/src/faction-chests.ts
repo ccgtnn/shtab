@@ -1,8 +1,5 @@
 import { dayOrdinal,dayFromOrdinal,next,type GameDay,type Faction } from '../../idle-game/src/core'
-import { type EconomyConfig } from '../../idle-game/src/meta/economy/config'
-import { isSummonOnly } from '../../idle-game/src/meta/beyond'
-import { grant,heroDefinition } from '../../idle-game/src/meta/heroes'
-import type { SaveState } from '../../idle-game/src/meta/state'
+import type { FactionChestFacts } from './contracts'
 export interface FactionChestEvent {id:GameDay;end:GameDay;faction:Exclude<Faction,'beyond'>;season:number;year:number}
 export const factionNames:Record<Exclude<Faction,'beyond'>,string>={aurora:'Аврора',abyss:'Бездна',forge:'Кузня',nebula:'Туманность'}
 export function factionChestSchedule(year:number):FactionChestEvent[]{
@@ -39,19 +36,15 @@ export function factionChestWindow(day:GameDay){
  return event?{event,active:Boolean(active),days:active?dayOrdinal(event.end)-ordinal+1:dayOrdinal(event.id)-ordinal}:null
 }
 export type FactionChestCommand={type:'faction-chest-buy';eventId:string;index:number}
-export function applyFactionChest(draft:SaveState,command:FactionChestCommand,day:GameDay,config:EconomyConfig):'INVALID_COMMAND'|'INSUFFICIENT_RESOURCES'|undefined {
- const window=factionChestWindow(day),old=draft.factionChest
+export function planFactionChest(facts:FactionChestFacts,command:FactionChestCommand,day:GameDay){
+ const window=factionChestWindow(day),old=facts.chest
  if(!window?.active||window.event.id!==command.eventId||old.eventId!==null&&old.eventId>command.eventId)return 'INVALID_COMMAND'
  const bought=old.eventId===command.eventId?old.bought:0
- const price=config.factionChest.prices[bought]
+ const price=facts.prices[bought]
  if(!Number.isInteger(command.index)||command.index!==bought||price===undefined)return 'INVALID_COMMAND'
- if(draft.balances.crystals<price)return 'INSUFFICIENT_RESOURCES'
- const pool=config.heroes.catalog.filter(h=>h.rarity==='SSR'&&!isSummonOnly(h.id)&&h.faction===window.event.faction)
+ if(facts.crystals<price)return 'INSUFFICIENT_RESOURCES'
+ const pool=facts.heroes.filter(h=>h.rarity==='SSR'&&h.faction===window.event.faction)
  if(!pool.length)return 'INVALID_COMMAND'
  const draw=next(old.rng),hero=pool[Math.floor(draw.value*pool.length)]!
- const definition=heroDefinition(hero.id,config);if(!definition)return 'INVALID_COMMAND'
- const result=grant(draft,definition,config);if(!result.ok)return 'INVALID_COMMAND'
- draft.balances.crystals-=price
- draft.factionChest={eventId:command.eventId,bought:bought+1,rng:draw.nextState}
- draft.lastSummon=[{id:hero.id,kind:result.value}]
+ return {heroId:hero.id,price,chest:{eventId:command.eventId,bought:bought+1,rng:draw.nextState}}
 }

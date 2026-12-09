@@ -4,7 +4,8 @@ import { economyConfig,createInitialState,heroDefinition,validWishlist,applyComm
 import CrewView from './CrewView.vue'
 import SsrPicker from './SsrPicker.vue'
 import SummonView from '../summon/SummonView.vue'
-import CabinsView from '../../../../idle-game-cabins/src/ui'
+import { loadCabinsScreen } from '../../meta'
+const CabinsView=(await loadCabinsScreen()).default
 import { artUrl } from '../ship/layout'
 it('releases all twelve SSR into pulls, wishes, chest/token choices, galleries and cabins',async()=>{
  const ordinary=heroCatalog.filter(hero=>hero.faction!=='beyond')

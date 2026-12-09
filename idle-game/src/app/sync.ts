@@ -1,7 +1,7 @@
 import { actionErrorMessage } from './action-errors'
 import { claimToast } from './claim-toast'
 import { gameDayKeyFallback,type Clock,type GameDay } from '../core'
-import { cabinsErrorMessage,afkStatus,isSafeCommand,safeFeedSnapshot,sameSafe, economyConfig, applyCommand, bonusBoardKey, createInitialState, CURRENT_SCHEMA, type BonusBoardCommand,type BonusBoardReward,type Command, type SaveState, type WireSaveState,type TowerMatch3Move } from '../meta'
+import { commandNeedsFeed,cabinsErrorMessage,afkStatus,isSafeCommand,safeFeedSnapshot,sameSafe, economyConfig, applyCommand, bonusBoardKey, createInitialState, CURRENT_SCHEMA, type BonusBoardCommand,type BonusBoardReward,type Command, type SaveState, type WireSaveState,type TowerMatch3Move } from '../meta'
 import { ClaimRejected, VersionConflict, Offline, FutureSchema, SessionChanged, type FeedAdapter, type SaveAdapter, type LocalCache, type GameFeed } from '../infra'
 import { mergeClaims, replay, type GameRecord } from './replay'
 import { decodeState } from './save-codec'
@@ -43,9 +43,9 @@ export class GameSync {
     this.record = record
     this.render()
   }
-  private replayCabins(record:GameRecord,count=record.pendingCommands.length){
-    // Cabin requests require server facts on every replay, including render/send.
-    const needsFeed=record.pendingCommands.slice(0,count).some(p=>p.command.type==='cabins')
+  private replayWithFacts(record:GameRecord,count=record.pendingCommands.length){
+    // Feed-dependent commands require server facts during render and send as well.
+    const needsFeed=record.pendingCommands.slice(0,count).some(p=>commandNeedsFeed(p.command))
     return replay(record,needsFeed?this.view.feed:null,count)
   }
   private render() {
@@ -53,8 +53,8 @@ export class GameSync {
     const r = this.record
     // During an uncertain write, display the exact persisted attempt plus any suffix.
     const state = r.attempt
-      ? this.replayCabins({...r,snapshot:{version:r.snapshot.version,schemaVersion:CURRENT_SCHEMA,state:decodeState(r.attempt.payload.state,r.attempt.payload.schema_version),claims:mergeClaims(r.snapshot.claims,r.attempt.payload.claims)},pendingCommands:r.pendingCommands.slice(r.attempt.count),attempt:null}).state
-      : this.replayCabins(r).state
+      ? this.replayWithFacts({...r,snapshot:{version:r.snapshot.version,schemaVersion:CURRENT_SCHEMA,state:decodeState(r.attempt.payload.state,r.attempt.payload.schema_version),claims:mergeClaims(r.snapshot.claims,r.attempt.payload.claims)},pendingCommands:r.pendingCommands.slice(r.attempt.count),attempt:null}).state
+      : this.replayWithFacts(r).state
     this.update({state,pending:r.pendingCommands.length})
   }
   hydrate() {
@@ -79,7 +79,13 @@ export class GameSync {
     const nowMs=command.type==='cabins'?clock.correctedNowMs:localMs
     const currentDay=clock.day
     const result = applyCommand(this.view.state,command,nowMs,undefined,currentDay,false,bonusDay,this.view.feed?{serverDay:this.view.feed.today.day,today:{...this.view.feed.today},yesterday:{...this.view.feed.yesterday}}:undefined)
-    if (!result.ok) { this.update({actionError:{sequence:(this.view.actionError?.sequence??0)+1,message:command.type==='cabins'?cabinsErrorMessage(result.error):actionErrorMessage(result.error)}}); return false }
+    if (!result.ok) {
+      const message=command.type==='cabins'?cabinsErrorMessage(result.error)
+        :command.type==='tree-light'?'Не удалось зажечь огоньки. Проверьте связь со Штабом и новые начисления за 18–31 декабря.'
+        :actionErrorMessage(result.error)
+      this.update({actionError:{sequence:(this.view.actionError?.sequence??0)+1,message}})
+      return false
+    }
     if(command.type==='safe-settle'&&sameSafe(this.view.state.safe,result.value.state.safe))return false
     if (command.type === 'CLAIM_SHTAB_DAY' && !result.value.claims.length) return false
     if ((command.type === 'RECORD_PRACTICE'||command.type==='TRAINING_ROUND') && command.round.interrupted) return false
@@ -129,7 +135,7 @@ export class GameSync {
     const r = this.record
     if (!r || !count || this.stopped) return
     if (!r.attempt) {
-      const result = this.replayCabins(r,count)
+      const result = this.replayWithFacts(r,count)
       if (result.kept.length !== count) {
         this.persist({...r,pendingCommands:[...result.kept,...r.pendingCommands.slice(count)]})
         if (!result.kept.length) return
@@ -149,7 +155,7 @@ export class GameSync {
     const settlements: [Command,TowerBattleSettlement][]=[]
     for(const [index,command] of commands.entries()){
       if(command.type!=='tower-battle'||command.moves===undefined)continue
-      const state=index===commands.length-1?acknowledgedState:replay(current,null,index+1).state
+      const state=index===commands.length-1?acknowledgedState:this.replayWithFacts(current,index+1).state
       settlements.push([command,{lastBattle:state.lastBattle,equipment:state.equipment,towerFloor:state.towerFloor,towerConsolationsToday:state.towerConsolationsToday}])
     }
     this.persist({...current,snapshot:{version,schemaVersion:CURRENT_SCHEMA,state:acknowledgedState,claims:mergeClaims(current.snapshot.claims,attempt.payload.claims)},

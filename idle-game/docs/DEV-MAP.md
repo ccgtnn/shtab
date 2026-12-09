@@ -30,3 +30,5 @@ Source: src/. Other paths: idle-game/. Read the task row first. Archive requires
 Cabins module: ../idle-game-cabins/AGENTS.md, src/logic.ts and src/ui.ts. Local module check: npm run check:cabins. Module fields evolve through their own version and migrations.
 
 New Year tree: events/src/tree.ts via meta/events.ts, app/TreeScreen.vue and app/tree.test.ts. SaveState v27 adds events v1, frozen v26 migration. Feed conditions shared in meta/feed-rewards.ts. December 18–31 accrual, final tree through January 14. Cabin celebrations and migration v3→v4 live only in idle-game-cabins/src/newyear.ts.
+
+Tree/cabin replay facts: meta/commands.ts commandNeedsFeed, app/sync.ts replayWithFacts; app/tree-sync.test.ts covers immediate render, cached pending, send and acknowledgement. New Year assets use scripts/prepare-game-art.py --new-year-only; TreeScreen aligns overlays to the full 9:16 event-tree background.

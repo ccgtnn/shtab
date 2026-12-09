@@ -55,6 +55,9 @@ export type Command =
   | { type: 'CLAIM_SHTAB_DAY'; day: GameDay; feedDay: FeedDay | LegacyFeedDay; claimed: Claimed[]; serverToday: GameDay }
   | { type: 'COLLECT_AFK' }
   | { type: 'UPGRADE_COMPARTMENT'; id: CompartmentId }
+export function commandNeedsFeed(command:Command):boolean {
+  return command.type==='cabins'||command.type==='tree-light'
+}
 export type CommandError = CabinsRejection | SummonError | HeroError | 'INVALID_DAY' | 'INVALID_COMMAND' | 'INVALID_TIME' | 'INSUFFICIENT_RESOURCES' | 'MAX_LEVEL'
 export interface CommandResult { state: SaveState; claims: Claim[]; sessions: GameSession[]; reward: Amounts }
 export function applyCommand(state: SaveState, cmd: Command, nowMs: number, config: EconomyConfig = economyConfig, currentDay?: GameDay, allowDevHeroGrant = false, neurosyncDay?:GameDay, feedFacts?:TreeFacts): Result<CommandResult, CommandError> {

@@ -79,9 +79,10 @@ await assert.rejects(readFile(new URL('idle-game/art-src/ship-on.jpg', root)), {
 process.stdout.write('Both Pages applications, game manifest, CSP and SW checks passed\n')
 
 const assets=await readdir(new URL('idle-game/assets/',root))
-const cabinsChunk=assets.find(name=>/^ui-.*\.js$/.test(name))
+// Cabins and Beyond both emit ui-*.js; the hash order does not identify the screen.
+const uiChunks=await Promise.all(assets.filter(name=>/^ui-.*\.js$/.test(name)).map(async name=>({name,code:await read('idle-game/assets/'+name)})))
+const cabinsChunk=uiChunks.find(chunk=>chunk.code.includes('cabin-room'))?.name
 assert.ok(cabinsChunk,'Cabins UI must remain a separate lazy chunk')
-assert.ok((await read('idle-game/assets/'+cabinsChunk)).includes('cabin-room'))
 assert.ok(!game.includes(cabinsChunk),'Cabins must load on entry')
 
 for(const name of ['event-tree','hero-vale-newyear','hero-echo-newyear']){

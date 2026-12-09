@@ -20,6 +20,7 @@
 | Общий UI | shared/ui/ нужный компонент, theme.css | соседние *.test.ts |
 | Cognitive Ship RPG | [idle-game/docs/DEV-MAP.md](../idle-game/docs/DEV-MAP.md) — нужная строка перед чтением кода | Карта содержит файлы, тесты и инварианты по функциям |
 | CI и деплой | .github/workflows/ci.yml, migrate.yml; конкретный scripts/ | соответствующий *.test.mjs |
+| Обновления PWA | app/pwa-updates.ts, AppVersion.vue, App.vue; views/SettingsView.vue; web/vite.config.ts | app/pwa-updates.test.ts, AppVersion.test.ts, gym-navigation.test.ts. Собственный SW Штаба. Авто 60 с / таймер 15 минут; ручная проверка игнорирует интервал. Версия через define. |
 
 ## Экономия контекста
 

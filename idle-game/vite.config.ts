@@ -26,10 +26,14 @@ function gameCsp(raw: string | undefined): Plugin {
   }
 }
 
+const commit = process.env.GITHUB_SHA || process.env.CI_COMMIT_SHA || process.env.COMMIT_SHA || process.env.GIT_COMMIT
+const buildVersion = commit ? commit.slice(0, 7) : new Date().toISOString()
+
 export default defineConfig(({ mode }) => {
   const env = { ...loadEnv(mode, repoRoot, 'VITE_'), ...loadEnv(mode, root, 'VITE_') }
   return {
     root, base,
+    define: { __BUILD_VERSION__: JSON.stringify(buildVersion) },
     build: { outDir: fileURLToPath(new URL('../web/dist/idle-game/', import.meta.url)), emptyOutDir: true },
     plugins: [vue(), gameCsp(env.VITE_SUPABASE_URL), VitePWA({
       registerType: 'prompt', injectRegister: null,

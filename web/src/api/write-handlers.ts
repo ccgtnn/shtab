@@ -2,6 +2,7 @@ import { draftsFor } from '@/shared'
 import type { WriteOperation } from './today.models'
 import { todayRepository, type PermanentWriteError } from './today'
 import { gymRepository, GymConflictError } from './gym'
+import { bodyweightRepository } from './gym-bodyweight'
 import { moneyRepository } from './money'
 
 type WriteHandler = {
@@ -28,6 +29,7 @@ const handlers: Record<WriteOperation['module'], WriteHandler> = {
   'today-v1a': todayHandler,
   'tracker-v1a': todayHandler,
   'gym-v1': gymHandler,
+  'gym-bodyweight': { execute: op => bodyweightRepository.execute(op) },
   'money-v4a': { execute: op => moneyRepository.execute(op) },
 }
 

@@ -370,3 +370,12 @@ it('preserves v25 uncertain sends and rebuilds reward history only for current a
  expect(h.view.state?.rewardLog).toMatchObject([{source:'daily-login',count:1}])
  await s.sync();expect(h.view.state?.rewardLog).toHaveLength(1)
 })
+it('notifies after each successful server synchronization and skips failures',async()=>{
+ const h=harness(),onSynced=vi.fn()
+ const controller=new GameSync({clock:{nowMs:()=>now},seed:()=>42,key:()=>crypto.randomUUID(),eventAt:()=>new Date(now).toISOString(),feed:{load:h.feedLoad},save:{load:h.load,write:h.write},cache:h.cache,onSynced},()=>{})
+ await controller.sync();expect(onSynced).toHaveBeenCalledTimes(1)
+ await controller.sync();expect(onSynced).toHaveBeenCalledTimes(2)
+ h.load.mockRejectedValueOnce(new Offline())
+ await controller.sync();expect(onSynced).toHaveBeenCalledTimes(2)
+ controller.dispose()
+})

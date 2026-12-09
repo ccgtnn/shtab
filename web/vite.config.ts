@@ -5,7 +5,11 @@ import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { consentPage } from './consent-page'
 
+const commit = process.env.GITHUB_SHA || process.env.CI_COMMIT_SHA || process.env.COMMIT_SHA || process.env.GIT_COMMIT
+const buildVersion = commit ? commit.slice(0, 7) : new Date().toISOString()
+
 export default defineConfig({
+  define: { __BUILD_VERSION__: JSON.stringify(buildVersion) },
   root: fileURLToPath(new URL('.', import.meta.url)),
   base: '/shtab/',
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },

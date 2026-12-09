@@ -1,13 +1,25 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue'
+import { computed, watch, provide, unref } from 'vue'
 import { useRoute, useRouter, RouterView } from 'vue-router'
 import { BottomNav, SideNav, Button, type NavItem } from '@/shared'
+import { usePwaUpdates, pwaUpdateKey } from './pwa-updates'
 import { useRegisterSW } from 'virtual:pwa-register/vue'
 import { useSessionStore } from './stores/session'
 const route = useRoute()
 const router = useRouter()
 const session = useSessionStore()
-const { needRefresh, updateServiceWorker } = useRegisterSW()
+let swRegistration: globalThis.ServiceWorkerRegistration | undefined
+const updates = usePwaUpdates(() => swRegistration)
+const { needRefresh, updateServiceWorker } = useRegisterSW({ onRegisteredSW(_url, registration) {
+  swRegistration = registration
+  void updates.checkForUpdate()
+} })
+function checkForUpdate(manual = false) {
+  const promise = updates.checkForUpdate(manual)
+  void promise.then(() => { if (swRegistration?.waiting) needRefresh.value = true })
+  return promise
+}
+provide(pwaUpdateKey, { ...updates, checkForUpdate, hasUpdate: computed(() => unref(needRefresh)) })
 const showShell = computed(() => !!session.session && !route.meta.public)
 const items: NavItem[] = [
   { to: '/today', label: 'Сегодня', icon: 'calendar' }, { to: '/overview', label: 'Обзор', icon: 'overview' },

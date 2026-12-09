@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppVersion from '../AppVersion.vue'
 import ScreenHeader from '../ScreenHeader.vue'
 import { shallowRef,watch,onBeforeUnmount } from 'vue'
 import { useGameStore } from '../store'
@@ -20,4 +21,5 @@ onBeforeUnmount(()=>{request++;history.value=null})
 <template>
   <ProfileView v-if="game.view.state" :state="game.view.state" :history="history" @back="$emit('back')"/>
   <ScreenHeader v-else title="Когнитивный профиль" @back="$emit('back')" />
+  <AppVersion />
 </template>

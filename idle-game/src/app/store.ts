@@ -9,6 +9,7 @@ import { GameSync, type SyncView, type TowerBoardCommand, type TowerBattleSettle
 
 export const useGameStore = defineStore('cognitive-ship',()=>{
   const view = shallowRef<SyncView>({state:null,feed:null,pending:0,busy:false,offline:false,notice:'',blocked:false,sessionLost:false})
+  const successfulSyncs=ref(0)
   const serverOffsetMs=ref(0)
   const storyOwner=ref<string|null>(null)
   const auth = ref<'loading'|'signed-out'|'signed-in'|'error'>('loading')
@@ -28,7 +29,7 @@ export const useGameStore = defineStore('cognitive-ship',()=>{
     if (!userId) { auth.value='signed-out'; return }
     owner=userId; storyOwner.value=userId; auth.value='signed-in'
     const cache = new LocalCacheAdapter<SaveState,Command,WireSaveState>(localStorage,userId,decodeCache)
-    controller = new GameSync({clock:systemClock,seed:randomSeed,key:randomKey,eventAt,
+    controller = new GameSync({onSynced:()=>{successfulSyncs.value++},clock:systemClock,seed:randomSeed,key:randomKey,eventAt,
       feed:createFeedAdapter(userId),save:createSaveAdapter<SaveState,WireSaveState>(userId,decodeState),cache},next=>{
       if(next.feed&&next.feed!==view.value.feed)serverOffsetMs.value=next.feed.server_now_ms-systemClock.nowMs()
       view.value=next
@@ -106,5 +107,5 @@ export const useGameStore = defineStore('cognitive-ship',()=>{
   }
   function setSandboxDay(day:string) {return controller instanceof SandboxSync?controller.setDay(day):false}
   function stop() { generation++; globalThis.clearTimeout(authTimer);unsubscribe?.(); unsubscribe=undefined; reset() }
-  return { sandbox,authSlow,storyOwner,setSandboxDay,view,auth,serverOffsetMs,start,sync,dispatch,submitTowerBoard,submitBonusBoard,claim,profile,stop }
+  return { successfulSyncs,sandbox,authSlow,storyOwner,setSandboxDay,view,auth,serverOffsetMs,start,sync,dispatch,submitTowerBoard,submitBonusBoard,claim,profile,stop }
 })

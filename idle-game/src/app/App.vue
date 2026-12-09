@@ -5,7 +5,8 @@ import SeasonSnow from './SeasonSnow.vue'
 import { activeSeason } from '../meta'
 import SandboxPanel from './SandboxPanel.vue'
 import StoryOverlay from './campaign/StoryOverlay.vue'
-import { onMounted,onBeforeUnmount,ref,watch,computed,provide } from 'vue'
+import { onMounted,onBeforeUnmount,ref,watch,computed,provide,unref } from 'vue'
+import { usePwaUpdates,pwaUpdateKey } from './pwa-updates'
 import { useRegisterSW } from 'virtual:pwa-register/vue'
 import { useGameStore } from './store'
 import { useScreenNavigation } from './use-screen-navigation'
@@ -18,10 +19,20 @@ import { systemClock } from '../infra'
 import { gameClockKey } from './evening/clock'
 import { trainingClock } from './training/clock'
 let swRegistration:globalThis.ServiceWorkerRegistration|undefined
-const { needRefresh,updateServiceWorker }=useRegisterSW({onRegisteredSW(_url,registration){swRegistration=registration}})
+const updates=usePwaUpdates(()=>swRegistration)
+const { needRefresh,updateServiceWorker }=useRegisterSW({onRegisteredSW(_url,registration){swRegistration=registration;void updates.checkForUpdate()}})
 const game=useGameStore()
 useSafeSettle(game)
 const updateDismissed=ref(false),updating=ref(false)
+function checkForUpdate(manual=false){
+ if(manual)updateDismissed.value=false
+ const promise=updates.checkForUpdate(manual)
+ void promise.then(()=>{if(swRegistration?.waiting)needRefresh.value=true})
+ return promise
+}
+provide(pwaUpdateKey,{...updates,checkForUpdate,hasUpdate:computed(()=>unref(needRefresh))})
+watch(()=>game.successfulSyncs,()=>{void checkForUpdate()})
+function manualSync(){void checkForUpdate(true);void game.sync()}
 async function installUpdate(){
  if(updating.value)return
  updating.value=true
@@ -71,12 +82,12 @@ onBeforeUnmount(()=>{
   <SandboxPanel v-if="game.sandbox&&!focusedBoard" :dispatch="game.dispatch" :set-day="game.setSandboxDay" @bonus="openBonus()" @boss="showBossPreview" />
   <StoryOverlay v-if="previewBoss" :key="previewBoss.key" :scene="previewBoss" intro @done="previewBoss=null" />
   <SeasonSnow v-if="winter&&game.auth==='signed-in'" />
-  <UpdatePrompt v-if="needRefresh&&!updateDismissed&&page==='home'&&game.auth==='signed-in'&&game.view.state&&!previewBoss" :pending="game.view.pending>0" :busy="updating" @later="updateDismissed=true" @update="installUpdate" />
+  <UpdatePrompt v-if="needRefresh&&!updateDismissed&&(page==='home'||page==='profile')&&game.auth==='signed-in'&&game.view.state&&!previewBoss" :pending="game.view.pending>0" :busy="updating" @later="updateDismissed=true" @update="installUpdate" />
   <main class="ship-shell" :class="{'in-sandbox':game.sandbox&&!focusedBoard,'winter-theme':winter,'with-currencies':currenciesVisible,'with-campaign':page==='campaign'}">
     <header v-if="page==='home'||game.auth!=='signed-in'" :class="{'home-header':page==='home'&&game.auth==='signed-in'}">
       <a v-if="page==='home'&&game.auth==='signed-in'" class="hq-link" href="/shtab/" aria-label="Вернуться в Штаб"><img :src="artUrl('nav-hq')" alt="" width="36" height="36"></a>
       <h1>Cognitive Ship RPG</h1>
-      <SyncStatus v-if="page==='home'&&game.auth==='signed-in'" :offline="game.view.offline" :pending="game.view.pending" :busy="game.view.busy" :blocked="game.view.blocked" :notice="game.view.notice" />
+      <SyncStatus v-if="page==='home'&&game.auth==='signed-in'" :offline="game.view.offline" :pending="game.view.pending" :busy="game.view.busy" :blocked="game.view.blocked" :notice="game.view.notice" @sync="manualSync" />
     </header>
     <section v-if="game.auth==='signed-out'" class="ship-placeholder">
       <h2>Войдите в Штаб</h2><a class="ship-button" href="/shtab/">Открыть Штаб</a>

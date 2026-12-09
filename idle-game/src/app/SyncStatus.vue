@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed,onMounted,onBeforeUnmount,ref,useId } from 'vue'
+defineEmits<{sync:[]}>()
 const props=defineProps<{offline:boolean;pending:number;busy:boolean;blocked:boolean;notice?:string}>()
 const opened=ref(false),root=ref<HTMLElement|null>(null),tooltipId=useId()
 // Preserve the priority of the former home status line, including pending before busy.
@@ -12,7 +13,7 @@ onBeforeUnmount(()=>document.removeEventListener('pointerdown',outside,true))
 </script>
 <template>
  <div ref="root" class="sync-status" @keydown.esc="opened=false">
-  <button type="button" class="sync-button" :class="state" :aria-label="label" :aria-expanded="opened" :aria-controls="tooltipId" @click="opened=!opened">
+  <button type="button" class="sync-button" :class="state" :aria-label="label" :aria-expanded="opened" :aria-controls="tooltipId" @click="opened=!opened;$emit('sync')">
    <svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
     <path d="M6 21a5 5 0 0 1-1-9.9A8 8 0 0 1 20.4 9 6 6 0 0 1 20 21Z" />
     <path v-if="state==='saved'" d="m9 14 3 3 5-6" />

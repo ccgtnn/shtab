@@ -1,11 +1,17 @@
 import { mount, flushPromises } from '@vue/test-utils'
+import { ref as vueRef } from 'vue'
+import * as pwaUpdates from './pwa-updates'
 import { createPinia } from 'pinia'
 import { expect, it, vi } from 'vitest'
 import App from './App.vue'
 import { useGameStore } from './store'
 import { createInitialState } from '../meta'
 import { readSession } from '../infra'
-vi.mock('virtual:pwa-register/vue', () => ({ useRegisterSW: () => ({ needRefresh: false, updateServiceWorker: vi.fn() }) }))
+const sw = vi.hoisted(() => ({ registered: null as null | ((url: string, registration?: ServiceWorkerRegistration) => void) }))
+vi.mock('virtual:pwa-register/vue', () => ({ useRegisterSW: (options?: {onRegisteredSW?: typeof sw.registered}) => {
+  sw.registered = options?.onRegisteredSW ?? null
+  return { needRefresh: false, updateServiceWorker: vi.fn() }
+} }))
 vi.mock('../infra', async original=>{
   const actual=await original<typeof import('../infra')>()
   return {...actual,readSession:vi.fn(),onSessionChange:vi.fn(()=>()=>{})}
@@ -218,4 +224,40 @@ it('shows action errors on any screen for four seconds while preserving sync not
   expect(game.view.notice).toBe('Сохранение остановлено.')
   expect(game.view.blocked).toBe(true)
  }finally{app.unmount();vi.restoreAllMocks();vi.useRealTimers()}
+})
+it('checks updates automatically after successful sync notifications',async()=>{
+ vi.mocked(readSession).mockResolvedValue(null)
+ const checkForUpdate=vi.fn().mockResolvedValue(undefined)
+ const spy=vi.spyOn(pwaUpdates,'usePwaUpdates').mockReturnValue({checking:vueRef(false),checked:vueRef(false),checkForUpdate})
+ const pinia=createPinia(),app=mount(App,{global:{plugins:[pinia]}})
+ try{
+  await flushPromises();checkForUpdate.mockClear()
+  const game=useGameStore(pinia)
+  game.successfulSyncs++
+  await flushPromises()
+  expect(checkForUpdate).toHaveBeenCalledExactlyOnceWith(false)
+ }finally{app.unmount();spy.mockRestore()}
+})
+
+it('checks manually when tapping the sync cloud and starts synchronization too',async()=>{
+ const pinia=createPinia(),game=useGameStore(pinia)
+ game.auth='signed-in';game.view={...game.view,state:createInitialState(42,0)}
+ const start=vi.spyOn(game,'start').mockResolvedValue(undefined),sync=vi.spyOn(game,'sync').mockResolvedValue(undefined)
+ const checkForUpdate=vi.fn().mockResolvedValue(undefined)
+ const spy=vi.spyOn(pwaUpdates,'usePwaUpdates').mockReturnValue({checking:vueRef(false),checked:vueRef(false),checkForUpdate})
+ const app=mount(App,{global:{plugins:[pinia]}})
+ try{
+  await app.get('.sync-button').trigger('click');await flushPromises()
+  expect(sync).toHaveBeenCalledTimes(1)
+  expect(checkForUpdate).toHaveBeenCalledWith(true)
+ }finally{app.unmount();start.mockRestore();sync.mockRestore();spy.mockRestore()}
+})
+
+it('checks the game worker immediately after registration',async()=>{
+ vi.mocked(readSession).mockResolvedValue(null)
+ const app=mount(App,{global:{plugins:[createPinia()]}})
+ const update=vi.fn().mockResolvedValue(undefined)
+ sw.registered?.('',{update} as unknown as ServiceWorkerRegistration)
+ await flushPromises()
+ expect(update).toHaveBeenCalledTimes(1);app.unmount()
 })

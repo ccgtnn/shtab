@@ -16,7 +16,7 @@ it.each([
  expect(wrapper.find('.sync-pending').exists()).toBe(color==='pending')
  wrapper.unmount()
 })
-it('only toggles explanatory text and closes on a second click or outside pointer',async()=>{
+it('requests sync while toggling explanatory text and closes on a second click or outside pointer',async()=>{
  const wrapper=mount(SyncStatus,{props:base,attachTo:document.body})
  await wrapper.get('button').trigger('click')
  expect(wrapper.get('.sync-explanation').text()).toBe('Синхронизировано')
@@ -26,6 +26,6 @@ it('only toggles explanatory text and closes on a second click or outside pointe
  document.body.dispatchEvent(new globalThis.Event('pointerdown',{bubbles:true}))
  await wrapper.vm.$nextTick()
  expect(wrapper.find('.sync-explanation').exists()).toBe(false)
- expect(wrapper.emitted()).not.toHaveProperty('sync')
+ expect(wrapper.emitted('sync')).toHaveLength(3)
  wrapper.unmount()
 })

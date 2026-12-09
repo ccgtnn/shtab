@@ -9,6 +9,7 @@ import { trainingClock } from './training/clock'
 export type TowerBoardCommand = {type:'tower-battle';floor:number;moves:TowerMatch3Move[]}
 export type TowerBattleSettlement = Pick<SaveState,'lastBattle'|'equipment'|'towerFloor'|'towerConsolationsToday'>
 export interface SyncDeps {
+  onSynced?: () => void
   clock: Clock; seed: () => number; key: () => string; eventAt: (ms:number)=>string
   feed: FeedAdapter; save: SaveAdapter<SaveState,WireSaveState>; cache: LocalCache<SaveState,Command,WireSaveState>
 }
@@ -114,7 +115,7 @@ export class GameSync {
     if (this.stopped || this.view.blocked) return Promise.resolve()
     if (this.running) return this.running
     this.update({busy:true,offline:false})
-    this.running = this.run().catch(error => this.report(error)).finally(()=>{
+    this.running = this.run().then(()=>{if(!this.stopped)this.deps.onSynced?.()}).catch(error => this.report(error)).finally(()=>{
       this.running=null; this.update({busy:false})
     })
     return this.running

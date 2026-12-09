@@ -23,6 +23,11 @@ function check(error: { code?: string; message?: string; details?: string } | nu
   throw new Error('Тренировки временно недоступны. Попробуйте ещё раз.')
 }
 export const gymRepository = {
+  async days(from: string, to: string) {
+    const { data, error } = await getClient().rpc('gym_overview_days', { p_from: from, p_to: to })
+    check(error)
+    return z.array(z.object({ date: z.string(), exercises: numeric, sets: numeric })).parse(data)
+  },
   async load(date?: string) {
     const { data, error } = await getClient().rpc('gym_snapshot', date ? { p_date: date } : {})
     check(error); return gymSnapshotSchema.parse(data)

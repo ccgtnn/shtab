@@ -2,11 +2,12 @@ import { describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { RouterView } from 'vue-router'
 import { gymRepository } from '@/api'
+import GymOverview from './GymView.vue'
 import GymView from './GymBarbellView.vue'
 import GymSettingsView from './GymSettingsView.vue'
 import { data, weighted, bodyweight, ready, router, registerGymTests } from './testing/harness'
 vi.mock('@/api/auth', () => ({ authRepository: { session: vi.fn(), onChange: vi.fn(() => () => {}) } }))
-vi.mock('@/api/gym', async importOriginal => ({ ...await importOriginal<Record<string, unknown>>(), gymRepository: { load: vi.fn(), progress: vi.fn(), volume: vi.fn(), summary: vi.fn(), execute: vi.fn() } }))
+vi.mock('@/api/gym', async importOriginal => ({ ...await importOriginal<Record<string, unknown>>(), gymRepository: { days: vi.fn(), load: vi.fn(), progress: vi.fn(), volume: vi.fn(), summary: vi.fn(), execute: vi.fn() } }))
 registerGymTests()
 
 describe('gym screen and catalog', () => {
@@ -189,4 +190,17 @@ it('returns through the overview to the same strength draft', async () => {
   expect(r.currentRoute.value.path).toBe('/gym/barbell')
   expect(w.get('[aria-label="Изменить повторы: Жим стоя, подход 1"]').text()).toBe('6')
   w.unmount()
+})
+
+it('keeps the monthly summary on strength only and refreshes a saved week marker', async () => {
+  const overview = mount(GymOverview, {global:{plugins:[await router()]}});await ready(overview)
+  expect(overview.find('.gym-summary').exists()).toBe(false);overview.unmount()
+  const w = mount(GymView,{global:{plugins:[await router()]}});await ready(w)
+  expect(w.get('.gym-summary').text()).toContain('За декабрь')
+  vi.mocked(gymRepository.execute).mockImplementation(async () => {
+    vi.mocked(gymRepository.days).mockResolvedValue([{date:'2026-12-02',sets:1,exercises:1}]);return data()
+  })
+  await w.get('[aria-label="Добавить подход: Жим стоя"]').trigger('click')
+  await w.findAll('button').find(b => b.text() === 'Сохранить')!.trigger('click')
+  await vi.waitFor(() => expect(w.get('[aria-pressed=true]').attributes('aria-label')).toContain('есть запись'));w.unmount()
 })

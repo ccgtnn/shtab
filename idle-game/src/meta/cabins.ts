@@ -9,3 +9,6 @@ export { cabinsActivity } from '../../../idle-game-cabins/src/logic'
 export function cabinScreenFacts(state:SaveState,feed:{today:CabinsDayFacts;yesterday:CabinsDayFacts}|null,nowMs:number):CabinsFacts {
  return {serverDay:feed?.today.day??null,nowMs,ownedHeroes:cabinHeroIds(Object.keys(state.heroes)),today:feed?.today??null,yesterday:feed?.yesterday??null,balances:state.balances}
 }
+
+export { battleBark } from '../../../idle-game-cabins/src/logic'
+export type { BattleBark,CabinsFacts } from '../../../idle-game-cabins/src/logic'

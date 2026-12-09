@@ -48,3 +48,6 @@ export { initialEvents,cloneEvents,upgradeEvents,EVENTS_VERSION,treeLevels,treeY
 export type { EventsState,TreeFacts } from './events'
 
 export { isSummonOnly,availableBeyond,cabinHeroIds,loadBeyondScreen } from './beyond'
+
+export { battleBark } from './cabins'
+export type { BattleBark,CabinsFacts } from './cabins'

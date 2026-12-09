@@ -64,8 +64,8 @@ const BattleView=lazyScreen(()=>import('./campaign/BattleView.vue'))
     <StoryOverlay v-else-if="page==='campaign'&&storyEnding[0]" :key="storyEnding[0].key" :scene="storyEnding[0]" @done="finishStoryEnding" />
     <CampaignView v-else-if="page==='campaign'&&game.view.state" :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" :notice="game.view.notice" :story="story" @back="page='home'" @summon="summonTab='summon';summonBack='campaign';page='summon'" @battle="battleBack='campaign';page='battle'" :day="day" @training="page='training-hub'" />
     <RiftTower :notice="game.view.notice" v-else-if="page==='rift'&&game.view.state" :state="game.view.state" :day="day" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" :open-board="openBoardBattle" @back="page='home'" @battle="battleBack='rift';page='battle'" />
-    <TowerBoardBattle v-else-if="page==='rift-board'&&boardBattle" :key="boardRun" v-bind="boardBattle" :submit="game.submitTowerBoard" @back="closeBoardBattle" @again="openBoardBattle() || closeBoardBattle()" />
-    <BattleView v-else-if="page==='battle'&&game.view.state?.lastBattle" :state="game.view.state" :receipt="game.view.state.lastBattle" :tower="battleBack==='rift'" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" @back="closeBattle" />
+    <TowerBoardBattle v-else-if="page==='rift-board'&&boardBattle" :key="boardRun" v-bind="boardBattle" :cabins="game.view.state?.cabins" :cabin-facts="cabinFacts" :submit="game.submitTowerBoard" @back="closeBoardBattle" @again="openBoardBattle() || closeBoardBattle()" />
+    <BattleView v-else-if="page==='battle'&&game.view.state?.lastBattle" :state="game.view.state" :receipt="game.view.state.lastBattle" :cabin-facts="cabinFacts" :tower="battleBack==='rift'" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" @back="closeBattle" />
     <ProfileView v-else-if="page==='profile'" @back="page='brain'" />
     <StroopView v-else-if="page==='stroop'" @back="page='brain'" />
     <MemoryView v-else-if="page==='memory'" @back="page='brain'" />

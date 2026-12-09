@@ -33,8 +33,23 @@ for scene in scenes:
  assert len(scene['finals'])==3
  for node in scene['nodes']:assert len(node['answers'])==3,node
 out="// Generated from content-src/vale-story.md. Do not edit narrative text here.\nimport type { ValeScene } from '../arcs'\nexport const valeScenes:readonly ValeScene[]="+json.dumps(scenes,ensure_ascii=False,indent=2)+"\nexport const valeHeard="+json.dumps(heard,ensure_ascii=False,indent=2)+" as const\n"
-target=p/'src/content/vale-arcs.ts'
-if '--check' in sys.argv:
- assert target.read_text()==out, 'Generated Vale content differs from the source'
-else:
- target.write_text(out)
+outputs={p/'src/content/vale-arcs.ts':out}
+barks={};hero=None;pool=None
+for line in raw.split('## Реплики перед боем',1)[1].splitlines():
+ if line=='### Вейл':hero='vale';barks[hero]={'flags':[],'late':[],'low':[],'middle':[],'high':[]};continue
+ if line=='### Эхо':hero='echo';barks[hero]={'flags':[],'late':[],'low':[],'middle':[],'high':[]};continue
+ if line.startswith('Флаговые'):pool='flags';continue
+ if line.startswith('Поздний отбой:'):pool='late';continue
+ if line.startswith('Доверие 10'):pool='low';continue
+ if line.startswith('Доверие 40'):pool='middle';continue
+ if line.startswith('Доверие 75'):pool='high';continue
+ m=re.fullmatch(r'- `([a-z0-9_]+)` — «(.*)»',line)
+ if m:barks[hero][pool].append({'flag':m[1],'text':m[2]});continue
+ m=re.fullmatch(r'- «(.*)»',line)
+ if m:barks[hero][pool].append(m[1])
+outputs[p/'src/content/battle-barks.ts']="// Generated from content-src/vale-story.md. Do not edit narrative text here.\nimport type { BattleBarkPools } from '../battle-barks'\nexport const battleBarkContent:Readonly<Record<string,BattleBarkPools>>="+json.dumps(barks,ensure_ascii=False,indent=2)+"\n"
+for target,contents in outputs.items():
+ if '--check' in sys.argv:
+  assert target.read_text()==contents, 'Generated Vale content differs from the source'
+ else:
+  target.write_text(contents)

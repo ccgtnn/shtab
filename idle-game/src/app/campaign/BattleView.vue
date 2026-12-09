@@ -2,8 +2,8 @@
 import { formatInteger,formatDecimal } from '../format-number'
 import ScreenBackdrop from '../ScreenBackdrop.vue'
 import ScreenHeader from '../ScreenHeader.vue'
-import { computed,onBeforeUnmount,onMounted,ref,watch } from 'vue'
-import { heroDefinition,replayCampaignBattle,type SaveState,type Command } from '../../meta'
+import { computed,onBeforeUnmount,onMounted,ref,watch,nextTick } from 'vue'
+import { cabinScreenFacts,type CabinsFacts,heroDefinition,replayCampaignBattle,type SaveState,type Command } from '../../meta'
 import type { CampaignBattleReceipt,CampaignUnit,BattleEvent } from '../../core'
 import { artUrl } from '../ship/layout'
 import '../training/neurosync.css'
@@ -13,7 +13,9 @@ import BombTimers from './BombTimers.vue'
 import BattleStatuses from './BattleStatuses.vue'
 import './campaign.css'
 import { battleScreenMs } from './battle-screen'
-const props=defineProps<{tower?:boolean;receipt:CampaignBattleReceipt;state:SaveState;busy:boolean;dispatch:(command:Command)=>Promise<boolean>}>()
+import { useBattleBark } from './use-battle-bark'
+import './battle-bark.css'
+const props=defineProps<{cabinFacts?:CabinsFacts;tower?:boolean;receipt:CampaignBattleReceipt;state:SaveState;busy:boolean;dispatch:(command:Command)=>Promise<boolean>}>()
 defineEmits<{back:[boolean]}>()
 const FRAME_MS=40,FLOAT_GROUP_MS=250,FLOAT_VISIBLE_MS=700,ULT_VISIBLE_MS=900
 const SPEED_KEY='cs_battle_speed'
@@ -24,6 +26,7 @@ function storedSpeed():Speed {
   try {const value=globalThis.localStorage.getItem(SPEED_KEY);if(value==='2'||value==='4')return Number(value) as Speed}catch{/* Storage can be unavailable. */}
   return 1
 }
+const {bark,dismissBark,showBark}=useBattleBark(()=>[props.state.cabins,props.cabinFacts??cabinScreenFacts(props.state,null,0),props.receipt.teamA.map(unit=>unit.heroId),props.receipt.seed,props.receipt.stage===20])
 const time=ref(0),speed=ref<Speed>(storedSpeed()),done=ref(false),working=ref(false),notice=ref('')
 const visuals=ref<Record<string,VisualUnit>>({}),screenTime=ref(0),paused=ref(false)
 let events:BattleEvent[]=[],cursor=0,floatKey=0,screenDuration=0,lastNow=0
@@ -107,14 +110,16 @@ function reset(){
   events=result.events;screenDuration=battleScreenMs(events);advance(0,0,0);start()
 }
 const skip=()=>advance(props.receipt.durationMs,screenTime.value,0,false)
-onMounted(()=>{document.addEventListener('visibilitychange',visibilityChanged);reset()})
-watch(()=>props.receipt.seed,reset)
+onMounted(()=>{document.addEventListener('visibilitychange',visibilityChanged);reset();showBark()})
+watch(()=>props.receipt.seed,()=>{reset();showBark()})
 onBeforeUnmount(()=>{stop();document.removeEventListener('visibilitychange',visibilityChanged)})
 async function again(){
   if(props.busy||working.value)return
   working.value=true;notice.value=''
+  const previousSeed=props.receipt.seed
   try{
     if(!await props.dispatch(props.tower?{type:'tower-battle',floor:props.state.towerFloor+1}:{type:'battle-resolve',chapter:props.receipt.chapter,stage:props.receipt.stage,seed:props.state.campaignRng}))notice.value='Вернитесь к подготовке отряда.'
+    else{await nextTick();if(props.receipt.seed===previousSeed)showBark()}
   }finally{working.value=false}
 }
 const pct=(n:number,d:number)=>Math.min(100,Math.max(0,d?n/d*100:0))
@@ -128,6 +133,7 @@ const pct=(n:number,d:number)=>Math.min(100,Math.max(0,d?n/d*100:0))
     <div v-for="(row,index) in rows" :key="index" class="battle-row" :class="{enemy:row.enemy}">
       <article v-for="u in row.units" :key="u.id" class="battle-unit" :class="['rarity-'+heroDefinition(u.heroId)?.rarity,{dead:visuals[u.id]?.hp===0,exiled:!!visuals[u.id]?.statuses.exile}]">
         <div class="battle-face" :class="{'ult-active':!done&&!reduced()&&(visuals[u.id]?.ultUntil??0)>screenTime,paused}"><BattlePortrait :unit="u" :enemy="row.enemy" /><BombTimers :statuses="visuals[u.id]?.statuses" :expires="visuals[u.id]?.statusExpires" :now-ms="time" />
+          <button v-if="!row.enemy&&bark?.heroId===u.heroId" class="battle-bark" :data-mood="bark.mood" :aria-label="'Скрыть реплику: '+bark.text" @click="dismissBark">{{ bark.text }}</button>
           <template v-if="!done"><span v-for="amount in visuals[u.id]?.floats" :key="amount.key" class="battle-float" :class="amount.kind" :style="{top:(8+amount.lane*18)+'%'}">{{ (amount.kind==='damage'?'−':'+')+formatInteger(amount.amount) }}</span></template>
           <span v-if="!done&&!reduced()&&(visuals[u.id]?.ultUntil??0)>screenTime" class="ult-flash">Ульта</span>
         </div>

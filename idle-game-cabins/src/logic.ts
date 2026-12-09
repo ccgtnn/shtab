@@ -88,3 +88,6 @@ export function phraseIndex(day: string, count: number, salt = '') {
 export * from './newyear'
 
 export * from './arcs'
+
+export { battleBark,createBattleBarkSession } from './battle-barks'
+export type { BattleBark,BattleBarkPicker } from './battle-barks'

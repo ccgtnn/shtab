@@ -102,6 +102,12 @@ select lives_ok($$select pg_temp.claim('pushups',date '2026-12-09',1)$$,'200 pai
 select lives_ok($$select pg_temp.claim('squats',date '2026-12-09',1)$$,'200 squats accepted');
 select throws_ok($$select pg_temp.claim('pushups',date '2026-12-09',1.25)$$,'P0422','claim_rejected:Invalid repetitions claim ratio','more than 200 repetitions cannot be paid');
 select throws_ok($$select pg_temp.claim('squats',date '2026-12-08',0.0025)$$,'P0422','claim_rejected:Invalid repetitions claim ratio','fractional repetition rejected');
+-- Training has no Shtab facts: the unique claim key prevents duplicate rewards.
+select pg_temp.fact('{}');
+select lives_ok($$select pg_temp.claim('training-morning')$$,'today morning training accepted without Shtab facts');
+select lives_ok($$select pg_temp.claim('training-evening-2')$$,'today second evening training accepted without Shtab facts');
+select throws_ok($$select pg_temp.claim('training-morning')$$,'P0422','claim_rejected:game_claim_already_used','training reward cannot be claimed twice');
+select throws_ok($$select pg_temp.claim('training-night')$$,'P0422','claim_rejected:Unknown game claim prefix','unknown training zone rejected');
 select throws_ok($$select pg_temp.claim('future-reward')$$,'P0422','claim_rejected:Unknown game claim prefix','unknown prefix rejected');
 select throws_ok($$select pg_temp.claim('sleep-week-6')$$,'P0422','claim_rejected:Unknown game claim prefix','unknown weekly threshold prefix rejected');
 select throws_ok($$select pg_temp.claim('sleep-week-03')$$,'P0422','claim_rejected:Unknown game claim prefix','noncanonical weekly prefix rejected');

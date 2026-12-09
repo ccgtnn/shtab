@@ -57,10 +57,11 @@ begin
   end if;
   -- Weekly rewards are validated for every envelope, independently of legacy sleep_rules_version.
   week_prefix:=split_part(claim_key,':',1);
-  -- Current shtabReward prefixes plus sleep-streak for unchanged legacy in-flight requests.
+  -- Current shtabReward and training prefixes; sleep-streak is legacy only.
   if week_prefix not in ('sleep','bedtime','barbell','barbell-pr','main-task','habits',
    'chest-barbell','chest-main-task','chest-ideal-sleep','sleep-streak',
-   'sleep-week-3','sleep-week-5','sleep-week-7','pushups','squats') then
+   'sleep-week-3','sleep-week-5','sleep-week-7','pushups','squats',
+   'training-morning','training-morning-2','training-day','training-day-2','training-evening','training-evening-2') then
    raise exception 'claim_rejected:Unknown game claim prefix' using errcode='P0422';
   end if;
   if week_prefix in ('sleep','bedtime','barbell','main-task','chest-barbell','chest-main-task','barbell-pr') then

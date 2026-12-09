@@ -29,8 +29,9 @@ it.each([-1,0.5,Infinity,NaN])('rejects invalid spending or grants %s',value=>{
  for(const field of ['spend','grant'])expect(applyCabins(state,'visit',facts,{...module,apply:()=>({data:{count:1},spend:amounts(),grant:amounts(),[field]:amounts(value)})})).toBeNull()
 })
 
-it('starts at v1 with strict empty data and no available actions',()=>{
- expect(initialCabins()).toEqual({version:1,data:{}})
+it('starts at v2, validates strict legacy data and rejects unknown actions',()=>{
+ expect(initialCabins().version).toBe(2)
+ expect(cabinsModule.validate(initialCabins().data,2)).toBe(true)
  for(const data of [null,[],{extra:true},new Date(0)])expect(cabinsModule.validate(data,1)).toBe(false)
  expect(cabinsModule.validate({},1)).toBe(true)
  expect(cabinsModule.validateAction({type:'visit'})).toBe(false)

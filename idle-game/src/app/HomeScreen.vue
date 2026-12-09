@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { towerUnlocked,factionChestWindow,eveningCompanion,eveningIndex } from '../meta'
+import { towerUnlocked,cabinScreenFacts,cabinsActivity,factionChestWindow,eveningCompanion,eveningIndex } from '../meta'
 import type { GameDay } from '../core'
 import type { GameStore,ScreenNavigation } from './use-screen-navigation'
 import SeasonBanner from './SeasonBanner.vue'
@@ -15,6 +15,8 @@ import { availableClaims } from './ship/shtab-summary'
 const props=defineProps<{game:GameStore;day:GameDay;navigation:ScreenNavigation}>()
 const {page,homeNav,openHomeNav,openFactionChests,openBonus,trainingBack}=props.navigation
 const {clock,phase}=useEveningClock()
+const cabinMinute=computed(()=>Math.floor(clock.value.correctedNowMs/60000)*60000)
+const cabinReady=computed(()=>props.game.view.state?cabinsActivity(props.game.view.state.cabins,cabinScreenFacts(props.game.view.state,props.game.view.feed,cabinMinute.value)):false)
 const companion=computed(()=>props.game.view.state?eveningCompanion(props.game.view.state,clock.value.day):null)
 const phrase=computed(()=>{const lines=phase.value==='sleep'?sleepingPhrases:eveningPhrases;return lines[eveningIndex(clock.value.day,lines.length,'phrase')]})
 const cargoCount=computed(()=>Object.values(props.game.view.state?.inventory??{}).reduce((sum,count)=>sum+count,0))
@@ -27,7 +29,7 @@ const canClaim=computed(()=>availableClaims(props.game.view.state,props.game.vie
         <template #cargo>
           <aside v-if="phase!=='day'&&companion" class="evening-remark" aria-label="Вечер на корабле"><img :src="artUrl('hero-'+companion.id+'-face')" :alt="companion.name" width="28" height="28"><span>{{ phrase }}</span></aside>
           <button class="safe-link" type="button" aria-label="Сейф режима" @click="page='safe'"><img :src="artUrl('nav-safe')" alt="" width="60" height="60"><span v-if="game.view.state.safe.ready>0" class="safe-ready" aria-label="Есть выплата"></span></button>
-          <button class="cabins-link" type="button" aria-label="Каюты" @click="page='cabins'"><img :src="artUrl('nav-cabins')" alt="" width="60" height="60"></button>
+          <button class="cabins-link" type="button" aria-label="Каюты" @click="page='cabins'"><img :src="artUrl('nav-cabins')" alt="" width="60" height="60"><span v-if="cabinReady" class="cabins-ready" aria-label="В каютах есть события" /></button>
           <button class="cargo-link" type="button" :aria-label="'Трюм, предметов: '+cargoCount" @click="page='cargo'">
             <img :src="artUrl('nav-cargo')" alt="" width="60" height="60"><span v-if="cargoCount" class="cargo-count">{{ cargoCount }}</span>
           </button>
@@ -51,6 +53,7 @@ const canClaim=computed(()=>availableClaims(props.game.view.state,props.game.vie
       <p v-if="game.view.notice&&!game.view.blocked" class="ship-warning" role="status">{{ game.view.notice }}</p>
 </template>
 <style scoped>
+.cabins-ready{position:absolute;right:5px;top:6px;width:9px;height:9px;border:1px solid #d0e9ff;border-radius:50%;background:#49a9ef;box-shadow:0 0 7px #49a9ef}
 .evening-remark{position:absolute;z-index:5;top:0;left:calc(50% - 82px);width:164px;min-height:36px;padding:4px;display:flex;align-items:center;gap:5px;border-radius:12px;background:#101827ee;color:#f1e2bf;font-size:10px;line-height:1.3;pointer-events:none}.evening-remark img{flex:none;border-radius:50%;object-fit:cover;border:1px solid #bca378}.evening-remark span{min-width:0;overflow-wrap:anywhere}
 .home-ship :deep(.ship-space),.home-ship :deep(.ship-base),.home-ship :deep(.ship-lit),.home-ship :deep(.ship-life){transition:filter 2s ease,opacity 2s ease}
 .soft-evening :deep(.ship-space){filter:brightness(.4)}.soft-evening :deep(.ship-base){filter:brightness(.65)}.soft-evening :deep(.ship-lit){filter:sepia(.6) brightness(.55)}.soft-evening :deep(.ship-life){filter:sepia(1);opacity:.35}.soft-evening :deep(.ship-garland){opacity:.35;filter:sepia(1)}

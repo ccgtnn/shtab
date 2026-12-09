@@ -13,7 +13,7 @@ vi.mock('../../../idle-game-cabins/src/logic',async importOriginal=>{
   migrations:{1:()=>({visits:0})},validateAction:(action:unknown)=>action==='visit',
   apply:(data:Record<string,unknown>,_action:unknown,facts:{today:Record<string,unknown>|null})=>testModule.refuse?null:{data:{...data,visits:Number(data.visits??0)+1,fresh:facts.today?.main_task_done},spend:{credits:testModule.spend,heroXp:0,essence:0,crystals:0},grant:{credits:testModule.grant,heroXp:0,essence:0,crystals:0}},
  }
- return {...original,get CABINS_VERSION(){return testModule.version},upgradeCabins:(state:Parameters<typeof original.upgradeCabins>[0])=>original.upgradeCabins(state,module),applyCabins:(...args:Parameters<typeof original.applyCabins>)=>original.applyCabins(args[0],args[1],args[2],module)}
+ return {...original,initialCabins:()=>({version:testModule.version,data:module.initialData()}),get CABINS_VERSION(){return testModule.version},upgradeCabins:(state:Parameters<typeof original.upgradeCabins>[0])=>original.upgradeCabins(state,module),applyCabins:(...args:Parameters<typeof original.applyCabins>)=>typeof args[1]==='object'?original.applyCabins(...args):original.applyCabins(args[0],args[1],args[2],module)}
 })
 afterEach(()=>{Object.assign(testModule,{version:1,spend:4,grant:2,refuse:false})})
 const command={type:'cabins' as const,action:'visit'}
@@ -58,4 +58,19 @@ it('applies resources once with module data, rejects atomically and refreshes re
  const feed={today:{day:'2026-12-08',main_task_done:true},yesterday:{day:'2026-12-07'}} as GameFeed
  expect(replay(raw,feed).state.cabins.data.fresh).toBe(true)
  expect(replay(raw,{...feed,today:{...feed.today,main_task_done:false}}).state.cabins.data.fresh).toBe(false)
+})
+
+
+it('drops an expired cabin event without breaking later queued commands',async()=>{
+ const original=await vi.importActual<CabinsLogic>('../../../idle-game-cabins/src/logic')
+ const day='2026-12-09',event=original.dailyEvents(day,['vale'])[0]!
+ const state=createInitialState(42,event.startMs);state.cabins={version:2,data:original.emptyTrustData()}
+ state.heroes.vale={level:1,stars:1,breakthroughs:[],invested:{credits:0,heroXp:0,essence:0}}
+ const expired={type:'cabins' as const,action:{type:'dialogue',day,line:event.line,heroId:'vale',answer:original.dialogueFor(event,state.cabins).correct}}
+ const raw:Parameters<typeof replay>[0]={snapshot:{version:1,schemaVersion:26,state,claims:[]},initial:state,pendingCommands:[{command:expired,nowMs:event.startMs},{command:{type:'COLLECT_AFK'},nowMs:event.startMs+3600000}],attempt:null}
+ const feed={server_now_ms:event.startMs+86400000,today:{day:'2026-12-10'},yesterday:{day}} as GameFeed
+ const out=replay(raw,feed)
+ expect(out.dropped).toBe(1);expect(out.kept).toHaveLength(1)
+ expect(out.state.afkLastSettledAtMs).toBe(event.startMs+3600000)
+ expect(out.state.cabins).toEqual(state.cabins)
 })

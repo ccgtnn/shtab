@@ -49,6 +49,6 @@ it('migrates v20 without changing heroes, balance, wishes or pity 29 (21 to go)'
  const {factionChest,...rest}=s;void factionChest
  const old={...rest,schemaVersion:20},copy=structuredClone(old),r=migrateEnvelope({schemaVersion:20,savedAtMs:0,data:old})
  expect(r.ok).toBe(true);if(!r.ok)throw Error(r.error)
- expect(r.value.data).toEqual({...s,factionChest:{eventId:null,bought:0,rng:s.factionChest.rng}})
+ expect(r.value.data).toEqual({...s,cabins:{version:1,data:{}},factionChest:{eventId:null,bought:0,rng:s.factionChest.rng}})
  expect(old).toEqual(copy);expect(economyConfig.summon.pityLimit-s.summonPity).toBe(21)
 })

@@ -1,0 +1,92 @@
+<script setup lang="ts">
+import { computed,onBeforeUnmount,ref,watch } from 'vue'
+import { dialogueFor,sparkDuration,type CabinsState,type CabinEvent,type TrustAction } from './logic'
+import { gifts,valeTopics,valeChapters } from './content/trust'
+const props=defineProps<{state:CabinsState;heroId:string;trust:number;artUrl:(id:string)=>string;day:string;busy:boolean;dispatch:(action:unknown)=>unknown;event?:CabinEvent;topic?:number;chapter?:number}>()
+const emit=defineEmits<{close:[]}>()
+const step=ref(0),working=ref(false),result=ref(''),spark=ref(false),ready=ref(false)
+const dialogue=computed(()=>props.event?.kind==='dialogue'?dialogueFor(props.event,props.state):null)
+const story=computed(()=>props.chapter===undefined?null:valeChapters[props.chapter])
+const topic=computed(()=>props.topic===undefined?null:valeTopics[props.topic])
+const line=computed(()=>story.value?.lines[step.value]??'')
+const reduced=()=>globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches??false
+let delay:ReturnType<typeof globalThis.setTimeout>|undefined,ending:ReturnType<typeof globalThis.setTimeout>|undefined
+function resetTimers(){globalThis.clearTimeout(delay);globalThis.clearTimeout(ending);spark.value=false}
+function flash(duration:number,done:()=>void){
+ spark.value=true
+ ending=globalThis.setTimeout(()=>{spark.value=false;done()},duration)
+}
+watch(()=>props.event,()=>{
+ resetTimers();step.value=0;ready.value=false
+ if(!dialogue.value?.vale)return
+ // Truth and lie have identical response timing; there is just one possible flash.
+ delay=globalThis.setTimeout(()=>{
+  if(dialogue.value?.lie)flash(sparkDuration(props.trust),()=>{ready.value=true})
+  else ending=globalThis.setTimeout(()=>{ready.value=true},sparkDuration(props.trust))
+ },1000)
+},{immediate:true})
+watch(line,value=>{if(!story.value)return;resetTimers();if(value.includes('[вспышка]'))flash(700,()=>{})},{immediate:true})
+onBeforeUnmount(resetTimers)
+async function send(action:TrustAction,message:string){
+ if(props.busy||working.value)return
+ working.value=true
+ try{
+  if(await props.dispatch(action)===false){result.value='Сейчас это недоступно';return}
+  result.value=message
+ }finally{working.value=false}
+}
+function answer(value:string){
+ if(!props.event||!dialogue.value)return
+ const correct=value===dialogue.value.correct
+ void send({type:'dialogue',day:props.event.day,line:props.event.line,heroId:props.heroId,answer:value},dialogue.value.vale?(correct?'Этот кот меня продаст':'Ха. Попался'):(correct?'Вы правда слушали!':'Почти. Расскажу ещё раз в другой день'))
+}
+function topicAnswer(value:string){if(topic.value&&props.topic!==undefined)void send({type:'topic',day:props.day,heroId:props.heroId,topic:props.topic,answer:value},value===topic.value.good?'Вы правда слушали!':'Почти. Расскажу ещё раз в другой день')}
+async function nextChapter(){
+ if(!story.value||props.chapter===undefined)return
+ if(step.value<story.value.lines.length-1){step.value++;return}
+ // Already read chapters remain readable without sending a duplicate command.
+ if(!((props.state.data.heroes as Record<string,{chapters:number[]}>|undefined)?.[props.heroId]?.chapters??[]).includes(props.chapter))await send({type:'chapter',heroId:props.heroId,chapter:props.chapter},'')
+ emit('close')
+}
+</script>
+<template>
+ <section class="trust-overlay" role="dialog" aria-modal="true" :aria-label="story?'Последний с Ноктюрна':dialogue?.vale?'Правда или нет':'Разговор'">
+  <div class="interaction-card">
+   <button class="close" type="button" aria-label="Закрыть разговор" @click="$emit('close')">×</button>
+   <h2>{{ story?story.title:dialogue?.vale?'Правда или нет':event?.kind==='gift'?'Подарок':topic?'Общие темы':'Разговор' }}</h2>
+   <div v-if="story||dialogue?.vale" class="interaction-art">
+    <img :src="artUrl(story?.art??'hero-vale-home')" alt="Вейл и Уголёк">
+    <i v-if="spark" class="spark" :class="{steady:reduced()}" :style="{'--spark-time':(story?700:sparkDuration(trust))+'ms'}" aria-label="Искра Уголька" />
+   </div>
+   <template v-if="result"><p role="status">{{ result }}</p><button class="trust-button" @click="$emit('close')">Закрыть</button></template>
+   <template v-else-if="story">
+    <p class="story-line">{{ line.replace('[вспышка]','').trim() }}</p>
+    <button class="trust-button" :disabled="busy||working" @click="nextChapter">{{ step===story.lines.length-1?'Закончить':'Дальше' }}</button>
+   </template>
+   <template v-else-if="event?.kind==='gift'">
+    <p>Выбери подарок</p>
+    <button v-for="gift in gifts" :key="gift.id" class="trust-button" :disabled="busy||working" @click="send({type:'gift',day:event.day,line:event.line,heroId,gift:gift.id},heroId==='vale'?'Не надо было. ...Положи сюда':'Это мне? Спасибо, капитан')">{{ gift.name }} · {{ gift.label }}</button>
+   </template>
+   <template v-else-if="topic">
+    <p>{{ topic.question }}</p><p>{{ topic.reply }}</p>
+    <button v-for="value in [topic.good,topic.bad]" :key="value" class="trust-button" :disabled="busy||working" @click="topicAnswer(value)">{{ value }}</button>
+   </template>
+   <template v-else-if="dialogue">
+    <template v-if="!step&&!dialogue.vale"><p class="dialogue-story">{{ dialogue.story }}</p><button class="trust-button" @click="step=1">Дальше</button></template>
+    <template v-else>
+     <p v-if="dialogue.vale">{{ dialogue.story }}</p><h3>{{ dialogue.question }}</h3>
+     <button v-for="value in dialogue.answers" :key="value" class="trust-button" :disabled="busy||working||dialogue.vale&&!ready" @click="answer(value)">{{ value }}</button>
+    </template>
+   </template>
+  </div>
+ </section>
+</template>
+<style scoped>
+.trust-overlay{position:fixed;inset:var(--cabin-top,0px) 0 calc(var(--currency-bar-height,58px) + env(safe-area-inset-bottom));z-index:14;overflow:auto;background:#0b1220;padding:16px;color:#e6edf7}
+.interaction-card{position:relative;max-width:430px;margin:auto;display:grid;gap:12px;padding-bottom:16px}.interaction-card h2{font-size:20px;margin:8px 44px 0 0}.interaction-card h3,.interaction-card p{margin:0;line-height:1.5}
+.interaction-art{position:relative;aspect-ratio:2/3;width:min(100%,34.66dvh);margin:auto;overflow:hidden;border-radius:16px}.interaction-art img{width:100%;height:100%;object-fit:contain}.spark{position:absolute;left:54%;top:72%;width:15px;height:15px;border-radius:50%;background:#eed5ff;box-shadow:0 0 18px 12px #b260ee;transform:translate(-50%,-50%);animation:glow var(--spark-time) ease-in-out 1}.spark.steady{animation:none;opacity:.8}
+.close{position:absolute;right:0;top:0;min-width:44px;min-height:44px;background:#202d40;border:1px solid #7a88a5;color:inherit;border-radius:50%;font:inherit;font-size:24px}
+.trust-button{min-height:44px;width:100%;padding:10px 12px;border:1px solid #a58b67;border-radius:12px;background:#263249;color:inherit;font:inherit;cursor:pointer}.trust-button:disabled{opacity:.5;cursor:default}
+@keyframes glow{0%,100%{opacity:.25}50%{opacity:1}}
+@media(prefers-reduced-motion:reduce){.spark{animation:none;opacity:.8}}
+</style>

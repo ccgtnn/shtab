@@ -40,7 +40,7 @@ export type { SafeState,SafeCommand,SafeFeed } from './safe'
 export { eveningPhase,eveningIndex,eveningCompanion } from './evening'
 export type { EveningPhase } from './evening'
 
-export { upgradeCabins,CABINS_VERSION } from './cabins'
+export { upgradeCabins,CABINS_VERSION,cabinsActivity,cabinScreenFacts } from './cabins'
 export type { CabinsLogic } from './cabins'
 
 export * from './reward-log'

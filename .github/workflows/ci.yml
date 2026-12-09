@@ -34,7 +34,7 @@ jobs:
                 web/*) web=true ;;
                 supabase/*) web=true; game=true ;;
                 idle-game/*) game=true ;;
-                idle-game-cabins/*|idle-game-events/*) web=true; game=true ;;
+                idle-game-brain/*|idle-game-cabins/*|idle-game-events/*) web=true; game=true ;;
                 docs/*|*.md) ;;
                 *) web=true; game=true ;;
               esac

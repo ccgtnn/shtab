@@ -2,10 +2,10 @@ import { z } from 'zod'
 import { upgradeEvents,EVENTS_VERSION,upgradeCabins,CABINS_VERSION } from '../meta'
 import { migrateEnvelope, CURRENT_SCHEMA, economyConfig, type SaveState, type Command, type WireSaveState } from '../meta'
 import { afkStatusSchema, FutureSchema, uint, daySchema, cachedFeedDaySchema, claimSchema, claimedSchema, sessionSchema, type CacheRecord } from '../infra'
-import { stateSchema,legacyStateV25Schema,legacyStateV26Schema } from './save-schemas/current'
+import { stateSchema,legacyStateV25Schema,legacyStateV26Schema,legacyStateV27Schema } from './save-schemas/current'
 import { legacyStateSchemas, round, heroId, slot, wishlistSchema, campaignStage, word, itemId, equipSlot, inventoryId, match3Move, boardZone } from './save-schemas/legacy'
 
-const wireSchema = z.union([...legacyStateSchemas,legacyStateV25Schema,legacyStateV26Schema,stateSchema])
+const wireSchema = z.union([...legacyStateSchemas,legacyStateV25Schema,legacyStateV26Schema,legacyStateV27Schema,stateSchema])
 
 function checkFutureEvents(data:unknown){
  if(!data||typeof data!=='object')return

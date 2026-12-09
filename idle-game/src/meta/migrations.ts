@@ -1,6 +1,6 @@
 import { initialSafe } from './safe'
 import { err, ok, type Result, type SaveEnvelope } from '../core'
-import { initialFactionChest,initialTower, initialBrain, initialCrew, initialSummon, initialCampaign, initialChest, type SaveStateV12, type SaveStateV13 } from './state'
+import { initialFactionChest,initialTower, legacyInitialBrain,initialProgress, initialCrew, initialSummon, initialCampaign, initialChest, type SaveStateV12, type SaveStateV13 } from './state'
 import { initialNeurosync } from './neurosync'
 import { initialEquipment, migrateEquipment } from './equipment'
 import { initialResonanceLevel } from './resonance'
@@ -8,7 +8,7 @@ import { initialInventory } from './items'
 import { baseAfkRate } from './ship'
 import { economyConfig } from './economy/config'
 import type { SaveState } from './state'
-export const CURRENT_SCHEMA = 27
+export const CURRENT_SCHEMA = 28
 export type Migration = (data: unknown) => unknown
 export type MigrationRegistry = Readonly<Record<number, Migration>>
 export type MigrationError = 'FUTURE_SCHEMA' | 'INVALID_SCHEMA' | 'MISSING_MIGRATION' | 'MIGRATION_FAILED'
@@ -20,7 +20,7 @@ export const migrations: MigrationRegistry = {
   2: data => {
     if (!data || typeof data !== 'object' || !('schemaVersion' in data) || data.schemaVersion !== 2 || !('brain' in data) || !data.brain || typeof data.brain !== 'object') throw Error('Invalid v2 state')
     const brain = Object.fromEntries(Object.entries(data.brain).map(([game,progress])=>[game,{...progress,rank:1,highStreak:0}]))
-    return {...data,schemaVersion:3,brain:{...initialBrain(),...brain}}
+    return {...data,schemaVersion:3,brain:{...legacyInitialBrain(),...brain}}
   },
   3: data => {
     if (!data || typeof data!=='object' || !('schemaVersion' in data) || data.schemaVersion!==3) throw Error('Invalid v3 state')
@@ -125,6 +125,10 @@ export const migrations: MigrationRegistry = {
   26: data => {
     if(!data||typeof data!=='object'||!('schemaVersion' in data)||data.schemaVersion!==26)throw Error('Invalid v26 state')
     return {...data,schemaVersion:27,events:{version:1,data:{}}}
+  },
+  27: data => {
+    if(!data||typeof data!=='object'||!('schemaVersion' in data)||data.schemaVersion!==27||!('brain' in data)||!data.brain||typeof data.brain!=='object')throw Error('Invalid v27 state')
+    return {...data,schemaVersion:28,brain:{navigator:initialProgress(),...data.brain}}
   },
 }
 // Registry key = source version, every step advances exactly one version.

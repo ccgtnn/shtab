@@ -58,6 +58,7 @@ export default tseslint.config(
       'boundaries/root-path': import.meta.dirname,
       'boundaries/elements': [
         { type: 'beyond', pattern: 'idle-game-beyond/src' },
+        { type: 'brain-module', pattern: 'idle-game-brain/src' },
         { type: 'events', pattern: 'idle-game-events/src' },
         { type: 'cabins', pattern: 'idle-game-cabins/src' },
         { type: 'game-core', pattern: 'idle-game/src/core' },
@@ -75,6 +76,8 @@ export default tseslint.config(
         { from: { file: { categories: 'game-bootstrap' } }, allow: { to: { element: { type: 'game-app', fileInternalPath: 'index.ts' } } } },
         { from: { element: { type: ['game-engines', 'game-infra'] } }, allow: { to: { element: { type: 'game-core', fileInternalPath: 'index.ts' } } } },
         { from: { element: { type: 'game-meta', fileInternalPath: 'beyond.ts' } }, allow: { to: { element: { type: 'beyond' } } } },
+        { from: { element: { type: 'game-meta', fileInternalPath: 'brain.ts' } }, allow: { to: { element: { type: 'brain-module', fileInternalPath: 'logic.ts' } } } },
+        { from: { element: { type: 'game-meta', fileInternalPath: 'brain.ts' } }, allow: { to: { element: { type: 'brain-module', fileInternalPath: 'ui.ts' } } } },
         { from: { element: { type: 'game-meta', fileInternalPath: 'events.ts' } }, allow: { to: { element: { type: 'events' } } } },
         { from: { element: { type: 'game-meta' } }, allow: { to: { element: { type: 'cabins', fileInternalPath: 'logic.ts' } } } },
         { from: { element: { type: 'game-app' } }, allow: { to: { element: { type: 'cabins', fileInternalPath: 'ui.ts' } } } },
@@ -136,6 +139,21 @@ export default tseslint.config(
   {
     files: ['idle-game-events/src/*.ts'], ignores: ['**/*.test.ts'],
     rules: { 'no-restricted-globals': ['error','window','document','Date','performance','fetch','globalThis','setTimeout'] },
+  },
+  {
+    files: ['idle-game-brain/**/*.{ts,vue}'],
+    languageOptions: { parserOptions: { parser: tseslint.parser, extraFileExtensions: ['.vue'] } },
+    rules: {
+      'no-restricted-imports': ['error', {patterns:['**/idle-game/src/app','**/idle-game/src/app/**','**/idle-game/src/meta','**/idle-game/src/meta/**','**/idle-game/src/ui','**/idle-game/src/ui/**','**/idle-game-*','**/idle-game-*/**','**/web/**']}],
+      'vue/no-v-html': 'error',
+    },
+  },
+  {
+    files: ['idle-game-brain/src/*.ts'],
+    rules: {
+      'no-restricted-globals': ['error','Date','window','document'],
+      'no-restricted-properties': ['error',{object:'Math',property:'random',message:'Use seeded RNG.'}],
+    },
   },
 
 )

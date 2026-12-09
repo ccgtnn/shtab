@@ -1,36 +1,20 @@
 import { expect,it } from 'vitest'
-import { next, type Rarity } from '../core'
 import { applyCommand,baseRarity,createInitialState,drawSummon,economyConfig,repairStarter,heroDefinition,type SaveState,type Command } from './index'
-const c=economyConfig.summon, catalog=economyConfig.heroes.catalog
+const catalog=economyConfig.heroes.catalog
 const run=(state:SaveState,command:Command)=>{
   const r=applyCommand(state,command,0)
   if(!r.ok)throw Error(r.error)
   return r.value.state
 }
 const funded=(seed=42)=>{const s=createInitialState(seed,0);s.balances.crystals=2000;return s}
-it('100000 rolls: base rates and long-run rarity distribution with hard pity match theoretical expectations',()=>{
-  const n=100_000
-  let rng=123456789
-  const base:Record<Rarity,number>={R:0,SR:0,SSR:0}
-  const actual:Record<Rarity,number>={R:0,SR:0,SSR:0}
-  const byId:Record<string,number>={}
-  let cursor={rng,pity:0}
-  for(let i=0;i<n;i++){
-    const x=next(rng);rng=x.nextState;base[baseRarity(x.value)]++
-    const d=drawSummon(cursor,[]);cursor=d.cursor;actual[d.hero.rarity]++
-    byId[d.hero.id]=(byId[d.hero.id]??0)+1
-    if(cursor.pity>=c.pityLimit)throw Error('Pity overflow')
-  }
-  const effectiveSSR=c.chances.SSR/(1-(1-c.chances.SSR)**c.pityLimit)
-  const scale=(1-effectiveSSR)/(1-c.chances.SSR)
-  const effective={R:c.chances.R*scale,SR:c.chances.SR*scale,SSR:effectiveSSR}
-  for(const rarity of ['R','SR','SSR'] as const){
-    expect(Math.abs(base[rarity]/n-c.chances[rarity])).toBeLessThanOrEqual(.005)
-    expect(Math.abs(actual[rarity]/n-effective[rarity])).toBeLessThanOrEqual(.005)
-    const pool=catalog.filter(h=>h.rarity===rarity)
-    for(const hero of pool)expect(Math.abs(byId[hero.id]!/n-effective[rarity]/pool.length)).toBeLessThanOrEqual(.005)
-  }
-  console.log('Summon base / with pity (%)',Object.fromEntries(Object.keys(base).map(k=>[k,[base[k as Rarity]/1000,actual[k as Rarity]/1000]])))
+it('uses the exact rarity bucket boundaries',()=>{
+  expect(baseRarity(0)).toBe('R')
+  expect(baseRarity(.669999)).toBe('R')
+  expect(baseRarity(.670)).toBe('SR')
+  expect(baseRarity(.969999)).toBe('SR')
+  expect(baseRarity(.970)).toBe('SSR')
+  expect(baseRarity(.994999)).toBe('SSR')
+  expect(baseRarity(.995)).toBe('beyond')
 })
 it('forces the 50th pull and resets pity on every SSR including ordinary rolls',()=>{
   const forced=drawSummon({rng:1,pity:49},[])

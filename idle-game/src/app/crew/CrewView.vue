@@ -79,7 +79,7 @@ function move(offset:number){
     <p v-if="tab==='all'" class="ship-small gallery-caption">Сила при равной прокачке · уровень 100, 5★</p>
     <p v-if="!cards.length" class="ship-placeholder">{{ tab==='owned'&&!owned.length?'Экипаж пока пуст. Получите героинь в разделе «Призыв».':'По этим фильтрам героинь нет.' }}</p>
     <button v-for="card in cards" :key="card.def.id" type="button" class="ship-placeholder crew-row" :class="{unowned:!card.hero}" :data-hero-id="card.def.id" @click="selected=card.def.id">
-      <img class="crew-portrait" :class="'crew-rarity-'+card.def.rarity" :src="artUrl('hero-'+card.def.id+'-face')" alt="" width="60" height="60" loading="lazy">
+      <img class="crew-portrait" :class="['crew-rarity-'+card.def.rarity,{'beyond-face':card.def.faction==='beyond'}]" :src="artUrl('hero-'+card.def.id+'-face')" alt="" width="60" height="60" loading="lazy">
       <span class="crew-row-info">
         <strong>{{ card.def.name }} <span v-if="card.inSquad" class="crew-squad-mark" title="В отряде" aria-label="В отряде">✓</span></strong>
         <span class="crew-row-meta"><img class="crew-emblem" :src="artUrl('faction-'+card.def.faction)" alt="">{{ factions[card.def.faction] }} · {{ roles[card.def.role] }} · {{ card.def.rarity }}</span>

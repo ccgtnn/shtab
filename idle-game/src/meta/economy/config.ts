@@ -60,7 +60,7 @@ export const economyConfig = {
     ship: {
         minLevel: 1, maxLevel: 35, creditBase: 400, creditGrowth: 1.14, essenceEvery: 5, essencePerLevel: 20,
         afkMin: 4, afkMax: 6, storageMin: 12, storageMax: 48,
-        bridgeCrystalMax: .30, armoryAttackMax: .15, cabinsDiscountMax: .20, reactorEnergyMax: 30
+        bridgeCrystalMax: .50, armoryAttackMax: .15, cabinsDiscountMax: .20, reactorEnergyMax: 30
     },
     // Approved v0.2 starting hypotheses; see idle-game/docs/v02-crew-campaign.md.
     heroes: {
@@ -145,7 +145,7 @@ export const economyConfig = {
     safe:{basePrincipal:3000,principalPerLevel:70,startLevel:0,maxLevel:100,upgradeCreditsBase:500,upgradeCreditsGrowth:1.08,essenceEvery:10,essencePerLevel:10,minRate:4,maxRate:15,startRate:4,rateStep:1,weekDays:7,unitsPerCrystal:700},
     factionChest: {prices:[3500,3800,4200,4600,5000]},
     summon: {
-        singleCost: 150, batchCost: 1350, batchSize: 10, chances: { R: .675, SR: .30, SSR: .025 }, pityLimit: 50,
+        singleCost: 150, batchCost: 1350, batchSize: 10, chances: { R: .670, SR: .30, SSR: .025, beyond: .005 }, pityLimit: 50,
         wishlistLimit: 5, wishlistChance: .75, starterUnique: 5, starterBalanced: true, shardCost: 30
     },
     rollbackToleranceMs: 60000,

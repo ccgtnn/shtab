@@ -1,4 +1,4 @@
-import { sleepWeekStart } from '../src/meta'
+import { sleepWeekStart,isSummonOnly } from '../src/meta'
 import { DAY_MS,gameDayKeyFallback } from '../src/core'
 import type { Squad,CampaignUnit } from '../src/core'
 import { applyCommand,createInitialState,economyConfig,heroDefinition,heroStats,heroLevelCost,heroBreakthroughCost,heroLevelCap,needsHeroBreakthrough,positionFor,teamPower,globalStage,enemyCount,upgradeCost,compartmentIds,trainingAttempt,trainingZone,playerTeam,enemyTeam,shipBattleBonuses,neurosyncBonus,equipmentOwner,equipmentUpgradeCost,equipmentBonus,equipmentSlots,equipmentLevelCap,equipmentRefinement,equipmentSacrifices,initialEquipment,effectiveHeroLevel,resonanceCap,resonanceUpgrade,type EconomyConfig,type SaveState,type Command,type FeedDay } from '../src/meta'
@@ -171,7 +171,7 @@ export function waveConfig(base:EconomyConfig,day:number,enabled:boolean):Econom
  const waves=enabled?Math.floor((day-1)/90):0
  if(!waves)return base
  const catalog=[...base.heroes.catalog],statFactors={...base.heroes.statFactors}
- const factions=[...new Set(base.heroes.catalog.map(h=>h.faction))]
+ const factions=[...new Set(base.heroes.catalog.filter(h=>!isSummonOnly(h.id)).map(h=>h.faction))]
  for(let wave=1;wave<=waves;wave++)for(const faction of factions)for(const rarity of ['SR','SSR'] as const){
    const pool=base.heroes.catalog.filter(h=>h.faction===faction&&h.rarity===rarity)
    const original=pool[(wave-1)%pool.length]!
@@ -242,7 +242,7 @@ export function runProgression(variant='current',seed=42,days=PLAYER.days,waves=
     if(['summon-1','summon-free','summon-starter'].includes(cmd.type))for(const pull of state.lastSummon){if(pull.kind==='new')newPulls++;else if(pull.kind==='star')starPulls++;else shardPulls++}
     return true
   }
-  const ssr=()=>config.heroes.catalog.filter(h=>h.rarity==='SSR').map(h=>unit(h.id,1,1,config)).sort(byPower)
+  const ssr=()=>config.heroes.catalog.filter(h=>h.rarity==='SSR'&&!isSummonOnly(h.id)).map(h=>unit(h.id,1,1,config)).sort(byPower)
   function wishCandidates(){
     const counts:Record<string,number>={}
     for(const id of state.squad){if(!id)continue;const faction=heroDefinition(id,config)!.faction;counts[faction]=(counts[faction]??0)+1}

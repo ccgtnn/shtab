@@ -1,4 +1,5 @@
 import type { HeroIdentity } from '../core'
+import { beyondHeroes } from './beyond'
 import { heroSkills } from './hero-skills'
 import { upcomingSkills } from './upcoming-skills'
 
@@ -44,6 +45,7 @@ export const heroCatalog: readonly HeroIdentity[] = [
   {id:"khrony",name:"Хрони",faction:"nebula",role:"support",rarity:"SSR",skillText:upcomingSkills.khrony!.text.ult,portraitCrop:{cx:.48,cy:.215,size:.28},skills:upcomingSkills.khrony!.skills,skillDetails:upcomingSkills.khrony!.text},
   {id:"mirazh",name:"Мираж",faction:"nebula",role:"mage",rarity:"SSR",skillText:upcomingSkills.mirazh!.text.ult,portraitCrop:{cx:.515,cy:.235,size:.28},skills:upcomingSkills.mirazh!.skills,skillDetails:upcomingSkills.mirazh!.text},
   {id:"lu",name:"Лу",faction:"nebula",role:"fighter",rarity:"SSR",skillText:upcomingSkills.lu!.text.ult,portraitCrop:{cx:.5,cy:.5,size:1},portraitSource:"hero-lu-face",skills:upcomingSkills.lu!.skills,skillDetails:upcomingSkills.lu!.text},
+  ...beyondHeroes,
 ]
 
 // Frozen campaign templates: adding recruits must never reshuffle existing enemies.

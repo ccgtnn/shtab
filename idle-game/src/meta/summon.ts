@@ -1,3 +1,4 @@
+import { isSummonOnly,availableBeyond } from './beyond'
 import { activeSeason } from './events'
 import { next, type GameDay,type HeroIdentity, type Rarity, type HeroGrantOutcome } from '../core'
 import { economyConfig, type EconomyConfig } from './economy/config'
@@ -10,15 +11,17 @@ export type SummonAction =
   | {type:'shard-buy';id:string}
 export type SummonError = 'INVALID_COMMAND'|'INSUFFICIENT_RESOURCES'|'STARTER_USED'
 export interface SummonCursor { rng:number; pity:number }
-export const baseRarity=(roll:number,config:EconomyConfig=economyConfig):Rarity=>{
-  const {R,SR}=config.summon.chances
-  return roll<R?'R':roll<R+SR?'SR':'SSR'
+export const baseRarity=(roll:number,config:EconomyConfig=economyConfig):Rarity|'beyond'=>{
+  const {R,SR,SSR}=config.summon.chances
+  return roll<R?'R':roll<R+SR?'SR':roll<R+SR+SSR?'SSR':'beyond'
 }
-export function drawSummon(cursor:SummonCursor,wishlist:readonly string[],config:EconomyConfig=economyConfig,day?:GameDay) {
+export function drawSummon(cursor:SummonCursor,wishlist:readonly string[],config:EconomyConfig=economyConfig,day?:GameDay,maxReachedChapter=1) {
   let rng=cursor.rng
   const roll=()=>{const draw=next(rng);rng=draw.nextState;return draw.value}
-  const rarity=cursor.pity>=config.summon.pityLimit-1?'SSR':baseRarity(roll(),config)
-  const pool=config.heroes.catalog.filter(h=>h.rarity===rarity)
+  let rarity=cursor.pity>=config.summon.pityLimit-1?'SSR':baseRarity(roll(),config)
+  const eligible=new Set(availableBeyond(maxReachedChapter).map(h=>h.id))
+  if(rarity==='beyond'&&!config.heroes.catalog.some(h=>eligible.has(h.id)))rarity='R'
+  const pool=config.heroes.catalog.filter(h=>rarity==='beyond'?eligible.has(h.id):h.rarity===rarity&&!isSummonOnly(h.id))
   const wishes=rarity==='SSR'?pool.filter(h=>wishlist.includes(h.id)):[]
   const wishlistSelected=wishes.length>0&&roll()<config.summon.wishlistChance
   const candidates=wishlistSelected?wishes:pool
@@ -27,10 +30,10 @@ export function drawSummon(cursor:SummonCursor,wishlist:readonly string[],config
   let selection=roll()*weights.reduce((sum,weight)=>sum+weight,0)
   const hero=candidates.find((_,index)=>{selection-=weights[index]!;return selection<0})
   if(!hero)throw Error('Empty summon rarity pool')
-  return {hero,wishlistSelected,cursor:{rng,pity:rarity==='SSR'?0:cursor.pity+1}}
+  return {hero,wishlistSelected,cursor:{rng,pity:rarity==='SSR'||rarity==='beyond'?0:cursor.pity+1}}
 }
 export function validWishlist(ids:readonly string[],config:EconomyConfig=economyConfig) {
-  return ids.length<=config.summon.wishlistLimit&&new Set(ids).size===ids.length&&ids.every(id=>config.heroes.catalog.some(h=>h.id===id&&h.rarity==='SSR'))
+  return ids.length<=config.summon.wishlistLimit&&new Set(ids).size===ids.length&&ids.every(id=>config.heroes.catalog.some(h=>h.id===id&&h.rarity==='SSR'&&!isSummonOnly(h.id)))
 }
 // Preserve first appearances; replace the latest redundant copies. Prefer the
 // same rarity when possible. The first SSR (including a pity hit) is never lost.
@@ -42,7 +45,7 @@ export function repairStarter(draws:readonly HeroIdentity[],config:EconomyConfig
     for(let i=result.length-1;i>=0;i--){
       const old=result[i]!
       if(!result.slice(0,i).some(h=>h.id===old.id))continue
-      const available=catalog.filter(h=>!seen.has(h.id)&&(!requireRare||h.rarity!=='R'))
+      const available=catalog.filter(h=>!isSummonOnly(h.id)&&!seen.has(h.id)&&(!requireRare||h.rarity!=='R'))
       const candidate=available.find(h=>h.rarity===old.rarity)??available.find(h=>h.rarity==='SR')??available[0]
       if(candidate){result[i]=candidate;return true}
     }
@@ -105,7 +108,7 @@ export function applySummonAction(draft:SaveState,cmd:SummonAction,config:Econom
   let cursor={rng:draft.summonRng,pity:draft.summonPity}
   const draws:HeroIdentity[]=[]
   for(let i=0;i<count;i++){
-    const drawn=drawSummon(cursor,draft.wishlist,config,day)
+    const drawn=drawSummon(cursor,draft.wishlist,config,day,draft.maxReachedChapter)
     cursor=drawn.cursor;draws.push(drawn.hero)
   }
   const final=starter?repairStarter(draws,config):draws
@@ -114,7 +117,7 @@ export function applySummonAction(draft:SaveState,cmd:SummonAction,config:Econom
   for(const h of final){
     const def=heroDefinition(h.id,config)
     if(!def)return 'INVALID_COMMAND'
-    const granted=grant(draft,def,config)
+    const granted=grant(draft,def,config,'summon')
     if(!granted.ok)return 'INVALID_COMMAND'
     outcomes.push({id:h.id,kind:granted.value})
     pity=h.rarity==='SSR'?0:pity+1

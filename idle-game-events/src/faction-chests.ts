@@ -1,15 +1,16 @@
 import { dayOrdinal,dayFromOrdinal,next,type GameDay,type Faction } from '../../idle-game/src/core'
 import { type EconomyConfig } from '../../idle-game/src/meta/economy/config'
+import { isSummonOnly } from '../../idle-game/src/meta/beyond'
 import { grant,heroDefinition } from '../../idle-game/src/meta/heroes'
 import type { SaveState } from '../../idle-game/src/meta/state'
-export interface FactionChestEvent {id:GameDay;end:GameDay;faction:Faction;season:number;year:number}
-export const factionNames:Record<Faction,string>={aurora:'Аврора',abyss:'Бездна',forge:'Кузня',nebula:'Туманность'}
+export interface FactionChestEvent {id:GameDay;end:GameDay;faction:Exclude<Faction,'beyond'>;season:number;year:number}
+export const factionNames:Record<Exclude<Faction,'beyond'>,string>={aurora:'Аврора',abyss:'Бездна',forge:'Кузня',nebula:'Туманность'}
 export function factionChestSchedule(year:number):FactionChestEvent[]{
  if(!Number.isInteger(year)||year<2026||year>9998)return []
  let rng=(year^0x46ac710b)>>>0
  const roll=()=>{const r=next(rng);rng=r.nextState;return r.value}
  const shuffle=()=>{
-  const values:Faction[]=['aurora','abyss','forge','nebula']
+  const values:Exclude<Faction,'beyond'>[]=['aurora','abyss','forge','nebula']
   for(let i=values.length-1;i>0;i--){const j=Math.floor(roll()*(i+1));[values[i],values[j]]=[values[j]!,values[i]!]}
   return values
  }
@@ -45,7 +46,7 @@ export function applyFactionChest(draft:SaveState,command:FactionChestCommand,da
  const price=config.factionChest.prices[bought]
  if(!Number.isInteger(command.index)||command.index!==bought||price===undefined)return 'INVALID_COMMAND'
  if(draft.balances.crystals<price)return 'INSUFFICIENT_RESOURCES'
- const pool=config.heroes.catalog.filter(h=>h.rarity==='SSR'&&h.faction===window.event.faction)
+ const pool=config.heroes.catalog.filter(h=>h.rarity==='SSR'&&!isSummonOnly(h.id)&&h.faction===window.event.faction)
  if(!pool.length)return 'INVALID_COMMAND'
  const draw=next(old.rng),hero=pool[Math.floor(draw.value*pool.length)]!
  const definition=heroDefinition(hero.id,config);if(!definition)return 'INVALID_COMMAND'

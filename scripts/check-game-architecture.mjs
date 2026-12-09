@@ -4,6 +4,15 @@ import console from 'node:console'
 
 const eslint = new ESLint()
 const checks = [
+  ['idle-game/src/meta/beyond.ts', "export * from '../../../idle-game-beyond/src/logic'", false],
+  ['idle-game/src/meta/beyond.ts', "export const load=()=>import('../../../idle-game-beyond/src/ui')", false],
+  ['idle-game/src/meta/index.ts', "import '../../../idle-game-beyond/src/logic'", true],
+  ['idle-game/src/app/index.ts', "import '../../../idle-game-beyond/src/ui'", true],
+  ['idle-game-beyond/src/logic.ts', "import '../../idle-game/src/core'", false],
+  ['idle-game-beyond/src/logic.ts', "import '../../idle-game/src/app/index'", true],
+  ['idle-game-beyond/src/ui.ts', "import '../../idle-game/src/app'", true],
+  ['idle-game-beyond/src/ui.ts', "import '../../idle-game-cabins/src/ui'", true],
+  ['idle-game-beyond/src/logic.ts', "import '../../idle-game-events/src/seasons'", true],
   ['idle-game/src/meta/events.ts', "export * from '../../../idle-game-events/src/seasons'", false],
   ['idle-game/src/meta/index.ts', "import '../../../idle-game-events/src/seasons'", true],
   ['idle-game/src/app/index.ts', "import '../../../idle-game-events/src/seasons'", true],

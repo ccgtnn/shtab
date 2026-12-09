@@ -16,6 +16,7 @@ export function targets(r:Runtime,u:Unit,target:Target,ctx:Context):Unit[]{
   const lowestEnergy=(count:number)=>allies.filter(a=>a!==u).sort((a,b)=>a.energy-b.energy||
     Number(a.position==='back')-Number(b.position==='back')).slice(0,count)
   if(typeof target==='object'){
+    if('highestAttackEnemies' in target)return enemies.sort((a,b)=>attack(b)-attack(a)).slice(0,value(target.highestAttackEnemies))
     if('lowestHpOtherAllies' in target)return allies.filter(a=>a!==u).sort((a,b)=>a.hp/a.maxHp-b.hp/b.maxHp).slice(0,value(target.lowestHpOtherAllies))
     if('nearestEnemies' in target)return [...front,...back].slice(0,value(target.nearestEnemies))
     if('lowestEnergyAlly' in target)return lowestEnergy(value(target.lowestEnergyAlly))
@@ -57,7 +58,36 @@ export function targets(r:Runtime,u:Unit,target:Target,ctx:Context):Unit[]{
 }
 export function executeEffect(r:Runtime,u:Unit,e:Effect,ctx:Context){
   if(u.hp<=0||u.exile&&!ctx.allowExiled||u.stars<(e.minStars??1)||(e.minUpgrade!==undefined&&u.stars<upgradeThresholds(u.rarity)[e.minUpgrade-1]!)|| (e.chance!==undefined&&r.roll()>=e.chance))return
-  const val=starValue(e.amount,u.stars,u.rarity)
+  const val=starValue(e.amount,u.stars,u.rarity)*(ctx.power??1)
+  if(e.kind==='repeatUlt'){
+    const previous=r.lastUlts?.get(u.side)
+    if(previous&&previous.sourceId!==u.id&&!ctx.copiedUlt){
+      const copied:Context={...ctx,cause:'ult',power:val,copiedUlt:true,selections:new Map()}
+      for(const effect of previous.effects)r.effect(u,effect,copied)
+    }else if(!ctx.copiedUlt)executeEffect(r,u,{kind:'damage',target:e.target,amount:e.fallbackDamage},{...ctx,power:ctx.power??1})
+    return
+  }
+  if(e.kind==='summonHero'){
+    const pool=(u.reinforcements??[]).filter(candidate=>!r.units.some(ally=>ally.side===u.side&&ally.heroId===candidate.heroId&&ally.hp>0))
+    const input=pick(r,pool)
+    if(!input)return
+    const serial=r.summonSerial=(r.summonSerial??0)+1
+    const factor=(u.reinforcementFactor??1)*val,stats={hp:input.stats.hp*factor,attack:input.stats.attack*factor*(u.reinforcementAttackMultiplier??1),defense:input.stats.defense*factor,attackSpeed:input.stats.attackSpeed*factor}
+    const summoned:Unit={...input,stats,id:u.id+'-summon-'+serial,side:u.side,maxHp:stats.hp,hp:stats.hp,energy:r.rules.maxEnergy,clock:0,attacks:0,statuses:[],cooldowns:new Map(),temporaryUntil:r.tMs+starValue(e.durationMs,u.stars,u.rarity)}
+    r.units.push(summoned)
+    emit(r,'summon',u,summoned,{unit:input,expiresAtMs:summoned.temporaryUntil})
+    r.trigger(summoned,'always',{})
+    return
+  }
+  if(e.kind==='rescue'&&e.revive){
+    const used=u.revivals??=new Set<string>()
+    const fallen=used.has(e.key)?undefined:r.events.filter(event=>event.type==='death').map(event=>r.units.find(ally=>ally.id===event.targetId&&ally.side===u.side&&ally.hp<=0&&!ally.expired)).find(Boolean)
+    if(fallen){
+      used.add(e.key);fallen.hp=Math.min(fallen.maxHp,val*fallen.maxHp);fallen.clock=0
+      emit(r,'heal',u,fallen,{amount:fallen.hp,cause:'revive'})
+    }else for(const ally of targets(r,u,'lowestHpAlly',ctx))heal(r,u,ally,starValue(e.fallbackHeal??0,u.stars,u.rarity)*(ctx.power??1)*ally.maxHp)
+    return
+  }
   const expires=(duration?:import('../../core').StarValue)=>duration===undefined?Infinity:r.tMs+starValue(duration,u.stars,u.rarity)
   // Each hit selects a currently living target. Random shots are independent.
   if(e.kind==='damage'){
@@ -84,14 +114,14 @@ export function executeEffect(r:Runtime,u:Unit,e:Effect,ctx:Context){
       case 'rewind':rewind(r,u,target,val,starValue(e.windowMs,u.stars,u.rarity),e.cap);break
       case 'illusion':add(r,u,target,{...status('buff','illusion',e.durationMs),modifier:'illusion',energyOnBlock:starValue(e.energyOnBlock,u.stars,u.rarity)},1);break
       case 'dispel':{
-        const fresh=target.statuses.filter(s=>s.kind==='shield'||s.kind==='buff'&&s.expires<Infinity).sort((a,b)=>(b.order??0)-(a.order??0)).slice(0,val)
+        const fresh=target.statuses.filter(s=>e.polarity==='negative'?s.kind==='debuff'||s.kind==='control'||s.kind==='dot':s.kind==='shield'||s.kind==='buff'&&(e.all||s.expires<Infinity)).sort((a,b)=>(b.order??0)-(a.order??0)).slice(0,e.all?Infinity:val)
         ;(ctx.dispelled??=new Map()).set(target.id,fresh.length)
         for(const buff of fresh){remove(r,target,buff,true);r.trigger(u,'onDispel',{target,gained:buff})}
         break
       }
       case 'deferDamage':add(r,u,target,{...status('buff',e.key+'-passive'),modifier:'deferDamage',deferral:{key:e.key,intervalMs:e.intervalMs,ticks:e.ticks}},1,true,ctx.allowExiled);break
       case 'clearDebt':{const erased=clearDebt(r,target);heal(r,u,target,erased*val);break}
-      case 'heal':heal(r,u,target,val*(e.scale==='maxHp'?target.maxHp:attack(u)));break
+      case 'heal':heal(r,u,target,val*(e.scale==='sourceMaxHp'?u.maxHp:e.scale==='maxHp'?target.maxHp:attack(u)));break
       case 'rescue':{
         target.survivesHit=true
         const amount=val*target.maxHp
@@ -114,7 +144,7 @@ export function executeEffect(r:Runtime,u:Unit,e:Effect,ctx:Context){
         emit(r,'status-add',u,target,{status:'exile',stacks:1,expiresAtMs:until});break
       }
       case 'shield':{
-        const amount=val*(e.scale==='maxHp'?target.maxHp:attack(u)),before=shieldTotal(target)
+        const amount=val*(e.scale==='sourceMaxHp'?u.maxHp:e.scale==='maxHp'?target.maxHp:attack(u)),before=shieldTotal(target)
         const key=e.key??'shield'
         const old=target.statuses.find(s=>s.key===key&&s.sourceId===u.id&&s.kind==='shield')
         if(old?.shieldBurst)remove(r,target,old)
@@ -133,10 +163,12 @@ export function executeEffect(r:Runtime,u:Unit,e:Effect,ctx:Context){
           if(gained&&gained.kind==='buff')add(r,u,target,{...gained,sourceId:u.id},gained.stacks)
           break
         }
-        add(r,u,target,{...status(e.kind,e.key,e.durationMs,starValue(e.stacks??1,u.stars,u.rarity)),modifier:e.modifier,lowHpBonus:e.lowHpBonus,targetHpBelow:e.targetHpBelow,condition:e.condition,healingDamageCap:e.healingDamageCap},e.maxStacks??1,true,ctx.allowExiled)
+        add(r,u,target,{...status(e.kind,e.key,e.durationMs,starValue(e.stacks??1,u.stars,u.rarity)),modifier:e.modifier,...(e.scale==='strongestAllyAttack'?{amount:val*Math.max(0,...living(r,u.side).filter(ally=>ally!==u).map(attack))/Math.max(1,attack(u))}:{}),lowHpBonus:e.lowHpBonus,targetHpBelow:e.targetHpBelow,condition:e.condition,healingDamageCap:e.healingDamageCap},e.maxStacks??1,true,ctx.allowExiled)
         break
       }
-      case 'control':add(r,u,target,{...status('control',e.key,e.durationMs),modifier:e.control==='stun'?'stun':e.control==='taunt'?'taunt':'miss'},e.maxStacks??1,false);break
+      case 'control':
+        if(e.control==='sleep'&&e.sleepHeal!==undefined)(r.sleepSongs??=new Map()).set(u.id,{side:u.side,fraction:starValue(e.sleepHeal,u.stars,u.rarity)*(ctx.power??1),nextTick:r.tMs+1000})
+        add(r,u,target,{...status('control',e.key,e.durationMs),modifier:e.control==='stun'?'stun':e.control==='sleep'?'sleep':e.control==='taunt'?'taunt':'miss'},e.maxStacks??1,false);break
       case 'dot':add(r,u,target,{...status('dot',e.key,e.durationMs,starValue(e.stacks??1,u.stars,u.rarity)),nextTick:r.tMs+e.intervalMs,interval:e.intervalMs},e.maxStacks??1,false);break
       case 'summon':add(r,u,target,{...status('summon',e.key,e.durationMs),speedBonus:starValue(e.speedBonus,u.stars,u.rarity)},1,false);emit(r,'summon',u,target,{status:e.key,amount:val,expiresAtMs:expires(e.durationMs)});break
     }

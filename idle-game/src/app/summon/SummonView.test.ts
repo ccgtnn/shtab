@@ -9,7 +9,7 @@ it('disables unaffordable pulls, permits starter, switches to empty shop',async(
   const button=(text:string)=>w.findAll('button').find(b=>b.text().startsWith(text))!
   expect(button('×1 ·').attributes('disabled')).toBeDefined()
   expect(button('×10 ·').attributes('disabled')).toBeDefined()
-  expect(w.text()).toContain('SSR гарантирована через 50 призывов')
+  expect(w.text()).toContain('Обычная SSR гарантирована через 50 призывов')
   await button('Бесплатный').trigger('click');await flushPromises()
   expect(dispatch).toHaveBeenCalledWith({type:'summon-starter'})
   await button('Лавка Осколков').trigger('click')
@@ -62,4 +62,12 @@ it('honors reduced motion without waiting on reveal timers',async()=>{
     expect(w.findAll('button').some(b=>b.text()==='Пропустить')).toBe(false)
     w.unmount()
   }finally{vi.unstubAllGlobals()}
+})
+it('shows Beyond odds only after chapter 11 and never offers them in the wishlist',async()=>{
+ const state=createInitialState(1,0),screen=mount(SummonView,{props:{state,busy:false,dispatch:async()=>true}})
+ expect(screen.text()).not.toContain('Таинства 0,5%')
+ await screen.setProps({state:{...state,maxReachedChapter:11}})
+ expect(screen.text()).toContain('Таинства 0,5%')
+ expect(screen.find('[data-hero="zovushchaya"]').exists()).toBe(false)
+ screen.unmount()
 })

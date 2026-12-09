@@ -7,7 +7,7 @@ import { gameIcons } from './brain/game-icons'
 import { useBoardNavigation } from './rift/use-board-navigation'
 import { useCampaignStory } from './campaign/use-campaign-story'
 export type GameStore=ReturnType<typeof useGameStore>
-export type ScreenPage='reward-history'|'home'|'brain'|'stroop'|'memory'|'hiddenrule'|'nback'|'tower'|'training'|'profile'|'crew'|'summon'|'campaign'|'battle'|'training-hub'|'rift'|'rift-board'|'bonus-board'|'cargo'|'tree'|'season-calendar'|'cabins'|'safe'
+export type ScreenPage='beyond'|'reward-history'|'home'|'brain'|'stroop'|'memory'|'hiddenrule'|'nback'|'tower'|'training'|'profile'|'crew'|'summon'|'campaign'|'battle'|'training-hub'|'rift'|'rift-board'|'bonus-board'|'cargo'|'tree'|'season-calendar'|'cabins'|'safe'
 export function useScreenNavigation(game:GameStore,day:Ref<GameDay>){
   const summonTab=ref<'summon'|'chests'>('summon')
   function openFactionChests(){summonTab.value='chests';summonBack.value='home';page.value='summon'}

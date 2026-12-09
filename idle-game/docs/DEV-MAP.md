@@ -32,3 +32,5 @@ Cabins module: ../idle-game-cabins/AGENTS.md, src/logic.ts and src/ui.ts. Local 
 New Year tree: events/src/tree.ts via meta/events.ts, app/TreeScreen.vue and app/tree.test.ts. SaveState v27 adds events v1, frozen v26 migration. Feed conditions shared in meta/feed-rewards.ts. December 18–31 accrual, final tree through January 14. Cabin celebrations and migration v3→v4 live only in idle-game-cabins/src/newyear.ts.
 
 Tree/cabin replay facts: meta/commands.ts commandNeedsFeed, app/sync.ts replayWithFacts; app/tree-sync.test.ts covers immediate render, cached pending, send and acknowledgement. New Year assets use scripts/prepare-game-art.py --new-year-only; TreeScreen aligns overlays to the full 9:16 event-tree background.
+
+| Таинства | ../idle-game-beyond/src/logic.ts, ../idle-game-beyond/src/BeyondScreen.vue; мост meta/beyond.ts | meta/beyond.test.ts, engines/battle/beyond.test.ts, ../idle-game-beyond/src/BeyondScreen.test.ts | Только призыв, главы 11/21/31/41/51; joker-синергия. Временная SSR и её кандидаты зафиксированы в снимке боя; без изменения версии сейва. Арт: scripts/prepare-game-art.py beyond_art. |

@@ -3,7 +3,7 @@ import { defaultBattleRules,next,type BattleUnitInput,type SkillSet,type Effect 
 import { simulateBattle } from '../engines'
 import { heroCatalog,upcomingHeroes,economyConfig,heroDefinition,battleUnit } from './index'
 import { normalizeBattleSpeed } from './battle-tempo'
-const config={...economyConfig,heroes:{...economyConfig.heroes,catalog:[...heroCatalog,...upcomingHeroes]}}
+const config={...economyConfig,heroes:{...economyConfig.heroes,catalog:[...heroCatalog,...upcomingHeroes].filter(hero=>hero.faction!=='beyond')}}
 const empty:SkillSet={passive:[],ult:[]}
 const stats=(hp=10000,attack=0,speed=0)=>({hp,attack,defense:0,attackSpeed:speed})
 const unit=(id:string,hero?:string,overrides:Partial<BattleUnitInput>={}):BattleUnitInput=>({id,faction:'aurora',position:'front',stars:1,rarity:'SSR',stats:stats(10000,100,1),skills:hero?heroDefinition(hero,config)!.skills!:empty,...overrides})

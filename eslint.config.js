@@ -57,6 +57,7 @@ export default tseslint.config(
     settings: {
       'boundaries/root-path': import.meta.dirname,
       'boundaries/elements': [
+        { type: 'beyond', pattern: 'idle-game-beyond/src' },
         { type: 'events', pattern: 'idle-game-events/src' },
         { type: 'cabins', pattern: 'idle-game-cabins/src' },
         { type: 'game-core', pattern: 'idle-game/src/core' },
@@ -73,6 +74,7 @@ export default tseslint.config(
       'boundaries/dependencies': ['error', { default: 'disallow', policies: [
         { from: { file: { categories: 'game-bootstrap' } }, allow: { to: { element: { type: 'game-app', fileInternalPath: 'index.ts' } } } },
         { from: { element: { type: ['game-engines', 'game-infra'] } }, allow: { to: { element: { type: 'game-core', fileInternalPath: 'index.ts' } } } },
+        { from: { element: { type: 'game-meta', fileInternalPath: 'beyond.ts' } }, allow: { to: { element: { type: 'beyond' } } } },
         { from: { element: { type: 'game-meta', fileInternalPath: 'events.ts' } }, allow: { to: { element: { type: 'events' } } } },
         { from: { element: { type: 'game-meta' } }, allow: { to: { element: { type: 'cabins', fileInternalPath: 'logic.ts' } } } },
         { from: { element: { type: 'game-app' } }, allow: { to: { element: { type: 'cabins', fileInternalPath: 'ui.ts' } } } },
@@ -99,12 +101,21 @@ export default tseslint.config(
     },
   },
   {
+    files: ['idle-game-beyond/**/*.{ts,vue}'],
+    languageOptions: { parserOptions: { parser: tseslint.parser, extraFileExtensions: ['.vue'] } },
+    rules: { 'vue/no-v-html':'error','no-restricted-imports':['error',{patterns:['**/idle-game/src/app/**','**/idle-game/src/app','**/idle-game/src/ui','**/idle-game/src/meta','**/idle-game-cabins','**/idle-game-events','**/idle-game/src/ui/**','**/idle-game/src/meta/**','**/idle-game-cabins/**','**/idle-game-events/**','**/web/**']}] },
+  },
+  {
     files: ['idle-game-cabins/**/*.{ts,vue}'],
     languageOptions: { parserOptions: { parser: tseslint.parser, extraFileExtensions: ['.vue'] } },
     rules: {
       'vue/no-v-html': 'error',
       'no-restricted-imports': ['error', { patterns: [{group:['**/idle-game/**','**/web/**','**/idle-game-events','**/idle-game-events/**'],message:'Cabins receive game data through their contract.'}] }],
     },
+  },
+  {
+    files:['idle-game-beyond/src/logic.ts'],
+    rules:{'no-restricted-globals':['error','window','document','Date','performance','fetch','globalThis','setTimeout']},
   },
   {
     files: ['idle-game-cabins/src/logic.ts'],

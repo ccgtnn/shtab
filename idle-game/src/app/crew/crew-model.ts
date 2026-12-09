@@ -2,7 +2,7 @@ import { formatDecimal } from '../format-number'
 import { effectiveHeroLevel,heroDefinition,heroStats,equipmentStats,equipmentSpeedBonus,heroPower,zeroInvestment,type SaveState,type EconomyConfig } from '../../meta'
 import type { HeroDef,HeroProgress } from '../../core'
 
-export const factions={aurora:'Аврора',abyss:'Бездна',forge:'Кузня',nebula:'Туманность'}
+export const factions={aurora:'Аврора',abyss:'Бездна',forge:'Кузня',nebula:'Туманность',beyond:'Таинства'}
 export const roles={tank:'Танк',fighter:'Боец',shooter:'Стрелок',mage:'Маг',support:'Поддержка'}
 export const rarities=['SSR','SR','R'] as const
 const rarityRank={R:0,SR:1,SSR:2}

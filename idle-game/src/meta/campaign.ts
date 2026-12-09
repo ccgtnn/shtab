@@ -31,7 +31,7 @@ export function validSquad(state:Pick<SaveState,'heroes'>,slots:readonly (string
 }
 const snapshot=(u:BattleUnitInput,level:number,scale=1):CampaignUnit=>({id:u.id,heroId:u.heroId!,position:u.position,stats:{hp:u.stats.hp*scale,attack:u.stats.attack*scale,defense:u.stats.defense*scale,attackSpeed:u.stats.attackSpeed*scale},stars:u.stars,level,scale})
 export function playerTeam(state:SaveState,config:EconomyConfig=economyConfig,day?:GameDay):CampaignUnit[]{
-  const team=state.squad.flatMap((id,i)=>{
+  const team:CampaignUnit[]=state.squad.flatMap((id,i)=>{
     const h=id&&Object.hasOwn(state.heroes,id)?state.heroes[id]:undefined
     if(!id||!h||!heroDefinition(id,config)?.skills)return []
     const level=effectiveHeroLevel(state,id),speed=equipmentSpeedBonus(state,id,config)
@@ -40,6 +40,15 @@ export function playerTeam(state:SaveState,config:EconomyConfig=economyConfig,da
   const season=activeSeason(day,config)
   for(const unit of team)if(heroDefinition(unit.heroId,config)?.faction===season.faction){
     for(const key of ['hp','attack','defense','attackSpeed'] as const)unit.stats[key]*=season.statMultiplier
+  }
+  for(const unit of team)if(unit.heroId==='zovushchaya'||unit.heroId==='bezymyannaya'){
+    const owned=config.heroes.catalog.filter(hero=>hero.rarity==='SSR'&&state.heroes[hero.id]&&!team.some(ally=>ally.heroId===hero.id))
+    const pool=owned.length?owned:config.heroes.catalog.filter(hero=>hero.rarity==='SSR'&&hero.id!==unit.heroId&&!team.some(ally=>ally.heroId===hero.id))
+    unit.reinforcements=pool.map((hero,index)=>{
+      const progress=owned.length?state.heroes[hero.id]:undefined
+      const level=progress?effectiveHeroLevel(state,hero.id):unit.level,stars=progress?.stars??unit.stars
+      return snapshot(battleUnit(hero.id,level,stars,'A-'+index,config,progress?state:undefined),level)
+    })
   }
   return team
 }
@@ -122,12 +131,12 @@ export function heroPower(unit:PowerStats){
 export function teamPower(units:readonly CampaignUnit[],config:EconomyConfig=economyConfig,neuroSync=1,attackMultiplier=1){
   return Math.round(units.reduce((total,unit)=>unitPower(unit,attackMultiplier,total),0)*(1+teamFaction(units,config))*neuroSync)
 }
-function engineTeam(units:readonly CampaignUnit[],config:EconomyConfig,skillRules:SkillRulesVersion){
+function engineTeam(units:readonly CampaignUnit[],config:EconomyConfig,skillRules:SkillRulesVersion):{units:BattleUnitInput[]}{
   return {units:units.map(u=>{
     const hero=heroDefinition(u.heroId,config)
     const ult=u.ultimateHeroId?heroDefinition(u.ultimateHeroId,config)?.skills?.ult:undefined
     if(!hero?.skills)throw Error('Unknown combat template')
-    return {id:u.id,heroId:u.heroId,position:u.position,faction:hero.faction,rarity:skillRules==='rarity'?hero.rarity:undefined,stats:{...u.stats},stars:u.stars,...(u.bossName?{boss:true}:{}),skills:ult?{passive:hero.skills.passive,ult}:hero.skills}
+    return {id:u.id,heroId:u.heroId,position:u.position,faction:hero.faction,rarity:skillRules==='rarity'?hero.rarity:undefined,stats:{...u.stats},stars:u.stars,...(u.bossName?{boss:true}:{}),...(u.reinforcements?{reinforcements:engineTeam(u.reinforcements,config,skillRules).units}:{}),skills:ult?{passive:hero.skills.passive,ult}:hero.skills}
   })}
 }
 export function replayCampaignBattle(receipt:Pick<CampaignBattleReceipt,'seed'|'teamA'|'teamB'|'neuroSync'|'attackMultiplier'|'startingEnergy'|'skillRules'|'energyInjections'|'boardEffects'>,config:EconomyConfig=economyConfig){
@@ -135,7 +144,7 @@ export function replayCampaignBattle(receipt:Pick<CampaignBattleReceipt,'seed'|'
 }
 export function campaignReward(chapter:number,stage:number,config:EconomyConfig=economyConfig,bridgeLevel=config.ship.minLevel):Amounts{
   const c=config.campaign,kind=stage===20?'chapterBoss':stage%5===0?'stageBoss':'normal'
-  return {...zeroAmounts(),credits:hourlyRate('credits',chapter,config)*c.hours[kind],heroXp:hourlyRate('heroXp',chapter,config)*c.hours[kind],crystals:Math.floor(c.crystals[kind]*(1+compartmentEffect('bridge',bridgeLevel,config)))}
+  return {...zeroAmounts(),credits:hourlyRate('credits',chapter,config)*c.hours[kind],heroXp:hourlyRate('heroXp',chapter,config)*c.hours[kind],crystals:Math.round(c.crystals[kind]*(1+compartmentEffect('bridge',bridgeLevel,config)))}
 }
 // Both command names are atomic: no separately persisted battle-start, and no
 // client-supplied result/reward. The expected stream word rejects stale replays.

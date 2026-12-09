@@ -29,16 +29,25 @@ const visuals=ref<Record<string,VisualUnit>>({}),screenTime=ref(0),paused=ref(fa
 let events:BattleEvent[]=[],cursor=0,floatKey=0,screenDuration=0,lastNow=0
 let timer:ReturnType<typeof globalThis.setInterval>|undefined
 const reduced=()=>globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches??false
-const all=computed(()=>[...props.receipt.teamA,...props.receipt.teamB])
+const summons=ref<CampaignUnit[]>([])
+const all=computed(()=>[...props.receipt.teamA,...props.receipt.teamB,...summons.value])
 const name=(u:CampaignUnit)=>u.bossName||heroDefinition(u.heroId)?.name||u.heroId
 const rows=computed(()=>[
   {enemy:true,units:props.receipt.teamB.filter(u=>u.position==='back')},
   {enemy:true,units:props.receipt.teamB.filter(u=>u.position==='front')},
-  {enemy:false,units:props.receipt.teamA.filter(u=>u.position==='front')},
-  {enemy:false,units:props.receipt.teamA.filter(u=>u.position==='back')},
+  {enemy:false,units:[...props.receipt.teamA,...summons.value].filter(u=>u.position==='front')},
+  {enemy:false,units:[...props.receipt.teamA,...summons.value].filter(u=>u.position==='back')},
 ])
 const stop=()=>{if(timer!==undefined)globalThis.clearInterval(timer);timer=undefined}
 function apply(event:BattleEvent,at:number,animate:boolean){
+  if(event.type==='summon'&&event.targetId){
+    if(event.removed)summons.value=summons.value.filter(unit=>unit.id!==event.targetId)
+    else if(event.unit){
+      const input=event.unit
+      summons.value.push({id:event.targetId,heroId:input.heroId!,position:input.position,stats:input.stats,stars:input.stars,level:1,scale:1})
+      visuals.value[event.targetId]={hp:event.hp??input.stats.hp,maxHp:event.maxHp??input.stats.hp,shield:event.shield??0,energy:event.energy??100,statuses:{},statusExpires:{},floats:[],ultUntil:0}
+    }
+  }
   const v=event.targetId?visuals.value[event.targetId]:undefined
   if(v){
     if(event.hp!==undefined)v.hp=event.hp
@@ -90,7 +99,7 @@ function setSpeed(value:Speed){
   try {globalThis.localStorage.setItem(SPEED_KEY,String(value))}catch{/* Playback still works without storage. */}
 }
 function reset(){
-  stop();cursor=0;time.value=0;screenTime.value=0;done.value=false;notice.value=''
+  summons.value=[];stop();cursor=0;time.value=0;screenTime.value=0;done.value=false;notice.value=''
   paused.value=document.hidden;lastNow=globalThis.performance.now()
   visuals.value=Object.fromEntries(all.value.map(u=>[u.id,{hp:u.stats.hp,maxHp:u.stats.hp,shield:0,energy:0,statuses:{},statusExpires:{},floats:[],ultUntil:0}]))
   const result=replayCampaignBattle(props.receipt)

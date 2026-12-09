@@ -5,7 +5,7 @@ it('documents all forty released heroes in the live tables with art and greeting
  const doc=readFileSync('idle-game/docs/v02-crew-campaign.md','utf8')
  expect(upcomingHeroes).toEqual([])
  expect(doc).not.toContain('## Готовятся к выходу')
- for(const hero of heroCatalog){
+ for(const hero of heroCatalog.filter(hero=>hero.faction!=='beyond')){
   const details=hero.skillDetails!
   expect(doc).toContain('| '+[hero.id,details.passive,details.ult,details.firstUpgrade,details.secondUpgrade].join(' | ')+' |')
   for(const suffix of ['', '-face']){

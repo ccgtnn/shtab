@@ -2,7 +2,7 @@ import { boardEffectKinds,calculateFactionBonus,defaultBattleRules,next,starValu
 import { tickBombs,detonateDeathBombs } from './timed-effects'
 import { applyBoardEffect } from './board-effects'
 import { executeEffect,targets } from './effects'
-import { attack,damage,defense,emit,energy,living,mitigatedDamage,modifier,remove,speed,stunned,updateExiles,returnStrandedExiles,tickDebt,type Context,type Runtime,type Unit } from './runtime'
+import { attack,damage,defense,emit,energy,heal,living,mitigatedDamage,modifier,remove,speed,stunned,updateExiles,returnStrandedExiles,tickDebt,type Context,type Runtime,type Unit } from './runtime'
 
 function init(team:BattleTeam,side:Side,rules:BattleRules):Unit[]{
   if(team.units.length<1||team.units.length>5)throw Error('Battle team must contain 1–5 units')
@@ -13,7 +13,7 @@ function init(team:BattleTeam,side:Side,rules:BattleRules):Unit[]{
   return team.units.map(input=>{
     if(!Object.values(input.stats).every(n=>Number.isFinite(n)&&n>=0)||input.stats.hp<=0)throw Error('Invalid unit stats')
     const stats={hp:input.stats.hp*factor,attack:input.stats.attack*factor*attackMultiplier,defense:input.stats.defense*factor,attackSpeed:input.stats.attackSpeed*factor}
-    return {...input,side,stats,maxHp:stats.hp,hp:stats.hp,energy:Math.min(rules.maxEnergy,Math.max(0,(input.energy??0)+startingEnergy)),clock:0,attacks:0,statuses:[],cooldowns:new Map()}
+    return {...input,...(input.reinforcements?{reinforcementFactor:factor,reinforcementAttackMultiplier:attackMultiplier}:{}),side,stats,maxHp:stats.hp,hp:stats.hp,energy:Math.min(rules.maxEnergy,Math.max(0,(input.energy??0)+startingEnergy)),clock:0,attacks:0,statuses:[],cooldowns:new Map()}
   })
 }
 export function triggerPassives(r:Runtime,u:Unit,kind:Trigger,ctx:Context){
@@ -21,6 +21,7 @@ export function triggerPassives(r:Runtime,u:Unit,kind:Trigger,ctx:Context){
   for(const [i,p] of u.skills.passive.entries()){
     if(u.exile&&!p.whileExiled)continue
     if(p.trigger!==kind||(p.cause&&p.cause!==ctx.cause))continue
+    if(p.targetSide==='ally'&&ctx.target?.side!==u.side)continue
     if(p.targetPosition&&ctx.target?.position!==p.targetPosition)continue
     if(p.targetHpBelow!==undefined&&(!ctx.target||ctx.target.hp<=0||ctx.target.hp/ctx.target.maxHp>=starValue(p.targetHpBelow,u.stars,u.rarity)))continue
     if(kind==='onAttack'&&((p.connectedHits?ctx.attackLanded===false:ctx.attackConnected===false&&!p.includeMissOrKill)||u.attacks%starValue(p.every??1,u.stars,u.rarity)!==0))continue
@@ -65,6 +66,7 @@ function act(r:Runtime,u:Unit){
       emit(r,'ult',u,target)
       const ctx:Context={target,cause:'ult',selections:new Map()}
       for(const e of u.skills.ult)r.effect(u,e,ctx)
+      if(!u.skills.ult.some(effect=>effect.kind==='repeatUlt'))(r.lastUlts??=new Map()).set(u.side,{sourceId:u.id,effects:u.skills.ult})
     }else{
       u.attacks++
       const missed=modifier(u,'miss')>0&&r.roll()<Math.min(1,modifier(u,'miss'))
@@ -108,7 +110,17 @@ export function simulateBattle(teamA:BattleTeam,teamB:BattleTeam,seed:number,rul
   let result:Winner|undefined
   for(r.tMs=rules.tickMs;r.tMs<=rules.limitMs;r.tMs+=rules.tickMs){
     const previousBombs=r.bombDetonations??0
+    for(const unit of units)if(unit.temporaryUntil!==undefined&&unit.temporaryUntil<=r.tMs&&!unit.expired){unit.hp=0;unit.expired=true;emit(r,'summon',unit,unit,{removed:true})}
     updateExiles(r)
+    for(const [sourceId,song] of r.sleepSongs??[]){
+      const sleeping=r.units.some(enemy=>enemy.side!==song.side&&enemy.hp>0&&!enemy.exile&&enemy.statuses.some(status=>status.modifier==='sleep'&&status.sourceId===sourceId&&status.expires>=r.tMs))
+      if(!sleeping){r.sleepSongs?.delete(sourceId);continue}
+      if(song.nextTick<=r.tMs){
+        const source=r.units.find(unit=>unit.id===sourceId)
+        for(const ally of living(r,song.side))heal(r,source,ally,ally.maxHp*song.fraction)
+        song.nextTick+=1000
+      }
+    }
     tickBombs(r)
     while(injectionIndex<energyInjections.length&&energyInjections[injectionIndex]!.tMs<=r.tMs){
       const injection=energyInjections[injectionIndex++]!

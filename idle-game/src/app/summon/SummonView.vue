@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isSummonOnly,availableBeyond } from '../../meta'
 import { formatInteger,formatDecimal } from '../format-number'
 import ScreenHeader from '../ScreenHeader.vue'
 import { computed,ref,watch,onBeforeUnmount } from 'vue'
@@ -15,7 +16,7 @@ const chestWindow=computed(()=>props.day?factionChestWindow(props.day):null)
 const tab=ref<'summon'|'shop'|'chests'>(props.initialTab==='chests'&&chestWindow.value?'chests':'summon')
 watch(chestWindow,(value,old)=>{if(tab.value==='chests'&&(!value||old?.active&&(!value.active||value.event.id!==old.event.id)))tab.value='summon'})
 const working=ref(false),message=ref('')
-const ssrs=economyConfig.heroes.catalog.filter(h=>h.rarity==='SSR')
+const ssrs=economyConfig.heroes.catalog.filter(h=>h.rarity==='SSR'&&!isSummonOnly(h.id))
 const factions=[{id:'aurora',name:'Аврора'},{id:'abyss',name:'Бездна'},{id:'forge',name:'Кузня'},{id:'nebula',name:'Туманность'}] as const
 const wishes=computed(()=>ssrs.filter(h=>props.state.wishlist.includes(h.id)))
 const results=computed(()=>props.state.lastSummon.flatMap((result,index)=>{
@@ -64,8 +65,8 @@ function toggle(id:string){
       <button v-if="chestWindow" class="ship-button" :aria-pressed="tab==='chests'" @click="skip();tab='chests'">Сундуки</button>
     </div>
     <template v-if="tab==='summon'">
-      <p>SSR гарантирована через {{ c.pityLimit-state.summonPity }} призывов</p>
-      <p class="ship-small">R {{ formatDecimal(c.chances.R*100) }}% · SR {{ formatDecimal(c.chances.SR*100) }}% · SSR {{ formatDecimal(c.chances.SSR*100) }}% (до гаранта)</p>
+      <p>Обычная SSR гарантирована через {{ c.pityLimit-state.summonPity }} призывов</p>
+      <p class="ship-small">R {{ formatDecimal((c.chances.R+(availableBeyond(state.maxReachedChapter).length?0:c.chances.beyond))*100) }}% · SR {{ formatDecimal(c.chances.SR*100) }}% · SSR {{ formatDecimal(c.chances.SSR*100) }}% <span v-if="availableBeyond(state.maxReachedChapter).length">· Таинства 0,5%</span> (до гаранта)</p>
       <button v-if="!state.starterSummonUsed" class="ship-button" :disabled="locked" @click="act({type:'summon-starter'})">Бесплатный стартовый призыв ×10</button>
       <button v-if="state.freeSummons>0" class="ship-button" :disabled="locked" @click="act({type:'summon-free'})">Бесплатный призыв · {{ state.freeSummons }}</button>
       <div class="summon-tabs">
@@ -90,7 +91,7 @@ function toggle(id:string){
         <button v-if="revealing" class="ship-button" @click="skip">Пропустить</button>
         <div class="summon-grid" aria-live="polite">
           <article v-for="item in results.slice(0,shown)" :key="item.index" class="summon-result" :class="'summon-'+item.hero.rarity">
-            <img class="crew-portrait" :src="artUrl('hero-'+item.hero.id+'-face')" alt="">
+            <img class="crew-portrait" :class="{'beyond-face':isSummonOnly(item.hero.id)}" :src="artUrl('hero-'+item.hero.id+'-face')" alt="">
             <strong>{{ item.hero.name }}</strong><span>{{ item.hero.rarity }}</span><span>{{ labels[item.kind] }}</span>
           </article>
         </div>

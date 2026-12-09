@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { economyConfig,type SaveState } from '../../meta'
+import { economyConfig,isSummonOnly,type SaveState } from '../../meta'
 import { artUrl } from '../ship/layout'
 import { factions,roles } from './crew-model'
 const props=defineProps<{state:SaveState;busy:boolean;count?:number}>()
 const emit=defineEmits<{choose:[id:string];close:[]}>()
-const heroes=economyConfig.heroes.catalog.filter(h=>h.rarity==='SSR')
+const heroes=economyConfig.heroes.catalog.filter(h=>h.rarity==='SSR'&&!isSummonOnly(h.id))
 const unavailable=(id:string)=>(props.state.heroes[id]?.stars??0)+(props.count??1)>economyConfig.heroes.rarityCap.SSR
 function choose(id:string) {if(!props.busy&&!unavailable(id))emit('choose',id)}
 </script>

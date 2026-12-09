@@ -13,7 +13,7 @@ const strong=()=>{
   return s
 }
 it('all seven effects interpolate exactly at levels 1, 18, 35',()=>{
-  const expected:Record<CompartmentId,number[]>={bridge:[0,.15,.3],synchronizer:[.15,.2,.25],armory:[0,.075,.15],cabins:[0,.1,.2],reactor:[0,15,30],storage:[12,30,48],engines:[4,5,6]}
+  const expected:Record<CompartmentId,number[]>={bridge:[0,.25,.5],synchronizer:[.15,.2,.25],armory:[0,.075,.15],cabins:[0,.1,.2],reactor:[0,15,30],storage:[12,30,48],engines:[4,5,6]}
   for(const [id,values] of Object.entries(expected))for(const [i,level] of [1,18,35].entries()){
     expect(compartmentEffect(id as CompartmentId,level)).toBeCloseTo(values[i]!)
     const s=createInitialState(42,0);s.compartments.storage=level;s.compartments.engines=level
@@ -40,14 +40,14 @@ it('cabins discount applies before existing ceil; reset returns only actual paid
   expect(run(s,{type:'hero-reset',id:'mia'}).state.balances).toEqual(original)
   expect(heroBreakthroughCost(s,{...s.heroes.mia!,level:10})).toEqual(heroBreakthroughCost({...s,compartments:{...s.compartments,cabins:1}},{...s.heroes.mia!,level:10}))
 })
-it('bridge awards only floored campaign crystals on first clear, other currencies unchanged',()=>{
+it('bridge awards only rounded campaign crystals on first clear, other currencies unchanged',()=>{
   const s=strong();s.compartments.bridge=18
-  expect(campaignReward(1,1,economyConfig,18).crystals).toBe(11)
-  expect(campaignReward(1,5,economyConfig,18).crystals).toBe(34)
-  expect(campaignReward(1,20,economyConfig,35).crystals).toBe(65)
+  expect(campaignReward(1,1,economyConfig,18).crystals).toBe(13)
+  expect(campaignReward(1,5,economyConfig,18).crystals).toBe(38)
+  expect(campaignReward(1,20,economyConfig,35).crystals).toBe(75)
   const r=run(s,{type:'battle-resolve',chapter:1,stage:1,seed:s.campaignRng})
-  expect(r.reward).toEqual({...campaignReward(1,1),crystals:11})
-  expect(r.state.lastBattle?.reward.crystals).toBe(11)
+  expect(r.reward).toEqual({...campaignReward(1,1),crystals:13})
+  expect(r.state.lastBattle?.reward.crystals).toBe(13)
   expect(run(r.state,{type:'battle-resolve',chapter:1,stage:1,seed:r.state.campaignRng}).reward).toEqual(zeroAmounts())
 })
 it('synchronizer raises ceiling without changing stored q; day expiry unchanged',()=>{
@@ -84,4 +84,9 @@ it('ship battle bonuses change only allied attack and starting energy, logs repr
   expect(teamPower(team,economyConfig,1.25,1.15)).toBe(Math.round(raw*(1+teamFaction(team))*1.25))
   state.compartments.armory=1;state.compartments.reactor=1;state.neurosync={day:null,bestQ:0}
   expect(replayCampaignBattle(state.lastBattle!)).toEqual(log)
+})
+it('bridge uses the specified round results at levels 1, 5 and 35',()=>{
+ expect([1,5,20].map(stage=>campaignReward(1,stage,economyConfig,1).crystals)).toEqual([10,30,50])
+ expect(campaignReward(1,1,economyConfig,5).crystals).toBe(11)
+ expect([1,5,20].map(stage=>campaignReward(1,stage,economyConfig,35).crystals)).toEqual([15,45,75])
 })

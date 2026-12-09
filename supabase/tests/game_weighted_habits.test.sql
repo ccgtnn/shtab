@@ -23,7 +23,7 @@ select is(public.game_feed()->'today'->>'habits_done','1','one completed tracker
 select is(public.game_feed()->'today'->>'habits_points_total','6','six possible points');
 select is(public.game_feed()->'today'->>'habits_points_done','3','weight three completed');
 select is(public.game_feed()->'yesterday'->>'habits_points_total','0','no scheduled points yesterday');
-select throws_ok($$select pg_temp.w(0,0.5001)$$,'23514','Invalid habits claim ratio','above weighted maximum rejected');
+select throws_ok($$select pg_temp.w(0,0.5001)$$,'P0422','claim_rejected:Invalid habits claim ratio','above weighted maximum rejected');
 select lives_ok($$select pg_temp.w(0,0.5)$$,'weighted half accepted even with only one of three trackers');
 reset role;
 -- Simulate a previously paid count-based ratio; never retroactively lower it.
@@ -32,8 +32,8 @@ insert into public.tracker_entries(user_id,tracker_id,date,value_bool) values
  ('c3333333-cccc-4ccc-8ccc-cccccccccccc','44444444-0000-4000-8000-000000000001',pg_temp.d(),true);
 set local role authenticated;
 select is(public.game_feed()->'today'->>'habits_points_done','4','weights one plus three');
-select throws_ok($$select pg_temp.w(1,0.6666)$$,'23514','Invalid habits claim ratio','old count-based ratio unchanged');
-select throws_ok($$select pg_temp.w(1,0.6667)$$,'23514','Invalid habits claim ratio','rounded-up ratio rejected');
+select throws_ok($$select pg_temp.w(1,0.6666)$$,'P0422','claim_rejected:Invalid habits claim ratio','old count-based ratio unchanged');
+select throws_ok($$select pg_temp.w(1,0.6667)$$,'P0422','claim_rejected:Invalid habits claim ratio','rounded-up ratio rejected');
 select is((select ratio from public.game_claims),0.6666::numeric,'old claim retained');
 reset role;
 insert into public.tracker_entries(user_id,tracker_id,date,value_bool) values

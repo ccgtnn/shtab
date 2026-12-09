@@ -15,7 +15,8 @@
 - Обратные импорты из idle-game/ и web/ запрещены.
 - Игра передаёт cabins {version,data}, список героинь id/name/faction/rarity/owned, artUrl,
   phase/nightDay, busy, dispatch(action), событие back.
-- logic.ts не использует Vue, DOM, часы и сеть.
+- Вся логика .ts (кроме UI-входа) без Vue, Date, DOM, часов, сети и Math.random.
+- calendar.ts — чистая календарная арифметика; тесты сравнивают каждый день 2020–2040 со старым Date-кодом.
 - cabinsModule задаёт version, initialData, validate, migrations, validateAction, apply.
 - SaveState хранит cabins {version,data}. Новые поля меняют только версию модуля.
 - Миграция версии N проверяет N и результат N+1. Исходные данные не мутировать.

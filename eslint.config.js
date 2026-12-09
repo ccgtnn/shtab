@@ -52,7 +52,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['idle-game/src/**/*.{ts,vue}'],
+    files: ['idle-game/src/**/*.{ts,vue}','idle-game-{cabins,events,beyond,brain}/src/**/*.{ts,vue}'],
     plugins: { boundaries },
     settings: {
       'boundaries/root-path': import.meta.dirname,
@@ -79,8 +79,9 @@ export default tseslint.config(
         { from: { element: { type: 'game-meta', fileInternalPath: 'brain.ts' } }, allow: { to: { element: { type: 'brain-module', fileInternalPath: 'logic.ts' } } } },
         { from: { element: { type: 'game-meta', fileInternalPath: 'brain.ts' } }, allow: { to: { element: { type: 'brain-module', fileInternalPath: 'ui.ts' } } } },
         { from: { element: { type: 'game-meta', fileInternalPath: 'events.ts' } }, allow: { to: { element: { type: 'events' } } } },
-        { from: { element: { type: 'game-meta' } }, allow: { to: { element: { type: 'cabins', fileInternalPath: 'logic.ts' } } } },
-        { from: { element: { type: 'game-app' } }, allow: { to: { element: { type: 'cabins', fileInternalPath: 'ui.ts' } } } },
+        { from: { element: { type: 'game-meta', fileInternalPath: 'cabins.ts' } }, allow: { to: { element: { type: 'cabins', fileInternalPath: 'logic.ts' } } } },
+        { from: { element: { type: 'game-meta', fileInternalPath: 'cabins.ts' } }, allow: { to: { element: { type: 'cabins', fileInternalPath: 'ui.ts' } } } },
+        { from: { element: { type: ['events','beyond','brain-module'] } }, allow: { to: { element: { type: 'game-core', fileInternalPath: 'index.ts' } } } },
         { from: { element: { type: 'game-meta' } }, allow: { to: { element: { type: ['game-core', 'game-engines'], fileInternalPath: 'index.ts' } } } },
         { from: { element: { type: 'game-app' } }, allow: { to: { element: { type: ['game-core', 'game-engines', 'game-infra', 'game-meta'], fileInternalPath: 'index.ts' } } } },
       ] }],
@@ -104,48 +105,39 @@ export default tseslint.config(
     },
   },
   {
-    files: ['idle-game-beyond/**/*.{ts,vue}'],
-    languageOptions: { parserOptions: { parser: tseslint.parser, extraFileExtensions: ['.vue'] } },
-    rules: { 'vue/no-v-html':'error','no-restricted-imports':['error',{patterns:['**/idle-game/src/app/**','**/idle-game/src/app','**/idle-game/src/ui','**/idle-game/src/meta','**/idle-game-cabins','**/idle-game-events','**/idle-game/src/ui/**','**/idle-game/src/meta/**','**/idle-game-cabins/**','**/idle-game-events/**','**/web/**']}] },
-  },
-  {
-    files: ['idle-game-cabins/**/*.{ts,vue}'],
+    files: ['idle-game-{cabins,events,beyond,brain}/**/*.{ts,vue}'],
     languageOptions: { parserOptions: { parser: tseslint.parser, extraFileExtensions: ['.vue'] } },
     rules: {
       'vue/no-v-html': 'error',
-      'no-restricted-imports': ['error', { patterns: [{group:['**/idle-game/**','**/web/**','**/idle-game-events','**/idle-game-events/**'],message:'Cabins receive game data through their contract.'}] }],
+      'no-restricted-imports': ['error', {patterns:[
+        '**/idle-game/src/app','**/idle-game/src/app/**','**/idle-game/src/ui','**/idle-game/src/ui/**',
+        '**/idle-game/src/meta','**/idle-game/src/meta/**','**/idle-game-*','**/idle-game-*/**','**/web','**/web/**',
+      ]}],
     },
   },
   {
-    files:['idle-game-beyond/src/logic.ts'],
-    rules:{'no-restricted-globals':['error','window','document','Date','performance','fetch','globalThis','setTimeout']},
-  },
-  {
-    files: ['idle-game-cabins/src/logic.ts'],
-    rules: {
-      'no-restricted-imports': ['error', {paths:['vue','pinia'],patterns:['**/idle-game/**','**/web/**','**/idle-game-events','**/idle-game-events/**','./ui','./*.vue']}],
-      'no-restricted-globals': ['error','window','document','Date','performance','fetch','globalThis','setTimeout'],
-    },
+    files: ['idle-game-cabins/**/*.{ts,vue}'],
+    rules: { 'no-restricted-imports': ['error', {patterns:['**/idle-game','**/idle-game/**','**/idle-game-*','**/idle-game-*/**','**/web','**/web/**']}] },
   },
   {
     files: ['idle-game-events/**/*.{ts,vue}'],
     rules: {
-      'no-restricted-imports': ['error', { paths: ['vue','pinia','vue-router'], patterns: [
-        '**/app','**/app/**','**/ui','**/ui.*','**/*.vue','**/web/**',
-        '**/idle-game-cabins','**/idle-game-cabins/**',
-      ] }],
+      'no-restricted-imports': ['error', {paths:['vue','pinia','vue-router'],patterns:[
+        '**/app','**/app/**','**/ui','**/ui.*','**/ui/**','**/*.vue','**/web','**/web/**',
+        '**/idle-game/src/meta','**/idle-game/src/meta/**','**/idle-game/src/engines','**/idle-game/src/engines/**',
+        '**/idle-game/src/infra','**/idle-game/src/infra/**','**/idle-game-*','**/idle-game-*/**',
+      ]}],
     },
   },
   {
-    files: ['idle-game-events/src/*.ts'], ignores: ['**/*.test.ts'],
-    rules: { 'no-restricted-globals': ['error','window','document','Date','performance','fetch','globalThis','setTimeout'] },
-  },
-  {
-    files: ['idle-game-brain/**/*.{ts,vue}'],
-    languageOptions: { parserOptions: { parser: tseslint.parser, extraFileExtensions: ['.vue'] } },
+    files: ['idle-game-{cabins,events,beyond}/src/**/*.ts'], ignores:['**/*.test.ts','**/ui.ts'],
     rules: {
-      'no-restricted-imports': ['error', {patterns:['**/idle-game/src/app','**/idle-game/src/app/**','**/idle-game/src/meta','**/idle-game/src/meta/**','**/idle-game/src/ui','**/idle-game/src/ui/**','**/idle-game-*','**/idle-game-*/**','**/web/**']}],
-      'vue/no-v-html': 'error',
+      'no-restricted-imports': ['error', {paths:['vue','pinia','vue-router'],patterns:[
+        '**/*.vue','**/ui','**/ui.*','**/ui/**','**/idle-game/src/app','**/idle-game/src/app/**',
+        '**/idle-game/src/meta','**/idle-game/src/meta/**','**/idle-game-*','**/idle-game-*/**','**/web','**/web/**',
+      ]}],
+      'no-restricted-globals': ['error','Date','window','document','performance','fetch','globalThis','setTimeout'],
+      'no-restricted-properties': ['error',{object:'Math',property:'random',message:'Use deterministic module facts.'}],
     },
   },
   {

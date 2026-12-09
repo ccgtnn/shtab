@@ -1,6 +1,7 @@
+export { cabinsErrorMessage } from '../../../idle-game-cabins/src/logic'
 import { recordRewardLog,receivedItems,rewardSource,type RewardPart } from './reward-log'
 import { currencies } from './economy/config'
-import { applyCabins,type CabinsFacts } from '../../../idle-game-cabins/src/logic'
+import { applyCabins,cabinsRejection,type CabinsRejection,type CabinsFacts } from '../../../idle-game-cabins/src/logic'
 import { applySafeAction,isSafeCommand,type SafeCommand } from './safe'
 import { applyFactionChest,type FactionChestCommand } from './faction-chests'
 import { dayOrdinal, ok, err, type GameDay, type Result } from '../core'
@@ -53,7 +54,7 @@ export type Command =
   | { type: 'CLAIM_SHTAB_DAY'; day: GameDay; feedDay: FeedDay | LegacyFeedDay; claimed: Claimed[]; serverToday: GameDay }
   | { type: 'COLLECT_AFK' }
   | { type: 'UPGRADE_COMPARTMENT'; id: CompartmentId }
-export type CommandError = SummonError | HeroError | 'INVALID_DAY' | 'INVALID_COMMAND' | 'INVALID_TIME' | 'INSUFFICIENT_RESOURCES' | 'MAX_LEVEL'
+export type CommandError = CabinsRejection | SummonError | HeroError | 'INVALID_DAY' | 'INVALID_COMMAND' | 'INVALID_TIME' | 'INSUFFICIENT_RESOURCES' | 'MAX_LEVEL'
 export interface CommandResult { state: SaveState; claims: Claim[]; sessions: GameSession[]; reward: Amounts }
 export function applyCommand(state: SaveState, cmd: Command, nowMs: number, config: EconomyConfig = economyConfig, currentDay?: GameDay, allowDevHeroGrant = false, neurosyncDay?:GameDay, cabinsFacts?:Pick<CabinsFacts,'serverDay'|'today'|'yesterday'>): Result<CommandResult, CommandError> {
   if (!Number.isSafeInteger(nowMs) || nowMs < 0) return err('INVALID_TIME')
@@ -78,7 +79,9 @@ export function applyCommand(state: SaveState, cmd: Command, nowMs: number, conf
     if (cmd.round.interrupted) return noOp()
   }
   const draft = cloneState(state)
-  observeClock(draft, nowMs, config)
+  // Cabin timestamps are server-corrected; they must not move the local AFK
+  // clock forward/backward when commands from both clock domains are interleaved.
+  if(cmd.type!=='cabins')observeClock(draft, nowMs, config)
   resetNeurosync(draft,bonusDay)
   let reward = zeroAmounts(), claims: Claim[] = [], sessions: GameSession[] = []
   let rewardParts:RewardPart[]=[]
@@ -93,8 +96,9 @@ export function applyCommand(state: SaveState, cmd: Command, nowMs: number, conf
   }
   switch (cmd.type) {
     case 'cabins': {
-      const result=applyCabins(state.cabins,cmd.action,{serverDay:null,today:null,yesterday:null,...cabinsFacts,nowMs,ownedHeroes:Object.keys(state.heroes),balances:state.balances})
-      if(!result)return err('INVALID_COMMAND')
+      const facts={serverDay:null,today:null,yesterday:null,...cabinsFacts,nowMs,ownedHeroes:Object.keys(state.heroes),balances:state.balances}
+      const result=applyCabins(state.cabins,cmd.action,facts)
+      if(!result)return err(cabinsRejection(state.cabins,cmd.action,facts))
       draft.cabins=result.state;draft.balances=result.balances
       reward=result.grant
       return finish(result.grant)

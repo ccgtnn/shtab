@@ -3,7 +3,7 @@ import { expect,it,vi } from 'vitest'
 import { initialCabins,emptyRelationship,emptyTrustData,dialogueFor,dailyEvents,dayFromNumber,dayNumber,type CabinEvent } from './logic'
 import TrustInteraction from './TrustInteraction.vue'
 function fixture(lie:boolean){
- const state={version:2,data:{...emptyTrustData(),heroes:{vale:{...emptyRelationship(),trust:75}}}}
+ const state={version:3,data:{...emptyTrustData(),heroes:{vale:{...emptyRelationship(),trust:75}}}}
  for(let n=0;n<100;n++)for(const event of dailyEvents(dayFromNumber(dayNumber('2026-01-01')+n),['vale']))if(event.kind==='dialogue'&&dialogueFor(event,state).lie===lie)return {state,event}
  throw Error('Missing fixture')
 }

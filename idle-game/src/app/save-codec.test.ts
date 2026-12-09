@@ -133,7 +133,7 @@ it('migrates v7 receipt with multiplier 1 and preserves legacy in-flight bytes',
   const {neuroSync,attackMultiplier,startingEnergy,skillRules,...battle}=fresh.lastBattle!;void neuroSync;void attackMultiplier;void startingEnergy;void skillRules
   const {resonanceLevel,neurosync,chest,equipment,lastDailyLogin,...old}=withoutTower(fresh);void resonanceLevel;void neurosync;void chest;void equipment;void lastDailyLogin
   const legacy={...old,schemaVersion:7,lastBattle:battle}
-  expect(decodeState(legacy,7)).toEqual({...fresh,equipment:current.equipment,lastBattle:{...fresh.lastBattle!,skillRules:'legacy'}})
+  expect(decodeState(legacy,7)).toEqual({...fresh,rewardLog:[],equipment:current.equipment,lastBattle:{...fresh.lastBattle!,skillRules:'legacy'}})
   expect(replayCampaignBattle(decodeState(legacy,7).lastBattle!)).toEqual(replayCampaignBattle(fresh.lastBattle!))
   const attempt={key:'00000000-0000-4000-8000-000000000018',eventAt:'1970-01-01T00:00:00.000Z',count:1,payload:{expected_version:1,schema_version:7,state:legacy,claims:[],sessions:[]}}
   expect(decodeCache({snapshot:{version:1,schemaVersion:7,state:legacy,claims:[]},initial:legacy,pendingCommands:[{command:{type:'COLLECT_AFK'},nowMs:0}],attempt}).attempt).toEqual(attempt)
@@ -310,8 +310,8 @@ it('migrates v18 progress without changing its in-flight write',()=>{
   const raw={snapshot:{version:1,schemaVersion:18,state:legacy,claims:[]},initial:legacy,
     pendingCommands:[{command:{type:'COLLECT_AFK'},nowMs:towerTestNow}],attempt}
   const restored=decodeCache(JSON.parse(JSON.stringify(raw)))
-  expect(restored.snapshot.state).toEqual({...legacy,schemaVersion:CURRENT_SCHEMA,safe:current.safe,factionChest:current.factionChest,towerConsolationsToday:0,bonusBoards:{}})
-  expect(restored.initial).toEqual({...legacy,schemaVersion:CURRENT_SCHEMA,safe:current.safe,factionChest:current.factionChest,towerConsolationsToday:0,bonusBoards:{}})
+  expect(restored.snapshot.state).toEqual({...legacy,schemaVersion:CURRENT_SCHEMA,rewardLog:[],safe:current.safe,factionChest:current.factionChest,towerConsolationsToday:0,bonusBoards:{}})
+  expect(restored.initial).toEqual({...legacy,schemaVersion:CURRENT_SCHEMA,rewardLog:[],safe:current.safe,factionChest:current.factionChest,towerConsolationsToday:0,bonusBoards:{}})
   expect(restored.attempt).toEqual(attempt)
   expect(decodeCache(JSON.parse(JSON.stringify(restored))).attempt).toEqual(attempt)
 })
@@ -349,7 +349,7 @@ it('migrates v19 and preserves legacy battle rewards, replay and the exact in-fl
   const cache=decodeCache({snapshot:{version:1,schemaVersion:19,state:legacy,claims:[]},initial:legacy,
     pendingCommands:[{command:{type:'COLLECT_AFK'},nowMs:towerTestNow}],attempt})
   expect(cache.attempt).toEqual(attempt)
-  expect(cache.initial).toEqual({...legacy,schemaVersion:CURRENT_SCHEMA,safe:current.safe,factionChest:current.factionChest,towerConsolationsToday:0,bonusBoards:{}})
+  expect(cache.initial).toEqual({...legacy,schemaVersion:CURRENT_SCHEMA,rewardLog:[],safe:current.safe,factionChest:current.factionChest,towerConsolationsToday:0,bonusBoards:{}})
   expect(bonusBoardAvailable(cache.initial,'2026-12-07','morning')).toBe(true)
   expect(replayCampaignBattle(cache.initial.lastBattle!)).toEqual(replayCampaignBattle(lastBattle))
 })
@@ -434,4 +434,13 @@ it('migrates v23 level and principal without changing a pending v23 request or l
  expect(out.snapshot.state).toEqual(out.initial);expect(out.snapshot.schemaVersion).toBe(CURRENT_SCHEMA)
  expect(out.attempt).toEqual(attempt);expect(decodeCache(JSON.parse(JSON.stringify(out))).attempt).toEqual(attempt)
  expect(JSON.stringify(raw)).toBe(copy)
+})
+it('migrates v25 with an empty reward log and retains exact in-flight bytes',()=>{
+ const {rewardLog,...base}=createInitialState(1,0);void rewardLog
+ const old={...base,schemaVersion:25 as const}
+ const attempt={key:'00000000-0000-4000-8000-000000000026',eventAt:'1970-01-01T00:00:00Z',count:1,payload:{expected_version:1,schema_version:25,state:old,claims:[],sessions:[]}}
+ const bytes=JSON.stringify(attempt)
+ const decoded=decodeCache({initial:old,snapshot:{version:1,schemaVersion:25,state:old,claims:[]},pendingCommands:[{command:{type:'COLLECT_AFK'},nowMs:0}],attempt})
+ expect(decoded.initial).toEqual({...old,schemaVersion:26,rewardLog:[]})
+ expect(JSON.stringify(decoded.attempt)).toBe(bytes)
 })

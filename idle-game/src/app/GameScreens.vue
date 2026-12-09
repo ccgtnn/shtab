@@ -22,6 +22,7 @@ const MemoryView=lazyScreen(()=>import('./brain/MemoryView.vue'))
 const HiddenRuleView=lazyScreen(()=>import('./brain/HiddenRuleView.vue'))
 const NbackView=lazyScreen(()=>import('./brain/NbackView.vue'))
 const TowerView=lazyScreen(()=>import('./brain/TowerView.vue'))
+const RewardHistory=lazyScreen(()=>import('./rewards/RewardHistory.vue'))
 const ProfileView=lazyScreen(()=>import('./profile/ProfileRoute.vue'))
 const BonusBoardView=lazyScreen(()=>import('./rift/BonusBoardView.vue'))
 const TrainingView=lazyScreen(()=>import('./training/TrainingView.vue'))
@@ -47,6 +48,7 @@ const BattleView=lazyScreen(()=>import('./campaign/BattleView.vue'))
         <span><strong>{{ gameNames[id] }}</strong><span class="ship-small trainer-rank"><img :src="rankIcon(game.view.state?.brain[id]?.rank ?? 1)" width="24" height="24" alt=""> {{ rankLabel(game.view.state?.brain[id]?.rank ?? 1) }} · ранг {{ game.view.state?.brain[id]?.rank ?? 1 }} · сложность {{ game.view.state?.brain[id]?.difficulty ?? 10 }}</span></span>
       </button>
     </template>
+    <RewardHistory v-else-if="page==='reward-history'&&game.view.state" :log="game.view.state.rewardLog" :today="day" @back="page='home'" />
     <SeasonCalendar v-else-if="page==='season-calendar'&&game.view.state" :state="game.view.state" :day="day" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" @back="page='home'" />
     <CabinsView v-else-if="page==='cabins'&&game.view.state" :cabins="game.view.state.cabins" :heroes="cabinHeroes" :art-url="artUrl" :phase="phase" :night-day="clock.day" :busy="game.view.busy||game.view.blocked" :dispatch="(action:unknown)=>game.dispatch({type:'cabins',action})" @back="page='home'" />
     <CargoView v-else-if="page==='cargo'&&game.view.state" :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" :notice="game.view.notice" @back="page='home'" />

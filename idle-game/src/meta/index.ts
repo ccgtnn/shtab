@@ -42,3 +42,5 @@ export type { EveningPhase } from './evening'
 
 export { upgradeCabins,CABINS_VERSION } from './cabins'
 export type { CabinsLogic } from './cabins'
+
+export * from './reward-log'

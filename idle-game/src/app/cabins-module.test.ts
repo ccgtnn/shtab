@@ -19,24 +19,24 @@ afterEach(()=>{Object.assign(testModule,{version:1,spend:4,grant:2,refuse:false}
 const command={type:'cabins' as const,action:'visit'}
 function record(){
  const state=createInitialState(42,0);state.balances.credits=10
- return {snapshot:{version:1,schemaVersion:25,state,claims:[]},initial:state,pendingCommands:[{command,nowMs:0}],attempt:null}
+ return {snapshot:{version:1,schemaVersion:26,state,claims:[]},initial:state,pendingCommands:[{command,nowMs:0}],attempt:null}
 }
 it('adds the frozen v1 envelope losslessly to v24 and preserves the exact uncertain send',()=>{
  const {cabins,...rest}=createInitialState(42,0);void cabins
  const state={...rest,schemaVersion:24 as const}
  const attempt={key:'00000000-0000-4000-8000-000000000001',eventAt:'1970-01-01T00:00:00.000Z',count:1,payload:{expected_version:1,schema_version:24,state,claims:[],sessions:[]}}
  const out=decodeCache({...record(),snapshot:{version:1,schemaVersion:24,state,claims:[]},initial:state,attempt})
- expect(out.initial).toEqual({...state,schemaVersion:25,cabins:{version:1,data:{}}})
+ expect(out.initial).toEqual({...state,schemaVersion:26,rewardLog:[],cabins:{version:1,data:{}}})
  expect(out.attempt).toEqual(attempt)
 })
 it('upgrades acknowledged cabins only and blocks future acknowledged versions',()=>{
  const raw=record(),state=raw.initial
- const attempt={key:'00000000-0000-4000-8000-000000000001',eventAt:'1970-01-01T00:00:00.000Z',count:1,payload:{expected_version:1,schema_version:25,state,claims:[],sessions:[]}}
+ const attempt={key:'00000000-0000-4000-8000-000000000001',eventAt:'1970-01-01T00:00:00.000Z',count:1,payload:{expected_version:1,schema_version:26,state,claims:[],sessions:[]}}
  testModule.version=2
  const out=decodeCache({...raw,attempt})
  expect(out.initial.cabins).toEqual({version:2,data:{visits:0}})
  expect(out.attempt).toEqual(attempt)
- expect(()=>decodeState({...state,cabins:{version:3,data:{}}},25)).toThrow(FutureSchema)
+ expect(()=>decodeState({...state,cabins:{version:3,data:{}}},26)).toThrow(FutureSchema)
  expect(()=>decodeCache({...raw,initial:{...state,cabins:{version:3,data:null}}})).toThrow(FutureSchema)
  const futureAttempt={...attempt,payload:{...attempt.payload,state:{...state,cabins:{version:99,data:{future:true}}}}}
  expect(decodeCache({...raw,attempt:futureAttempt}).attempt).toEqual(futureAttempt)

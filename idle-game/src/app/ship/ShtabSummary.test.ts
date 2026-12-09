@@ -89,3 +89,10 @@ it('shows repetition counts as optional and removes claimed when a top-up appear
  expect(dayClaimed(state,feed,{...feed.today,pushups:35})).toBe(false)
  w.unmount()
 })
+it('opens reward history from the icon next to reward help',async()=>{
+ const w=mount(ShtabSummary,{props:{state:createInitialState(1,0),feed:{server_now_ms:0,today,yesterday}}})
+ await w.get('[aria-label="История наград"]').trigger('click')
+ expect(w.emitted('history')).toHaveLength(1)
+ expect(w.find('[aria-label="За что награды"]').exists()).toBe(true)
+ w.unmount()
+})

@@ -4,6 +4,7 @@ import { economyConfig,type SaveState } from '../../meta'
 import type { GameFeed } from '../../infra'
 import { activityStatus,dayClaimed,summaryRows } from './shtab-summary'
 import RewardsInfo from './RewardsInfo.vue'
+defineEmits<{history:[]}>()
 const props=defineProps<{feed:GameFeed|null;state:SaveState|null}>()
 const info=ref(false)
 const week=computed(()=>props.feed?.today.sleep_week)
@@ -14,7 +15,7 @@ const columns=computed(()=>props.feed?[
 ].map(col=>({...col,claimed:dayClaimed(props.state,props.feed!,col.day)})):[])
 </script>
 <template>
- <header class="summary-heading"><h2>Из Штаба</h2><button class="ship-button" aria-label="За что награды" @click="info=true">ⓘ</button></header>
+ <header class="summary-heading"><h2>Из Штаба</h2><div class="summary-actions"><button class="ship-button" aria-label="История наград" @click="$emit('history')">◷</button><button class="ship-button" aria-label="За что награды" @click="info=true">ⓘ</button></div></header>
  <table v-if="feed" class="shtab-table">
   <thead><tr><th scope="col">Дела</th><th v-for="column in columns" :key="column.label" scope="col">{{ column.label }}<small v-if="column.claimed">Забрано</small></th></tr></thead>
   <tbody><tr v-for="row in summaryRows" :key="row.id">
@@ -35,7 +36,7 @@ const columns=computed(()=>props.feed?[
 <style scoped>
 .sleep-week-summary{font-size:.8rem;color:var(--ship-text);margin:8px 0;line-height:1.4}
 .summary-heading{display:flex;justify-content:space-between;align-items:center}.summary-heading h2{margin:0;font-size:1rem}
-.summary-heading button{font-size:1.25rem;background:transparent}
+.summary-actions{display:flex;gap:4px}.summary-heading button{min-width:44px;min-height:44px;font-size:1.25rem;background:transparent}
 .shtab-table{width:100%;border-collapse:collapse;text-align:left;font-size:.85rem;table-layout:fixed}
 .shtab-table th,.shtab-table td{padding:6px 4px;border-bottom:1px solid #8aa2bb20}
 .shtab-table th:first-child{width:42%;font-weight:500}.shtab-table td,.shtab-table thead th:not(:first-child){text-align:center}

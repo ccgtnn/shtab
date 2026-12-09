@@ -1,4 +1,5 @@
 import { dayOrdinal,dayFromOrdinal,type GameDay } from '../core'
+import type { RewardPart } from './reward-log'
 import { activeSeason } from './seasons'
 import type { SaveState, Claim, Claimed, FeedDay, LegacyFeedDay, StreakKind, ChestKind } from './state'
 import { zeroAmounts, type EconomyConfig } from './economy/config'
@@ -23,12 +24,17 @@ export function sleepStreakReward(streak:number,config:EconomyConfig):number {
   return streak>0&&streak%long.every===0?long.crystals:streak>0&&streak%short.every===0?short.crystals:0
 }
 export function shtabReward(state: SaveState, feed: FeedDay, claimed: Claimed[], config: EconomyConfig) {
-  const day = feed.day, reward = zeroAmounts(), claims: Claim[] = []
+  const day = feed.day, reward = zeroAmounts(), claims: Claim[] = [], parts:RewardPart[]=[]
+  let checkpoint=zeroAmounts()
   const previous = (prefix: string) => {
     const key = prefix + ':' + day
     return Math.max(state.localClaims[key] ?? 0, ...claimed.filter(c => c.key === key).map(c => c.ratio ?? 1))
   }
   const claim = (prefix: string, ratio?: number) => {
+    const amounts=zeroAmounts()
+    for(const currency of ['credits','heroXp','essence','crystals'] as const)amounts[currency]=Math.max(0,reward[currency]-checkpoint[currency])
+    checkpoint={...reward}
+    parts.push({source:prefix.startsWith('sleep-week-')?'sleep-week':prefix==='chest-ideal-sleep'?'ideal-sleep':prefix,amounts,factDay:day})
     const key = prefix + ':' + day
     state.localClaims[key] = ratio ?? 1
     claims.push(ratio === undefined ? { key, day } : { key, day, ratio })
@@ -105,7 +111,7 @@ export function shtabReward(state: SaveState, feed: FeedDay, claimed: Claimed[],
     if(kind==='ideal_sleep')reward.crystals+=config.idealSleep.crystals
     claim(key)
   }
-  return { reward, claims }
+  return { reward, claims, parts }
 }
 
 export function sleepWeekStart(day:GameDay){const n=dayOrdinal(day);return dayFromOrdinal(n-((n+3)%7+7)%7)}

@@ -1,3 +1,5 @@
+import { recordRewardLog,receivedItems,rewardSource,type RewardPart } from './reward-log'
+import { currencies } from './economy/config'
 import { applyCabins,type CabinsFacts } from '../../../idle-game-cabins/src/logic'
 import { applySafeAction,isSafeCommand,type SafeCommand } from './safe'
 import { applyFactionChest,type FactionChestCommand } from './faction-chests'
@@ -79,12 +81,23 @@ export function applyCommand(state: SaveState, cmd: Command, nowMs: number, conf
   observeClock(draft, nowMs, config)
   resetNeurosync(draft,bonusDay)
   let reward = zeroAmounts(), claims: Claim[] = [], sessions: GameSession[] = []
+  let rewardParts:RewardPart[]=[]
+  const finish=(credited:Amounts)=>{
+    if(cmd.type!=='safe-withdraw'&&cmd.type!=='hero-reset'){
+      const source=rewardSource(cmd.type)
+      const parts=rewardParts.length?rewardParts:[{source,amounts:credited}]
+      recordRewardLog(draft,bonusDay,nowMs,parts,credited,receivedItems(state,draft))
+    }
+    if(cmd.type!=='cabins')pruneClaimHistory(draft,today)
+    return ok({state:draft,claims,sessions,reward})
+  }
   switch (cmd.type) {
     case 'cabins': {
       const result=applyCabins(state.cabins,cmd.action,{serverDay:null,today:null,yesterday:null,...cabinsFacts,nowMs,ownedHeroes:Object.keys(state.heroes),balances:state.balances})
       if(!result)return err('INVALID_COMMAND')
       draft.cabins=result.state;draft.balances=result.balances
-      return ok({state:draft,claims:[],sessions:[],reward:result.grant})
+      reward=result.grant
+      return finish(result.grant)
     }
     case 'safe-upgrade':case 'safe-settle':case 'safe-deposit':case 'safe-withdraw':case 'safe-collect': {
       const error=applySafeAction(draft,cmd,config)
@@ -112,7 +125,7 @@ export function applyCommand(state: SaveState, cmd: Command, nowMs: number, conf
     case 'CLAIM_SHTAB_DAY': {
       if (!validFeed(cmd.feedDay)) return err('INVALID_COMMAND')
       const result = shtabReward(draft, cmd.feedDay, cmd.claimed, config)
-      reward = result.reward; claims = result.claims
+      reward = result.reward; claims = result.claims; rewardParts=result.parts
       break
     }
     case 'sandbox-chapter': case 'sandbox-level': case 'sandbox-resources': case 'sandbox-equipment':
@@ -215,7 +228,9 @@ export function applyCommand(state: SaveState, cmd: Command, nowMs: number, conf
     }
     default: return err('INVALID_COMMAND')
   }
+  const beforeCredit={...draft.balances}
   creditReward(draft, reward)
-  pruneClaimHistory(draft,today)
-  return ok({ state: draft, claims, sessions, reward })
+  const credited=zeroAmounts()
+  for(const currency of currencies)credited[currency]=draft.balances[currency]-beforeCredit[currency]+Math.max(0,beforeCredit[currency]-state.balances[currency])
+  return finish(credited)
 }

@@ -189,3 +189,15 @@ it('late curve is continuous, monotone and leaves boss premiums intact',()=>{
   }
   expect(enemyGrowth(901,economyConfig)/enemyGrowth(900,economyConfig)).toBeCloseTo(c.endlessLateGrowth,10)
 })
+
+it('records three rewarded campaign battles once each and starts a new day row',()=>{
+ let state=strong()
+ state.rewardLog=[]
+ for(let n=0;n<3;n++)state=fight(state).state
+ expect(state.rewardLog.filter(row=>row.source==='campaign')).toMatchObject([{count:3}])
+ const before=state.balances.credits
+ const result=applyCommand(state,{type:'battle-resolve',chapter:state.campaign.chapter,stage:state.campaign.stage,seed:state.campaignRng},0,economyConfig,'1970-01-02')
+ if(!result.ok)throw Error(result.error)
+ expect(result.value.state.rewardLog.filter(row=>row.source==='campaign')).toHaveLength(2)
+ expect(result.value.state.rewardLog.find(row=>row.day==='1970-01-02')?.amounts.credits).toBe(result.value.state.balances.credits-before)
+})

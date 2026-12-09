@@ -6,7 +6,7 @@ import ScreenBackdrop from './ScreenBackdrop.vue'
 import ScreenHeader from './ScreenHeader.vue'
 import { artUrl } from './ship/layout'
 const props=defineProps<{state:SaveState;day:GameDay;busy:boolean;dispatch:(command:Command)=>Promise<boolean>}>()
-defineEmits<{back:[]}>()
+defineEmits<{back:[];tree:[]}>()
 const working=ref(false),notice=ref('')
 const event=computed(()=>activeSeason(props.day))
 const cells=computed(()=>economyConfig.seasons.advent.map((gift,index)=>({day:index+1,date:index+18,gift,status:adventAvailability(props.state,index+1,props.day)})))
@@ -21,6 +21,7 @@ async function claim(day:number){
  <ScreenHeader title="Новогодний календарь" @back="$emit('back')" />
  <p v-if="event.eventYear===null" class="ship-placeholder">Календарь откроется 18 декабря. Заберите подарки до конца игрового дня 14 января.</p>
  <template v-else>
+  <button class="ship-button" aria-label="Ёлка корабля" @click="$emit('tree')">🎄 Ёлка корабля</button>
   <p>Подарки {{ event.eventYear }} года · пропущенные дни доступны до 14 января включительно.</p>
   <div class="advent-grid">
    <button v-for="cell in cells" :key="cell.day" class="ship-button advent-cell" :class="'advent-'+cell.status" :disabled="busy||working||cell.status!=='available'" :aria-label="cell.date+' декабря · '+(cell.status==='claimed'?'получено':cell.status==='future'?'позже':'забрать подарок')" @click="claim(cell.day)">

@@ -19,7 +19,7 @@ function setup(offset=0){
  state=createInitialState(42,mock.now);state.balances.credits=1000;state.heroes.vale={level:1,stars:1,breakthroughs:[],invested:{credits:0,heroXp:0,essence:0}}
  const day={day:event.day,sleep_logged:false,bed_before_target:false,workout_done:false,workout_is_pr:false,habits_done:0,habits_total:0,habits_points_done:0,habits_points_total:0,main_task_done:false}
  feed={server_now_ms:event.startMs+60000,today:day,yesterday:{...day,day:'2026-12-08'}}
- mock.load.mockImplementation(async()=>({version,schemaVersion:26,state,claims:[]}));mock.feed.mockResolvedValue(feed)
+ mock.load.mockImplementation(async()=>({version,schemaVersion:state.schemaVersion,state,claims:[]}));mock.feed.mockResolvedValue(feed)
  mock.write.mockImplementation(async(payload:CommitPayload<WireSaveState>)=>{state=decodeState(payload.state,payload.schema_version);return ++version})
  mock.persist.mockImplementation((next:typeof record)=>{record=JSON.parse(JSON.stringify(next)) as typeof record})
 }

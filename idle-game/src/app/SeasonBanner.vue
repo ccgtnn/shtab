@@ -4,8 +4,8 @@ import { activeSeason,factionChestWindow,factionNames } from '../meta'
 import type { GameDay } from '../core'
 import { seasonInfo } from './season-info'
 import { artUrl } from './ship/layout'
-const props=defineProps<{day:GameDay}>()
-defineEmits<{calendar:[];chests:[]}>()
+const props=defineProps<{day:GameDay;treeVisible?:boolean}>()
+defineEmits<{calendar:[];chests:[];tree:[]}>()
 const chest=computed(()=>factionChestWindow(props.day))
 const season=computed(()=>activeSeason(props.day))
 const info=computed(()=>seasonInfo[season.value.id])
@@ -17,9 +17,11 @@ const info=computed(()=>seasonInfo[season.value.id])
   <div><h2>{{ info.title }}</h2><p><span v-for="line in info.bonus.split(' · ')" :key="line">{{ line }}</span></p>
    <button v-if="season.id==='new-year'&&!chest" class="ship-button" @click="$emit('calendar')">Календарь</button>
   </div>
+  <button v-if="treeVisible" class="tree-entry ship-button" aria-label="Ёлка корабля" @click="$emit('tree')">🎄</button>
  </section><button v-if="chest" class="faction-event-line" @click="$emit('chests')">Сундуки: {{ factionNames[chest.event.faction] }} · {{ chest.active?'ещё':'через' }} {{ chest.days }} дн.</button></div>
 </template>
 <style scoped>
+.tree-entry{flex:none;min-width:44px;min-height:44px;font-size:24px;margin-left:auto}
 .has-chest .season-banner{padding:6px;gap:8px}.has-chest .season-banner>img{width:44px;height:44px}.has-chest .season-banner h2{font-size:14px}.has-chest .season-banner p{font-size:11px;line-height:1.2;margin:2px 0}.compact-calendar{flex:none;width:44px;height:44px;padding:0;border:0;background:transparent;cursor:pointer}.compact-calendar img{width:40px;height:40px}
 .season-banner-wrap{display:grid;gap:4px}.faction-event-line{min-height:44px;padding:6px 10px;border:1px solid #eac66a;border-radius:10px;background:#101b2c;color:#f1d18a;font:inherit;font-size:13px;text-align:left}
 .season-banner {display:flex;gap:10px;align-items:center;padding:9px 10px;border:1px solid var(--season-accent);border-radius:12px;background:#101b2c}

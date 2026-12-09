@@ -6,13 +6,13 @@ const dayFacts=(day:string)=>({day,sleep_logged:false,bed_before_target:false,wa
 const at=(day:string,hour=12)=>Date.parse(day+'T00:00:00Z')+(hour-5)*3600000
 const facts=(day='2026-12-09',ownedHeroes=['vale']):CabinsFacts=>({serverDay:day,nowMs:at(day),ownedHeroes,today:dayFacts(day),yesterday:dayFacts(dayFromNumber(dayNumber(day)-1)),balances:amounts()})
 function apply(state:CabinsState,action:unknown,f:CabinsFacts){const out=applyCabins(state,action,f);if(!out)throw Error('Action rejected: '+JSON.stringify(action));return out}
-function withTrust(trust:number):CabinsState{return {version:3,data:{...emptyTrustData(),heroes:{vale:{...emptyRelationship(),trust}}}}}
+function withTrust(trust:number):CabinsState{return {version:3,data:{...{heroes:{},completed:[],requestAnchor:null},heroes:{vale:{...emptyRelationship(),trust}}}}}
 const eventFacts=(kind:'dialogue'|'gift',state=initialCabins(),day='2026-12-09')=>{const f=facts(day),event=dailyEvents(day,f.ownedHeroes).find(e=>e.kind===kind)!;f.nowMs=event.startMs;expect(activeEvents(state,f)).toContainEqual(event);return {f,event}}
 it('migrates strict v1 data without loss or mutation and rejects future data',()=>{
  const old={version:1,data:{}},out=upgradeCabins(old)
- expect(out).toEqual({version:3,data:emptyTrustData()});expect(old).toEqual({version:1,data:{}})
+ expect(out).toEqual({version:4,data:emptyTrustData()});expect(old).toEqual({version:1,data:{}})
  expect(()=>upgradeCabins({version:1,data:{extra:1}})).toThrow('INVALID_CABINS')
- expect(()=>upgradeCabins({version:4,data:{}})).toThrow('FUTURE_SCHEMA')
+ expect(()=>upgradeCabins({version:5,data:{}})).toThrow('FUTURE_SCHEMA')
  expect(relationship(out,'new')).toEqual(emptyRelationship())
 })
 it('schedules a deterministic year with three dialogues/two gifts, 08–21 windows and six-day topic spacing',()=>{

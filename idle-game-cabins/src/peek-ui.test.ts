@@ -1,10 +1,10 @@
 import { mount } from '@vue/test-utils'
 import { expect,it,vi } from 'vitest'
-import { initialCabins,emptyTrustData,emptyRelationship,peekWindows,type CabinsState,type CabinsFacts } from './logic'
+import { initialCabins,emptyRelationship,peekWindows,type CabinsState,type CabinsFacts } from './logic'
 import TrustInteraction from './TrustInteraction.vue'
 import CabinRoom from './CabinRoom.vue'
 import { stories } from './content/stories'
-const state:CabinsState={version:3,data:{...emptyTrustData(),heroes:{vale:{...emptyRelationship(),clues:[0]}}}}
+const state:CabinsState={version:3,data:{...{heroes:{},completed:[],requestAnchor:null},heroes:{vale:{...emptyRelationship(),clues:[0]}}}}
 const base={state,heroId:'vale',trust:0,artUrl:(id:string)=>id+'.webp',day:'2026-12-09',busy:false}
 it.each([true,false])('shows question → reply → choices → authored reaction and outcome (%s)',async good=>{
  const dispatch=vi.fn(()=>true),topic=stories.vale!.topics[0]!

@@ -1,4 +1,4 @@
-import { emptyTrustData,validateTrustData,validateTrustAction,applyTrust,migrateTrustV2 } from './trust'
+import { emptyTrustData,validateTrustData,validateTrustAction,applyTrust,migrateTrustV2,migrateTrustV3 } from './trust'
 export * from './trust'
 export interface CabinsState { version: number; data: Record<string, unknown> }
 export type CabinsAmounts = Record<'credits' | 'heroXp' | 'essence' | 'crystals', number>
@@ -36,12 +36,12 @@ export interface CabinsModule {
  validateAction(action: unknown): boolean
  apply(data: Record<string, unknown>, action: unknown, facts: CabinsFacts): CabinsEffect | null
 }
-export const CABINS_VERSION = 3
+export const CABINS_VERSION = 4
 export const cabinsModule: CabinsModule = {
  version: CABINS_VERSION,
  initialData: emptyTrustData,
- validate: (data, version) => version === 3 ? validateTrustData(data) : version === 2 ? validateTrustData(data,2) : version === 1 && !!data && typeof data === 'object' && Object.getPrototypeOf(data) === Object.prototype && Object.keys(data).length === 0,
- migrations: {1:()=>({heroes:{},completed:[],requestAnchor:null}),2:migrateTrustV2},
+ validate: (data, version) => version === 4 ? validateTrustData(data) : version === 3 ? validateTrustData(data,3) : version === 2 ? validateTrustData(data,2) : version === 1 && !!data && typeof data === 'object' && Object.getPrototypeOf(data) === Object.prototype && Object.keys(data).length === 0,
+ migrations: {1:()=>({heroes:{},completed:[],requestAnchor:null}),2:migrateTrustV2,3:migrateTrustV3},
  validateAction: validateTrustAction,
  apply: applyTrust,
 }
@@ -84,3 +84,5 @@ export function phraseIndex(day: string, count: number, salt = '') {
  for (const char of day + salt) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619) >>> 0
  return count > 0 ? hash % count : 0
 }
+
+export * from './newyear'

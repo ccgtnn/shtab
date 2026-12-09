@@ -441,6 +441,6 @@ it('migrates v25 with an empty reward log and retains exact in-flight bytes',()=
  const attempt={key:'00000000-0000-4000-8000-000000000026',eventAt:'1970-01-01T00:00:00Z',count:1,payload:{expected_version:1,schema_version:25,state:old,claims:[],sessions:[]}}
  const bytes=JSON.stringify(attempt)
  const decoded=decodeCache({initial:old,snapshot:{version:1,schemaVersion:25,state:old,claims:[]},pendingCommands:[{command:{type:'COLLECT_AFK'},nowMs:0}],attempt})
- expect(decoded.initial).toEqual({...old,schemaVersion:26,rewardLog:[]})
+ expect(decoded.initial).toEqual({...old,schemaVersion:CURRENT_SCHEMA,rewardLog:[]})
  expect(JSON.stringify(decoded.attempt)).toBe(bytes)
 })

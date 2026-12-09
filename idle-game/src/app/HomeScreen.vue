@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { towerUnlocked,cabinScreenFacts,cabinsActivity,factionChestWindow,eveningCompanion,eveningIndex } from '../meta'
+import { treeYear,treeStar,towerUnlocked,cabinScreenFacts,cabinsActivity,factionChestWindow,eveningCompanion,eveningIndex } from '../meta'
 import type { GameDay } from '../core'
 import type { GameStore,ScreenNavigation } from './use-screen-navigation'
 import SeasonBanner from './SeasonBanner.vue'
@@ -23,7 +23,8 @@ const cargoCount=computed(()=>Object.values(props.game.view.state?.inventory??{}
 const canClaim=computed(()=>availableClaims(props.game.view.state,props.game.view.feed))
 </script>
 <template>
-      <SeasonBanner :day="day" @calendar="page='season-calendar'" @chests="openFactionChests" />
+      <SeasonBanner :day="day" :tree-visible="!!treeYear(game.view.feed?.today.day)" @tree="page='tree'" @calendar="page='season-calendar'" @chests="openFactionChests" />
+      <button v-if="game.view.state&&treeStar(game.view.state.events,game.view.feed?.today.day)" class="ship-button tree-home-star" aria-label="Ёлка со звездой" @click="page='tree'">🎄⭐</button>
       <p v-if="game.view.blocked" class="ship-warning blocked-reason" role="alert">{{ game.view.notice||'Сохранение остановлено. Дождитесь восстановления доступа к сохранению.' }}</p>
       <ShipPanel class="home-ship" :class="{'with-faction-event':factionChestWindow(day),'soft-evening':phase!=='day'}" v-if="game.view.state" :day="day" :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch">
         <template #cargo>
@@ -53,6 +54,7 @@ const canClaim=computed(()=>availableClaims(props.game.view.state,props.game.vie
       <p v-if="game.view.notice&&!game.view.blocked" class="ship-warning" role="status">{{ game.view.notice }}</p>
 </template>
 <style scoped>
+.tree-home-star{justify-self:end;min-width:44px;min-height:44px;font-size:24px}
 .cabins-ready{position:absolute;right:5px;top:6px;width:9px;height:9px;border:1px solid #d0e9ff;border-radius:50%;background:#49a9ef;box-shadow:0 0 7px #49a9ef}
 .evening-remark{position:absolute;z-index:5;top:0;left:calc(50% - 82px);width:164px;min-height:36px;padding:4px;display:flex;align-items:center;gap:5px;border-radius:12px;background:#101827ee;color:#f1e2bf;font-size:10px;line-height:1.3;pointer-events:none}.evening-remark img{flex:none;border-radius:50%;object-fit:cover;border:1px solid #bca378}.evening-remark span{min-width:0;overflow-wrap:anywhere}
 .home-ship :deep(.ship-space),.home-ship :deep(.ship-base),.home-ship :deep(.ship-lit),.home-ship :deep(.ship-life){transition:filter 2s ease,opacity 2s ease}

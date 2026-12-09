@@ -1,7 +1,7 @@
 export { cabinsErrorMessage } from '../../../idle-game-cabins/src/logic'
 import { recordRewardLog,receivedItems,rewardSource,type RewardPart } from './reward-log'
 import { currencies } from './economy/config'
-import { applyCabins,cabinsRejection,type CabinsRejection,type CabinsFacts } from '../../../idle-game-cabins/src/logic'
+import { applyCabins,cabinsRejection,type CabinsRejection } from '../../../idle-game-cabins/src/logic'
 import { applySafeAction,isSafeCommand,type SafeCommand } from './safe'
 import { applyFactionChest,type FactionChestCommand } from './events'
 import { dayOrdinal, ok, err, type GameDay, type Result } from '../core'
@@ -26,13 +26,14 @@ import { applyEquipmentAction,campaignEquipment,collectEquipment,type EquipmentA
 
 import { applyResonanceAction,type ResonanceAction } from './resonance'
 
-import { activeSeason,claimAdvent,seasonGameDay } from './events'
-import { applyItemAction,applyOpenGifts,type ItemAction } from './items'
+import { lightTree,type TreeFacts,activeSeason,claimAdvent,seasonGameDay } from './events'
+import { grantItems,applyItemAction,applyOpenGifts,type ItemAction } from './items'
 import { applyTowerBattle } from './tower'
 import type { TowerMatch3Move } from './tower-match3'
 import { applySandboxAction, type SandboxAction } from './sandbox'
 import { applyBonusBoard,type BonusBoardCommand } from './bonus-board'
 export type Command =
+  | {type:'tree-light';day:string}
   | {type:'cabins';action:unknown}
   | SafeCommand
   | FactionChestCommand
@@ -56,7 +57,7 @@ export type Command =
   | { type: 'UPGRADE_COMPARTMENT'; id: CompartmentId }
 export type CommandError = CabinsRejection | SummonError | HeroError | 'INVALID_DAY' | 'INVALID_COMMAND' | 'INVALID_TIME' | 'INSUFFICIENT_RESOURCES' | 'MAX_LEVEL'
 export interface CommandResult { state: SaveState; claims: Claim[]; sessions: GameSession[]; reward: Amounts }
-export function applyCommand(state: SaveState, cmd: Command, nowMs: number, config: EconomyConfig = economyConfig, currentDay?: GameDay, allowDevHeroGrant = false, neurosyncDay?:GameDay, cabinsFacts?:Pick<CabinsFacts,'serverDay'|'today'|'yesterday'>): Result<CommandResult, CommandError> {
+export function applyCommand(state: SaveState, cmd: Command, nowMs: number, config: EconomyConfig = economyConfig, currentDay?: GameDay, allowDevHeroGrant = false, neurosyncDay?:GameDay, feedFacts?:TreeFacts): Result<CommandResult, CommandError> {
   if (!Number.isSafeInteger(nowMs) || nowMs < 0) return err('INVALID_TIME')
   // Legacy uncommitted batch commands cannot establish a start zone. In-flight
   // wire requests remain unchanged in the cache and can still be acknowledged.
@@ -95,8 +96,17 @@ export function applyCommand(state: SaveState, cmd: Command, nowMs: number, conf
     return ok({state:draft,claims,sessions,reward})
   }
   switch (cmd.type) {
+    case 'tree-light': {
+      if(!feedFacts)return err('INVALID_COMMAND')
+      const result=lightTree(state.events,cmd.day,feedFacts)
+      if(!result)return err('INVALID_COMMAND')
+      if(!grantItems(draft,Object.entries(result.items).map(([itemId,count])=>({itemId,count})),config))return err('INVALID_COMMAND')
+      draft.events=result.state;reward.crystals=result.crystals
+      rewardParts=[{source:'new-year-tree',factDay:cmd.day,amounts:reward}]
+      break
+    }
     case 'cabins': {
-      const facts={serverDay:null,today:null,yesterday:null,...cabinsFacts,nowMs,ownedHeroes:Object.keys(state.heroes),balances:state.balances}
+      const facts={serverDay:null,today:null,yesterday:null,...feedFacts,nowMs,ownedHeroes:Object.keys(state.heroes),balances:state.balances}
       const result=applyCabins(state.cabins,cmd.action,facts)
       if(!result)return err(cabinsRejection(state.cabins,cmd.action,facts))
       draft.cabins=result.state;draft.balances=result.balances
@@ -234,6 +244,7 @@ export function applyCommand(state: SaveState, cmd: Command, nowMs: number, conf
   }
   const beforeCredit={...draft.balances}
   creditReward(draft, reward)
+  if(cmd.type==='tree-light'&&currencies.some(currency=>!Number.isSafeInteger(draft.balances[currency])))return err('INVALID_COMMAND')
   const credited=zeroAmounts()
   for(const currency of currencies)credited[currency]=draft.balances[currency]-beforeCredit[currency]+Math.max(0,beforeCredit[currency]-state.balances[currency])
   return finish(credited)

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed,nextTick,onBeforeUnmount,ref,watch } from 'vue'
-import { activeEvents,requestFor,relationship,newChapters,peekFor,type CabinHero,type EveningPhase,type CabinsState,type CabinsFacts } from './logic'
+import { newYearGiftAvailable,newYearSceneAvailable,activeEvents,requestFor,relationship,newChapters,peekFor,type CabinHero,type EveningPhase,type CabinsState,type CabinsFacts } from './logic'
 import ScreenHeader from './ScreenHeader.vue'
 import CabinRoom from './CabinRoom.vue'
 const props=defineProps<{cabins:CabinsState;heroes:readonly CabinHero[];artUrl:(id:string)=>string;phase:EveningPhase;nightDay:string;busy:boolean;facts?:CabinsFacts;dispatch:(action:unknown)=>unknown}>()
@@ -16,6 +16,8 @@ async function claimRequest(){
  try{if(await props.dispatch({type:'request',day:request.value.day,heroId:request.value.heroId})===false)notice.value='Сейчас это недоступно'}finally{requestWorking.value=false}
 }
 function badge(id:string){
+ if(newYearGiftAvailable(props.cabins,facts.value,id))return {icon:'🎁',points:'',label:'Подарок тебе'}
+ if(newYearSceneAvailable(props.cabins,facts.value,id))return {icon:'🎄',points:'+5',label:'Новогодняя сценка'}
  if(newChapters(props.cabins,id).length)return {icon:'📖',points:'',label:'Новая глава'}
  if(events.value.some(e=>e.heroId===id&&e.kind==='dialogue'))return {icon:'💬',points:'+2',label:'Разговор, +2 доверия'}
  if(events.value.some(e=>e.heroId===id&&e.kind==='gift'))return {icon:'🎁',points:'+3',label:'Подарок, +3 доверия'}

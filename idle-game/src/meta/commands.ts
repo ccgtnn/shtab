@@ -60,7 +60,7 @@ export function commandNeedsFeed(command:Command):boolean {
   return command.type==='cabins'||command.type==='tree-light'
 }
 export type CommandError = CabinsRejection | SummonError | HeroError | 'INVALID_DAY' | 'INVALID_COMMAND' | 'INVALID_TIME' | 'INSUFFICIENT_RESOURCES' | 'MAX_LEVEL'
-export interface CommandResult { state: SaveState; claims: Claim[]; sessions: GameSession[]; reward: Amounts }
+export interface CommandResult { noOp:boolean; state: SaveState; claims: Claim[]; sessions: GameSession[]; reward: Amounts }
 export function applyCommand(state: SaveState, cmd: Command, nowMs: number, config: EconomyConfig = economyConfig, currentDay?: GameDay, allowDevHeroGrant = false, neurosyncDay?:GameDay, feedFacts?:TreeFacts): Result<CommandResult, CommandError> {
   if (!Number.isSafeInteger(nowMs) || nowMs < 0) return err('INVALID_TIME')
   // Legacy uncommitted batch commands cannot establish a start zone. In-flight
@@ -76,7 +76,7 @@ export function applyCommand(state: SaveState, cmd: Command, nowMs: number, conf
   const bonusDay=isSafeCommand(cmd)&&cmd.feed?cmd.feed.today.day:neurosyncDay??today
   const noOp=()=>{
     const draft=cloneState(state);pruneClaimHistory(draft,today)
-    return ok({state:draft,claims:[],sessions:[],reward:zeroAmounts()})
+    return ok({noOp:true,state:draft,claims:[],sessions:[],reward:zeroAmounts()})
   }
   if (cmd.type === 'RECORD_PRACTICE') {
     if (!Number.isFinite(dayOrdinal(cmd.day))) return err('INVALID_DAY')
@@ -97,7 +97,7 @@ export function applyCommand(state: SaveState, cmd: Command, nowMs: number, conf
       recordRewardLog(draft,bonusDay,nowMs,parts,credited,receivedItems(state,draft))
     }
     if(cmd.type!=='cabins')pruneClaimHistory(draft,today)
-    return ok({state:draft,claims,sessions,reward})
+    return ok({noOp:cmd.type==='CLAIM_SHTAB_DAY'&&!claims.length,state:draft,claims,sessions,reward})
   }
   switch (cmd.type) {
     case 'tree-light': {
@@ -119,7 +119,7 @@ export function applyCommand(state: SaveState, cmd: Command, nowMs: number, conf
     }
     case 'safe-upgrade':case 'safe-settle':case 'safe-deposit':case 'safe-withdraw':case 'safe-collect': {
       const error=applySafeAction(draft,cmd,config)
-      if(error==='NO_OP')return ok({state,claims:[],sessions:[],reward:zeroAmounts()})
+      if(error==='NO_OP')return ok({noOp:true,state,claims:[],sessions:[],reward:zeroAmounts()})
       if(error)return err(error)
       break
     }

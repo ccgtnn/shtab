@@ -17,7 +17,7 @@ it('migrates v26 losslessly, preserves its exact in-flight payload and blocks fu
  expect(()=>decodeState({...current,events:{version:2,data:null}},CURRENT_SCHEMA)).toThrow(FutureSchema)
  expect(()=>decodeCache({...raw,initial:{...current,events:{version:2,data:{}}}})).toThrow(FutureSchema)
  const uncertain={...attempt,payload:{...attempt.payload,schema_version:27,state:{...current,schemaVersion:27,events:{version:99,data:{future:true}}}}}
- expect(decodeCache({...raw,attempt:uncertain}).attempt).toEqual(uncertain)
+ expect(()=>decodeCache({...raw,attempt:uncertain})).toThrow(FutureSchema)
 })
 it('grants the ten levels atomically through core resources and records their source',()=>{
  let state=createInitialState(42,at('2026-12-18'))

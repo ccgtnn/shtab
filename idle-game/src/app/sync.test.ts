@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import { CURRENT_SCHEMA,afkStatus,economyConfig,createInitialState, type Command, type SaveState, type WireSaveState } from '../meta'
+import { CURRENT_SCHEMA,applyCommand,afkStatus,economyConfig,createInitialState, type Command, type SaveState, type WireSaveState } from '../meta'
 import { VersionConflict, ClaimRejected, Offline, rpcError, type GameFeed, type ServerSnapshot, type CacheRecord, type CommitPayload } from '../infra'
 import { GameSync, type SyncView } from './sync'
 import { replay } from './replay'
@@ -378,4 +378,100 @@ it('notifies after each successful server synchronization and skips failures',as
  h.load.mockRejectedValueOnce(new Offline())
  await controller.sync();expect(onSynced).toHaveBeenCalledTimes(2)
  controller.dispose()
+})
+
+it('queues ordered clicks during an unresolved send and drains them once in the next request',async()=>{
+ const h=harness(),s=h.make();h.setCurrent(snapshot(1,{...initial,balances:{...initial.balances,credits:10000,crystals:1000}}));await s.sync()
+ expect(s.dispatch({type:'COLLECT_AFK'})).toBe(true)
+ let release!:()=>void,started!:()=>void
+ const sending=new Promise<void>(resolve=>{started=resolve})
+ const held=new Promise<void>(resolve=>{release=resolve})
+ const write=h.write.getMockImplementation()!
+ h.write.mockImplementationOnce(async(...args)=>{started();await held;return write(...args)})
+ const syncing=s.sync();await sending
+ const frozen=structuredClone(h.cache.load()!.attempt)
+ expect(h.view.busy).toBe(true)
+ expect(s.dispatch({type:'UPGRADE_COMPARTMENT',id:'bridge'})).toBe(true)
+ expect(s.dispatch({type:'UPGRADE_COMPARTMENT',id:'bridge'})).toBe(true)
+ expect(h.view.state?.compartments.bridge).toBe(3)
+ expect(s.dispatch({type:'safe-deposit',amount:100})).toBe(true)
+ expect(s.dispatch({type:'safe-withdraw'})).toBe(true)
+ expect(h.cache.load()!.pendingCommands.slice(-2).map(p=>p.command)).toMatchObject([{type:'safe-deposit',expectedPrincipal:0},{type:'safe-withdraw',expectedPrincipal:100}])
+ expect(h.cache.load()!.attempt).toEqual(frozen)
+ expect(h.cache.load()!.pendingCommands.map(p=>p.command.type)).toEqual(['COLLECT_AFK','UPGRADE_COMPARTMENT','UPGRADE_COMPARTMENT','safe-deposit','safe-withdraw'])
+ expect(s.sync()).toBe(syncing)
+ release();await syncing
+ expect(h.write).toHaveBeenCalledTimes(2)
+ expect(h.write.mock.calls.map(([p])=>p.expected_version)).toEqual([1,2])
+ expect(h.write.mock.calls.map(([p])=>p.state.compartments.bridge)).toEqual([1,3])
+ expect(h.write.mock.calls[1]![0].state).toMatchObject({safe:{principal:0}})
+ expect(h.write.mock.calls[1]![1]).not.toBe(h.write.mock.calls[0]![1])
+ expect(h.view.pending).toBe(0)
+ await s.sync();expect(h.write).toHaveBeenCalledTimes(2)
+})
+it('keeps a click queued during send failure without an automatic retry loop',async()=>{
+ const h=harness(),s=h.make();await s.sync();s.dispatch({type:'COLLECT_AFK'})
+ h.write.mockImplementationOnce(async()=>{expect(s.dispatch({type:'UPGRADE_COMPARTMENT',id:'bridge'})).toBe(true);throw new Offline()})
+ await s.sync()
+ expect(h.write).toHaveBeenCalledTimes(1);expect(h.view.pending).toBe(2)
+ await s.sync();expect(h.view.pending).toBe(0);expect(h.view.state?.compartments.bridge).toBe(2)
+})
+it('hydrates the valid actions around an obsolete action and shows the partial recovery notice',()=>{
+ const h=harness(),s=h.make()
+ const record=decodeCache({snapshot:snapshot(),initial,pendingCommands:[
+  {command:{type:'COLLECT_AFK'},nowMs:now},
+  {command:{type:'removed-command'},nowMs:now},
+  {command:{type:'UPGRADE_COMPARTMENT',id:'bridge'},nowMs:now},
+ ],attempt:null})
+ h.cache.save(record);s.hydrate()
+ expect(h.view.pending).toBe(2);expect(h.view.state?.compartments.bridge).toBe(2)
+ expect(h.view.notice).toBe('Часть несинхронизированных действий устарела после обновления и не применена')
+})
+
+it.each(['safe-settle','CLAIM_SHTAB_DAY','RECORD_PRACTICE','TRAINING_ROUND'] as const)('uses the explicit noOp flag for %s in dispatch and replay',async kind=>{
+ let state=createInitialState(42,0)
+ const round={difficulty:10,q:1,passedAntiAfk:true,durationMs:1000,interrupted:true}
+ let command:Command,active:Command
+ if(kind==='safe-settle'){
+  active={type:kind,feed}
+  const settled=applyCommand(state,active,now)
+  if(!settled.ok)throw Error(settled.error)
+  expect(settled.value.noOp).toBe(false)
+  state=settled.value.state;command=active
+ }else if(kind==='CLAIM_SHTAB_DAY'){
+  command={...claim,feedDay:blank(today)} as Command
+  active=claim
+ }else if(kind==='RECORD_PRACTICE'){
+  command={type:kind,day:today,game:'stroop',round}
+  active={...command,round:{...round,interrupted:false}}
+ }else{
+  state.training={id:'no-op',day:today,zone:'morning',attempt:1,games:['stroop','memory','nback','stroop'],rounds:[],reward:null}
+  command={type:kind,id:'no-op',index:0,game:'stroop',round,serverToday:today}
+  active={...command,round:{...round,interrupted:false}}
+ }
+ const before=structuredClone(state),result=applyCommand(state,command,now)
+ expect(result.ok&&result.value.noOp).toBe(true)
+ expect(state).toEqual(before)
+ const cached={snapshot:snapshot(1,state),initial:state,pendingCommands:[{command,nowMs:now}],attempt:null}
+ const played=replay(cached,null)
+ expect(played.kept).toEqual([]);expect(played.dropped).toBe(0)
+ expect(played.claims).toEqual([]);expect(played.sessions).toEqual([]);expect(played.state).toEqual(state)
+ if(kind!=='safe-settle')expect(applyCommand(state,active,now)).toMatchObject({ok:true,value:{noOp:false}})
+ const h=harness(),s=h.make();h.setCurrent(snapshot(1,state));await s.sync()
+ expect(s.dispatch(command)).toBe(false);expect(h.view.pending).toBe(0)
+ await s.sync();expect(h.write).not.toHaveBeenCalled()
+})
+it('acknowledges a frozen attempt whose local commands are all obsolete without consuming its valid suffix',async()=>{
+ const h=harness(),s=h.make()
+ const paid={...initial,balances:{...initial.balances,credits:1000}}
+ const attempt={key:'00000000-0000-4000-8000-000000000098',eventAt:'1970-01-02T00:00:00.000Z',count:1,
+  payload:{expected_version:1,schema_version:CURRENT_SCHEMA,state:paid,claims:[],sessions:[]}}
+ const record=decodeCache({snapshot:snapshot(),initial,attempt,pendingCommands:[
+  {command:{type:'obsolete'},nowMs:now},{command:{type:'UPGRADE_COMPARTMENT',id:'bridge'},nowMs:now},
+ ]})
+ h.cache.save(record);s.hydrate();await s.sync()
+ expect(h.write).toHaveBeenCalledTimes(2)
+ expect(h.write.mock.calls[0]).toEqual([attempt.payload,attempt.key,attempt.eventAt])
+ expect(h.write.mock.calls[1]![0].state.compartments.bridge).toBe(2)
+ expect(h.view.pending).toBe(0)
 })

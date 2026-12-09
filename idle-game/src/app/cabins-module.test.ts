@@ -39,7 +39,7 @@ it('upgrades acknowledged cabins only and blocks future acknowledged versions',(
  expect(()=>decodeState({...state,cabins:{version:3,data:{}}},26)).toThrow(FutureSchema)
  expect(()=>decodeCache({...raw,initial:{...state,cabins:{version:3,data:null}}})).toThrow(FutureSchema)
  const futureAttempt={...attempt,payload:{...attempt.payload,state:{...state,cabins:{version:99,data:{future:true}}}}}
- expect(decodeCache({...raw,attempt:futureAttempt}).attempt).toEqual(futureAttempt)
+ expect(()=>decodeCache({...raw,attempt:futureAttempt})).toThrow(FutureSchema)
 })
 it('applies resources once with module data, rejects atomically and refreshes replay facts',()=>{
  const raw=record(),state=raw.initial,before=JSON.stringify(state)

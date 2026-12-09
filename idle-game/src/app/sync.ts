@@ -1,7 +1,7 @@
 import { actionErrorMessage } from './action-errors'
 import { claimToast } from './claim-toast'
 import { gameDayKeyFallback,type Clock,type GameDay } from '../core'
-import { commandNeedsFeed,cabinsErrorMessage,afkStatus,isSafeCommand,safeFeedSnapshot,sameSafe, economyConfig, applyCommand, bonusBoardKey, createInitialState, CURRENT_SCHEMA, type BonusBoardCommand,type BonusBoardReward,type Command, type SaveState, type WireSaveState,type TowerMatch3Move } from '../meta'
+import { commandNeedsFeed,cabinsErrorMessage,afkStatus,isSafeCommand,safeFeedSnapshot, economyConfig, applyCommand, bonusBoardKey, createInitialState, CURRENT_SCHEMA, type BonusBoardCommand,type BonusBoardReward,type Command, type SaveState, type WireSaveState,type TowerMatch3Move } from '../meta'
 import { ClaimRejected, VersionConflict, Offline, FutureSchema, SessionChanged, type FeedAdapter, type SaveAdapter, type LocalCache, type GameFeed } from '../infra'
 import { mergeClaims, replay, type GameRecord } from './replay'
 import { decodeState } from './save-codec'
@@ -62,12 +62,15 @@ export class GameSync {
     if (this.stopped) return
     try {
       this.record = this.deps.cache.load()
-      if (this.record) this.render()
+      if (this.record) {
+        if(this.record.notice)this.update({notice:this.record.notice})
+        this.render()
+      }
     } catch (error) { this.report(error) }
   }
   dispose() { this.stopped = true }
   dispatch(command: Command, bonusDay?:GameDay): boolean {
-    if (this.stopped || this.view.busy || this.view.blocked || !this.record || !this.view.state) return false
+    if (this.stopped || this.view.blocked || !this.record || !this.view.state) return false
     if(isSafeCommand(command)){
       if(!this.view.feed)return false
       command={...command,feed:safeFeedSnapshot(this.view.feed)}
@@ -87,9 +90,7 @@ export class GameSync {
       this.update({actionError:{sequence:(this.view.actionError?.sequence??0)+1,message}})
       return false
     }
-    if(command.type==='safe-settle'&&sameSafe(this.view.state.safe,result.value.state.safe))return false
-    if (command.type === 'CLAIM_SHTAB_DAY' && !result.value.claims.length) return false
-    if ((command.type === 'RECORD_PRACTICE'||command.type==='TRAINING_ROUND') && command.round.interrupted) return false
+    if(result.value.noOp)return false
     try {
       this.persist({...this.record,pendingCommands:[...this.record.pendingCommands,{command,nowMs,currentDay:bonusDay??currentDay}]})
       return true
@@ -115,7 +116,11 @@ export class GameSync {
     if (this.stopped || this.view.blocked) return Promise.resolve()
     if (this.running) return this.running
     this.update({busy:true,offline:false})
-    this.running = this.run().then(()=>{if(!this.stopped)this.deps.onSynced?.()}).catch(error => this.report(error)).finally(()=>{
+    this.running = (async()=>{
+      do { await this.run() }
+      while(!this.stopped&&!this.view.blocked&&this.record?.pendingCommands.length)
+      if(!this.stopped)this.deps.onSynced?.()
+    })().catch(error => this.report(error)).finally(()=>{
       this.running=null; this.update({busy:false})
     })
     return this.running
@@ -134,7 +139,7 @@ export class GameSync {
   }
   private async send(count: number) {
     const r = this.record
-    if (!r || !count || this.stopped) return
+    if (!r || (!count&&!r.attempt) || this.stopped) return
     if (!r.attempt) {
       const result = this.replayWithFacts(r,count)
       if (result.kept.length !== count) {

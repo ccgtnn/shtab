@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed,ref,watch } from 'vue'
-import { sceneAccess,valeScenes,holidayGreeting,newYearGiftAvailable,newYearSceneAvailable,phraseIndex as eveningIndex,relationship,activeEvents,initialCabins,newChapters,type CabinHero,type EveningPhase,type CabinsState,type CabinsFacts,type CabinEvent } from './logic'
+import { cabinBackgroundFor,figureFor,sceneAccess,valeScenes,holidayGreeting,newYearGiftAvailable,newYearSceneAvailable,phraseIndex as eveningIndex,relationship,activeEvents,initialCabins,newChapters,type CabinHero,type EveningPhase,type CabinsState,type CabinsFacts,type CabinEvent } from './logic'
 import { comfortPrices } from './content/trust'
 import { storyFor } from './content/stories'
 import ScreenHeader from './ScreenHeader.vue'
@@ -17,6 +17,9 @@ const facts=computed<CabinsFacts>(()=>props.facts??{serverDay:null,nowMs:0,owned
 const greeting=computed(()=>props.phase==='sleep'?'Спит. Загляни утром':holidayGreeting(facts.value.serverDay,props.hero.id)??(props.phase==='evening'?eveningPhrases[eveningIndex(props.nightDay,eveningPhrases.length,props.hero.id)]:greetingFor(props.hero.id)))
 const events=computed(()=>props.phase==='sleep'?[]:activeEvents(state.value,facts.value).filter(e=>e.heroId===props.hero.id))
 const story=computed(()=>storyFor(props.hero.id))
+const background=computed(()=>cabinBackgroundFor(props.hero.faction,room.value.comfort))
+const figure=computed(()=>figureFor(props.hero.id,room.value.trust))
+watch(background,()=>{loaded.value=false})
 const topics=computed(()=>(story.value?.topics??[]).map((t,i)=>({...t,index:i})).filter(t=>t.trust<=room.value.trust))
 const chapters=computed(()=>(story.value?.chapters??[]).map((c,i)=>({...c,index:i})).filter(c=>c.trust<=room.value.trust))
 const nextChapter=computed(()=>story.value?.chapters.find(c=>c.trust>room.value.trust)??null)
@@ -49,12 +52,17 @@ async function upgrade(){
 }
 </script>
 <template>
- <section class="cabin-room" :class="{sleeping:phase==='sleep'}">
-  <img class="cabin-background" :class="{loaded}" :src="artUrl('cabin-'+hero.faction)" alt="" loading="lazy" decoding="async" @load="loaded=true">
+ <section class="cabin-room" :class="{sleeping:phase==='sleep','with-figure':!!figure}">
+  <img class="cabin-background" :class="{loaded}" :src="artUrl(background)" alt="" loading="lazy" decoding="async" @load="loaded=true">
   <div class="cabin-shade" aria-hidden="true" />
   <div class="room-content">
    <ScreenHeader :title="'Каюта · '+hero.name" @back="$emit('back')" />
-   <div class="cabin-hero-art"><img :src="artUrl(story?.roomArt??'hero-'+hero.id)" :alt="hero.name" loading="lazy" decoding="async"></div>
+   <div v-if="figure" class="cabin-stage">
+    <img class="cabin-stage-background" :src="artUrl(background)" alt="" loading="lazy" decoding="async">
+    <span class="figure-shadow" aria-hidden="true" />
+    <img class="cabin-figure" :src="artUrl(figure)" :alt="hero.name" loading="lazy" decoding="async">
+   </div>
+   <div v-else class="cabin-hero-art"><img :src="artUrl(story?.roomArt??'hero-'+hero.id)" :alt="hero.name" loading="lazy" decoding="async"></div>
    <article class="cabin-greeting"><img :src="artUrl('hero-'+hero.id+'-face')" :alt="hero.name" width="64" height="64"><div><h3>{{ hero.name }} · Уют {{ room.comfort }}</h3><p>{{ greeting }}</p></div></article>
    <section v-if="holidayGift||holidayChapter" class="trust-panel holiday-actions">
     <button v-if="holidayGift" class="trust-button" :disabled="busy||working" @click="claimHolidayGift">🎁 Подарок тебе</button>
@@ -91,6 +99,8 @@ async function upgrade(){
  </section>
 </template>
 <style scoped>
+.cabin-stage{--cabin-floor:78%;--cabin-figure-height:62%;position:relative;isolation:isolate;width:calc(100% + 32px);margin-inline:-16px;aspect-ratio:2/3;max-height:70dvh;overflow:hidden}.cabin-stage-background{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.cabin-figure{position:absolute;z-index:2;left:50%;bottom:calc(100% - var(--cabin-floor));height:var(--cabin-figure-height);width:auto;max-width:100%;object-fit:contain;object-position:center bottom;transform:translateX(-50%)}.figure-shadow{position:absolute;z-index:1;left:50%;top:var(--cabin-floor);width:26%;height:3%;border-radius:50%;background:#07030b66;filter:blur(4px);transform:translate(-50%,-50%)}.sleeping .cabin-stage-background,.sleeping .cabin-figure{filter:brightness(.25)}
+
 .trust-button.primary{font-size:22px;text-align:center}.trust-button.primary small{font-size:12px}
 .cabin-room{position:fixed;inset:var(--cabin-top,0px) 0 calc(var(--currency-bar-height,58px) + env(safe-area-inset-bottom));z-index:3;overflow:auto;background:#111722;color:#e6edf7;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 24px max(16px,env(safe-area-inset-left))}
 .cabin-background,.cabin-shade{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}.cabin-background{object-fit:cover;opacity:0}.cabin-background.loaded{opacity:1}.cabin-shade{background:linear-gradient(#0005,transparent 35%,#000b)}

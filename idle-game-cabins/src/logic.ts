@@ -91,3 +91,5 @@ export * from './arcs'
 
 export { battleBark,createBattleBarkSession } from './battle-barks'
 export type { BattleBark,BattleBarkPicker } from './battle-barks'
+
+export { layeredCabinFactions,cabinBackgroundFor,figureFor } from './room-art'

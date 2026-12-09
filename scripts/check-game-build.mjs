@@ -27,7 +27,7 @@ for (const path of ['art/ship-on.webp','art/ship-off.webp','art/space-bg.webp','
   await readFile(new URL('idle-game/' + path, root))
   assert.ok(gameSW.includes(path), path + ' must be precached')
 }
-for(const name of ['nav-cabins','cabin-aurora','cabin-abyss','cabin-forge','cabin-nebula']){
+for(const name of ['nav-cabins','cabin-aurora','cabin-abyss','cabin-forge','cabin-nebula',...Array.from({length:4},(_,index)=>'cabin-abyss-'+(index+2))]){
   const path='art/'+name+'.webp'
   const bytes=await readFile(new URL('idle-game/'+path,root))
   assert.equal(bytes.toString('ascii',0,4),'RIFF')
@@ -36,6 +36,11 @@ for(const name of ['nav-cabins','cabin-aurora','cabin-abyss','cabin-forge','cabi
   assert.equal(gameSW.includes(path),navigation,path+' must '+(navigation?'be precached':'load on opening a cabin'))
   if(!navigation)assert.ok(bytes.length<=180000,path+' must fit 180 KB')
 }
+const figurePath='art/vale-fig-1.webp'
+const figureBytes=await readFile(new URL('idle-game/'+figurePath,root))
+assert.equal(figureBytes.toString('ascii',0,4),'RIFF')
+assert.equal(figureBytes.toString('ascii',8,12),'WEBP')
+assert.equal(gameSW.includes(figurePath),false,figurePath+' must load on entering the cabin')
 const heroData=await readFile(new URL('../idle-game/src/meta/hero-catalog.ts',import.meta.url),'utf8')
 const live=heroData.split('export const heroCatalog')[1].split('\n]')[0]
 const upcoming=heroData.split('export const upcomingHeroes')[1]?.split('\n]')[0]??''

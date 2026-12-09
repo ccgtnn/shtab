@@ -8,6 +8,7 @@
 - Экономика только через applyCommand и meta/economy/config.ts; входной SaveState не мутировать. RNG-потоки сериализуемы и изолированы (bag, summon, equipment и прочие).
 
 ## Безопасность и сборка
+- Игра одиночная и client-authoritative: сервер хранит state как есть. Серверные проверки claims защищают от двойных наград и ошибок клиента, а не от взлома.
 - Игра не пишет в Штаб. Чтение — game_feed/game_profile; сохранение — game_load/game_write в game_*. CSP обязательна; v-html запрещён. Личные данные, секреты и API-кэш не коммитить.
 - Общий Auth storageKey; cs_prod_<userId>. При смене владельца скрывать состояние; RPC привязывать к токену владельца.
 - strict + noUncheckedIndexedAccess; без новых зависимостей без необходимости.

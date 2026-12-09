@@ -42,7 +42,7 @@ const upgrades=computed(()=>[
     </div>
     <article v-if="!hero||tab==='hero'" class="ship-placeholder crew-card">
       <header class="crew-heading">
-        <img class="crew-portrait hero-page-portrait" :class="'crew-rarity-'+def.rarity" :src="artUrl('hero-'+def.id+'-face')" alt="" width="64" height="64" loading="lazy">
+        <img class="crew-portrait hero-page-portrait" :class="['crew-rarity-'+def.rarity,{'beyond-face':def.faction==='beyond'}]" :src="artUrl('hero-'+def.id+'-face')" alt="" width="64" height="64" loading="lazy">
         <div><p><img class="crew-emblem" :src="artUrl('faction-'+def.faction)" alt="">{{ factions[def.faction] }} · {{ roles[def.role] }} · {{ def.rarity }}</p><p>{{ standardized?'Сила при равной прокачке':'Сила' }} · {{ formatInteger(entry.power) }}</p></div>
       </header>
       <img class="crew-splash" :src="artUrl('hero-'+def.id)" :alt="def.name" loading="lazy" width="720" height="1080">

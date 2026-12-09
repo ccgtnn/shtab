@@ -5,7 +5,7 @@ import type { GameStore,ScreenNavigation } from './use-screen-navigation'
 import { computed } from 'vue'
 import { useEveningClock } from './evening/clock'
 import { artUrl } from './ship/layout'
-import { economyConfig,cabinScreenFacts } from '../meta'
+import { economyConfig,cabinScreenFacts,isSummonOnly,loadBeyondScreen } from '../meta'
 import { availableGames } from '../meta'
 import { gameIcons } from './brain/game-icons'
 import { gameNames,rankLabel } from './training/labels'
@@ -28,11 +28,12 @@ const BonusBoardView=lazyScreen(()=>import('./rift/BonusBoardView.vue'))
 const TrainingView=lazyScreen(()=>import('./training/TrainingView.vue'))
 const RiftTower=lazyScreen(()=>import('./rift/RiftTower.vue'))
 const TowerBoardBattle=lazyScreen(()=>import('./rift/TowerBoardBattle.vue'))
+const BeyondView=lazyScreen(loadBeyondScreen)
 const CabinsView=lazyScreen(()=>import('../../../idle-game-cabins/src/ui'))
 const {clock,phase}=useEveningClock()
 const cabinMinute=computed(()=>Math.floor(clock.value.correctedNowMs/60000)*60000)
 const cabinFacts=computed(()=>props.game.view.state?cabinScreenFacts(props.game.view.state,props.game.view.feed,cabinMinute.value):undefined)
-const cabinHeroes=computed(()=>economyConfig.heroes.catalog.map(hero=>({...hero,owned:!!props.game.view.state?.heroes[hero.id]})))
+const cabinHeroes=computed(()=>economyConfig.heroes.catalog.filter(hero=>!isSummonOnly(hero.id)).map(hero=>({...hero,owned:!!props.game.view.state?.heroes[hero.id]})))
 const CargoView=lazyScreen(()=>import('./cargo/CargoView.vue'))
 const TreeScreen=lazyScreen(()=>import('./TreeScreen.vue'))
 const SeasonCalendar=lazyScreen(()=>import('./SeasonCalendar.vue'))
@@ -54,6 +55,7 @@ const BattleView=lazyScreen(()=>import('./campaign/BattleView.vue'))
     <RewardHistory v-else-if="page==='reward-history'&&game.view.state" :log="game.view.state.rewardLog" :today="day" @back="page='home'" />
     <TreeScreen v-else-if="page==='tree'&&game.view.state" :state="game.view.state" :feed="game.view.feed" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" @back="page='home'" />
     <SeasonCalendar v-else-if="page==='season-calendar'&&game.view.state" :state="game.view.state" :day="day" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" @tree="page='tree'" @back="page='home'" />
+    <BeyondView v-else-if="page==='beyond'" :art-url="artUrl" :max-reached-chapter="game.view.state?.maxReachedChapter??1" @back="page='home'" />
     <CabinsView v-else-if="page==='cabins'&&game.view.state" :cabins="game.view.state.cabins" :facts="cabinFacts" :heroes="cabinHeroes" :art-url="artUrl" :phase="phase" :night-day="clock.day" :busy="game.view.busy||game.view.blocked" :dispatch="(action:unknown)=>game.dispatch({type:'cabins',action})" @back="page='home'" />
     <CargoView v-else-if="page==='cargo'&&game.view.state" :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" :notice="game.view.notice" @back="page='home'" />
     <SafeView v-else-if="page==='safe'&&game.view.state" :state="game.view.state" :feed="game.view.feed" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" @back="page='home'" />

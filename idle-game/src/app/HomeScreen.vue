@@ -28,6 +28,7 @@ const canClaim=computed(()=>availableClaims(props.game.view.state,props.game.vie
       <p v-if="game.view.blocked" class="ship-warning blocked-reason" role="alert">{{ game.view.notice||'Сохранение остановлено. Дождитесь восстановления доступа к сохранению.' }}</p>
       <ShipPanel class="home-ship" :class="{'with-faction-event':factionChestWindow(day),'soft-evening':phase!=='day'}" v-if="game.view.state" :day="day" :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch">
         <template #cargo>
+          <button class="beyond-link" type="button" aria-label="За бортом" @click="page='beyond'"><img :src="artUrl('nav-beyond')" alt="" width="60" height="60"><small>За бортом</small></button>
           <aside v-if="phase!=='day'&&companion" class="evening-remark" aria-label="Вечер на корабле"><img :src="artUrl('hero-'+companion.id+'-face')" :alt="companion.name" width="28" height="28"><span>{{ phrase }}</span></aside>
           <button class="safe-link" type="button" aria-label="Сейф режима" @click="page='safe'"><img :src="artUrl('nav-safe')" alt="" width="60" height="60"><span v-if="game.view.state.safe.ready>0" class="safe-ready" aria-label="Есть выплата"></span></button>
           <button class="cabins-link" type="button" aria-label="Каюты" @click="page='cabins'"><img :src="artUrl('nav-cabins')" alt="" width="60" height="60"><span v-if="cabinReady" class="cabins-ready" aria-label="В каютах есть события" /></button>
@@ -54,6 +55,7 @@ const canClaim=computed(()=>availableClaims(props.game.view.state,props.game.vie
       <p v-if="game.view.notice&&!game.view.blocked" class="ship-warning" role="status">{{ game.view.notice }}</p>
 </template>
 <style scoped>
+.beyond-link{position:absolute;z-index:5;bottom:18px;left:14px;min-width:60px;min-height:60px;border:1px solid #9fe8ff;border-radius:50%;background:#101827;color:#9fe8ff;font-size:26px;cursor:pointer}.beyond-link small{display:block;font-size:9px}
 .tree-home-star{justify-self:end;min-width:44px;min-height:44px;font-size:24px}
 .cabins-ready{position:absolute;right:5px;top:6px;width:9px;height:9px;border:1px solid #d0e9ff;border-radius:50%;background:#49a9ef;box-shadow:0 0 7px #49a9ef}
 .evening-remark{position:absolute;z-index:5;top:0;left:calc(50% - 82px);width:164px;min-height:36px;padding:4px;display:flex;align-items:center;gap:5px;border-radius:12px;background:#101827ee;color:#f1e2bf;font-size:10px;line-height:1.3;pointer-events:none}.evening-remark img{flex:none;border-radius:50%;object-fit:cover;border:1px solid #bca378}.evening-remark span{min-width:0;overflow-wrap:anywhere}

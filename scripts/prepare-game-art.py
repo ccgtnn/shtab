@@ -149,6 +149,15 @@ def hero_art():
         else:
             image.resize((128, 128), RESAMPLE, box=box).save(ART / f"{name}-face.webp", "WEBP", quality=90, method=6)
         ImageOps.fit(image, (720, 1080), RESAMPLE).save(ART / f"{name}.webp", "WEBP", quality=85, method=6)
+def beyond_art():
+    # Beyond definitions remain in the module; use the regular splash pipeline.
+    catalog = (ROOT.parent / "idle-game-beyond/src/logic.ts").read_text(encoding="utf-8")
+    for hero_id in re.findall(r"id:'([a-z]+)',name:", catalog):
+        image = ImageOps.exif_transpose(Image.open(SOURCE / f"hero-{hero_id}.jpg")).convert("RGB")
+        ImageOps.fit(image, (720, 1080), RESAMPLE).save(ART / f"hero-{hero_id}.webp", "WEBP", quality=85, method=6)
+    currency("nav-beyond", size=256)
+
+
 def new_year_art():
     ART.mkdir(parents=True, exist_ok=True)
     for name in ("hero-vale-newyear", "hero-echo-newyear"):
@@ -176,6 +185,7 @@ def cabin_art():
 
 def campaign_art():
     hero_art()
+    beyond_art()
     for faction in ("aurora", "abyss", "forge", "nebula"):
         currency(f"faction-{faction}")
     image = ImageOps.exif_transpose(Image.open(SOURCE / "summon-bg.jpg")).convert("RGB")
@@ -266,6 +276,7 @@ if __name__ == "__main__":
         raise SystemExit(0)
     if args.heroes_only:
         hero_art()
+        beyond_art()
         raise SystemExit(0)
     if args.act1_only:
         chapter_art(stop=10)

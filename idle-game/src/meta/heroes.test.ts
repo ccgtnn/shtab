@@ -103,15 +103,16 @@ it('refunds all actual investment even if prices changed, preserves stars, limit
 })
 
 it('matches forty approved catalog rows verbatim, with unique IDs and ten per faction',()=>{
+  const ordinary=heroCatalog.filter(hero=>hero.faction!=='beyond')
   const spec=readFileSync(resolve(cwd(),'idle-game/docs/v02-crew-campaign.md'),'utf8')
   const rows=spec.split('## Прокачка')[0]!.split('\n').filter(line=>/^\| [a-z]+ \|/.test(line)&&!line.startsWith('| id |'))
     .map(line=>line.split('|').slice(1,-1).map(cell=>cell.trim()))
-  expect(heroCatalog).toHaveLength(40)
-  expect(new Set(heroCatalog.map(h=>h.id)).size).toBe(40)
-  expect(['R','SR','SSR'].map(rarity=>heroCatalog.filter(h=>h.rarity===rarity).length)).toEqual([8,8,24])
-  expect(heroCatalog.map(h=>[h.id,h.name,h.faction,h.role,h.rarity,h.skillText])).toEqual(rows)
+  expect(ordinary).toHaveLength(40)
+  expect(new Set(ordinary.map(h=>h.id)).size).toBe(40)
+  expect(['R','SR','SSR'].map(rarity=>ordinary.filter(h=>h.rarity===rarity).length)).toEqual([8,8,24])
+  expect(ordinary.map(h=>[h.id,h.name,h.faction,h.role,h.rarity,h.skillText])).toEqual(rows)
   for(const faction of ['aurora','abyss','forge','nebula'] as const){
-    const members=heroCatalog.filter(h=>h.faction===faction)
+    const members=ordinary.filter(h=>h.faction===faction)
     expect(members).toHaveLength(10)
     expect(members.map(h=>h.rarity).sort()).toEqual(['R','R','SR','SR','SSR','SSR','SSR','SSR','SSR','SSR'])
     for(const h of members)expect(heroDefinition(h.id)?.baseStats.hp).toBeGreaterThan(0)
@@ -140,13 +141,14 @@ it('keeps the approved progression coefficients and real catalog grant opt-in on
 })
 
 it('matches all approved portrait crops and keeps the square inside a 2:3 splash',()=>{
+  const ordinary=heroCatalog.filter(hero=>hero.faction!=='beyond')
   const spec=readFileSync(resolve(cwd(),'idle-game/docs/v02-crew-campaign.md'),'utf8')
   const art=spec.split('## Арт (PR 5)')[1]!.split('## План PR')[0]!
   const rows=art.split('\n').filter(line=>/^\| [a-z]+ \|/.test(line)&&!line.startsWith('| id |'))
     .map(line=>line.split('|').slice(1,-1).map(cell=>cell.trim()))
     .map(([id,cx,cy,size])=>({id,portraitCrop:{cx:Number(cx),cy:Number(cy),size:Number(size)}}))
   expect(rows).toHaveLength(40)
-  expect(heroCatalog.map(({id,portraitCrop})=>({id,portraitCrop}))).toEqual(rows)
+  expect(ordinary.map(({id,portraitCrop})=>({id,portraitCrop}))).toEqual(rows)
   for(const {id,portraitCrop} of heroCatalog){
     const {cx,cy,size}=portraitCrop
     expect([cx,cy,size].every(Number.isFinite),id).toBe(true)

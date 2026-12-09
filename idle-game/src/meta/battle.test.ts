@@ -2,10 +2,11 @@ import { expect,it } from 'vitest'
 import { battleUnit, runBalance } from './battle'
 import { simulateBattle } from '../engines'
 import { createHash } from 'node:crypto'
-import { economyConfig } from './economy/config'
+import { economyConfig as currentEconomyConfig } from './economy/config'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { cwd } from 'node:process'
+const economyConfig={...currentEconomyConfig,heroes:{...currentEconomyConfig.heroes,catalog:currentEconomyConfig.heroes.catalog.filter(hero=>hero.faction!=='beyond')}}
 it('matches the approved text of all forty skill rows and provides declarative skill data',()=>{
   const spec=readFileSync(resolve(cwd(),'idle-game/docs/v02-crew-campaign.md'),'utf8')
   const section=spec.split('## Навыки героинь (PR 3)')[1]!.split('## Кампания')[0]!

@@ -34,6 +34,7 @@ describe('progression simulator',()=>{
     expect(waveConfig(base,730,false).heroes.catalog.length).toBe(count)
     expect(base.heroes.catalog.length).toBe(count)
     const clones=expanded.heroes.catalog.filter(h=>h.id.startsWith('wave-1-'))
+    expect(clones.every(hero=>hero.faction!=='beyond')).toBe(true)
     for(const clone of clones){
       const original=heroDefinition(clone.id.slice('wave-1-'.length),base)!
       const def=heroDefinition(clone.id,expanded)!

@@ -30,3 +30,5 @@
 - npm run dev:game / test:game / build:game из корня. Отчёт до 8 строк: PR, изменения, check, визуальная проверка.
 
 Если задача меняет только idle-game-cabins/, локально достаточно `npm run check:cabins`; полный `npm run check` делает CI.
+
+Таинства: отдельный idle-game-beyond/; единственный мост meta/beyond.ts. Только призыв, открытие по maxReachedChapter; обычные SSR-источники и каюты исключают isSummonOnly. Временные союзницы живут только в движке/снимке боя. npm run check:beyond.

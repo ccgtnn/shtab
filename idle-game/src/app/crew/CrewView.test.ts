@@ -186,7 +186,7 @@ it('sorts and filters the gallery independently of ownership counts',async()=>{
   expect(w.get('[aria-label="Фильтры, включено: 0"]').find('.crew-action-count').exists()).toBe(false)
   expect(ids()[0]).toBe('lyra')
   const def=heroDefinition('mia')!
-  await click('Фракция: '+({aurora:'Аврора',abyss:'Бездна',forge:'Кузня',nebula:'Туманность'}[def.faction]))
+  await click('Фракция: '+({aurora:'Аврора',abyss:'Бездна',forge:'Кузня',nebula:'Туманность',beyond:'Таинства'}[def.faction]))
   await click('Роль: '+({tank:'Танк',fighter:'Боец',shooter:'Стрелок',mage:'Маг',support:'Поддержка'}[def.role]))
   await click('Редкость: '+def.rarity)
   expect(w.get('[aria-label="Фильтры, включено: 3"] .crew-action-count').text()).toBe('3')

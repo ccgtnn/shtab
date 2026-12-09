@@ -61,3 +61,5 @@
 .crew-row.unowned { color:#aeb8c5; background:#19212e; }
 .crew-row.unowned .crew-portrait { filter:brightness(.55) saturate(.65); }
 .crew-comparison { color:#a1e6b7; font-size:.8rem; }
+
+.crew-portrait.beyond-face{object-position:50% 15%;border-radius:50%;border-color:#9fe8ff}.crew-row:has(.beyond-face) .crew-row-meta{color:#9fe8ff}

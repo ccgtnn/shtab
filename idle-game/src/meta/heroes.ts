@@ -1,5 +1,6 @@
 import { calculateFactionBonus, dayOrdinal, ok, err, type Result, type HeroGrantKind, type Faction, type HeroDef, type HeroStats, type HeroProgress, type HeroInvestment, type GameDay } from '../core'
 import { economyConfig, hourlyRate, type EconomyConfig } from './economy/config'
+import { isSummonOnly,beyondStatMultiplier } from './beyond'
 import { compartmentEffect } from './ship'
 import type { SaveState } from './state'
 export type HeroAction = { type:'hero-level-up'|'hero-breakthrough'|'hero-reset'|'dev-grant-hero'; id:string }
@@ -9,7 +10,7 @@ const initialHero = (stars:number):HeroProgress => ({level:1,stars,breakthroughs
 export function heroDefinition(id:string,config:EconomyConfig=economyConfig):HeroDef|undefined {
   const def=config.heroes.catalog.find(h=>h.id===id)
   if(!def)return
-  const p=config.heroes.roles[def.role], m=config.heroes.rarityMultiplier[def.rarity]
+  const p=config.heroes.roles[def.role], m=config.heroes.rarityMultiplier[def.rarity]*(isSummonOnly(id)?beyondStatMultiplier:1)
   const f=config.heroes.statFactors[def.id]
   return {...def,baseStats:{hp:Math.round(p.hp*m*(f?.hp??1)),attack:Math.round(p.attack*m*(f?.attack??1)),defense:Math.round(p.defense*m*(f?.defense??1)),attackSpeed:p.attackSpeed*m*(f?.attackSpeed??1)}}
 }
@@ -50,7 +51,8 @@ const spend = (state:SaveState,hero:HeroProgress,cost:HeroInvestment) => {
   return true
 }
 // Only called on the private command draft by hero and summon commands.
-export function grant(state:SaveState,def:HeroDef,config:EconomyConfig):Result<HeroGrantKind,HeroError> {
+export function grant(state:SaveState,def:HeroDef,config:EconomyConfig,source?:'summon'):Result<HeroGrantKind,HeroError> {
+  if(isSummonOnly(def.id)&&source!=='summon')return err('INVALID_COMMAND')
   const h=Object.hasOwn(state.heroes,def.id)?state.heroes[def.id]:undefined
   if(!h){state.heroes[def.id]=initialHero(config.heroes.initialStars);return ok('new')}
   if(h.stars<config.heroes.rarityCap[def.rarity]){h.stars++;return ok('star')}

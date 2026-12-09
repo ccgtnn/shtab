@@ -1,4 +1,4 @@
-import { type CompartmentId, type SaveState } from '../../meta'
+import { type CompartmentId, type SaveState,isSummonOnly } from '../../meta'
 export const LIGHT_LEVEL=2
 export const SHIP_WIDTH=1080
 export const SHIP_HEIGHT=1935
@@ -24,4 +24,9 @@ export function bandPosition(band:ShipBand){
 export function visibleBands(levels:SaveState['compartments']){
   return shipBands.filter(b=>levels[b.id]>=LIGHT_LEVEL)
 }
-export const artUrl=(name:string)=>import.meta.env.BASE_URL+'art/'+name+'.webp'
+// No separate Beyond faces yet: use the splash with the top crop in portrait CSS.
+export function artUrl(name:string){
+  const heroId=name.startsWith('hero-')&&name.endsWith('-face')?name.slice(5,-5):''
+  const asset=name==='faction-beyond'?'nav-beyond':isSummonOnly(heroId)?name.slice(0,-5):name
+  return import.meta.env.BASE_URL+'art/'+asset+'.webp'
+}

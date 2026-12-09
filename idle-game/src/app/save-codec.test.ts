@@ -444,3 +444,23 @@ it('migrates v25 with an empty reward log and retains exact in-flight bytes',()=
  expect(decoded.initial).toEqual({...old,schemaVersion:CURRENT_SCHEMA,rewardLog:[]})
  expect(JSON.stringify(decoded.attempt)).toBe(bytes)
 })
+it('roundtrips Beyond heroes and reinforcement snapshots at the existing version, leaving old saves unchanged',()=>{
+ const old=createInitialState(7,0)
+ expect(decodeState(JSON.parse(JSON.stringify(old)),old.schemaVersion)).toEqual(old)
+ const state=createInitialState(7,0)
+ state.heroes.zovushchaya={level:10,stars:3,breakthroughs:[],invested:{credits:0,heroXp:0,essence:0}}
+ const decoded=decodeState(JSON.parse(JSON.stringify(state)),state.schemaVersion)
+ expect(decoded.schemaVersion).toBe(old.schemaVersion)
+ expect(decoded.heroes.zovushchaya).toEqual(state.heroes.zovushchaya)
+})
+it('preserves reinforcement candidates in a new battle receipt without adding them to the collection',async()=>{
+ const { playerTeam }=await import('../meta')
+ const state=createInitialState(7,0)
+ state.heroes.zovushchaya={level:10,stars:3,breakthroughs:[],invested:{credits:0,heroXp:0,essence:0}}
+ state.squad=[null,null,'zovushchaya',null,null]
+ const teamA=playerTeam(state),teamB=[{...teamA[0]!,id:'B-0',heroId:'mia',reinforcements:undefined}]
+ state.lastBattle={chapter:1,stage:1,seed:42,teamA,teamB,neuroSync:1,attackMultiplier:1,startingEnergy:0,skillRules:'rarity',winner:'timeout',durationMs:90000,firstClear:false,reward:{credits:0,heroXp:0,essence:0,crystals:0},freeSummons:0}
+ const decoded=decodeState(JSON.parse(JSON.stringify(state)),state.schemaVersion)
+ expect(decoded.lastBattle?.teamA[0]?.reinforcements).toEqual(teamA[0]?.reinforcements)
+ expect(decoded.heroes).toEqual(state.heroes)
+})

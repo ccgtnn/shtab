@@ -53,6 +53,14 @@ for(const path of ['art/faction-aurora.webp','art/faction-abyss.webp','art/facti
   await readFile(new URL('idle-game/'+path,root))
   assert.ok(gameSW.includes(path),path+' must be precached')
 }
+const beyondData=await readFile(new URL('../idle-game-beyond/src/logic.ts',import.meta.url),'utf8')
+for(const [,id] of beyondData.matchAll(/id:'([a-z]+)',name:/g)){
+  const path='art/hero-'+id+'.webp'
+  const bytes=await readFile(new URL('idle-game/'+path,root))
+  assert.equal(bytes.toString('ascii',0,4),'RIFF')
+  assert.equal(gameSW.includes(path),false,path+' must load on demand')
+}
+assert.ok(gameSW.includes('art/nav-beyond.webp'))
 const locations=await readFile(new URL('../idle-game/src/meta/campaign-locations.ts',import.meta.url),'utf8')
 const chapters=[...locations.matchAll(/"id":"([a-z-]+)","bossArtId":"([a-z-]+)"/g)]
 assert.equal(chapters.length,20)

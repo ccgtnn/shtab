@@ -3,13 +3,15 @@ import type { BattleEvent,BattleRules,BattleUnitInput,Effect,Modifier,Side } fro
 export interface Status {
   energyOnBlock?:number
   order?:number; focusSide?:Side; healingDamageCap?:number; deferral?:{key:string;intervalMs:number;ticks:number}
-  key:string; sourceId:string; kind:'buff'|'debuff'|'control'|'dot'|'summon'|'shield'; modifier?:Modifier|'stun'
+  key:string; sourceId:string; kind:'buff'|'debuff'|'control'|'dot'|'summon'|'shield'; modifier?:Modifier|'stun'|'sleep'
   amount:number; stacks:number; expires:number; nextTick?:number; interval?:number; lowHpBonus?:number; targetHpBelow?:number; speedBonus?:number; condition?:'shielded'; shieldBurst?:{fraction:number;cap:number}; absorbed?:number
 }
 export interface Debt {sourceId?:string;remaining:number;share:number;ticks:number;nextTick:number;intervalMs:number;key:string}
 export interface Bomb {key:string;expires:number;attack:number;multiplier:number;stunMs:number}
 export interface HpLoss {tMs:number;amount:number;used:boolean}
 export interface Unit extends BattleUnitInput {
+  reinforcementFactor?:number; reinforcementAttackMultiplier?:number;
+  temporaryUntil?:number; expired?:boolean; revivals?:Set<string>;
   bombs?:Bomb[]; hpLosses?:HpLoss[]
   debts?:Debt[]; observedTargets?:Map<number,Set<string>>
   survivesHit?:boolean
@@ -18,11 +20,14 @@ export interface Unit extends BattleUnitInput {
   side:Side; maxHp:number; hp:number; energy:number; clock:number; attacks:number; statuses:Status[]; cooldowns:Map<number,number>
 }
 export interface Context {
+  power?:number; copiedUlt?:boolean;
   allowExiled?:boolean; dispelled?:Map<string,number>
   target?:Unit; attacker?:Unit; damage?:number; cause?:string; deadStatuses?:readonly Status[]; gained?:Status; attackConnected?:boolean; attackLanded?:boolean; selections?:Map<string,Unit[]>
 }
 export interface Runtime {
   bombSerial?:number; bombDetonations?:number; lossWindowMs?:number; onDeath?:(u:Unit)=>void
+  sleepSongs?:Map<string,{fraction:number;nextTick:number;side:Side}>;
+  summonSerial?:number; lastUlts?:Map<Side,{sourceId:string;effects:readonly Effect[]}>;
   statusSerial?:number
   units:Unit[]; tMs:number; rules:BattleRules; events:BattleEvent[]; roll:()=>number
   trigger:(unit:Unit,trigger:import('../../core').Trigger,context:Context)=>void
@@ -35,13 +40,14 @@ export const shieldTotal=(u:Unit)=>u.statuses.filter(s=>s.kind==='shield').reduc
 export function emit(r:Runtime,type:BattleEvent['type'],source?:Unit,target?:Unit,extra:Partial<BattleEvent>={}){
   r.events.push({tMs:r.tMs,type,...(source?{sourceId:source.id}:{}),...(target?{targetId:target.id,hp:target.hp,maxHp:target.maxHp,energy:target.energy,shield:shieldTotal(target)}:{}),...extra})
 }
-export const stunned=(u:Unit)=>u.statuses.some(s=>s.modifier==='stun')
+export const stunned=(u:Unit)=>u.statuses.some(s=>s.modifier==='stun'||s.modifier==='sleep')
 export const modifier=(u:Unit,key:Modifier)=>u.statuses.filter(s=>s.modifier===key&&(!s.condition||shieldTotal(u)>0)).reduce((n,s)=>n+s.amount*s.stacks,0)
 export const attack=(u:Unit)=>u.stats.attack*Math.max(0,1+modifier(u,'attack'))*(1+(u.boardRage??0))
 export const defense=(u:Unit)=>u.stats.defense*Math.max(0,1+modifier(u,'defense'))
 export const speed=(u:Unit)=>u.stats.attackSpeed*Math.max(0,1+modifier(u,'attackSpeed')+u.statuses.filter(s=>s.kind==='summon').reduce((n,s)=>n+(s.speedBonus??0),0))
 export function energy(r:Runtime,source:Unit,target:Unit,amount:number,allowStunned=false){
-  if(target.hp<=0||target.exile||(!allowStunned&&stunned(target)))return
+  if(target.hp<=0||target.exile||target.statuses.some(s=>s.modifier==='sleep')||(!allowStunned&&stunned(target)))return
+  if(amount>0)amount*=Math.max(0,1+modifier(target,'energyGain'))
   const before=target.energy
   target.energy=Math.max(0,Math.min(r.rules.maxEnergy,before+amount))
   if(target.energy!==before)emit(r,'energy',source,target,{amount:target.energy-before})
@@ -72,7 +78,7 @@ export function add(r:Runtime,source:Unit,target:Unit,status:Status,maxStacks=1,
     status.stacks=Math.min(maxStacks,status.stacks)
     target.statuses.push(status)
   }
-  if(status.modifier==='stun')target.clock=0
+  if(status.modifier==='stun'||status.modifier==='sleep')target.clock=0
   emit(r,'status-add',source,target,{status:status.key,amount:status.amount,stacks:status.stacks,expiresAtMs:status.expires<Infinity?status.expires:undefined})
   if(notify&&status.kind==='buff')for(const e of living(r,enemy(target.side)))r.trigger(e,'onEnemyBuffGained',{target,gained:status})
 }

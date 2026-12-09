@@ -1,3 +1,4 @@
+import { isSummonOnly } from './beyond'
 import type { GameDay } from '../core'
 import { economyConfig, currencies, zeroAmounts, type Amounts, type EconomyConfig } from './economy/config'
 import { allReward, mergeReward } from './economy/rewards'
@@ -31,7 +32,7 @@ export function validGift(gift:GiftRewards,config:EconomyConfig=economyConfig){
  Object.entries(gift.items).every(([id,count])=>id!=='gift'&&!id.startsWith('gift-')&&Boolean(itemDefinition(id,config))&&positiveCount(count))&&
  gift.equipment.every(item=>Boolean(item)&&equipmentSlots.includes(item.slot)&&equipmentRarities.includes(item.rarity)&&
    (item.rarity==='legendary'||item.rarity==='mythic'
-    ?Boolean(item.faction&&equipmentFactions.includes(item.faction)):item.faction===undefined))
+    ?Boolean(item.faction&&equipmentFactions.some(faction=>faction===item.faction)):item.faction===undefined))
 }
 // Mutates a private command/event draft after validating the complete grant.
 export function grantItems(state:SaveState,items:readonly ItemGrant[],config:EconomyConfig=economyConfig):boolean {
@@ -60,7 +61,7 @@ export function applyItemAction(state:SaveState,command:Extract<ItemAction,{type
  state.equipment.lastDrops=[]
  if(id==='ssr-token'){
   const hero=command.heroId&&heroDefinition(command.heroId,config)
-  if(!hero||hero.rarity!=='SSR'||(state.heroes[hero.id]?.stars??0)+count>config.heroes.rarityCap.SSR)return null
+  if(!hero||isSummonOnly(hero.id)||hero.rarity!=='SSR'||(state.heroes[hero.id]?.stars??0)+count>config.heroes.rarityCap.SSR)return null
   for(let n=0;n<count;n++)if(!grant(state,hero,config).ok)return null
  }else if(id==='ticket'){
   if(!Number.isSafeInteger(state.freeSummons+count))return null

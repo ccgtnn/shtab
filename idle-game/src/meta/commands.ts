@@ -1,3 +1,4 @@
+import { isSummonOnly,cabinHeroIds } from './beyond'
 export { cabinsErrorMessage } from '../../../idle-game-cabins/src/logic'
 import { recordRewardLog,receivedItems,rewardSource,type RewardPart } from './reward-log'
 import { currencies } from './economy/config'
@@ -109,7 +110,7 @@ export function applyCommand(state: SaveState, cmd: Command, nowMs: number, conf
       break
     }
     case 'cabins': {
-      const facts={serverDay:null,today:null,yesterday:null,...feedFacts,nowMs,ownedHeroes:Object.keys(state.heroes),balances:state.balances}
+      const facts={serverDay:null,today:null,yesterday:null,...feedFacts,nowMs,ownedHeroes:cabinHeroIds(Object.keys(state.heroes)),balances:state.balances}
       const result=applyCabins(state.cabins,cmd.action,facts)
       if(!result)return err(cabinsRejection(state.cabins,cmd.action,facts))
       draft.cabins=result.state;draft.balances=result.balances
@@ -205,7 +206,7 @@ export function applyCommand(state: SaveState, cmd: Command, nowMs: number, conf
     }
     case 'claim-chest': {
       const def=heroDefinition(cmd.heroId,config)
-      if(!def||def.rarity!=='SSR'||(draft.heroes[cmd.heroId]?.stars??0)>=config.heroes.rarityCap.SSR)return err('INVALID_COMMAND')
+      if(!def||isSummonOnly(def.id)||def.rarity!=='SSR'||(draft.heroes[cmd.heroId]?.stars??0)>=config.heroes.rarityCap.SSR)return err('INVALID_COMMAND')
       if(draft.chest.points<config.chest.threshold)return err('INSUFFICIENT_RESOURCES')
       const result=grant(draft,def,config)
       if(!result.ok)return err(result.error)

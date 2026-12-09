@@ -1,5 +1,5 @@
 import type { SkillSet, SkillTextDetail } from './battle'
-export type Faction = 'aurora' | 'abyss' | 'forge' | 'nebula'
+export type Faction = 'aurora' | 'abyss' | 'forge' | 'nebula' | 'beyond'
 export type Role = 'tank' | 'fighter' | 'shooter' | 'mage' | 'support'
 export type Rarity = 'R' | 'SR' | 'SSR'
 export interface HeroStats { hp:number; attack:number; defense:number; attackSpeed:number }

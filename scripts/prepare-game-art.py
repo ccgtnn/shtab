@@ -3,7 +3,7 @@ import argparse
 import runpy
 import re
 from pathlib import Path
-from PIL import Image, ImageChops, ImageOps
+from PIL import Image, ImageChops, ImageOps, ImageFilter
 
 ROOT = Path(__file__).resolve().parents[1] / "idle-game"
 SOURCE = ROOT / "art-src"
@@ -179,20 +179,47 @@ def vale_mood_art():
         ImageOps.fit(image, (720, 1080), RESAMPLE).save(ART / f"{name}.webp", "WEBP", quality=85, method=6)
 
 
+def cabin_background(name):
+    ART.mkdir(parents=True, exist_ok=True)
+    image = ImageOps.exif_transpose(Image.open(SOURCE / f"{name}.jpg")).convert("RGB")
+    image = image.resize((900, round(image.height * 900 / image.width)), RESAMPLE)
+    path = ART / f"{name}.webp"
+    for quality in range(85, 34, -5):
+        image.save(path, "WEBP", quality=quality, method=6)
+        if path.stat().st_size <= 180_000:
+            break
+    else:
+        raise ValueError(f"Cabin background exceeds 180 KB: {path.name}")
+    print(f"{path.name}: {image.size}, {path.stat().st_size} bytes, quality {quality}")
+
+
+def cabin_figure(name):
+    ART.mkdir(parents=True, exist_ok=True)
+    source = ImageOps.exif_transpose(Image.open(SOURCE / f"{name}.jpg"))
+    image = keyed_image(source, key_color="#FF00FF")
+    # One source-pixel inset removes residual JPEG key edges; Lanczos restores antialiasing.
+    alpha = image.getchannel("A").filter(ImageFilter.MinFilter(3))
+    image.putalpha(alpha)
+    bounds = alpha.getbbox()
+    if bounds is None:
+        raise ValueError(f"No foreground: {name}")
+    image = image.crop(bounds)
+    image.thumbnail((720, 1080), RESAMPLE)
+    image.save(ART / f"{name}.webp", "WEBP", quality=90, method=6)
+
+
+def cabin_layers_art():
+    for level in range(2, 6):
+        cabin_background(f"cabin-abyss-{level}")
+    cabin_figure("vale-fig-1")
+
+
 def cabin_art():
     vale_mood_art()
     currency("nav-cabins", size=256)
     for faction in ("aurora", "abyss", "forge", "nebula"):
-        image = ImageOps.exif_transpose(Image.open(SOURCE / f"cabin-{faction}.jpg")).convert("RGB")
-        image = image.resize((900, round(image.height * 900 / image.width)), RESAMPLE)
-        path = ART / f"cabin-{faction}.webp"
-        for quality in range(85, 34, -5):
-            image.save(path, "WEBP", quality=quality, method=6)
-            if path.stat().st_size <= 180_000:
-                break
-        else:
-            raise ValueError(f"Cabin background exceeds 180 KB: {path.name}")
-        print(f"{path.name}: {image.size}, {path.stat().st_size} bytes, quality {quality}")
+        cabin_background(f"cabin-{faction}")
+    cabin_layers_art()
 
 
 def campaign_art():
@@ -259,6 +286,7 @@ if __name__ == "__main__":
     parser.add_argument("--new-year-only", action="store_true")
     parser.add_argument("--heroes-only", action="store_true")
     parser.add_argument("--cabins-only", action="store_true")
+    parser.add_argument("--cabin-layers-only", action="store_true")
     parser.add_argument("--act1-only", action="store_true")
     parser.add_argument("--act2-only", action="store_true")
     parser.add_argument("--equipment-only", action="store_true")
@@ -279,6 +307,9 @@ if __name__ == "__main__":
         raise SystemExit(0)
     if args.navigation_only:
         navigation_art()
+        raise SystemExit(0)
+    if args.cabin_layers_only:
+        cabin_layers_art()
         raise SystemExit(0)
     if args.cabins_only:
         cabin_art()

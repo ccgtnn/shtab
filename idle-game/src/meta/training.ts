@@ -1,4 +1,4 @@
-import { activeSeason } from './seasons'
+import { activeSeason } from './events'
 import { dayOrdinal, type GameDay } from '../core'
 import type { SaveState, Claim } from './state'
 import { allReward } from './economy/rewards'

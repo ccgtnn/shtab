@@ -1,7 +1,7 @@
-import { DAY_MS,dayOrdinal,dayFromOrdinal,type GameDay,type Faction } from '../core'
-import { economyConfig,zeroAmounts,type EconomyConfig } from './economy/config'
-import { grantItems } from './items'
-import type { SaveState } from './state'
+import { DAY_MS,dayOrdinal,dayFromOrdinal,type GameDay,type Faction } from '../../idle-game/src/core'
+import { economyConfig,zeroAmounts,type EconomyConfig } from '../../idle-game/src/meta/economy/config'
+import { grantItems } from '../../idle-game/src/meta/items'
+import type { SaveState } from '../../idle-game/src/meta/state'
 export type SeasonId=typeof economyConfig.seasons.weekOrder[number]|'new-year'|'none'
 const mod=(value:number,divisor:number)=>((value%divisor)+divisor)%divisor
 export function seasonGameDay(ms:number,config:EconomyConfig=economyConfig):GameDay {

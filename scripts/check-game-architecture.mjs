@@ -4,6 +4,13 @@ import console from 'node:console'
 
 const eslint = new ESLint()
 const checks = [
+  ['idle-game/src/meta/events.ts', "export * from '../../../idle-game-events/src/seasons'", false],
+  ['idle-game/src/meta/index.ts', "import '../../../idle-game-events/src/seasons'", true],
+  ['idle-game/src/app/index.ts', "import '../../../idle-game-events/src/seasons'", true],
+  ['idle-game-events/src/seasons.ts', "import '../../idle-game/src/app'", true],
+  ['idle-game-events/src/seasons.ts', "import '../../idle-game-cabins/src/logic'", true],
+  ['idle-game-cabins/src/logic.ts', "import '../../idle-game-events/src/seasons'", true],
+  ['idle-game-cabins/src/ui.ts', "import '../../idle-game-events/src/seasons'", true],
   ['idle-game-cabins/src/logic.ts', "import '../../idle-game/src/meta'", true],
   ['idle-game-cabins/src/ui.ts', "import '../../web/src/app'", true],
   ['idle-game/src/meta/index.ts', "import '../../../idle-game-cabins/src/ui'", true],

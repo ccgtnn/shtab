@@ -1,6 +1,6 @@
 import { dayOrdinal,dayFromOrdinal,type GameDay } from '../core'
 import type { RewardPart } from './reward-log'
-import { activeSeason } from './seasons'
+import { activeSeason } from './events'
 import type { SaveState, Claim, Claimed, FeedDay, LegacyFeedDay, StreakKind, ChestKind } from './state'
 import { zeroAmounts, type EconomyConfig } from './economy/config'
 import { allReward, bagReward, mergeReward, addHours, drawSlot } from './economy/rewards'

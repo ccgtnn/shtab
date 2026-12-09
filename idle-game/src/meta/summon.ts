@@ -1,4 +1,4 @@
-import { activeSeason } from './seasons'
+import { activeSeason } from './events'
 import { next, type GameDay,type HeroIdentity, type Rarity, type HeroGrantOutcome } from '../core'
 import { economyConfig, type EconomyConfig } from './economy/config'
 import { grant, heroDefinition } from './heroes'

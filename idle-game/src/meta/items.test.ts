@@ -1,5 +1,5 @@
 import { expect,it } from 'vitest'
-import { applyCommand,createInitialState,grantItems,zeroAmounts,afkRate,economyConfig,migrateEnvelope,type SaveState,type GiftRewards } from './index'
+import { applyCommand,createInitialState,grantItems,zeroAmounts,afkRate,economyConfig,migrateEnvelope,CURRENT_SCHEMA,type SaveState,type GiftRewards } from './index'
 import { allReward } from './economy/rewards'
 const now=1796601600000
 function open(state:SaveState,itemId:string,count=1,heroId?:string) {
@@ -89,7 +89,7 @@ it('migrates v16 with one fixed update gift and preserves resonance, tower and c
  void inventory;void inventorySerial;void inventoryGifts
  const old={...legacy,schemaVersion:16,towerFloor:75}
  const result=migrateEnvelope({schemaVersion:16,savedAtMs:now,data:old})
- expect(result).toEqual({ok:true,value:{schemaVersion:24,savedAtMs:now,data:{...createInitialState(42,now),towerFloor:75}}})
+ expect(result).toEqual({ok:true,value:{schemaVersion:CURRENT_SCHEMA,savedAtMs:now,data:{...createInitialState(42,now),cabins:{version:1,data:{}},towerFloor:75}}})
 })
 
 

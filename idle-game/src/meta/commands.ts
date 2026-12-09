@@ -1,3 +1,4 @@
+import { applyCabins,type CabinsFacts } from '../../../idle-game-cabins/src/logic'
 import { applySafeAction,isSafeCommand,type SafeCommand } from './safe'
 import { applyFactionChest,type FactionChestCommand } from './faction-chests'
 import { dayOrdinal, ok, err, type GameDay, type Result } from '../core'
@@ -29,6 +30,7 @@ import type { TowerMatch3Move } from './tower-match3'
 import { applySandboxAction, type SandboxAction } from './sandbox'
 import { applyBonusBoard,type BonusBoardCommand } from './bonus-board'
 export type Command =
+  | {type:'cabins';action:unknown}
   | SafeCommand
   | FactionChestCommand
   | BonusBoardCommand
@@ -51,7 +53,7 @@ export type Command =
   | { type: 'UPGRADE_COMPARTMENT'; id: CompartmentId }
 export type CommandError = SummonError | HeroError | 'INVALID_DAY' | 'INVALID_COMMAND' | 'INVALID_TIME' | 'INSUFFICIENT_RESOURCES' | 'MAX_LEVEL'
 export interface CommandResult { state: SaveState; claims: Claim[]; sessions: GameSession[]; reward: Amounts }
-export function applyCommand(state: SaveState, cmd: Command, nowMs: number, config: EconomyConfig = economyConfig, currentDay?: GameDay, allowDevHeroGrant = false, neurosyncDay?:GameDay): Result<CommandResult, CommandError> {
+export function applyCommand(state: SaveState, cmd: Command, nowMs: number, config: EconomyConfig = economyConfig, currentDay?: GameDay, allowDevHeroGrant = false, neurosyncDay?:GameDay, cabinsFacts?:Pick<CabinsFacts,'serverDay'|'today'|'yesterday'>): Result<CommandResult, CommandError> {
   if (!Number.isSafeInteger(nowMs) || nowMs < 0) return err('INVALID_TIME')
   // Legacy uncommitted batch commands cannot establish a start zone. In-flight
   // wire requests remain unchanged in the cache and can still be acknowledged.
@@ -78,6 +80,12 @@ export function applyCommand(state: SaveState, cmd: Command, nowMs: number, conf
   resetNeurosync(draft,bonusDay)
   let reward = zeroAmounts(), claims: Claim[] = [], sessions: GameSession[] = []
   switch (cmd.type) {
+    case 'cabins': {
+      const result=applyCabins(state.cabins,cmd.action,{serverDay:null,today:null,yesterday:null,...cabinsFacts,nowMs,ownedHeroes:Object.keys(state.heroes),balances:state.balances})
+      if(!result)return err('INVALID_COMMAND')
+      draft.cabins=result.state;draft.balances=result.balances
+      return ok({state:draft,claims:[],sessions:[],reward:result.grant})
+    }
     case 'safe-upgrade':case 'safe-settle':case 'safe-deposit':case 'safe-withdraw':case 'safe-collect': {
       const error=applySafeAction(draft,cmd,config)
       if(error==='NO_OP')return ok({state,claims:[],sessions:[],reward:zeroAmounts()})

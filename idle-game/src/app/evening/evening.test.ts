@@ -6,7 +6,9 @@ import { createInitialState,zeroInvestment } from '../../meta'
 import { useGameStore } from '../store'
 import { useScreenNavigation } from '../use-screen-navigation'
 import HomeScreen from '../HomeScreen.vue'
-import CabinsView from '../cabins/CabinsView.vue'
+import CabinsView from '../../../../idle-game-cabins/src/ui'
+import { economyConfig,eveningPhase } from '../../meta'
+import { artUrl } from '../ship/layout'
 import { trainingClock } from '../training/clock'
 import { gameClockKey } from './clock'
 import { eveningPhrases,sleepingPhrases } from './phrases'
@@ -32,7 +34,8 @@ it('home uses the provided corrected training clock, keeps one companion through
 it('cabins remain accessible, change greeting at 22:00 and show sleep after 23:00 through 03:59',async()=>{
  vi.stubGlobal('matchMedia',()=>({matches:true}));vi.spyOn(globalThis,'scrollTo').mockImplementation(()=>{})
  const time=ref(at(22)),clock=computed(()=>trainingClock(time.value,0,null))
- const w=mount(CabinsView,{props:{state:state()},global:{provide:{[gameClockKey as symbol]:clock}}})
+ const root=defineComponent({setup:()=>()=>h(CabinsView,{cabins:state().cabins,heroes:economyConfig.heroes.catalog.map(hero=>({...hero,owned:!!state().heroes[hero.id]})),artUrl,phase:eveningPhase(clock.value.correctedNowMs),nightDay:clock.value.day,busy:false,dispatch:()=>{}})})
+ const w=mount(root)
  try{
   await w.get('[data-hero="lyra"]').trigger('click')
   expect(eveningPhrases).toContain(w.get('.cabin-greeting p').text())

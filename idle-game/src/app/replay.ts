@@ -27,7 +27,7 @@ export function replay(record: GameRecord, feed: GameFeed | null, count = record
     // controls claim validation and other existing economy rules.
     const originalDay=pending.currentDay??(pending.command.type==='TRAINING_ROUND'?pending.command.serverToday:undefined)??gameDayKeyFallback(pending.nowMs)
     const currentDay=feed?.today.day??pending.currentDay
-    const result = applyCommand(state,command,pending.nowMs,undefined,currentDay,false,originalDay)
+    const result = applyCommand(state,command,pending.nowMs,undefined,currentDay,false,originalDay,feed?{serverDay:feed.today.day,today:{...feed.today},yesterday:{...feed.yesterday}}:undefined)
     if (!result.ok) { dropped++; continue }
     if ((command.type === 'RECORD_PRACTICE'||command.type==='TRAINING_ROUND') && command.round.interrupted) continue
     // A claim already fully acknowledged by the server needs no second commit.

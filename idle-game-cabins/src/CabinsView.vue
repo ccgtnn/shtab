@@ -1,17 +1,14 @@
 <script setup lang="ts">
 import { computed,nextTick,onBeforeUnmount,ref,watch } from 'vue'
-import { economyConfig,type SaveState,type EconomyConfig } from '../../meta'
-import ScreenHeader from '../ScreenHeader.vue'
-import { artUrl } from '../ship/layout'
-import { useEveningClock } from '../evening/clock'
+import type { CabinHero, EveningPhase, CabinsState } from './logic'
+import ScreenHeader from './ScreenHeader.vue'
 import CabinRoom from './CabinRoom.vue'
-const props=defineProps<{state:SaveState;config?:EconomyConfig}>()
+const props=defineProps<{cabins:CabinsState;heroes:readonly CabinHero[];artUrl:(id:string)=>string;phase:EveningPhase;nightDay:string;busy:boolean;dispatch:(action:unknown)=>unknown}>()
 defineEmits<{back:[]}>()
-const {clock,phase}=useEveningClock()
 const factions=[{id:'aurora',name:'Аврора',color:'#edca77'},{id:'abyss',name:'Бездна',color:'#b5a0e8'},{id:'forge',name:'Кузня',color:'#e5a276'},{id:'nebula',name:'Туманность',color:'#89cbdc'}] as const
 const rarityRank={SSR:0,SR:1,R:2}
-const catalog=computed(()=>(props.config??economyConfig).heroes.catalog)
-const has=(id:string)=>Object.hasOwn(props.state.heroes,id)
+const catalog=computed(()=>props.heroes)
+const has=(id:string)=>props.heroes.some(hero=>hero.id===id&&hero.owned)
 const owned=computed(()=>catalog.value.filter(hero=>has(hero.id)).length)
 const decks=computed(()=>factions.map(faction=>({...faction,heroes:catalog.value.filter(hero=>hero.faction===faction.id).sort((a,b)=>Number(has(b.id))-Number(has(a.id))||rarityRank[a.rarity]-rarityRank[b.rarity]||a.name.localeCompare(b.name,'ru'))})))
 const selected=ref<string|null>(null),opening=ref<string|null>(null),notice=ref('')
@@ -26,11 +23,11 @@ function enter(id:string){
  opening.value=id;timer=globalThis.setTimeout(show,400)
 }
 async function leave(){selected.value=null;await nextTick();globalThis.scrollTo(0,scrollTop)}
-watch(()=>props.state,()=>{if(selected.value&&!has(selected.value))void leave()})
+watch(()=>props.heroes,()=>{if(selected.value&&!has(selected.value))void leave()})
 onBeforeUnmount(()=>globalThis.clearTimeout(timer))
 </script>
 <template>
- <CabinRoom v-if="active" :key="active.id" :hero="active" :phase="phase" :night-day="clock.day" @back="leave" />
+ <CabinRoom v-if="active" :key="active.id" :hero="active" :phase="phase" :night-day="nightDay" :art-url="artUrl" @back="leave" />
  <section v-show="!active" class="cabins-view">
   <ScreenHeader title="Каюты" :subtitle="owned+'/'+catalog.length+' получено'" @back="$emit('back')" />
   <p class="cabin-notice" role="status" aria-live="polite">{{ notice||'У каждого члена экипажа есть свой уголок.' }}</p>

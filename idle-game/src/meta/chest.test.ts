@@ -59,8 +59,8 @@ it('does not create new streak rewards from a legacy feed',()=>{
 })
 it('migrates v9 through v10 to v11 and initializes chest without losing state',()=>{
   const state=initial(),{chest,...old}=state
-  const result=migrateEnvelope({schemaVersion:9,savedAtMs:0,data:{...old,schemaVersion:9}})
-  expect(result).toEqual({ok:true,value:{schemaVersion:24,savedAtMs:0,data:{...state,chest}}})
+  const result=migrateEnvelope({schemaVersion:9,savedAtMs:0,data:{...old,schemaVersion:9}},24)
+  expect(result).toEqual({ok:true,value:{schemaVersion:24,savedAtMs:0,data:{...state,schemaVersion:24,chest}}})
 })
 
 it('records openings atomically and retains exactly 90 source days on writes',()=>{
@@ -80,7 +80,7 @@ it('records openings atomically and retains exactly 90 source days on writes',()
 it('adds empty opening history when migrating v14',()=>{
  const current=initial()
  const old={...current,schemaVersion:14,chest:{points:17,log:{[day]:['barbell']}}}
- const result=migrateEnvelope({schemaVersion:14,savedAtMs:0,data:old})
+ const result=migrateEnvelope({schemaVersion:14,savedAtMs:0,data:old},24)
  expect(result).toEqual({ok:true,value:{schemaVersion:24,savedAtMs:0,data:{...old,schemaVersion:24,safe:createInitialState(old.sessionSeed,0).safe,factionChest:createInitialState(old.sessionSeed,0).factionChest,towerConsolationsToday:0,bonusBoards:{},chest:{...old.chest,history:[]}}}})
 })
 

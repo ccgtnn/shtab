@@ -1,12 +1,10 @@
 <script setup lang="ts">
 import { computed,ref } from 'vue'
-import type { HeroIdentity } from '../../core'
-import ScreenHeader from '../ScreenHeader.vue'
-import { artUrl } from '../ship/layout'
-import { eveningIndex,type EveningPhase } from '../../meta'
-import { eveningPhrases } from '../evening/phrases'
-import { greetingFor } from './greetings'
-const props=withDefaults(defineProps<{hero:HeroIdentity;phase?:EveningPhase;nightDay?:string}>(),{phase:'day',nightDay:'1970-01-01'})
+import { phraseIndex as eveningIndex,type CabinHero,type EveningPhase } from './logic'
+import ScreenHeader from './ScreenHeader.vue'
+import { eveningPhrases } from './content/evening'
+import { greetingFor } from './content/greetings'
+const props=withDefaults(defineProps<{hero:CabinHero;artUrl:(id:string)=>string;phase?:EveningPhase;nightDay?:string}>(),{phase:'day',nightDay:'1970-01-01'})
 const greeting=computed(()=>props.phase==='sleep'?'Спит. Загляни утром':props.phase==='evening'?eveningPhrases[eveningIndex(props.nightDay,eveningPhrases.length,props.hero.id)]:greetingFor(props.hero.id))
 defineEmits<{back:[]}>()
 const loaded=ref(false)

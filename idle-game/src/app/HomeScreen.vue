@@ -44,7 +44,7 @@ const canClaim=computed(()=>availableClaims(props.game.view.state,props.game.vie
       <TrainingPanel @bonus="openBonus" @open="trainingBack='home';page='training'" />
       <ChosenChest v-if="game.view.state" :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" />
       <section class="ship-placeholder ship-home-card shtab-card">
-        <ShtabSummary :feed="game.view.feed" :state="game.view.state" />
+        <ShtabSummary :feed="game.view.feed" :state="game.view.state" @history="page='reward-history'" />
         <button class="ship-button" :disabled="game.view.busy||game.view.blocked||!canClaim" @click="game.claim()">Забрать</button>
       </section>
       <p v-if="game.view.state?.clockRollback" class="ship-warning">Обнаружен откат часов. Доход за интервал не начислен.</p>

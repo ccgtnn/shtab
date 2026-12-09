@@ -1,0 +1,146 @@
+import type { CabinsState,CabinsFacts,CabinsAmounts,CabinsEffect } from './logic'
+import { dialogues,valeLines,valeTopics,valeChapters,gifts,comfortPrices } from './content/trust'
+export interface Relationship {trust:number;comfort:number;topics:number[];failedTopics:Record<string,string>;chapters:number[]}
+export interface TrustData extends Record<string,unknown> {heroes:Record<string,Relationship>;completed:{day:string;line:string;heroId:string}[];requestAnchor:string|null}
+export type TrustAction =
+ | {type:'dialogue';day:string;line:string;heroId:string;answer:string}
+ | {type:'gift';day:string;line:string;heroId:string;gift:string}
+ | {type:'request';day:string;heroId:string}
+ | {type:'topic';day:string;heroId:string;topic:number;answer:string}
+ | {type:'chapter';heroId:string;chapter:number}
+ | {type:'comfort';heroId:string;level:number}
+const DAY=86400000,HOUR=3600000,OFFSET=5*HOUR
+export const hash=(text:string)=>{let h=2166136261;for(const c of text)h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;return h}
+export const dayNumber=(day:string)=>Date.parse(day+'T00:00:00Z')/DAY
+export const dayFromNumber=(n:number)=>new Date(n*DAY).toISOString().slice(0,10)
+const validDay=(day:unknown):day is string=>typeof day==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(day)&&Number.isInteger(dayNumber(day))&&dayFromNumber(dayNumber(day))===day
+const startOfDay=(day:string)=>dayNumber(day)*DAY-OFFSET
+const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&Object.getPrototypeOf(v)===Object.prototype
+const exact=(v:Record<string,unknown>,keys:string[])=>Object.keys(v).length===keys.length&&keys.every(key=>Object.hasOwn(v,key))
+const integer=(n:unknown,min:number,max:number):n is number=>Number.isSafeInteger(n)&&Number(n)>=min&&Number(n)<=max
+const heroId=(id:unknown):id is string=>typeof id==='string'&&/^[a-z][a-z0-9-]{0,63}$/.test(id)
+const uniqueIndices=(v:unknown,max:number):v is number[]=>Array.isArray(v)&&v.every(n=>integer(n,0,max))&&new Set(v).size===v.length
+export const emptyTrustData=():TrustData=>({heroes:{},completed:[],requestAnchor:null})
+export const emptyRelationship=():Relationship=>({trust:0,comfort:1,topics:[],failedTopics:{},chapters:[]})
+export function validateTrustData(data:unknown):data is TrustData {
+ if(!record(data)||!exact(data,['heroes','completed','requestAnchor'])||!record(data.heroes)||!Array.isArray(data.completed)||data.requestAnchor!==null&&!validDay(data.requestAnchor))return false
+ for(const [id,room] of Object.entries(data.heroes)){
+  if(!heroId(id)||!record(room)||!exact(room,['trust','comfort','topics','failedTopics','chapters'])||!integer(room.trust,0,100)||!integer(room.comfort,1,5)||!uniqueIndices(room.topics,7)||!uniqueIndices(room.chapters,3)||!record(room.failedTopics))return false
+  if(id!=='vale'&&(room.topics.length||room.chapters.length||Object.keys(room.failedTopics).length))return false
+  if(!Object.entries(room.failedTopics).every(([key,day])=>/^[0-7]$/.test(key)&&validDay(day)))return false
+ }
+ const seen=new Set<string>()
+ for(const event of data.completed){
+  if(!record(event)||!exact(event,['day','line','heroId'])||!validDay(event.day)||typeof event.line!=='string'||!(/^(dialogue-[0-2]|gift-[0-1])$/).test(event.line)||!heroId(event.heroId))return false
+  const key=event.day+event.line;if(seen.has(key))return false;seen.add(key)
+ }
+ return true
+}
+export function validateTrustAction(action:unknown):action is TrustAction {
+ if(!record(action)||!heroId(action.heroId))return false
+ switch(action.type){
+  case 'dialogue':return exact(action,['type','day','line','heroId','answer'])&&validDay(action.day)&&typeof action.line==='string'&&/^dialogue-[0-2]$/.test(action.line)&&typeof action.answer==='string'
+  case 'gift':return exact(action,['type','day','line','heroId','gift'])&&validDay(action.day)&&typeof action.line==='string'&&/^gift-[0-1]$/.test(action.line)&&gifts.some(g=>g.id===action.gift)
+  case 'request':return exact(action,['type','day','heroId'])&&validDay(action.day)
+  case 'topic':return exact(action,['type','day','heroId','topic','answer'])&&validDay(action.day)&&integer(action.topic,0,7)&&typeof action.answer==='string'
+  case 'chapter':return exact(action,['type','heroId','chapter'])&&integer(action.chapter,0,3)
+  case 'comfort':return exact(action,['type','heroId','level'])&&integer(action.level,2,5)
+  default:return false
+ }
+}
+export function trustData(state:CabinsState):TrustData {
+ if(state.version===1&&record(state.data)&&!Object.keys(state.data).length)return emptyTrustData()
+ if(state.version!==2||!validateTrustData(state.data))throw new Error('INVALID_CABINS')
+ return state.data
+}
+export const relationship=(state:CabinsState,id:string)=>trustData(state).heroes[id]??emptyRelationship()
+export interface CabinEvent {day:string;line:string;heroId:string;kind:'dialogue'|'gift';startMs:number;endMs:number;topic:number}
+const pickHero=(day:string,line:string,owned:readonly string[])=>[...owned].sort((a,b)=>hash(day+'|'+line+'|'+a)-hash(day+'|'+line+'|'+b)||a.localeCompare(b))[0]
+const topicOrder=dialogues.map((_,i)=>i).sort((a,b)=>hash('topics|'+a)-hash('topics|'+b))
+export function dailyEvents(day:string,owned:readonly string[]):CabinEvent[]{
+ if(!validDay(day))return []
+ const ids=[...new Set(owned)].filter(heroId).sort(),used=new Set<string>(),events:CabinEvent[]=[]
+ for(let lane=0;lane<5;lane++){
+  const kind=lane<3?'dialogue':'gift',line=kind+'-'+(lane<3?lane:lane-3)
+  const pool=ids.filter(id=>!used.has(id)),id=pickHero(day,line,pool.length?pool:ids)
+  if(!id)continue
+  used.add(id)
+  const minute=480+hash(day+'|'+line+'|start')%541,duration=3+hash(day+'|'+line+'|length')%4
+  const topic=topicOrder[((dayNumber(day)*3+lane)%20+20)%20]!
+  events.push({day,line,heroId:id,kind,startMs:startOfDay(day)+minute*60000,endMs:startOfDay(day)+Math.min(1260,minute+duration*60)*60000,topic})
+ }
+ return events
+}
+export function activeEvents(state:CabinsState,facts:CabinsFacts){
+ if(!facts.serverDay)return []
+ const data=trustData(state)
+ return dailyEvents(facts.serverDay,facts.ownedHeroes).filter(e=>facts.nowMs>=e.startMs&&facts.nowMs<e.endMs&&!data.completed.some(done=>done.day===e.day&&done.line===e.line))
+}
+export function dialogueFor(event:CabinEvent,state:CabinsState){
+ const salt=event.day+'|'+event.line+'|'+event.heroId
+ if(event.heroId==='vale'&&relationship(state,'vale').trust>=50){
+  const line=valeLines[hash(salt)%valeLines.length]!
+  return {story:line.text,question:'Правда или нет?',answers:['Правда','Врёт'],correct:line.lie?'Врёт':'Правда',lie:line.lie,vale:true}
+ }
+ const row=dialogues[event.topic]!
+ const answers:string[]=[row[2],row[3],row[4]].sort((a,b)=>hash(salt+a)-hash(salt+b)||a.localeCompare(b))
+ return {story:row[0],question:row[1],answers,correct:row[2],lie:false,vale:false}
+}
+export const sparkDuration=(trust:number)=>700-350*Math.max(0,Math.min(1,(trust-50)/50))
+export function requestFor(state:CabinsState,facts:CabinsFacts){
+ if(!facts.serverDay||!validDay(facts.serverDay))return null
+ const data=trustData(state),n=dayNumber(facts.serverDay),anchor=data.requestAnchor?dayNumber(data.requestAnchor):Math.floor(n/2)*2
+ if(n<anchor)return null
+ const first=anchor+Math.floor((n-anchor)/2)*2,day=dayFromNumber(first)
+ if(facts.nowMs<startOfDay(day)+8*HOUR||facts.nowMs>=startOfDay(dayFromNumber(first+2))+4*HOUR)return null
+ const hero=pickHero(day,'request',facts.ownedHeroes);if(!hero)return null
+ let kind=hash(day+'|request-kind')%5
+ const days=[facts.today,facts.yesterday].filter(d=>d&&dayNumber(d.day)>=first&&dayNumber(d.day)<=first+1)
+ if(kind===3&&!days.some(d=>typeof d?.pushups==='number')||kind===4&&!days.some(d=>typeof d?.squats==='number'))kind=0
+ const ready=days.some(d=>d&&(kind===0?d.main_task_done:kind===1?d.workout_done:kind===2?dayNumber(d.day)===first+1&&d.sleep_logged&&d.bed_before_target&&d.wake_before_target:kind===3?(d.pushups??0)>=20:(d.squats??0)>=20))
+ const text=['Сделай главное дело дня','Потренируйся со штангой',n===first?'Ляг сегодня вовремя':'Запиши сон, посмотрим','20 отжиманий. Я считаю','20 приседаний. Можно со мной'][kind]!
+ return {day,heroId:hero,kind,ready,text,endDay:dayFromNumber(first+1)}
+}
+export function newChapters(state:CabinsState,id:string){const room=relationship(state,id);return id==='vale'?valeChapters.map((c,i)=>({index:i,...c})).filter(c=>room.trust>=c.trust&&!room.chapters.includes(c.index)):[]}
+export function cabinsActivity(state:CabinsState,facts:CabinsFacts){
+ return activeEvents(state,facts).length>0||!!requestFor(state,facts)?.ready||facts.ownedHeroes.some(id=>newChapters(state,id).length>0)
+}
+const zero=():CabinsAmounts=>({credits:0,heroXp:0,essence:0,crystals:0})
+export function applyTrust(data:Record<string,unknown>,raw:unknown,facts:CabinsFacts):CabinsEffect|null {
+ if(!validateTrustData(data)||!validateTrustAction(raw)||!facts.ownedHeroes.includes(raw.heroId)||!facts.serverDay||!validDay(facts.serverDay)||!Number.isSafeInteger(facts.nowMs))return null
+ const action=raw,state:CabinsState={version:2,data},room=data.heroes[action.heroId]??emptyRelationship(),next=JSON.parse(JSON.stringify(data)) as TrustData
+ const target=next.heroes[action.heroId]??=emptyRelationship(),spend=zero()
+ const trust=(points:number)=>{target.trust=Math.min(100,target.trust+points)}
+ if(action.type==='gift'||action.type==='dialogue'){
+  const event=activeEvents(state,facts).find(e=>e.day===action.day&&e.line===action.line&&e.heroId===action.heroId&&e.kind===action.type)
+  if(!event)return null
+  if(action.type==='gift'){
+   const gift=gifts.find(g=>g.id===action.gift)!
+   spend[gift.currency]=gift.cost;trust(3)
+  }else{
+   const dialogue=dialogueFor(event,state)
+   if(!dialogue.answers.includes(action.answer))return null
+   if(dialogue.correct===action.answer)trust(2)
+  }
+  next.completed.push({day:event.day,line:event.line,heroId:event.heroId})
+ }else if(action.type==='request'){
+  const request=requestFor(state,facts)
+  if(!request?.ready||request.day!==action.day||request.heroId!==action.heroId)return null
+  trust(5);next.requestAnchor=dayFromNumber(dayNumber(facts.serverDay)+1)
+ }else if(action.type==='topic'){
+  const topic=valeTopics[action.topic]
+  if(action.heroId!=='vale'||!topic||room.trust<topic.trust||room.topics.includes(action.topic)||room.failedTopics[String(action.topic)]===facts.serverDay||action.day!==facts.serverDay||action.answer!==topic.good&&action.answer!==topic.bad)return null
+  if(action.answer===topic.good){target.topics.push(action.topic);trust(2)}else target.failedTopics[String(action.topic)]=facts.serverDay
+ }else if(action.type==='chapter'){
+  const chapter=valeChapters[action.chapter]
+  if(action.heroId!=='vale'||!chapter||room.trust<chapter.trust||room.chapters.includes(action.chapter))return null
+  target.chapters.push(action.chapter)
+ }else{
+  if(action.level!==room.comfort+1)return null
+  const price=comfortPrices[room.comfort-1]!
+  spend.credits=price.credits;spend.essence=price.essence
+  target.comfort++;trust(5)
+ }
+ next.completed=next.completed.filter(e=>dayNumber(e.day)>=dayNumber(facts.serverDay!)-2&&dayNumber(e.day)<=dayNumber(facts.serverDay!))
+ return {data:next,spend,grant:zero()}
+}

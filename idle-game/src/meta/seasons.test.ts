@@ -151,5 +151,5 @@ it('migrates old AFK bank at its original rate, preserves cargo and starts empty
  const bank=baseAfkRate(save,economyConfig)/24*2
  const result=migrateEnvelope({schemaVersion:17,savedAtMs:0,data:{...legacy,schemaVersion:17,afkBank:bank}})
  if(!result.ok)throw Error(result.error)
- expect(result.value.data).toEqual({...save,afkBank:bank,afkStoredHours:2})
+ expect(result.value.data).toEqual({...save,cabins:{version:1,data:{}},afkBank:bank,afkStoredHours:2})
 })

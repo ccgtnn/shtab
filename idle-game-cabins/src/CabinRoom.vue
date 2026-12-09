@@ -1,36 +1,71 @@
 <script setup lang="ts">
-import { computed,ref } from 'vue'
-import { phraseIndex as eveningIndex,type CabinHero,type EveningPhase } from './logic'
+import { computed,ref,watch } from 'vue'
+import { phraseIndex as eveningIndex,relationship,activeEvents,initialCabins,newChapters,type CabinHero,type EveningPhase,type CabinsState,type CabinsFacts,type CabinEvent } from './logic'
+import { comfortPrices,valeTopics,valeChapters } from './content/trust'
 import ScreenHeader from './ScreenHeader.vue'
+import TrustInteraction from './TrustInteraction.vue'
 import { eveningPhrases } from './content/evening'
 import { greetingFor } from './content/greetings'
-const props=withDefaults(defineProps<{hero:CabinHero;artUrl:(id:string)=>string;phase?:EveningPhase;nightDay?:string}>(),{phase:'day',nightDay:'1970-01-01'})
-const greeting=computed(()=>props.phase==='sleep'?'Спит. Загляни утром':props.phase==='evening'?eveningPhrases[eveningIndex(props.nightDay,eveningPhrases.length,props.hero.id)]:greetingFor(props.hero.id))
+const props=withDefaults(defineProps<{hero:CabinHero;artUrl:(id:string)=>string;phase?:EveningPhase;nightDay?:string;cabins?:CabinsState;facts?:CabinsFacts;busy?:boolean;dispatch?:(action:unknown)=>unknown}>(),{phase:'day',nightDay:'1970-01-01',busy:false})
 defineEmits<{back:[]}>()
-const loaded=ref(false)
+const state=computed(()=>props.cabins??initialCabins())
+const room=computed(()=>relationship(state.value,props.hero.id))
+const facts=computed<CabinsFacts>(()=>props.facts??{serverDay:null,nowMs:0,ownedHeroes:[props.hero.id],today:null,yesterday:null,balances:{credits:0,heroXp:0,essence:0,crystals:0}})
+const greeting=computed(()=>props.phase==='sleep'?'Спит. Загляни утром':props.phase==='evening'?eveningPhrases[eveningIndex(props.nightDay,eveningPhrases.length,props.hero.id)]:greetingFor(props.hero.id))
+const events=computed(()=>props.phase==='sleep'?[]:activeEvents(state.value,facts.value).filter(e=>e.heroId===props.hero.id))
+const topics=computed(()=>props.hero.id==='vale'?valeTopics.map((t,i)=>({...t,index:i})).filter(t=>t.trust<=room.value.trust):[])
+const chapters=computed(()=>props.hero.id==='vale'?valeChapters.map((c,i)=>({...c,index:i})).filter(c=>c.trust<=room.value.trust):[])
+const nextChapter=computed(()=>props.hero.id==='vale'?valeChapters.find(c=>c.trust>room.value.trust):null)
+const price=computed(()=>comfortPrices[room.value.comfort-1])
+const loaded=ref(false),confirm=ref(false),working=ref(false),notice=ref('')
+const interaction=ref<{event?:CabinEvent;topic?:number;chapter?:number}|null>(null)
+watch(()=>props.phase,phase=>{if(phase==='sleep')interaction.value=null})
+async function upgrade(){
+ if(props.busy||working.value||!props.dispatch)return
+ working.value=true
+ try{if(await props.dispatch({type:'comfort',heroId:props.hero.id,level:room.value.comfort+1})===false)notice.value='Не хватает ресурсов или действие недоступно';else confirm.value=false}finally{working.value=false}
+}
 </script>
 <template>
  <section class="cabin-room" :class="{sleeping:phase==='sleep'}">
   <img class="cabin-background" :class="{loaded}" :src="artUrl('cabin-'+hero.faction)" alt="" loading="lazy" decoding="async" @load="loaded=true">
   <div class="cabin-shade" aria-hidden="true" />
-  <ScreenHeader :title="'Каюта · '+hero.name" @back="$emit('back')" />
-  <article class="cabin-greeting">
-   <img :src="artUrl('hero-'+hero.id+'-face')" :alt="hero.name" width="92" height="92">
-   <div><h3>{{ hero.name }}</h3><p>{{ greeting }}</p></div>
-  </article>
+  <div class="room-content">
+   <ScreenHeader :title="'Каюта · '+hero.name" @back="$emit('back')" />
+   <div class="cabin-hero-art"><img :src="artUrl(hero.id==='vale'?'hero-vale-home':'hero-'+hero.id)" :alt="hero.name" loading="lazy" decoding="async"></div>
+   <article class="cabin-greeting"><img :src="artUrl('hero-'+hero.id+'-face')" :alt="hero.name" width="64" height="64"><div><h3>{{ hero.name }} · Уют {{ room.comfort }}</h3><p>{{ greeting }}</p></div></article>
+   <section class="trust-panel">
+    <h3>Доверие {{ room.trust }}</h3>
+    <div class="trust-meter" role="meter" aria-label="Доверие" :aria-valuenow="room.trust" aria-valuemin="0" aria-valuemax="100"><span :style="{width:room.trust+'%'}"/><i v-for="mark in [25,50,75]" :key="mark" :style="{left:mark+'%'}"/></div>
+    <p v-if="room.trust===100">Доверие полное. Любовь откроется позже</p>
+    <p v-else-if="nextChapter">Следующая глава: {{ nextChapter.trust }} доверия</p>
+    <button v-for="event in events" :key="event.line" class="trust-button primary" :disabled="busy" @click="interaction={event}">{{ event.kind==='dialogue'?'Говорить +2':'Подарить +3' }}</button>
+   </section>
+   <section v-if="topics.length" class="trust-panel"><h3>Общие темы</h3>
+    <button v-for="topic in topics" :key="topic.index" class="trust-button" :disabled="busy||!facts.serverDay||room.topics.includes(topic.index)||room.failedTopics[String(topic.index)]===facts.serverDay" @click="interaction={topic:topic.index}">{{ topic.question }}{{ room.topics.includes(topic.index)?' · ✓':room.failedTopics[String(topic.index)]===facts.serverDay?' · Завтра':'' }}</button>
+   </section>
+   <section class="trust-panel">
+    <template v-if="hero.id==='vale'"><h3>Последний с Ноктюрна</h3><p>История {{ room.chapters.length }}/4</p>
+     <button v-for="chapter in chapters" :key="chapter.index" class="trust-button" :disabled="busy" @click="interaction={chapter:chapter.index}">{{ chapter.index+1 }}. {{ chapter.title }}{{ room.chapters.includes(chapter.index)?' · Перечитать':newChapters(state,hero.id).some(c=>c.index===chapter.index)?' · Новая глава':'' }}</button>
+    </template><p v-else>История ещё пишется</p>
+   </section>
+   <section class="trust-panel"><h3>Уют {{ room.comfort }}{{ price?' → '+(room.comfort+1):' · Максимум' }}</h3>
+    <template v-if="price"><p>{{ price.credits.toLocaleString('ru-RU') }} кредитов · {{ price.essence }} эссенции</p>
+     <p>+5 доверия</p><button v-if="!confirm" class="trust-button" :disabled="busy" @click="confirm=true">Улучшить уют</button>
+     <template v-else><p>Подтвердить покупку за {{ price.credits.toLocaleString('ru-RU') }} кредитов и {{ price.essence }} эссенции?</p><button class="trust-button" :disabled="busy||working" @click="upgrade">Подтвердить</button><button class="trust-button" @click="confirm=false">Отмена</button></template>
+    </template><p v-if="notice" role="status">{{ notice }}</p>
+   </section>
+  </div>
+  <TrustInteraction v-if="interaction" :key="JSON.stringify(interaction)" v-bind="interaction" :state="state" :hero-id="hero.id" :trust="room.trust" :art-url="artUrl" :day="facts.serverDay??nightDay" :busy="busy" :dispatch="dispatch??(()=>false)" @close="interaction=null" />
  </section>
 </template>
 <style scoped>
-.cabin-room {position:fixed;inset:var(--cabin-top,0px) 0 calc(var(--currency-bar-height,58px) + env(safe-area-inset-bottom));z-index:3;display:flex;flex-direction:column;background:#111722;color:#e6edf7;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 16px max(16px,env(safe-area-inset-left));overflow:auto}
-.cabin-background,.cabin-shade {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.cabin-background {object-fit:cover;opacity:0}.cabin-background.loaded {opacity:1}
-.cabin-shade {background:linear-gradient(#0006,transparent 35%,#0008)}
-.cabin-room :deep(.screen-header) {position:relative;z-index:1;margin:0 auto;width:100%;max-width:430px}
-.cabin-greeting {position:relative;z-index:1;display:flex;align-items:center;gap:14px;width:100%;max-width:430px;margin:auto auto 0;padding:16px;border:1px solid #cfae6277;border-radius:18px;background:#111722d9;backdrop-filter:blur(6px)}
-.cabin-greeting img {flex:none;border-radius:50%;border:2px solid #cfae62;object-fit:cover}
-.cabin-greeting div {min-width:0}.cabin-greeting h3 {margin:0;color:#eed89c;font-size:1.1rem}
-.cabin-greeting p {margin:8px 0 0;line-height:1.45;font-size:.94rem;overflow-wrap:anywhere}
-.sleeping .cabin-background{filter:brightness(.25);transition:filter 2s ease}.sleeping .cabin-shade{background:#050a1466}.sleeping .cabin-greeting img{filter:brightness(.8)}
-@media(prefers-reduced-motion:reduce){.sleeping .cabin-background{transition:none}}
-@media(max-height:500px){.cabin-greeting {margin-top:24px}.cabin-room {gap:16px}}
+.cabin-room{position:fixed;inset:var(--cabin-top,0px) 0 calc(var(--currency-bar-height,58px) + env(safe-area-inset-bottom));z-index:3;overflow:auto;background:#111722;color:#e6edf7;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 24px max(16px,env(safe-area-inset-left))}
+.cabin-background,.cabin-shade{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}.cabin-background{object-fit:cover;opacity:0}.cabin-background.loaded{opacity:1}.cabin-shade{background:linear-gradient(#0005,transparent 35%,#000b)}
+.room-content{position:relative;max-width:430px;margin:auto;display:grid;gap:14px;padding-bottom:16px}.cabin-hero-art{height:min(65dvh,520px);margin:0 -8px -95px;mask-image:linear-gradient(#000 65%,transparent 100%)}.cabin-hero-art img{width:100%;height:100%;object-fit:contain;object-position:center top}
+.cabin-greeting{position:relative;display:flex;align-items:center;gap:12px;padding:14px;border:1px solid #cfae6277;border-radius:18px;background:#111722df;backdrop-filter:blur(6px)}.cabin-greeting img{border-radius:50%;border:2px solid #cfae62;object-fit:cover}.cabin-greeting div{min-width:0}.cabin-greeting h3{margin:0;color:#eed89c;font-size:1.1rem}.cabin-greeting p{margin:8px 0 0;line-height:1.45;font-size:.94rem;overflow-wrap:anywhere}
+.trust-panel{display:grid;gap:10px;background:#111722e0;border:1px solid #cfae623d;border-radius:16px;padding:14px;backdrop-filter:blur(6px)}.trust-panel h3,.trust-panel p{margin:0;line-height:1.4}.trust-panel p{font-size:.9rem;color:#ccd6e7}.trust-meter{position:relative;height:9px;background:#364255;border-radius:6px;overflow:hidden}.trust-meter span{display:block;height:100%;background:#75b7ec}.trust-meter i{position:absolute;top:0;bottom:0;width:2px;background:#111722}
+.trust-button{width:100%;min-height:44px;font:inherit;padding:10px 12px;border:1px solid #9b8c73;background:#253147;border-radius:12px;color:inherit;text-align:left;cursor:pointer}.trust-button.primary{background:#395e7d}.trust-button:disabled{opacity:.5;cursor:default}
+.sleeping .cabin-background,.sleeping .cabin-hero-art{filter:brightness(.25)}.sleeping .cabin-greeting img{filter:brightness(.8)}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
 </style>

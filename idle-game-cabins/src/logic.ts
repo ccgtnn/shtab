@@ -1,3 +1,5 @@
+import { emptyTrustData,validateTrustData,validateTrustAction,applyTrust } from './trust'
+export * from './trust'
 export interface CabinsState { version: number; data: Record<string, unknown> }
 export type CabinsAmounts = Record<'credits' | 'heroXp' | 'essence' | 'crystals', number>
 export interface CabinsDayFacts {
@@ -7,6 +9,8 @@ export interface CabinsDayFacts {
  wake_before_target?: boolean
  sleep_streak?: number
  sleep_week?: number
+ pushups?:number
+ squats?:number
  workout_done: boolean
  workout_is_pr: boolean
  habits_done: number
@@ -32,14 +36,14 @@ export interface CabinsModule {
  validateAction(action: unknown): boolean
  apply(data: Record<string, unknown>, action: unknown, facts: CabinsFacts): CabinsEffect | null
 }
-export const CABINS_VERSION = 1
+export const CABINS_VERSION = 2
 export const cabinsModule: CabinsModule = {
  version: CABINS_VERSION,
- initialData: () => ({}),
- validate: (data, version) => version === 1 && !!data && typeof data === 'object' && Object.getPrototypeOf(data) === Object.prototype && Object.keys(data).length === 0,
- migrations: {},
- validateAction: () => false,
- apply: () => null,
+ initialData: emptyTrustData,
+ validate: (data, version) => version === 2 ? validateTrustData(data) : version === 1 && !!data && typeof data === 'object' && Object.getPrototypeOf(data) === Object.prototype && Object.keys(data).length === 0,
+ migrations: {1:emptyTrustData},
+ validateAction: validateTrustAction,
+ apply: applyTrust,
 }
 export const initialCabins = (): CabinsState => ({version: cabinsModule.version, data: cabinsModule.initialData()})
 // Save data and facts use the JSON wire format. Copying it also accepts Vue proxies.

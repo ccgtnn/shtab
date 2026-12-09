@@ -1,6 +1,7 @@
 import type { CabinsState,CabinsFacts,CabinsAmounts,CabinsEffect } from './logic'
 import { dialogues,gifts,comfortPrices } from './content/trust'
 import { storyFor } from './content/stories'
+import { greetings } from './content/greetings'
 export interface Relationship {trust:number;comfort:number;topics:number[];failedTopics:Record<string,string>;chapters:number[];clues:number[];peekDay:string|null}
 export interface TrustData extends Record<string,unknown> {heroes:Record<string,Relationship>;completed:{day:string;line:string;heroId:string}[];requestAnchor:string|null}
 export type TrustAction =
@@ -88,16 +89,23 @@ export function activeEvents(state:CabinsState,facts:CabinsFacts){
  const data=trustData(state)
  return dailyEvents(facts.serverDay,facts.ownedHeroes).filter(e=>facts.nowMs>=e.startMs&&facts.nowMs<e.endMs&&!data.completed.some(done=>done.day===e.day&&done.line===e.line))
 }
-export function dialogueFor(event:CabinEvent,state:CabinsState){
- const salt=event.day+'|'+event.line+'|'+event.heroId
- const special=storyFor(event.heroId)?.special
+export interface CabinDialogue {story:string;question:string;answers:string[];correct:string;lie:boolean;vale:boolean;special:'truth'|'voice'|null;title:string;success:string;failure:string;art?:string;artAlt?:string;sparkLabel?:string;caption?:string}
+export function dialogueFor(event:CabinEvent,state:CabinsState,ownedHeroes:readonly string[]=[]):CabinDialogue {
+ const salt=event.day+'|'+event.line+'|'+event.heroId,special=storyFor(event.heroId)?.special
  if(special&&relationship(state,event.heroId).trust>=special.trust){
-  const line=special.lines[hash(salt)%special.lines.length]!
-  return {story:line.text,question:'Правда или нет?',answers:['Правда','Врёт'],correct:line.lie?'Врёт':'Правда',lie:line.lie,vale:true}
+  if(special.type==='truth'){
+   const line=special.lines[hash(salt)%special.lines.length]!
+   return {story:line.text,question:special.question,answers:['Правда','Врёт'],correct:line.lie?'Врёт':'Правда',lie:line.lie,vale:true,special:'truth',title:special.title,success:special.success,failure:special.failure,art:special.art,artAlt:special.artAlt,sparkLabel:special.sparkLabel}
+  }
+  const others=[...new Set(ownedHeroes)].filter(id=>id!==event.heroId&&Object.hasOwn(greetings,id)).sort((a,b)=>hash(salt+'|voice|'+a)-hash(salt+'|voice|'+b)||a.localeCompare(b))
+  if(others.length>=3){
+   const correct=others[0]!,answers=others.slice(0,3).sort((a,b)=>hash(salt+'|answer|'+a)-hash(salt+'|answer|'+b)||a.localeCompare(b))
+   return {story:greetings[correct]!,question:special.question,answers,correct,lie:false,vale:false,special:'voice',title:special.title,success:special.success,failure:special.failure,caption:special.caption}
+  }
  }
  const row=dialogues[event.topic]!
  const answers:string[]=[row[2],row[3],row[4]].sort((a,b)=>hash(salt+a)-hash(salt+b)||a.localeCompare(b))
- return {story:row[0],question:row[1],answers,correct:row[2],lie:false,vale:false}
+ return {story:row[0],question:row[1],answers,correct:row[2],lie:false,vale:false,special:null,title:'Разговор',success:'Вы правда слушали!',failure:'Почти. Расскажу ещё раз в другой день'}
 }
 export const sparkDuration=(trust:number)=>700-350*Math.max(0,Math.min(1,(trust-50)/50))
 export function requestFor(state:CabinsState,facts:CabinsFacts){
@@ -155,7 +163,7 @@ export function applyTrust(data:Record<string,unknown>,raw:unknown,facts:CabinsF
    const gift=gifts.find(g=>g.id===action.gift)!
    spend[gift.currency]=gift.cost;trust(3)
   }else{
-   const dialogue=dialogueFor(event,state)
+   const dialogue=dialogueFor(event,state,facts.ownedHeroes)
    if(!dialogue.answers.includes(action.answer))return null
    if(dialogue.correct===action.answer)trust(2)
   }

@@ -45,7 +45,7 @@ watch(()=>props.heroes,()=>{if(selected.value&&!has(selected.value))void leave()
 onBeforeUnmount(()=>globalThis.clearTimeout(timer))
 </script>
 <template>
- <CabinRoom v-if="active" :key="active.id" :hero="active" :phase="phase" :night-day="nightDay" :art-url="artUrl" :cabins="cabins" :facts="facts" :busy="busy" :dispatch="dispatch" @back="leave" />
+ <CabinRoom v-if="active" :key="active.id" :hero="active" :heroes="heroes" :phase="phase" :night-day="nightDay" :art-url="artUrl" :cabins="cabins" :facts="facts" :busy="busy" :dispatch="dispatch" @back="leave" />
  <section v-show="!active" class="cabins-view">
   <ScreenHeader title="Каюты" :subtitle="owned+'/'+catalog.length+' получено'" @back="$emit('back')" />
   <h2 class="activity-count">{{ events.length?'Сейчас тебя зовут '+new Set(events.map(e=>e.heroId)).size:'На корабле тихо' }}</h2>

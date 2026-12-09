@@ -7,7 +7,7 @@ import ScreenHeader from './ScreenHeader.vue'
 import TrustInteraction from './TrustInteraction.vue'
 import { eveningPhrases } from './content/evening'
 import { greetingFor } from './content/greetings'
-const props=withDefaults(defineProps<{hero:CabinHero;artUrl:(id:string)=>string;phase?:EveningPhase;nightDay?:string;cabins?:CabinsState;facts?:CabinsFacts;busy?:boolean;dispatch?:(action:unknown)=>unknown}>(),{phase:'day',nightDay:'1970-01-01',busy:false})
+const props=withDefaults(defineProps<{hero:CabinHero;heroes?:readonly CabinHero[];artUrl:(id:string)=>string;phase?:EveningPhase;nightDay?:string;cabins?:CabinsState;facts?:CabinsFacts;busy?:boolean;dispatch?:(action:unknown)=>unknown}>(),{phase:'day',nightDay:'1970-01-01',busy:false})
 defineEmits<{back:[]}>()
 const state=computed(()=>props.cabins??initialCabins())
 const room=computed(()=>relationship(state.value,props.hero.id))
@@ -64,7 +64,7 @@ async function upgrade(){
     </template><p v-if="notice" role="status">{{ notice }}</p>
    </section>
   </div>
-  <TrustInteraction v-if="interaction" :key="JSON.stringify(interaction)" v-bind="interaction" :state="state" :hero-id="hero.id" :trust="room.trust" :art-url="artUrl" :day="facts.serverDay??nightDay" :busy="busy" :dispatch="dispatch??(()=>false)" @close="interaction=null" />
+  <TrustInteraction v-if="interaction" :key="JSON.stringify(interaction)" v-bind="interaction" :state="state" :heroes="heroes" :owned-heroes="facts.ownedHeroes" :hero-id="hero.id" :trust="room.trust" :art-url="artUrl" :day="facts.serverDay??nightDay" :busy="busy" :dispatch="dispatch??(()=>false)" @close="interaction=null" />
  </section>
 </template>
 <style scoped>

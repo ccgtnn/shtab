@@ -6,7 +6,8 @@ import { type GameFeed,type CacheRecord,type CommitPayload } from '../infra'
 import { decodeState } from './save-codec'
 import { replay } from './replay'
 import { GameSync,type SyncView } from './sync'
-import CabinsView from '../../../idle-game-cabins/src/ui'
+import { loadCabinsScreen } from '../meta'
+const CabinsView=(await loadCabinsScreen()).default
 const mock=vi.hoisted(()=>({now:0,session:vi.fn(),load:vi.fn(),feed:vi.fn(),write:vi.fn(),cache:vi.fn(),persist:vi.fn()}))
 vi.mock('../infra',async original=>({...await original<typeof import('../infra')>(),systemClock:{nowMs:()=>mock.now},readSession:mock.session,onSessionChange:()=>()=>{},createSaveAdapter:()=>({load:mock.load,write:mock.write}),createFeedAdapter:()=>({load:mock.feed}),LocalCacheAdapter:class{load=mock.cache;save=mock.persist}}))
 import { useGameStore } from './store'

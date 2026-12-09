@@ -1,6 +1,6 @@
 import { expect,it } from 'vitest'
-import { dayFromOrdinal,dayOrdinal } from '../../idle-game/src/core'
-import { initialEvents,treeAvailable,treeBreakdown,treeYear,treeStar,treeFor,lightTree,validateEvents } from './tree'
+import { dayFromOrdinal,dayOrdinal } from '../core'
+import { initialEvents,treeAvailable,treeBreakdown,treeYear,treeStar,treeFor,lightTree,validateEvents } from './events'
 const feed=(day='2026-12-18')=>({day,sleep_logged:false,bed_before_target:false,wake_before_target:false,workout_done:false,workout_is_pr:false,main_task_done:false,habits_done:0,habits_total:0,habits_points_done:0,habits_points_total:0,pushups:0,squats:0})
 const facts=(today=feed())=>({serverDay:today.day,today,yesterday:feed(dayFromOrdinal(dayOrdinal(today.day)-1))})
 it('uses the core conditions and the specified lights for each source',()=>{

@@ -1,3 +1,5 @@
+import { dayNumber,dayFromNumber } from './calendar'
+export { dayNumber,dayFromNumber } from './calendar'
 import { applyArc,validateArcFields,valeHeard,type ArcProgress,type ArcAction } from './arcs'
 import { cabinHolidayYear,newYearGiftAvailable,newYearGiftCrystals,newYearSceneAvailable } from './newyear'
 import type { CabinsState,CabinsFacts,CabinsAmounts,CabinsEffect } from './logic'
@@ -18,8 +20,6 @@ export type TrustAction = ArcAction
  | {type:'comfort';heroId:string;level:number}
 const DAY=86400000,HOUR=3600000,OFFSET=5*HOUR
 export const hash=(text:string)=>{let h=2166136261;for(const c of text)h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;return h}
-export const dayNumber=(day:string)=>Date.parse(day+'T00:00:00Z')/DAY
-export const dayFromNumber=(n:number)=>new Date(n*DAY).toISOString().slice(0,10)
 const validDay=(day:unknown):day is string=>typeof day==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(day)&&Number.isInteger(dayNumber(day))&&dayFromNumber(dayNumber(day))===day
 const startOfDay=(day:string)=>dayNumber(day)*DAY-OFFSET
 const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&Object.getPrototypeOf(v)===Object.prototype

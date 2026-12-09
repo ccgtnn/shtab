@@ -5,7 +5,7 @@ import type { GameStore,ScreenNavigation } from './use-screen-navigation'
 import { computed } from 'vue'
 import { useEveningClock } from './evening/clock'
 import { artUrl } from './ship/layout'
-import { economyConfig,cabinScreenFacts,isSummonOnly,loadBeyondScreen } from '../meta'
+import { economyConfig,cabinScreenFacts,isSummonOnly,loadBeyondScreen,loadCabinsScreen } from '../meta'
 import { availableGames } from '../meta'
 import { gameIcons } from './brain/game-icons'
 import { gameNames,rankLabel } from './training/labels'
@@ -30,7 +30,7 @@ const TrainingView=lazyScreen(()=>import('./training/TrainingView.vue'))
 const RiftTower=lazyScreen(()=>import('./rift/RiftTower.vue'))
 const TowerBoardBattle=lazyScreen(()=>import('./rift/TowerBoardBattle.vue'))
 const BeyondView=lazyScreen(loadBeyondScreen)
-const CabinsView=lazyScreen(()=>import('../../../idle-game-cabins/src/ui'))
+const CabinsView=lazyScreen(loadCabinsScreen)
 const {clock,phase}=useEveningClock()
 const cabinMinute=computed(()=>Math.floor(clock.value.correctedNowMs/60000)*60000)
 const cabinFacts=computed(()=>props.game.view.state?cabinScreenFacts(props.game.view.state,props.game.view.feed,cabinMinute.value):undefined)

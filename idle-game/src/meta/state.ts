@@ -1,5 +1,5 @@
 import { initialEvents,cloneEvents,type EventsState } from './events'
-import { initialCabins,cloneCabins,type CabinsState } from '../../../idle-game-cabins/src/logic'
+import { initialCabins,cloneCabins,type CabinsState } from './cabins'
 import { initialSafe,type SafeState } from './safe'
 import type { BonusBoardReward } from './bonus-board'
 import { createRngStates, next, type CampaignProgress, type CampaignBattleReceipt, type CampaignBattleReceiptV9, type CampaignBattleReceiptV8, type CampaignBattleReceiptV7, type HeroGrantOutcome, type RngStates, type GameDay, type HeroProgress, type Squad } from '../core'

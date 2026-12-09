@@ -2,6 +2,7 @@
 import { computed, reactive, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { BlockBoundary, Button, Icon, shiftIsoDate } from '@/shared'
+import { workoutCount } from './gymPresentation'
 import { useGym } from './useGym'
 import GymBodyweight from './GymBodyweight.vue'
 import GymSummary from './GymSummary.vue'
@@ -40,7 +41,7 @@ function selectDate(date: string) { if (!date || date > today.value) return; voi
     <nav class="gym-week" aria-label="Дни недели"><button v-for="day in days" :key="day.date" type="button" :aria-label="`${day.label}, ${day.date}`" :aria-pressed="day.date === vm.date" :disabled="vm.loading || vm.saving || day.date > today" @click="selectDate(day.date)"><span>{{ day.label }}</span><strong>{{ Number(day.date.slice(8)) }}</strong></button></nav>
     <p v-if="vm.error" class="error" role="alert">{{ vm.error }} <Button :disabled="vm.saving" @click="vm.load(vm.date || undefined)">Повторить</Button></p>
     <p v-if="vm.pendingId" role="status">Запись на устройстве. Отправлю при восстановлении связи. <Button :disabled="vm.saving" @click="vm.flush">Отправить</Button></p>
-    <RouterLink class="gym-strength Card" :to="{path: '/gym/barbell', query: {date: vm.date}}"><strong><Icon name="training" /> Силовая тренировка</strong><span>{{ vm.dirty ? 'Есть несохранённый черновик' : vm.snapshot?.exercises.length ? `${vm.snapshot.exercises.length} упражнения · ${vm.snapshot.exercises.reduce((n, r) => n + r.reps.length, 0)} подходов` : 'Не записана' }}</span></RouterLink>
+    <RouterLink class="gym-strength Card" :to="{path: '/gym/barbell', query: {date: vm.date}}"><strong><Icon name="training" /> Силовая тренировка</strong><span>{{ vm.dirty ? 'Есть несохранённый черновик' : vm.snapshot?.exercises.length ? workoutCount(vm.snapshot.exercises.length, vm.snapshot.exercises.reduce((n, r) => n + r.reps.length, 0)) : 'Не записана' }}</span></RouterLink>
     <GymBodyweight v-if="vm.date" :key="vm.date" :date="vm.date" :today="today" />
     <BlockBoundary label="Сводка тренировок"><GymSummary :revision="vm.revision" /></BlockBoundary>
   </div>

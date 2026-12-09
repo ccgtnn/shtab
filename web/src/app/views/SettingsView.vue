@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppVersion from '../AppVersion.vue'
 import { onMounted, ref,watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { Card, Button, Chip, writeQueue, type PendingWrite,DEFAULT_SLEEP_TARGETS } from '@/shared'
@@ -98,6 +99,6 @@ async function logout() {
         <Button tone="red" @click="dismissRejected(record.idempotency_key)">Удалить локальную запись</Button>
       </div>
     </Card>
-    <p class="muted">Штаб</p>
+    <AppVersion />
   </div>
 </template>

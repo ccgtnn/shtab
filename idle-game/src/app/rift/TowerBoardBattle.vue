@@ -5,12 +5,14 @@ import { boardEffectKinds,type BattleEvent, type GameDay } from '../../core'
 import { createMatch3Board, playMatch3Move } from '../../engines'
 import {
   economyConfig, match3Seed, simulateTowerBattle, towerBoardPlaybackScale,
-  type TowerMatch3Move, type prepareTowerBattle,
+  type TowerMatch3Move, type prepareTowerBattle,type SaveState,type CabinsFacts,
 } from '../../meta'
 import type { TowerBattleSettlement, TowerBoardCommand } from '../sync'
 import ScreenBackdrop from '../ScreenBackdrop.vue'
 import ScreenHeader from '../ScreenHeader.vue'
 import BattlePortrait from '../campaign/BattlePortrait.vue'
+import { useBattleBark } from '../campaign/use-battle-bark'
+import '../campaign/battle-bark.css'
 import BombTimers from '../campaign/BombTimers.vue'
 import BattleStatuses from '../campaign/BattleStatuses.vue'
 import EquipmentRewards from '../crew/EquipmentRewards.vue'
@@ -19,6 +21,7 @@ import { towerTiles } from './board-tiles'
 import { artUrl } from '../ship/layout'
 
 const props=defineProps<{
+  cabins?:SaveState['cabins'];cabinFacts?:CabinsFacts
   floor:number; day:GameDay
   prepared:NonNullable<ReturnType<typeof prepareTowerBattle>>
   submit:(command:TowerBoardCommand,day:GameDay)=>Promise<TowerBattleSettlement|null>
@@ -26,6 +29,7 @@ const props=defineProps<{
 const emit=defineEmits<{back:[];again:[]}>()
 
 const {floor,day,prepared}=props
+const {bark,dismissBark,showBark}=useBattleBark(()=>props.cabins&&props.cabinFacts?[props.cabins,props.cabinFacts,prepared.receipt.teamA.map(unit=>unit.heroId),prepared.receipt.seed,floor%10===0]:null)
 const config=economyConfig.tower.match3
 const tick=economyConfig.battle.tickMs
 const moves=shallowRef<TowerMatch3Move[]>([])
@@ -152,6 +156,7 @@ function visibility(){
   lastFrame=globalThis.performance.now()
 }
 onMounted(()=>{
+  showBark()
   try{help.value=globalThis.localStorage.getItem(helpKey)!=='1'}catch{help.value=true}
   visibility()
   playEvents()
@@ -175,7 +180,7 @@ onBeforeUnmount(()=>{
     <div class="rift-combat" aria-label="Ход боя">
       <div v-for="(team,index) in [prepared.receipt.teamB,prepared.receipt.teamA]" :key="index" class="rift-team" :aria-label="index===0?'Противники':'Экипаж'">
         <div v-for="unit in team" :key="unit.id" class="rift-unit" :class="{fallen:units[unit.id]?.hp===0,exiled:!!statuses[unit.id]?.exile}">
-          <div class="rift-face"><BattlePortrait :unit="unit" :enemy="index===0" /><BombTimers :statuses="statuses[unit.id]" :expires="statusExpires[unit.id]" :now-ms="battleElapsed" /></div>
+          <div class="rift-face"><BattlePortrait :unit="unit" :enemy="index===0" /><BombTimers :statuses="statuses[unit.id]" :expires="statusExpires[unit.id]" :now-ms="battleElapsed" /><button v-if="index===1&&bark?.heroId===unit.heroId" class="battle-bark" :data-mood="bark.mood" :aria-label="'Скрыть реплику: '+bark.text" @click="dismissBark">{{ bark.text }}</button></div>
           <span v-if="hits[unit.id]&&hits[unit.id]!.until>screenElapsed" :key="hits[unit.id]!.event" class="rift-hit" :class="hits[unit.id]!.type">
             <img v-if="hits[unit.id]!.art" :src="artUrl(hits[unit.id]!.art!)" alt="">
             {{ hits[unit.id]!.label }}

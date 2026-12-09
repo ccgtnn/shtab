@@ -65,7 +65,7 @@ async function nextChapter(){
    </div>
    <template v-if="result"><p role="status">{{ result }}</p><p v-if="outcome" class="topic-outcome">{{ outcome }}</p><button class="trust-button" @click="$emit('close')">Закрыть</button></template>
    <template v-else-if="clue">
-    <div class="listening-door" aria-hidden="true"><span>🎧</span></div><h3>За дверью…</h3>
+    <div class="listening-door" aria-hidden="true"><span>👂</span></div><h3>За дверью…</h3>
     <p v-for="(text,i) in clue.lines" :key="i" class="overheard">{{ text }}</p><p v-if="clue.hint" class="peek-clue">Подсказка: {{ clue.hint }}</p><button class="trust-button" @click="$emit('close')">Закрыть</button>
    </template>
    <template v-else-if="story">

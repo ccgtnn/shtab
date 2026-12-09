@@ -32,7 +32,7 @@ it('renders the registered story and topics and keeps unregistered rooms empty',
  const w=mount(CabinRoom,{props:{hero:heroes[0]!,heroes,cabins:state,phase:'day',artUrl:base.artUrl}})
  expect(w.text()).toContain('Отражение, которое отвернулось')
  expect(w.text()).toContain('Хочешь снять маску?')
- expect(w.find('[aria-label="Подслушать"]').exists()).toBe(true)
+ expect(w.find('[aria-label="Подслушать"]').exists()).toBe(false)
  expect(w.get('.cabin-hero-art img').attributes('src')).toContain('hero-echo-home')
  w.unmount()
  const empty=mount(CabinRoom,{props:{hero:heroes[1]!,cabins:state,artUrl:base.artUrl}})

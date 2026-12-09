@@ -33,7 +33,7 @@ New Year tree: events/src/tree.ts via meta/events.ts, app/TreeScreen.vue and app
 
 Tree/cabin replay facts: meta/commands.ts commandNeedsFeed, app/sync.ts replayWithFacts; app/tree-sync.test.ts covers immediate render, cached pending, send and acknowledgement. New Year assets use scripts/prepare-game-art.py --new-year-only; TreeScreen aligns overlays to the full 9:16 event-tree background.
 
-| Таинства | ../idle-game-beyond/src/logic.ts, ../idle-game-beyond/src/BeyondScreen.vue; мост meta/beyond.ts | meta/beyond.test.ts, engines/battle/beyond.test.ts, ../idle-game-beyond/src/BeyondScreen.test.ts | Только призыв, главы 11/21/31/41/51; joker-синергия. Временная SSR и её кандидаты зафиксированы в снимке боя; без изменения версии сейва. Арт: scripts/prepare-game-art.py beyond_art. |
+| Таинства | ../idle-game-beyond/src/logic.ts, ../idle-game-beyond/src/BeyondScreen.vue; мост meta/beyond.ts | meta/beyond.test.ts, engines/battle/beyond.test.ts, ../idle-game-beyond/src/BeyondScreen.test.ts | Только призыв, главы 21/31/41/51/61 (акты III–VII); joker-синергия. Временная SSR и её кандидаты зафиксированы в снимке боя; без изменения версии сейва. Арт: scripts/prepare-game-art.py beyond_art. |
 
 | Арки Вейл | ../idle-game-cabins/content-src/vale-story.md, src/arcs.ts, src/ArcScene.vue, tools/compile-vale-content.py (в модуле кают) | arcs.test.ts, ArcScene.test.ts | Дословный источник, 9 сцен и 9 подслушиваний; данные кают v5, миграция из v4. Эмоции: scripts/prepare-game-art.py vale_mood_art. |
 

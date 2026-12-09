@@ -1,8 +1,8 @@
 import { mount } from '@vue/test-utils'
-import { expect,it,vi } from 'vitest'
-import { initialCabins,emptyRelationship,peekWindows,type CabinsState,type CabinsFacts } from './logic'
+import { afterEach,expect,it,vi } from 'vitest'
+import { initialCabins,emptyRelationship,peekWindows,applyCabins,relationship,valeHeard,type CabinsState,type CabinsFacts } from './logic'
 import TrustInteraction from './TrustInteraction.vue'
-import CabinRoom from './CabinRoom.vue'
+import CabinsView from './CabinsView.vue'
 import { stories } from './content/stories'
 const state:CabinsState={version:5,data:{...{heroes:{},completed:[],requestAnchor:null,nyGifts:{},nyScenes:{}},heroes:{vale:{...emptyRelationship(),clues:[0]}}}}
 const base={state,heroId:'vale',trust:0,artUrl:(id:string)=>id+'.webp',day:'2026-12-09',busy:false}
@@ -19,18 +19,34 @@ it.each([true,false])('shows question → reply → choices → authored reactio
  expect(w.text()).toContain(good?'✓ Тема открыта · +2 доверия':'Можно вернуться завтра')
  expect(w.text()).not.toContain('Вы правда слушали!');expect(dispatch).toHaveBeenCalledOnce();w.unmount()
 })
-it('shows a dim inactive peek without times, then claims it and falls back from missing scene art',async()=>{
- const day='2026-12-09',window=peekWindows(day,['vale'])[0]!,dispatch=vi.fn(()=>true)
- const facts:CabinsFacts={serverDay:day,nowMs:window.startMs-1,ownedHeroes:['vale'],today:null,yesterday:null,balances:{credits:0,heroXp:0,essence:0,crystals:0}}
- const w=mount(CabinRoom,{props:{hero:{id:'vale',name:'Вейл',faction:'abyss',rarity:'SR',owned:true},cabins:initialCabins(),artUrl:base.artUrl,facts,dispatch}})
- expect(w.get('[aria-label="Подслушать"]').attributes('disabled')).toBeDefined();expect(w.text()).toContain('загляни позже');expect(w.text()).not.toMatch(/\d\d:\d\d/)
- await w.setProps({facts:{...facts,nowMs:window.startMs}})
- await w.get('[aria-label="Подслушать"]').trigger('click')
+afterEach(()=>{vi.restoreAllMocks();vi.unstubAllGlobals()})
+it('shows the ear only during availability and opens listening directly from the corridor',async()=>{
+ const day='2026-12-09',window=peekWindows(day,['vale'])[0]!
+ let cabins=initialCabins()
+ let facts:CabinsFacts={serverDay:day,nowMs:window.startMs-1,ownedHeroes:['vale'],today:null,yesterday:null,balances:{credits:0,heroXp:0,essence:0,crystals:0}}
+ const dispatch=vi.fn((action:unknown)=>{const out=applyCabins(cabins,action,facts);if(!out)return false;cabins=out.state;return true})
+ vi.stubGlobal('matchMedia',()=>({matches:true}));vi.spyOn(globalThis,'scrollTo').mockImplementation(()=>{})
+ const hero={id:'vale',name:'Вейл',faction:'abyss',rarity:'SR' as const,owned:true}
+ const w=mount(CabinsView,{props:{heroes:[hero],cabins,artUrl:base.artUrl,facts,dispatch,phase:'day',nightDay:day,busy:false}})
+ expect(w.find('button[aria-label="Подслушать"]').exists()).toBe(false)
+ facts={...facts,nowMs:window.endMs};await w.setProps({facts})
+ expect(w.find('button[aria-label="Подслушать"]').exists()).toBe(false)
+ facts={...facts,nowMs:window.startMs};await w.setProps({facts})
+ const ear=w.get('button[aria-label="Подслушать"]')
+ expect(ear.text()).toBe('👂');expect(ear.element.parentElement?.classList.contains('cabin-door-slot')).toBe(true)
+ await ear.trigger('click');await w.setProps({cabins})
  expect(dispatch).toHaveBeenCalledExactlyOnceWith({type:'peek',day,heroId:'vale'})
- expect(w.find('.peek-art').exists()).toBe(false)
+ expect(relationship(cabins,'vale')).toMatchObject({peekDay:day,flags:[valeHeard[0]!.flag]})
+ expect(w.find('.cabin-room').exists()).toBe(false)
  expect(w.find('.listening-door').exists()).toBe(true)
- expect(w.text()).toContain('За дверью…')
- expect(w.text()).toContain('Вторая бутылка — твоя.');w.unmount()
+ expect(w.text()).toContain('За дверью…');expect(w.text()).toContain(valeHeard[0]!.text)
+ expect(w.find('button[aria-label="Подслушать"]').exists()).toBe(false)
+ await w.findAll('.trust-overlay button').find(button=>button.text()==='Закрыть')!.trigger('click')
+ await w.get('[data-hero="vale"]').trigger('click')
+ expect(w.find('.cabin-room').exists()).toBe(true)
+ expect(w.find('.cabin-room button[aria-label="Подслушать"]').exists()).toBe(false)
+ expect(w.text()).not.toContain('загляни позже')
+ w.unmount()
 })
 it('shows a useful failure message rather than silent gift rejection',async()=>{
  const {dailyEvents}=await import('./logic'),event=dailyEvents(base.day,['vale']).find(e=>e.kind==='gift')!

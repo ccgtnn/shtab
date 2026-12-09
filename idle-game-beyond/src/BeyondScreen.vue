@@ -4,6 +4,7 @@ import { beyondHeroes } from './logic'
 defineProps<{artUrl:(name:string)=>string;maxReachedChapter:number}>()
 defineEmits<{back:[]}>()
 const failed=ref<Record<string,boolean>>({})
+const actLabel=(chapter:number)=>['I','II','III','IV','V','VI','VII'][Math.floor((chapter-1)/10)]
 const roles={support:'Поддержка',mage:'Маг',tank:'Танк',fighter:'Боец',shooter:'Стрелок'}
 </script>
 <template>
@@ -15,7 +16,7 @@ const roles={support:'Поддержка',mage:'Маг',tank:'Танк',fighter:
    <div v-else class="silhouette" role="img" aria-label="Силуэт героини"></div>
    <h2>{{ hero.name }}</h2><p>{{ roles[hero.role] }} · SSR · Таинства</p>
    <template v-if="hero.chapter<=maxReachedChapter"><p>{{ hero.skillDetails?.ult }}</p><p>{{ hero.skillDetails?.passive }}</p><small>Только призыв</small></template>
-   <p v-else>Появится в главе {{ hero.chapter }}</p>
+   <p v-else>Появится в начале акта {{ actLabel(hero.chapter) }}</p>
   </article>
  </section>
 </template>

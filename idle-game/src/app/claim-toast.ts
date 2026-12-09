@@ -1,8 +1,11 @@
 import { formatInteger,formatNights } from './format-number'
-import { economyConfig,sleepStreakReward,cloneState,streakMultiplier,type SaveState,type Claim,type Command } from '../meta'
+import { economyConfig,sleepStreakReward,cloneState,streakMultiplier,type SaveState,type Claim,type Command,type Claimed } from '../meta'
 import { dayOrdinal,type GameDay } from '../core'
-export function claimToast(state:SaveState,claims:Claim[],commands:Command[],today:GameDay,wireSchemaVersion:number=state.schemaVersion){
+export function claimToast(state:SaveState,claims:Claim[],commands:Command[],today:GameDay,wireSchemaVersion:number=state.schemaVersion,paid?:Claimed[]){
  const lines:string[]=[]
+ const shownReps=new Set<string>()
+ const firstClaim=commands.find(command=>command.type==='CLAIM_SHTAB_DAY')
+ const previous=paid??firstClaim?.claimed??[]
  const idealSleepDays=new Set<GameDay>()
  for(const command of commands){
   if(command.type!=='CLAIM_SHTAB_DAY')continue
@@ -15,6 +18,15 @@ export function claimToast(state:SaveState,claims:Claim[],commands:Command[],tod
   if(wireSchemaVersion>=20&&has('chest-ideal-sleep')&&!idealSleepDays.has(command.day)){
    idealSleepDays.add(command.day)
    lines.push('Идеальный сон +'+formatInteger(economyConfig.idealSleep.crystals)+' 💎'+suffix)
+  }
+  for(const [kind,label] of [['pushups','отжимания'],['squats','приседания']] as const){
+   const key=kind+':'+command.day
+   const earned=claims.filter(claim=>claim.key===key)
+   if(!earned.length||shownReps.has(key))continue
+   shownReps.add(key)
+   const old=Math.max(0,...previous.filter(claim=>claim.key===key).map(claim=>Math.round((claim.ratio??1)*economyConfig.reps.dailyLimit)))
+   const next=Math.max(...earned.map(claim=>Math.round((claim.ratio??1)*economyConfig.reps.dailyLimit)))
+   if(next>old)lines.push('+'+formatInteger((next-old)*economyConfig.reps.crystalsPerRep)+' 💎 за '+label+suffix)
   }
   const b=economyConfig.barbell,multiplier=streakMultiplier(cloneState(state),'barbell',command.day,b.streakRate,b.streakCap,b.maxGapDays)
   if(has('barbell'))lines.push('+'+formatInteger(Math.floor(economyConfig.barbell.crystals*multiplier))+' 💎 за штангу'+suffix)

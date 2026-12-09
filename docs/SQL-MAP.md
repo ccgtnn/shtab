@@ -90,10 +90,10 @@
 | `money_snapshot` | M21:125 | — | money, ai_security_catalog |
 | `money_write` | M21:183 | — | money, ai_security_catalog |
 
-| `game_feed` | M29:23 | M22, M26 | game_core, game_sleep_streak, game_sleep_week, game_wake_target, ai_security_catalog |
+| `game_feed` | M31 | M22, M26, M29 | game_core, game_sleep_streak, game_sleep_week, game_wake_target, ai_security_catalog |
 | `game_load` | M22:126 | — | game_core, ai_security_catalog |
-| `game_write` | M29:40 | M22, M23, M24, M25 | game_core, game_weighted_habits, game_status, game_sleep_week, game_wake_target, ai_security_catalog |
-| `game_status` | M29:176 | M24 | game_status, game_sleep_week, game_wake_target, ai_security_catalog |
+| `game_write` | M31 | M22, M23, M24, M25, M29 | game_core, game_weighted_habits, game_status, game_sleep_week, game_wake_target, ai_security_catalog |
+| `game_status` | M31 | M24, M29 | game_status, game_sleep_week, game_wake_target, ai_security_catalog |
 | `game_profile` | M25:111 | — | game_profile, ai_security_catalog |
 
 ## Private helpers
@@ -143,3 +143,7 @@ M29: sleep_week (Пн–Вс по feed day), пороги 3/5/7 в game_write п
 ## Повторы без веса
 
 M30: [20261209064000_gym_bodyweight.sql](../supabase/migrations/20261209064000_gym_bodyweight.sql) — gym_bodyweight, gym_bodyweight_day, gym_bodyweight_history, gym_bodyweight_write. История отжиманий включает активные старые подходы упражнения 5. Силовые и игровые RPC сохранены.
+
+## Награды за повторы
+
+M31: [20261209073400_game_reps_rewards.sql](../supabase/migrations/20261209073400_game_reps_rewards.sql) — game_feed, game_write, game_status. pushups/squats читаются только из gym_bodyweight для сегодня/вчера. game_claims.ratio хранит оплаченные повторы / 200; ограничение типа доли расширено на два новых ключа. Точный отказ `Invalid repetitions claim ratio` (23514) обрабатывается как ClaimRejected. Накопленный максимум сохраняется при исправлении вниз.

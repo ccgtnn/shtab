@@ -4,7 +4,7 @@ import { profileSchema, feedSchema, claimedSchema, uint, VersionConflict, ClaimR
 export function rpcError(error: { code?: string; message?: string }, status?: number): Error {
   if (error.code === 'P0409') return new VersionConflict()
   if ((error.code === '23505' && (error.message === 'game_claim_already_used'||error.message === 'Sleep week threshold already claimed'))
-    || (error.code === '23514' && (error.message === 'Sleep week threshold not earned'||error.message === 'Invalid habits claim ratio'||error.message === 'Ideal sleep requires bedtime and wake targets'))
+    || (error.code === '23514' && (error.message === 'Sleep week threshold not earned'||error.message === 'Invalid habits claim ratio'||error.message === 'Invalid repetitions claim ratio'||error.message === 'Ideal sleep requires bedtime and wake targets'))
     || (error.code === '22023' && (error.message === 'Invalid game claim day or key'||error.message === 'Invalid sleep week threshold'))) return new ClaimRejected()
   if (status === 401 || error.code === '42501') return new SessionChanged()
   if (status === 0 || status === 502 || status === 503 || status === 504

@@ -13,7 +13,7 @@ it('renders columns compactly, marks claims and labels every status',()=>{
  const feed={today,yesterday,server_now_ms:0}
  const w=mount(ShtabSummary,{props:{feed,state:result.value.state}})
  expect(w.findAll('thead th').map(h=>h.text())).toEqual(['Дела','ВчераЗабрано','Сегодня'])
- expect(w.findAll('tbody tr')).toHaveLength(6)
+ expect(w.findAll('tbody tr')).toHaveLength(8)
  expect(w.get('[aria-label="Отбой, вчера: Сделано"] .activity-dot').classes()).toContain('green')
  expect(w.get('[aria-label="Дело дня, вчера: Упущено"] .activity-dot').classes()).toContain('red')
  expect(w.get('[aria-label="Штанга, сегодня: Не отмечено"] .activity-dot').classes()).toContain('gray')
@@ -77,4 +77,15 @@ it('shows one weekly progress line and hides it for a legacy feed',async()=>{
 it('declines all weekly thresholds in the rewards help',()=>{
  const w=mount(RewardsInfo,{global:{stubs:{Teleport:true}}})
  try{for(const phrase of ['3 ночи','5 ночей','7 ночей'])expect(w.text()).toContain(phrase)}finally{w.unmount()}
+})
+it('shows repetition counts as optional and removes claimed when a top-up appears',()=>{
+ const state=createInitialState(1,0)
+ state.localClaims['pushups:'+today.day]=20/200
+ const feed={server_now_ms:0,today:{...today,sleep_logged:false,bed_before_target:false,habits_total:0,habits_done:0,habits_points_total:0,habits_points_done:0,pushups:20,squats:0},yesterday:{...yesterday,pushups:15,squats:0}}
+ const w=mount(ShtabSummary,{props:{state,feed}})
+ expect(w.get('[aria-label="Отжимания, сегодня: Записано"]').text()).toBe('20')
+ expect(w.get('[aria-label="Приседания, вчера: Не отмечено"] .activity-dot').classes()).toContain('gray')
+ expect(dayClaimed(state,feed,feed.today)).toBe(true)
+ expect(dayClaimed(state,feed,{...feed.today,pushups:35})).toBe(false)
+ w.unmount()
 })

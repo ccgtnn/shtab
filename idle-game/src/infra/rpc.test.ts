@@ -1,6 +1,7 @@
 import { expect,it } from 'vitest'
 import { rpcError,ClaimRejected } from './index'
 it.each([
+ ['23514','Invalid repetitions claim ratio'],
  ['23514','Sleep week threshold not earned'],
  ['23505','Sleep week threshold already claimed'],
  ['22023','Invalid sleep week threshold'],

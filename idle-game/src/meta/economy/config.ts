@@ -24,6 +24,7 @@ export const economyConfig = {
         utcOffsetHours: 5, zones: { morning: [4, 12], day: [12, 18], evening: [18, 22] }
     },
     barbell: { hours: 5, slots: 3, crystals: 400, prHours: 2, prSlots: 1, prCrystals: 500, streakRate: 0.03, streakCap: 0.30, maxGapDays: 3 },
+    reps: { crystalsPerRep: 1, dailyLimit: 200 },
     idealSleep: { crystals: 250 },
     sleepWeek: [{nights:3,crystals:1000},{nights:5,crystals:2000},{nights:7,crystals:1000}],
     sleepStreak: { short: { every: 3, crystals: 1000 }, long: { every: 6, crystals: 3000 } },

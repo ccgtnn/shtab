@@ -338,3 +338,21 @@ it('removes a weekly bonus after corrected sleep, preserves adjacent actions and
  await s.sync();await s.sync()
  expect(h.write).toHaveBeenCalledTimes(2);expect(h.view.pending).toBe(0)
 })
+it('drops a rejected repetitions claim after correction while preserving adjacent actions',async()=>{
+ const h=harness(),s=h.make()
+ const before={...feed,today:{...blank(today),pushups:20}}
+ h.feedLoad.mockResolvedValue(before);await s.sync()
+ s.dispatch({type:'CLAIM_SHTAB_DAY',day:today,serverToday:today,feedDay:before.today,claimed:[]})
+ s.dispatch({type:'COLLECT_AFK'})
+ h.write.mockImplementationOnce(async()=>{
+  h.feedLoad.mockResolvedValue({...feed,today:{...blank(today),pushups:0}})
+  throw rpcError({code:'23514',message:'Invalid repetitions claim ratio'})
+ })
+ await s.sync()
+ expect(h.view.pending).toBe(0)
+ expect(h.view.state?.balances.crystals).toBe(0)
+ expect(h.view.state?.balances.credits).toBe(480)
+ expect(h.write).toHaveBeenCalledTimes(2)
+ expect(h.write.mock.calls[1]?.[0].claims).toEqual([])
+ await s.sync();expect(h.write).toHaveBeenCalledTimes(2)
+})

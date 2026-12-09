@@ -22,6 +22,7 @@ const columns=computed(()=>props.feed?[
    <td v-for="column in columns" :key="column.label">
     <span class="activity-status" :aria-label="row.label+', '+column.label.toLowerCase()+': '+activityStatus(column.day,column.today,row.id).label">
      <span class="activity-dot" :class="activityStatus(column.day,column.today,row.id).color" aria-hidden="true"></span>
+     <span v-if="row.id==='pushups'||row.id==='squats'">{{ column.day[row.id] ?? 0 }}</span>
      <span v-if="row.id==='habits'">{{ column.day.habits_done }}/{{ column.day.habits_total }}</span>
     </span>
    </td>

@@ -10,6 +10,7 @@ defineEmits<{close:[]}>()
  <section class="rewards-info" role="dialog" aria-modal="true" aria-label="За что награды">
   <header><h2>За что награды</h2><button class="ship-button" aria-label="Закрыть" @click="$emit('close')">×</button></header>
   <p>Отбой — время, когда ты лёг спать. «До цели» значит не позже времени, которое ты выбрал в Штабе. Идеальный сон: лёг до {{ clock(settings?.target_bedtime??'23:00') }} и встал до {{ clock(settings?.target_wake??'09:00') }}. Обе границы включительно; сон должен быть записан. За одну запись сна без выполненных целей награды нет.</p>
+  <p>Отжимания и приседания: {{ config.reps.crystalsPerRep }} 💎 за повтор, до {{ config.reps.dailyLimit }} в день за каждое.</p>
   <dl>
    <dt>Отбой до цели</dt><dd>Одна доля общего бюджета {{ formatInteger(config.wellbeing.crystals) }} 💎 и {{ formatDecimal(config.wellbeing.hours) }} часов ресурсов. Если есть привычки, бюджет делится на три части, иначе на две.</dd>
    <dt>Подъём до цели</dt><dd>Ещё одна такая же доля общего бюджета за записанный сон и подъём не позже цели.</dd>

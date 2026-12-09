@@ -25,7 +25,7 @@ select is(public.game_load()->'state','null'::jsonb,'empty state');
 select is(public.game_load()->'schema_version','null'::jsonb,'empty schema version');
 select is(public.game_load()->'claims','[]'::jsonb,'empty claims');
 select is(public.game_feed()->'today',jsonb_build_object('day',pg_temp.day(),'sleep_logged',false,'bed_before_target',false,'wake_before_target',false,'sleep_streak',0,'sleep_week',0,
- 'workout_done',false,'workout_is_pr',false,'habits_done',0,'habits_total',0,'habits_points_done',0,'habits_points_total',0,'main_task_done',false),'empty feed has exactly the minimal projection');
+ 'pushups',0,'squats',0,'workout_done',false,'workout_is_pr',false,'habits_done',0,'habits_total',0,'habits_points_done',0,'habits_points_total',0,'main_task_done',false),'empty feed has exactly the minimal projection');
 select is(public.game_feed()->'yesterday'->>'day',pg_temp.day(-1)::text,'yesterday logical day');
 select is((public.game_feed()->>'server_now_ms')::bigint,floor(extract(epoch from now())*1000)::bigint,'server time in milliseconds');
 select is(public.logical_date('2025-01-08 03:59Z','UTC',4),'2025-01-07'::date,'before boundary');

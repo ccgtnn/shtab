@@ -7,7 +7,9 @@ import { streakMultiplier } from './streaks'
 
 export function validFeed(day: FeedDay | LegacyFeedDay): day is FeedDay {
   if (!('habits_points_done' in day) || !('habits_points_total' in day)) return false
-  return (day.wake_before_target===undefined||typeof day.wake_before_target==='boolean')
+  return (day.pushups===undefined||(Number.isSafeInteger(day.pushups)&&day.pushups>=0))
+    && (day.squats===undefined||(Number.isSafeInteger(day.squats)&&day.squats>=0))
+    && (day.wake_before_target===undefined||typeof day.wake_before_target==='boolean')
     && (day.sleep_week===undefined||(Number.isSafeInteger(day.sleep_week)&&day.sleep_week>=0&&day.sleep_week<=7))
     && (day.sleep_streak===undefined||(Number.isSafeInteger(day.sleep_streak)&&day.sleep_streak>=0))
     && Number.isSafeInteger(day.habits_done) && Number.isSafeInteger(day.habits_total)
@@ -30,6 +32,14 @@ export function shtabReward(state: SaveState, feed: FeedDay, claimed: Claimed[],
     const key = prefix + ':' + day
     state.localClaims[key] = ratio ?? 1
     claims.push(ratio === undefined ? { key, day } : { key, day, ratio })
+  }
+  for (const kind of ['pushups', 'squats'] as const) {
+    const count = Math.min(feed[kind] ?? 0, config.reps.dailyLimit)
+    const paid = Math.round(previous(kind) * config.reps.dailyLimit)
+    if (count > paid) {
+      reward.crystals += (count - paid) * config.reps.crystalsPerRep
+      claim(kind, count / config.reps.dailyLimit)
+    }
   }
   const b = config.barbell, w = config.wellbeing
   // Seed barbell series from already granted claims if present; never pay those again.

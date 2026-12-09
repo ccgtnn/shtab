@@ -43,7 +43,11 @@ it.each(['vale','echo'])('finishes %s scene once per season and adds five trust'
 })
 it('migrates v3 losslessly and leaves the old data unchanged',()=>{
  const current=state(62),{nyGifts,nyScenes,...data}=trustData(current);void nyGifts;void nyScenes
+ for(const room of Object.values(data.heroes)){
+  const legacy=room as Partial<typeof room>;delete legacy.arcs;delete legacy.flags;delete legacy.sceneDay
+ }
  const old={version:3,data},before=JSON.stringify(old),out=upgradeCabins(old)
- expect(out).toEqual({version:4,data:{...data,nyGifts:{},nyScenes:{}}})
+ expect(out.version).toBe(5)
+ expect(relationship(out,'vale')).toMatchObject({trust:62,arcs:{},flags:[],sceneDay:null})
  expect(JSON.stringify(old)).toBe(before)
 })

@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { computed,onBeforeUnmount,ref,watch } from 'vue'
-import { dialogueFor,sparkDuration,relationship,type CabinsState,type CabinEvent,type TrustAction,type CabinHero } from './logic'
+import { valeHeard,dialogueFor,sparkDuration,relationship,type CabinsState,type CabinEvent,type TrustAction,type CabinHero } from './logic'
 import { gifts } from './content/trust'
 import { storyFor } from './content/stories'
 const props=defineProps<{state:CabinsState;heroes?:readonly CabinHero[];ownedHeroes?:readonly string[];heroId:string;trust:number;artUrl:(id:string)=>string;day:string;busy:boolean;dispatch:(action:unknown)=>unknown;event?:CabinEvent;topic?:number;chapter?:number;peek?:number}>()
 const emit=defineEmits<{close:[]}>()
-const outcome=ref(''),peekFallback=ref(false)
+const outcome=ref('')
 const registry=computed(()=>storyFor(props.heroId))
-const clue=computed(()=>props.peek===undefined?null:registry.value?.topics[props.peek]?.clue)
+const clue=computed(()=>props.peek===undefined?null:props.heroId==='vale'?{lines:[valeHeard[props.peek]!.text],hint:''}:registry.value?.topics[props.peek]?.clue)
 const step=ref(0),working=ref(false),result=ref(''),spark=ref(false),ready=ref(false)
 const dialogue=computed(()=>props.event?.kind==='dialogue'?dialogueFor(props.event,props.state,props.ownedHeroes??props.heroes?.filter(h=>h.owned).map(h=>h.id)??[]):null)
 const story=computed(()=>props.chapter===undefined?null:registry.value?.chapters[props.chapter])
@@ -55,18 +55,18 @@ async function nextChapter(){
 }
 </script>
 <template>
- <section class="trust-overlay" role="dialog" aria-modal="true" :aria-label="clue?'Подсмотреть':story?registry?.title:dialogue?.title??'Разговор'">
+ <section class="trust-overlay" role="dialog" aria-modal="true" :aria-label="clue?'Подслушать':story?registry?.title:dialogue?.title??'Разговор'">
   <div class="interaction-card">
    <button class="close" type="button" aria-label="Закрыть разговор" @click="$emit('close')">×</button>
-   <h2>{{ clue?'Подсмотреть':story?story.title:dialogue?.special?dialogue.title:event?.kind==='gift'?'Подарок':topic?'Общие темы':'Разговор' }}</h2>
+   <h2>{{ clue?'Подслушать':story?story.title:dialogue?.special?dialogue.title:event?.kind==='gift'?'Подарок':topic?'Общие темы':'Разговор' }}</h2>
    <div v-if="story||dialogue?.special==='truth'" class="interaction-art">
     <img :src="artUrl(story?.art??dialogue?.art??'hero-'+heroId)" :alt="dialogue?.artAlt??heroName(heroId)">
     <i v-if="spark" class="spark" :class="{steady:reduced()}" :style="{'--spark-time':(story?700:sparkDuration(trust))+'ms'}" :aria-label="dialogue?.sparkLabel??(registry?.special?.type==='truth'?registry.special.sparkLabel:'Искра')" />
    </div>
    <template v-if="result"><p role="status">{{ result }}</p><p v-if="outcome" class="topic-outcome">{{ outcome }}</p><button class="trust-button" @click="$emit('close')">Закрыть</button></template>
    <template v-else-if="clue">
-    <img class="peek-art" :src="artUrl(peekFallback?(registry?.roomArt??'hero-'+heroId+'-home'):'peek-'+heroId+'-'+(peek!+1))" alt="В каюте" @error="peekFallback=true">
-    <p v-for="(text,i) in clue.lines" :key="i">{{ text }}</p><p class="peek-clue">Подсказка: {{ clue.hint }}</p><button class="trust-button" @click="$emit('close')">Закрыть</button>
+    <div class="listening-door" aria-hidden="true"><span>🎧</span></div><h3>За дверью…</h3>
+    <p v-for="(text,i) in clue.lines" :key="i" class="overheard">{{ text }}</p><p v-if="clue.hint" class="peek-clue">Подсказка: {{ clue.hint }}</p><button class="trust-button" @click="$emit('close')">Закрыть</button>
    </template>
    <template v-else-if="story">
     <p class="story-line">{{ line.replace('[вспышка]','').trim() }}</p>
@@ -79,7 +79,7 @@ async function nextChapter(){
    <template v-else-if="topic">
     <template v-if="step===0"><p>{{ topic.question }}</p><button class="trust-button" @click="step=1">Дальше</button></template>
     <template v-else-if="step===1"><p>{{ topic.reply }}</p><button class="trust-button" @click="step=2">Дальше</button></template>
-    <template v-else><button v-for="value in [topic.good,topic.bad]" :key="value" class="trust-button" :disabled="busy||working" @click="topicAnswer(value)">{{ value }}<small v-if="value===topic.good&&relationship(state,heroId).clues.includes(props.topic!)" aria-label="Есть подсказка"> 👁</small></button></template>
+    <template v-else><button v-for="value in [topic.good,topic.bad]" :key="value" class="trust-button" :disabled="busy||working" @click="topicAnswer(value)">{{ value }}<small v-if="value===topic.good&&relationship(state,heroId).clues.includes(props.topic!)" aria-label="Есть подсказка"> 🎧</small></button></template>
    </template>
    <template v-else-if="dialogue">
     <template v-if="!step&&!dialogue.special"><p class="dialogue-story">{{ dialogue.story }}</p><button class="trust-button" @click="step=1">Дальше</button></template>
@@ -93,6 +93,7 @@ async function nextChapter(){
  </section>
 </template>
 <style scoped>
+.listening-door{height:210px;width:140px;max-width:100%;margin:auto;border:8px solid #1e2632;background:linear-gradient(90deg,#080b10,#161d28);box-shadow:0 0 30px #000;display:flex;align-items:center;justify-content:flex-end;padding:14px}.listening-door span{font-size:28px}.overheard{font-style:italic}
 .peek-art{width:100%;max-height:45dvh;object-fit:contain;border-radius:14px}.peek-clue,.topic-outcome{padding:12px;background:#24334a;border-radius:12px}
 .trust-overlay{position:fixed;inset:var(--cabin-top,0px) 0 calc(var(--currency-bar-height,58px) + env(safe-area-inset-bottom));z-index:14;overflow:auto;background:#0b1220;padding:16px;color:#e6edf7}
 .interaction-card{position:relative;max-width:430px;margin:auto;display:grid;gap:12px;padding-bottom:16px}.interaction-card h2{font-size:20px;margin:8px 44px 0 0}.interaction-card h3,.interaction-card p{margin:0;line-height:1.5}

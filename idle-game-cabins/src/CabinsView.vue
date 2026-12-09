@@ -22,7 +22,7 @@ function badge(id:string){
  if(events.value.some(e=>e.heroId===id&&e.kind==='dialogue'))return {icon:'💬',points:'+2',label:'Разговор, +2 доверия'}
  if(events.value.some(e=>e.heroId===id&&e.kind==='gift'))return {icon:'🎁',points:'+3',label:'Подарок, +3 доверия'}
  if(request.value?.heroId===id&&request.value.ready)return {icon:'🙏',points:'+5',label:'Просьба, +5 доверия'}
- if(peekFor(props.cabins,facts.value,id)?.available)return {icon:'👁',points:'',label:'Подсмотреть'}
+ if(peekFor(props.cabins,facts.value,id)?.available)return {icon:'🎧',points:'',label:'Подслушать'}
  return null
 }
 const factions=[{id:'aurora',name:'Аврора',color:'#edca77'},{id:'abyss',name:'Бездна',color:'#b5a0e8'},{id:'forge',name:'Кузня',color:'#e5a276'},{id:'nebula',name:'Туманность',color:'#89cbdc'}] as const

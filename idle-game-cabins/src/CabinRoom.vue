@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed,ref,watch } from 'vue'
-import { holidayGreeting,newYearGiftAvailable,newYearSceneAvailable,phraseIndex as eveningIndex,relationship,activeEvents,initialCabins,newChapters,peekFor,type CabinHero,type EveningPhase,type CabinsState,type CabinsFacts,type CabinEvent } from './logic'
+import { sceneAccess,valeScenes,holidayGreeting,newYearGiftAvailable,newYearSceneAvailable,phraseIndex as eveningIndex,relationship,activeEvents,initialCabins,newChapters,peekFor,type CabinHero,type EveningPhase,type CabinsState,type CabinsFacts,type CabinEvent } from './logic'
 import { comfortPrices } from './content/trust'
 import { storyFor } from './content/stories'
 import ScreenHeader from './ScreenHeader.vue'
 import NewYearScene from './NewYearScene.vue'
+import ArcScene from './ArcScene.vue'
 import TrustInteraction from './TrustInteraction.vue'
 import { eveningPhrases } from './content/evening'
 import { greetingFor } from './content/greetings'
@@ -21,6 +22,16 @@ const topics=computed(()=>(story.value?.topics??[]).map((t,i)=>({...t,index:i}))
 const chapters=computed(()=>(story.value?.chapters??[]).map((c,i)=>({...c,index:i})).filter(c=>c.trust<=room.value.trust))
 const nextChapter=computed(()=>story.value?.chapters.find(c=>c.trust>room.value.trust)??null)
 const price=computed(()=>comfortPrices[room.value.comfort-1])
+const arcScene=ref<string|null>(null)
+const arcs=computed(()=>valeScenes.map(scene=>({...scene,access:sceneAccess(room.value,scene,facts.value.serverDay)})))
+async function openArc(sceneId:string){
+ const scene=arcs.value.find(scene=>scene.id===sceneId)
+ if(!scene||props.busy||working.value)return
+ if(scene.access.active){arcScene.value=sceneId;return}
+ if(!scene.access.canStart||!props.dispatch)return
+ working.value=true
+ try{if(await props.dispatch({type:'arc-start',heroId:'vale',sceneId,day:facts.value.serverDay})!==false)arcScene.value=sceneId}finally{working.value=false}
+}
 const holidayScene=ref(false)
 const holidayGift=computed(()=>newYearGiftAvailable(state.value,facts.value,props.hero.id))
 const holidayChapter=computed(()=>newYearSceneAvailable(state.value,facts.value,props.hero.id))
@@ -30,7 +41,7 @@ watch(()=>props.phase,phase=>{if(phase==='sleep')interaction.value=null})
 async function openPeek(){
  if(!peek.value?.available||props.busy||working.value||!props.dispatch)return
  const index=peek.value.clueIndex;working.value=true
- try{if(await props.dispatch({type:'peek',day:facts.value.serverDay,heroId:props.hero.id})===false)notice.value='Подсмотр сейчас недоступен';else interaction.value={peek:index}}finally{working.value=false}
+ try{if(await props.dispatch({type:'peek',day:facts.value.serverDay,heroId:props.hero.id})===false)notice.value='Подслушать сейчас нельзя';else interaction.value={peek:index}}finally{working.value=false}
 }
 async function claimHolidayGift(){
  if(props.busy||working.value||!props.dispatch)return
@@ -50,7 +61,7 @@ async function upgrade(){
   <div class="room-content">
    <ScreenHeader :title="'Каюта · '+hero.name" @back="$emit('back')" />
    <div class="cabin-hero-art"><img :src="artUrl(story?.roomArt??'hero-'+hero.id)" :alt="hero.name" loading="lazy" decoding="async"></div>
-   <article class="cabin-greeting"><span class="face-peek"><img :src="artUrl('hero-'+hero.id+'-face')" :alt="hero.name" width="64" height="64"><button v-if="peek" class="peek-button" :disabled="!peek.available||busy||working" aria-label="Подсмотреть" @click="openPeek">👁<small v-if="!peek.available">загляни позже</small></button></span><div><h3>{{ hero.name }} · Уют {{ room.comfort }}</h3><p>{{ greeting }}</p></div></article>
+   <article class="cabin-greeting"><span class="face-peek"><img :src="artUrl('hero-'+hero.id+'-face')" :alt="hero.name" width="64" height="64"><button v-if="peek" class="peek-button" :disabled="!peek.available||busy||working" aria-label="Подслушать" @click="openPeek">🎧<small>Подслушать</small><small v-if="!peek.available">загляни позже</small></button></span><div><h3>{{ hero.name }} · Уют {{ room.comfort }}</h3><p>{{ greeting }}</p></div></article>
    <section v-if="holidayGift||holidayChapter" class="trust-panel holiday-actions">
     <button v-if="holidayGift" class="trust-button" :disabled="busy||working" @click="claimHolidayGift">🎁 Подарок тебе</button>
     <button v-if="holidayChapter" class="trust-button" :disabled="busy||working" @click="holidayScene=true">🎄 Новогодняя сценка</button>
@@ -62,7 +73,10 @@ async function upgrade(){
     <p v-else-if="nextChapter">Следующая глава: {{ nextChapter.trust }} доверия</p>
     <button v-for="event in events" :key="event.line" class="trust-button primary" :aria-label="event.kind==='dialogue'?'Разговор, +2 доверия':'Подарок, +3 доверия'" :disabled="busy" @click="interaction={event}">{{ event.kind==='dialogue'?'💬':'🎁' }} <small>{{ event.kind==='dialogue'?'+2':'+3' }}</small></button>
    </section>
-   <section v-if="topics.length" class="trust-panel"><h3>🗨 Общие темы</h3>
+   <section v-if="hero.id==='vale'" class="trust-panel"><h3>Разговоры</h3>
+    <button v-for="scene in arcs" :key="scene.id" class="trust-button" :disabled="busy||working||(!scene.access.active&&!scene.access.canStart)" @click="openArc(scene.id)">{{ scene.id }} · {{ scene.title }}<span v-if="scene.access.active"> · Продолжить</span><span v-else-if="scene.access.completed"> · ✓</span><span v-else-if="room.trust<scene.trust"> · 🔒 Нужно доверие {{ scene.trust }}</span><span v-else-if="!scene.access.ordered"> · 🔒</span><span v-else-if="room.sceneDay===facts.serverDay"> · Завтра</span></button>
+   </section>
+   <section v-else-if="topics.length" class="trust-panel"><h3>🗨 Общие темы</h3>
     <button v-for="topic in topics" :key="topic.index" class="trust-button" :aria-label="'Общая тема: '+topic.question" :disabled="busy||!facts.serverDay||room.topics.includes(topic.index)||room.failedTopics[String(topic.index)]===facts.serverDay" @click="interaction={topic:topic.index}">🗨 {{ topic.question }}{{ room.topics.includes(topic.index)?' · ✓':room.failedTopics[String(topic.index)]===facts.serverDay?' · Завтра':'' }}</button>
    </section>
    <section class="trust-panel">
@@ -77,6 +91,7 @@ async function upgrade(){
     </template><p v-if="notice" role="status">{{ notice }}</p>
    </section>
   </div>
+  <ArcScene v-if="arcScene" :scene-id="arcScene" :state="state" :art-url="artUrl" :busy="busy" :dispatch="dispatch??(()=>false)" @close="arcScene=null" />
   <NewYearScene v-if="holidayScene" :hero-id="hero.id" :name="hero.name" :day="facts.serverDay??nightDay" :art-url="artUrl" :busy="busy" :dispatch="dispatch??(()=>false)" @close="holidayScene=false" />
   <TrustInteraction v-if="interaction" :key="JSON.stringify(interaction)" v-bind="interaction" :state="state" :heroes="heroes" :owned-heroes="facts.ownedHeroes" :hero-id="hero.id" :trust="room.trust" :art-url="artUrl" :day="facts.serverDay??nightDay" :busy="busy" :dispatch="dispatch??(()=>false)" @close="interaction=null" />
  </section>

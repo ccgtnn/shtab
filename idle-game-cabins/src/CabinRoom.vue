@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed,ref,watch } from 'vue'
-import { sceneAccess,valeScenes,holidayGreeting,newYearGiftAvailable,newYearSceneAvailable,phraseIndex as eveningIndex,relationship,activeEvents,initialCabins,newChapters,peekFor,type CabinHero,type EveningPhase,type CabinsState,type CabinsFacts,type CabinEvent } from './logic'
+import { sceneAccess,valeScenes,holidayGreeting,newYearGiftAvailable,newYearSceneAvailable,phraseIndex as eveningIndex,relationship,activeEvents,initialCabins,newChapters,type CabinHero,type EveningPhase,type CabinsState,type CabinsFacts,type CabinEvent } from './logic'
 import { comfortPrices } from './content/trust'
 import { storyFor } from './content/stories'
 import ScreenHeader from './ScreenHeader.vue'
@@ -17,7 +17,6 @@ const facts=computed<CabinsFacts>(()=>props.facts??{serverDay:null,nowMs:0,owned
 const greeting=computed(()=>props.phase==='sleep'?'Спит. Загляни утром':holidayGreeting(facts.value.serverDay,props.hero.id)??(props.phase==='evening'?eveningPhrases[eveningIndex(props.nightDay,eveningPhrases.length,props.hero.id)]:greetingFor(props.hero.id)))
 const events=computed(()=>props.phase==='sleep'?[]:activeEvents(state.value,facts.value).filter(e=>e.heroId===props.hero.id))
 const story=computed(()=>storyFor(props.hero.id))
-const peek=computed(()=>peekFor(state.value,facts.value,props.hero.id))
 const topics=computed(()=>(story.value?.topics??[]).map((t,i)=>({...t,index:i})).filter(t=>t.trust<=room.value.trust))
 const chapters=computed(()=>(story.value?.chapters??[]).map((c,i)=>({...c,index:i})).filter(c=>c.trust<=room.value.trust))
 const nextChapter=computed(()=>story.value?.chapters.find(c=>c.trust>room.value.trust)??null)
@@ -36,13 +35,8 @@ const holidayScene=ref(false)
 const holidayGift=computed(()=>newYearGiftAvailable(state.value,facts.value,props.hero.id))
 const holidayChapter=computed(()=>newYearSceneAvailable(state.value,facts.value,props.hero.id))
 const loaded=ref(false),confirm=ref(false),working=ref(false),notice=ref('')
-const interaction=ref<{event?:CabinEvent;topic?:number;chapter?:number;peek?:number}|null>(null)
+const interaction=ref<{event?:CabinEvent;topic?:number;chapter?:number}|null>(null)
 watch(()=>props.phase,phase=>{if(phase==='sleep')interaction.value=null})
-async function openPeek(){
- if(!peek.value?.available||props.busy||working.value||!props.dispatch)return
- const index=peek.value.clueIndex;working.value=true
- try{if(await props.dispatch({type:'peek',day:facts.value.serverDay,heroId:props.hero.id})===false)notice.value='Подслушать сейчас нельзя';else interaction.value={peek:index}}finally{working.value=false}
-}
 async function claimHolidayGift(){
  if(props.busy||working.value||!props.dispatch)return
  working.value=true
@@ -61,7 +55,7 @@ async function upgrade(){
   <div class="room-content">
    <ScreenHeader :title="'Каюта · '+hero.name" @back="$emit('back')" />
    <div class="cabin-hero-art"><img :src="artUrl(story?.roomArt??'hero-'+hero.id)" :alt="hero.name" loading="lazy" decoding="async"></div>
-   <article class="cabin-greeting"><span class="face-peek"><img :src="artUrl('hero-'+hero.id+'-face')" :alt="hero.name" width="64" height="64"><button v-if="peek" class="peek-button" :disabled="!peek.available||busy||working" aria-label="Подслушать" @click="openPeek">🎧<small>Подслушать</small><small v-if="!peek.available">загляни позже</small></button></span><div><h3>{{ hero.name }} · Уют {{ room.comfort }}</h3><p>{{ greeting }}</p></div></article>
+   <article class="cabin-greeting"><img :src="artUrl('hero-'+hero.id+'-face')" :alt="hero.name" width="64" height="64"><div><h3>{{ hero.name }} · Уют {{ room.comfort }}</h3><p>{{ greeting }}</p></div></article>
    <section v-if="holidayGift||holidayChapter" class="trust-panel holiday-actions">
     <button v-if="holidayGift" class="trust-button" :disabled="busy||working" @click="claimHolidayGift">🎁 Подарок тебе</button>
     <button v-if="holidayChapter" class="trust-button" :disabled="busy||working" @click="holidayScene=true">🎄 Новогодняя сценка</button>
@@ -97,7 +91,7 @@ async function upgrade(){
  </section>
 </template>
 <style scoped>
-.face-peek{display:grid;justify-items:center;gap:4px}.peek-button{display:grid;justify-items:center;min-width:64px;min-height:44px;border:1px solid #7488a8;border-radius:10px;background:#24334b;color:#edf4ff;font:inherit;font-size:22px}.peek-button small{font-size:9px}.peek-button:disabled{opacity:.4}.trust-button.primary{font-size:22px;text-align:center}.trust-button.primary small{font-size:12px}
+.trust-button.primary{font-size:22px;text-align:center}.trust-button.primary small{font-size:12px}
 .cabin-room{position:fixed;inset:var(--cabin-top,0px) 0 calc(var(--currency-bar-height,58px) + env(safe-area-inset-bottom));z-index:3;overflow:auto;background:#111722;color:#e6edf7;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 24px max(16px,env(safe-area-inset-left))}
 .cabin-background,.cabin-shade{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}.cabin-background{object-fit:cover;opacity:0}.cabin-background.loaded{opacity:1}.cabin-shade{background:linear-gradient(#0005,transparent 35%,#000b)}
 .room-content{position:relative;max-width:430px;margin:auto;display:grid;gap:14px;padding-bottom:16px}.cabin-hero-art{height:min(65dvh,520px);margin:0 -8px -95px;mask-image:linear-gradient(#000 65%,transparent 100%)}.cabin-hero-art img{width:100%;height:100%;object-fit:contain;object-position:center top}

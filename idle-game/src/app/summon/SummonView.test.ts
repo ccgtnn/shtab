@@ -1,6 +1,7 @@
 import { mount,flushPromises } from '@vue/test-utils'
 import { expect,it,vi } from 'vitest'
-import { applyCommand,createInitialState } from '../../meta'
+import { applyCommand,createInitialState,economyConfig } from '../../meta'
+import { formatDecimal } from '../format-number'
 import SummonView from './SummonView.vue'
 
 it('disables unaffordable pulls, permits starter, switches to empty shop',async()=>{
@@ -63,11 +64,15 @@ it('honors reduced motion without waiting on reveal timers',async()=>{
     w.unmount()
   }finally{vi.unstubAllGlobals()}
 })
-it('shows Beyond odds only after chapter 11 and never offers them in the wishlist',async()=>{
+it('shows Beyond odds only after chapter 21 and never offers them in the wishlist',async()=>{
  const state=createInitialState(1,0),screen=mount(SummonView,{props:{state,busy:false,dispatch:async()=>true}})
  expect(screen.text()).not.toContain('Таинства 0,5%')
- await screen.setProps({state:{...state,maxReachedChapter:11}})
+ expect(screen.text()).toContain('R '+formatDecimal((economyConfig.summon.chances.R+economyConfig.summon.chances.beyond)*100)+'%')
+ await screen.setProps({state:{...state,maxReachedChapter:20}})
+ expect(screen.text()).not.toContain('Таинства 0,5%')
+ await screen.setProps({state:{...state,maxReachedChapter:21}})
  expect(screen.text()).toContain('Таинства 0,5%')
+ expect(screen.text()).toContain('R '+formatDecimal(economyConfig.summon.chances.R*100)+'%')
  expect(screen.find('[data-hero="zovushchaya"]').exists()).toBe(false)
  screen.unmount()
 })

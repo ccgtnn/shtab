@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { RouterView } from 'vue-router'
 import { gymRepository } from '@/api'
-import GymView from './GymView.vue'
+import GymView from './GymBarbellView.vue'
 import GymSettingsView from './GymSettingsView.vue'
 import { data, weighted, bodyweight, ready, router, registerGymTests } from './testing/harness'
 vi.mock('@/api/auth', () => ({ authRepository: { session: vi.fn(), onChange: vi.fn(() => () => {}) } }))
@@ -164,4 +164,29 @@ describe('gym screen and catalog', () => {
     const r = await router(); await r.push('/training?date=2026-12-01')
     expect(r.currentRoute.value.path).toBe('/gym'); expect(r.currentRoute.value.query.date).toBe('2026-12-01')
   })
+})
+it('preserves legacy pushups when saving the full strength snapshot', async () => {
+  const legacy = '00000000-0000-4000-8000-000000000005'
+  const snapshot = data()
+  snapshot.catalog[1]!.id = legacy
+  snapshot.version = 1
+  snapshot.exercises = [{ exercise_id: legacy, weight_kg: null, reps: [20, 8] }]
+  vi.mocked(gymRepository.load).mockResolvedValue(snapshot)
+  const w = mount(GymView, { global: { plugins: [await router()] } }); await ready(w)
+  await w.findAll('button').find(b => b.text() === 'Изменить')!.trigger('click')
+  await w.findAll('button').find(b => b.text() === 'Сохранить')!.trigger('click')
+  await vi.waitFor(() => expect(gymRepository.execute).toHaveBeenCalled())
+  expect(gymRepository.execute).toHaveBeenCalledWith(expect.objectContaining({ body: { expected_version: 1, exercises: snapshot.exercises } }))
+  w.unmount()
+})
+it('returns through the overview to the same strength draft', async () => {
+  const r = await router()
+  const w = mount(RouterView, { global: { plugins: [r] } }); await ready(w)
+  await w.get('[aria-label="Добавить подход: Жим стоя"]').trigger('click')
+  await r.push({ path: '/gym', query: {date:'2026-12-02'} }); await ready(w)
+  expect(w.text()).toContain('Есть несохранённый черновик')
+  await w.get('.gym-strength').trigger('click'); await ready(w)
+  expect(r.currentRoute.value.path).toBe('/gym/barbell')
+  expect(w.get('[aria-label="Изменить повторы: Жим стоя, подход 1"]').text()).toBe('6')
+  w.unmount()
 })

@@ -139,3 +139,7 @@ M27: target_wake (09:00 включительно), game_day/streak/feed/status �
 M28: sleep_score reads only auth.uid() settings, defaults 23:00/09:00; pure helper takes both goals. today_rings = score/10. overview_sleep and Today share score/segments with target_wake. Existing overview_days/overview_stats and audited ai_get_sleep inherit the new score; guards, owner filters and RLS retained. game_day/streak unchanged.
 
 M29: sleep_week (Пн–Вс по feed day), пороги 3/5/7 в game_write проверяются для всех конвертов; owner lock и weekly dedupe, sleep-streak legacy unchanged. game_status dedupes across both eligible days; evening window ends 22:00.
+
+## Повторы без веса
+
+M30: [20261209064000_gym_bodyweight.sql](../supabase/migrations/20261209064000_gym_bodyweight.sql) — gym_bodyweight, gym_bodyweight_day, gym_bodyweight_history, gym_bodyweight_write. История отжиманий включает активные старые подходы упражнения 5. Силовые и игровые RPC сохранены.

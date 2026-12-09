@@ -7,7 +7,7 @@ import { writeQueue } from '@/shared'
 import { useGym } from '../useGym'
 import { gymRoutes } from '../index'
 
-export const weighted = '00000000-0000-4000-8000-000000000001', bodyweight = '00000000-0000-4000-8000-000000000005'
+export const weighted = '00000000-0000-4000-8000-000000000001', bodyweight = '00000000-0000-4000-8000-000000000006'
 export const data = (): GymSnapshot => ({ today: '2026-12-02', date: '2026-12-02', version: 0, exercises: [], catalog: [
   { id: weighted, name: 'Жим стоя', kind: 'weighted', sort_order: 1, archived_at: null, previous: { date: '2026-11-30', weight_kg: 37.5, reps: [8, 8, 6] } },
   { id: bodyweight, name: 'Отжимания', kind: 'bodyweight', sort_order: 5, archived_at: null, previous: null },
@@ -21,7 +21,7 @@ export function harness() {
 }
 export async function router() {
   const r = createRouter({ history: createMemoryHistory(), routes: gymRoutes })
-  await r.push('/gym'); await r.isReady(); return r
+  await r.push('/gym/barbell'); await r.isReady(); return r
 }
 
 export function registerGymTests() {

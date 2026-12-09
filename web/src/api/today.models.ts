@@ -94,5 +94,5 @@ export interface WriteOperation {
   kind: string
   body: { [key: string]: JsonValue | undefined }
   eventAt: string
-  module: 'today-v1a' | 'tracker-v1a' | 'gym-v1' | 'money-v4a'
+  module: 'today-v1a' | 'tracker-v1a' | 'gym-v1' | 'money-v4a' | 'gym-bodyweight'
 }

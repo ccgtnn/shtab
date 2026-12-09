@@ -301,6 +301,27 @@ export type Database = {
         }
         Relationships: []
       }
+      gym_bodyweight: {
+        Row: {
+          date: string
+          kind: string
+          reps: number
+          user_id: string
+        }
+        Insert: {
+          date: string
+          kind: string
+          reps: number
+          user_id: string
+        }
+        Update: {
+          date?: string
+          kind?: string
+          reps?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
       gym_exercises: {
         Row: {
           archived_at: string | null
@@ -1020,6 +1041,26 @@ export type Database = {
       game_status: { Args: never; Returns: Json }
       game_write: {
         Args: { p_event_at: string; p_idempotency_key: string; p_payload: Json }
+        Returns: Json
+      }
+      gym_bodyweight_day: { Args: { p_date: string }; Returns: Json }
+      gym_bodyweight_history: {
+        Args: {
+          p_from?: string
+          p_kind: string
+          p_period: string
+          p_to?: string
+        }
+        Returns: Json
+      }
+      gym_bodyweight_write: {
+        Args: {
+          p_date: string
+          p_event_at: string
+          p_idempotency_key: string
+          p_kind: string
+          p_payload: Json
+        }
         Returns: Json
       }
       gym_overview_days: {

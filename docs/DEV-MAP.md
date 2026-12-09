@@ -19,13 +19,23 @@
 | MCP Edge | supabase/functions/shtab-mcp-ro/README.md, tools.ts, database.ts, transport.ts или auth.ts | соседние *_test.ts; SQL ai_*; docs/mcp-launch.md для эксплуатации |
 | Общий UI | shared/ui/ нужный компонент, theme.css | соседние *.test.ts |
 | Cognitive Ship RPG | [idle-game/docs/DEV-MAP.md](../idle-game/docs/DEV-MAP.md) — нужная строка перед чтением кода | Карта содержит файлы, тесты и инварианты по функциям |
-| CI и деплой | .github/workflows/ci.yml, migrate.yml; конкретный scripts/ | соответствующий *.test.mjs |
+| CI и деплой | .github/workflows/ci.yml: detect → параллельные static/web/game/db/build → итоговый CI / verify; migrate.yml; конкретный scripts/ | соответствующий *.test.mjs; пути и jobs ниже |
 | Обновления PWA | app/pwa-updates.ts, AppVersion.vue, App.vue; views/SettingsView.vue; web/vite.config.ts | app/pwa-updates.test.ts, AppVersion.test.ts, gym-navigation.test.ts. Собственный SW Штаба. Авто 60 с / таймер 15 минут; ручная проверка игнорирует интервал. Версия через define. |
 
 ## Экономия контекста
 
 - Сначала публичный контракт и узкий поиск символа; читай найденные диапазоны, не весь каталог.
-- database.types.ts: ищи имя таблицы/RPC, не читать целиком и не менять вручную.
+- database.types.ts: ищи имя таблицы/RPC, не читать целиком. При изменении схемы обновлять в PR по AGENTS.md; CI job db сверяет diff.
 - Тесты: ищи describe/it по сценарию, затем нужные fixtures.
 - gym-design.md, mcp-design.md, v3-5-design.md — исторические проектные документы; открывай конкретный раздел только при необходимости. ARCHIVE.md — история.
-- Узкий фронтенд-тест: `npx vitest run --config web/vite.config.ts web/src/путь/файл.test.ts`. SQL: `supabase test db` после локального старта. Финально один полный check согласно AGENTS.md, CI не отключать.
+- Узкий фронтенд-тест: `npx vitest run --config web/vite.config.ts web/src/путь/файл.test.ts`. SQL: pgTAP и `supabase test db` запускает CI; локально Supabase/Docker не поднимать. Финально один полный check согласно AGENTS.md, CI не отключать.
+
+## Пути и jobs CI
+
+- `detect` вычисляет флаги PR по diff с базовой веткой (включая удалённые пути при переносах). На push в main все флаги `web/game/db=true`.
+- `web/**` → `web=true`: `test:web`, Deno MCP и прежняя проверка pooler без подключения.
+- `idle-game/**`, `idle-game-brain/**`, `idle-game-cabins/**`, `idle-game-events/**`, `idle-game-beyond/**` → только `game=true`: art chromakey и `test:game`. Web эти модули не импортирует.
+- `supabase/**`, `.github/workflows/ci.yml`, `.github/workflows/migrate.yml` → все три флага. Только `db=true` включает job `db`: Supabase, pgTAP, check-gym-concurrency, генерацию/diff database.types и диагностический artifact.
+- Остальные `docs/**` и `*.md` не включают web/game/db; прочие пути (например package.json, lockfile, scripts/) включают web/game, без db.
+- `static` (lint/types) и `build` (обе сборки) выполняются всегда после `detect`; пять проверочных jobs работают параллельно, каждый с Node 22, npm cache и npm ci. Pages artifact публикуется только на main.
+- Итоговый `CI / verify` сохраняет обязательное имя: ждёт detect и все пять jobs, принимает skipped, отклоняет failure/cancelled. После него прежняя цепочка changes → migrate при изменении базы → deploy; deploy допускается только после успеха verify/changes и успеха либо пропуска migrate.

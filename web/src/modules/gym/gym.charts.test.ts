@@ -7,7 +7,7 @@ import GymProgress from './GymProgress.vue'
 import GymVolume from './GymVolume.vue'
 import { data, weighted, bodyweight, ready, router, registerGymTests } from './testing/harness'
 vi.mock('@/api/auth', () => ({ authRepository: { session: vi.fn(), onChange: vi.fn(() => () => {}) } }))
-vi.mock('@/api/gym', async importOriginal => ({ ...await importOriginal<Record<string, unknown>>(), gymRepository: { load: vi.fn(), progress: vi.fn(), volume: vi.fn(), summary: vi.fn(), execute: vi.fn() } }))
+vi.mock('@/api/gym', async importOriginal => ({ ...await importOriginal<Record<string, unknown>>(), gymRepository: { days: vi.fn(), load: vi.fn(), progress: vi.fn(), volume: vi.fn(), summary: vi.fn(), execute: vi.fn() } }))
 registerGymTests()
 
 describe('gym progress and volume', () => {

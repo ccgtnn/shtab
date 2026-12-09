@@ -1,24 +1,18 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
-import { BlockBoundary, Button, Icon, shiftIsoDate } from '@/shared'
+import { Button, Icon, shiftIsoDate } from '@/shared'
 import { workoutCount } from './gymPresentation'
+import GymWeek from './GymWeek.vue'
 import { useGym } from './useGym'
 import GymBodyweight from './GymBodyweight.vue'
-import GymSummary from './GymSummary.vue'
 import './gym.css'
 const props = defineProps<{ date?: string }>()
 const vm = reactive(useGym(() => props.date)), router = useRouter()
 const dateInput = ref<HTMLInputElement>()
 const dateDisabled = computed(() => vm.loading || vm.saving || !vm.date)
 const today = computed(() => vm.snapshot?.today ?? vm.original?.today ?? '')
-const weekdays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
-const days = computed(() => {
-  if (!vm.date) return []
-  const day = new Date(vm.date + 'T00:00:00Z').getUTCDay()
-  const monday = shiftIsoDate(vm.date, -(day + 6) % 7)
-  return weekdays.map((label, i) => ({ date: shiftIsoDate(monday, i), label }))
-})
+
 function openDatePicker() {
   if (dateInput.value?.showPicker) dateInput.value.showPicker()
   else dateInput.value?.focus()
@@ -38,13 +32,20 @@ function selectDate(date: string) { if (!date || date > today.value) return; voi
       <button type="button" class="gym-date-control" :disabled="dateDisabled || shiftIsoDate(vm.date, 7) > today" aria-label="Следующая неделя" @click="selectDate(shiftIsoDate(vm.date, 7))">›</button>
       <button v-if="vm.date !== today && today" type="button" class="gym-date-control gym-today" :disabled="dateDisabled" @click="selectDate(today)">Сегодня</button>
     </div>
-    <nav class="gym-week" aria-label="Дни недели"><button v-for="day in days" :key="day.date" type="button" :aria-label="`${day.label}, ${day.date}`" :aria-pressed="day.date === vm.date" :disabled="vm.loading || vm.saving || day.date > today" @click="selectDate(day.date)"><span>{{ day.label }}</span><strong>{{ Number(day.date.slice(8)) }}</strong></button></nav>
+    <GymWeek :date="vm.date" :today="today" :disabled="vm.loading || vm.saving" :revision="vm.revision" @select="selectDate" />
     <p v-if="vm.error" class="error" role="alert">{{ vm.error }} <Button :disabled="vm.saving" @click="vm.load(vm.date || undefined)">Повторить</Button></p>
     <p v-if="vm.pendingId" role="status">Запись на устройстве. Отправлю при восстановлении связи. <Button :disabled="vm.saving" @click="vm.flush">Отправить</Button></p>
-    <RouterLink class="gym-strength Card" :to="{path: '/gym/barbell', query: {date: vm.date}}"><strong><Icon name="training" /> Силовая тренировка</strong><span>{{ vm.dirty ? 'Есть несохранённый черновик' : vm.snapshot?.exercises.length ? workoutCount(vm.snapshot.exercises.length, vm.snapshot.exercises.reduce((n, r) => n + r.reps.length, 0)) : 'Не записана' }}</span></RouterLink>
+    <RouterLink class="gym-strength Card" :to="{path: '/gym/barbell', query: {date: vm.date}}"><strong><Icon name="training" /> Силовая тренировка</strong><span class="strength-status">{{ vm.dirty ? 'Есть несохранённый черновик' : vm.snapshot?.exercises.length ? workoutCount(vm.snapshot.exercises.length, vm.snapshot.exercises.reduce((n, r) => n + r.reps.length, 0)) : 'Не записана' }}</span><span class="strength-arrow" aria-hidden="true">›</span></RouterLink>
     <GymBodyweight v-if="vm.date" :key="vm.date" :date="vm.date" :today="today" />
-    <BlockBoundary label="Сводка тренировок"><GymSummary :revision="vm.revision" /></BlockBoundary>
   </div>
 </template>
 
-<style scoped>.gym-strength svg {width:24px;height:24px;vertical-align:middle} .gym-strength { display:grid; gap:var(--space-3); padding:var(--space-6); background:var(--card); border:1px solid var(--border); border-radius:var(--radius-lg); color:var(--text); text-decoration:none; }</style>
+<style scoped>
+.gym-page {gap:var(--space-2);}
+.gym-heading h1 {font-size:1.5rem;}
+.gym-strength {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--space-1) var(--space-3);padding:var(--space-3) var(--space-4);background:var(--card);border:1px solid var(--border);border-radius:var(--radius-lg);color:var(--text);text-decoration:none;}
+.gym-strength strong {display:flex;align-items:center;gap:var(--space-2);}
+.gym-strength svg {width:24px;height:24px;flex:none;}
+.strength-status {grid-column:1;font-size:var(--text-sm);color:var(--muted);}
+.strength-arrow {grid-column:2;grid-row:1 / 3;align-self:center;font-size:2rem;}
+</style>

@@ -32,6 +32,7 @@ export function registerGymTests() {
   beforeEach(async () => {
     vi.restoreAllMocks(); vi.clearAllMocks(); localStorage.clear(); await writeQueue.clearUser('gym-user'); await writeQueue.clearUser('other')
     vi.mocked(authRepository.session).mockResolvedValue({ userId: 'gym-user' })
+    if (vi.isMockFunction(gymRepository.days)) vi.mocked(gymRepository.days).mockResolvedValue([])
     vi.mocked(gymRepository.load).mockImplementation(async date => ({ ...data(), date: date ?? data().date }))
     vi.mocked(gymRepository.execute).mockResolvedValue(data())
     vi.mocked(gymRepository.progress).mockResolvedValue({ exercise_id: weighted, unit: 'kg', from: '2026-09-02', to: '2026-12-02', points: [], personal_best: null })

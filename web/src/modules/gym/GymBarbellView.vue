@@ -3,6 +3,7 @@ import type { GymExercise } from '@/api'
 import { computed, reactive, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { BlockBoundary, Button, Card, shiftIsoDate } from '@/shared'
+import GymWeek from './GymWeek.vue'
 import { useGym } from './useGym'
 import GymExerciseCard from './GymExerciseCard.vue'
 import GymProgress from './GymProgress.vue'
@@ -15,13 +16,7 @@ const vm = reactive(useGym(() => props.date)), router = useRouter(), confirmClea
 const dateInput = ref<HTMLInputElement>()
 const dateDisabled = computed(() => vm.loading || vm.saving || !vm.date)
 const today = computed(() => vm.snapshot?.today ?? vm.original?.today ?? '')
-const weekdays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
-const days = computed(() => {
-  if (!vm.date) return []
-  const day = new Date(vm.date + 'T00:00:00Z').getUTCDay()
-  const monday = shiftIsoDate(vm.date, -(day + 6) % 7)
-  return weekdays.map((label, i) => ({ date: shiftIsoDate(monday, i), label }))
-})
+
 const visibleRows = computed(() => vm.rows.filter(r => (r.exercise_id !== '00000000-0000-4000-8000-000000000005' || r.reps.length > 0) && (vm.editing || r.reps.length)))
 function displayExercise(exercise: GymExercise): GymExercise {
   return exercise.id === '00000000-0000-4000-8000-000000000004' && exercise.kind === 'weighted' && exercise.name === 'Приседания'
@@ -60,7 +55,8 @@ async function clear() { confirmClear.value = false; await vm.save(true) }
 </script>
 <template>
   <div class="gym-page stack">
-    <header class="gym-heading"><RouterLink :to="{path: '/gym', query: {date: vm.date}}">‹ Тренировки</RouterLink><h1>Силовая тренировка</h1><span role="status" class="gym-status" :class="{ saved: !vm.dirty && !vm.error }">● {{ vm.loading ? 'загрузка…' : vm.status }}</span></header>
+    <header class="gym-heading"><RouterLink :to="{path: '/gym', query: {date: vm.date}}">‹ Тренировки</RouterLink><span role="status" class="gym-status" :class="{ saved: !vm.dirty && !vm.error }">● {{ vm.loading ? 'загрузка…' : vm.status }}</span></header>
+    <h1 class="strength-title">Силовая тренировка</h1>
     <div class="gym-week-nav">
       <button type="button" class="gym-date-control" :disabled="dateDisabled" aria-label="Предыдущая неделя" @click="selectDate(shiftIsoDate(vm.date, -7))">‹</button>
       <div class="gym-date-picker">
@@ -70,7 +66,7 @@ async function clear() { confirmClear.value = false; await vm.save(true) }
       <button type="button" class="gym-date-control" :disabled="dateDisabled || shiftIsoDate(vm.date, 7) > today" aria-label="Следующая неделя" @click="selectDate(shiftIsoDate(vm.date, 7))">›</button>
       <button v-if="vm.date !== today && today" type="button" class="gym-date-control gym-today" :disabled="dateDisabled" @click="selectDate(today)">Сегодня</button>
     </div>
-    <nav class="gym-week" aria-label="Дни недели"><button v-for="day in days" :key="day.date" type="button" :aria-label="`${day.label}, ${day.date}`" :aria-pressed="day.date === vm.date" :disabled="vm.loading || vm.saving || day.date > today" @click="selectDate(day.date)"><span>{{ day.label }}</span><strong>{{ Number(day.date.slice(8)) }}</strong></button></nav>
+    <GymWeek :date="vm.date" :today="today" :disabled="vm.loading || vm.saving" :revision="vm.revision" @select="selectDate" />
     <p v-if="vm.error" class="error" role="alert">{{ vm.error }} <Button :disabled="vm.saving" @click="vm.load(vm.date || undefined)">Повторить</Button></p>
     <p v-if="vm.pendingId" role="status">Запись на устройстве. Отправлю при восстановлении связи. <Button :disabled="vm.saving" @click="vm.flush">Отправить</Button></p>
     <BlockBoundary label="Тренировка">
@@ -97,3 +93,9 @@ async function clear() { confirmClear.value = false; await vm.save(true) }
     <RouterLink to="/more/gym">Настроить упражнения</RouterLink>
   </div>
 </template>
+
+<style scoped>
+.gym-heading {display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;}
+.gym-status {text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;}
+.strength-title {margin:0;}
+</style>

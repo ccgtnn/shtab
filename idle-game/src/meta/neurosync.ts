@@ -1,6 +1,6 @@
 import { dayOrdinal,type GameDay } from '../core'
 import { economyConfig,type EconomyConfig } from './economy/config'
-import { activeSeason } from './seasons'
+import { activeSeason } from './events'
 import { compartmentEffect } from './ship'
 import type { SaveState } from './state'
 import type { TrainingRound } from './training-types'

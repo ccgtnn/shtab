@@ -1,5 +1,5 @@
 import { defaultBattleRules, defaultFactionRules, type HeroStats, type Role } from '../../core';
-import { seasonCalendar } from '../season-calendar';
+import { seasonCalendar } from '../events';
 import { itemCatalog } from '../item-catalog';
 import { heroCatalog,campaignEnemyCatalogIds } from '../hero-catalog';
 export const currenciesA = ['credits', 'heroXp', 'essence'] as const;

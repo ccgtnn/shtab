@@ -1,5 +1,5 @@
 import { DAY_MS,dayOrdinal,dayFromOrdinal,type GameDay } from '../core'
-import { activeSeason,seasonGameDay } from './seasons'
+import { activeSeason,seasonGameDay } from './events'
 import type { CompartmentId, SaveState } from './state'
 import { economyConfig,type EconomyConfig } from './economy/config'
 import { campaignAfkMultiplier } from './campaign-progress'

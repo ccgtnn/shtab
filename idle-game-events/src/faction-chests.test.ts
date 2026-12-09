@@ -1,6 +1,6 @@
 import { expect,it } from 'vitest'
-import { dayOrdinal,dayFromOrdinal } from '../core'
-import { applyCommand,createInitialState,economyConfig,factionChestSchedule,factionChestWindow,heroDefinition,migrateEnvelope } from './index'
+import { dayOrdinal,dayFromOrdinal } from '../../idle-game/src/core'
+import { applyCommand,createInitialState,economyConfig,factionChestSchedule,factionChestWindow,heroDefinition,migrateEnvelope } from '../../idle-game/src/meta/index'
 const events=factionChestSchedule(2026)
 const run=(state:ReturnType<typeof createInitialState>,index:number,event=events[0]!,day=event.id)=>applyCommand(state,{type:'faction-chest-buy',eventId:event.id,index},0,economyConfig,day)
 it.each([2026,2027,2028,2029,2030])('has eight deterministic spaced Monday weeks and two of every faction in game year %s',year=>{

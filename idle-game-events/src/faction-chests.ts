@@ -1,7 +1,7 @@
-import { dayOrdinal,dayFromOrdinal,next,type GameDay,type Faction } from '../core'
-import { type EconomyConfig } from './economy/config'
-import { grant,heroDefinition } from './heroes'
-import type { SaveState } from './state'
+import { dayOrdinal,dayFromOrdinal,next,type GameDay,type Faction } from '../../idle-game/src/core'
+import { type EconomyConfig } from '../../idle-game/src/meta/economy/config'
+import { grant,heroDefinition } from '../../idle-game/src/meta/heroes'
+import type { SaveState } from '../../idle-game/src/meta/state'
 export interface FactionChestEvent {id:GameDay;end:GameDay;faction:Faction;season:number;year:number}
 export const factionNames:Record<Faction,string>={aurora:'Аврора',abyss:'Бездна',forge:'Кузня',nebula:'Туманность'}
 export function factionChestSchedule(year:number):FactionChestEvent[]{

@@ -57,6 +57,7 @@ export default tseslint.config(
     settings: {
       'boundaries/root-path': import.meta.dirname,
       'boundaries/elements': [
+        { type: 'events', pattern: 'idle-game-events/src' },
         { type: 'cabins', pattern: 'idle-game-cabins/src' },
         { type: 'game-core', pattern: 'idle-game/src/core' },
         { type: 'game-engines', pattern: 'idle-game/src/engines' },
@@ -72,6 +73,7 @@ export default tseslint.config(
       'boundaries/dependencies': ['error', { default: 'disallow', policies: [
         { from: { file: { categories: 'game-bootstrap' } }, allow: { to: { element: { type: 'game-app', fileInternalPath: 'index.ts' } } } },
         { from: { element: { type: ['game-engines', 'game-infra'] } }, allow: { to: { element: { type: 'game-core', fileInternalPath: 'index.ts' } } } },
+        { from: { element: { type: 'game-meta', fileInternalPath: 'events.ts' } }, allow: { to: { element: { type: 'events' } } } },
         { from: { element: { type: 'game-meta' } }, allow: { to: { element: { type: 'cabins', fileInternalPath: 'logic.ts' } } } },
         { from: { element: { type: 'game-app' } }, allow: { to: { element: { type: 'cabins', fileInternalPath: 'ui.ts' } } } },
         { from: { element: { type: 'game-meta' } }, allow: { to: { element: { type: ['game-core', 'game-engines'], fileInternalPath: 'index.ts' } } } },
@@ -101,15 +103,28 @@ export default tseslint.config(
     languageOptions: { parserOptions: { parser: tseslint.parser, extraFileExtensions: ['.vue'] } },
     rules: {
       'vue/no-v-html': 'error',
-      'no-restricted-imports': ['error', { patterns: [{group:['**/idle-game/**','**/web/**'],message:'Cabins receive game data through their contract.'}] }],
+      'no-restricted-imports': ['error', { patterns: [{group:['**/idle-game/**','**/web/**','**/idle-game-events','**/idle-game-events/**'],message:'Cabins receive game data through their contract.'}] }],
     },
   },
   {
     files: ['idle-game-cabins/src/logic.ts'],
     rules: {
-      'no-restricted-imports': ['error', {paths:['vue','pinia'],patterns:['**/idle-game/**','**/web/**','./ui','./*.vue']}],
+      'no-restricted-imports': ['error', {paths:['vue','pinia'],patterns:['**/idle-game/**','**/web/**','**/idle-game-events','**/idle-game-events/**','./ui','./*.vue']}],
       'no-restricted-globals': ['error','window','document','Date','performance','fetch','globalThis','setTimeout'],
     },
+  },
+  {
+    files: ['idle-game-events/**/*.{ts,vue}'],
+    rules: {
+      'no-restricted-imports': ['error', { paths: ['vue','pinia','vue-router'], patterns: [
+        '**/app','**/app/**','**/ui','**/ui.*','**/*.vue','**/web/**',
+        '**/idle-game-cabins','**/idle-game-cabins/**',
+      ] }],
+    },
+  },
+  {
+    files: ['idle-game-events/src/*.ts'], ignores: ['**/*.test.ts'],
+    rules: { 'no-restricted-globals': ['error','window','document','Date','performance','fetch','globalThis','setTimeout'] },
   },
 
 )

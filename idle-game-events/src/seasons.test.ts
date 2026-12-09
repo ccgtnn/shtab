@@ -1,11 +1,11 @@
-import { normalizeBattleSpeed } from './battle-tempo'
-import { enemyTeam } from './campaign'
-import { towerEnemies } from './tower'
+import { normalizeBattleSpeed } from '../../idle-game/src/meta/battle-tempo'
+import { enemyTeam } from '../../idle-game/src/meta/campaign'
+import { towerEnemies } from '../../idle-game/src/meta/tower'
 import { expect,it } from 'vitest'
-import { dayOrdinal,dayFromOrdinal,DAY_MS,next } from '../core'
+import { dayOrdinal,dayFromOrdinal,DAY_MS,next } from '../../idle-game/src/core'
 import { activeSeason,isoWeek,seasonGameDay,adventAvailability,applyCommand,createInitialState,economyConfig,
  playerTeam,heroDefinition,neurosyncBonus,trainingPreview,drawSummon,campaignEquipment,towerReward,
- baseAfkRate,settleAfk,afkStatus,migrateEnvelope,type SeasonId,type SaveState } from './index'
+ baseAfkRate,settleAfk,afkStatus,migrateEnvelope,type SeasonId,type SaveState } from '../../idle-game/src/meta/index'
 const HOUR=3600000
 const nowFor=(day:string)=>dayOrdinal(day)*DAY_MS+12*HOUR
 function dayFor(id:SeasonId){

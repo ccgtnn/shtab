@@ -1,4 +1,4 @@
-import { activeSeason } from './seasons'
+import { activeSeason } from './events'
 import { next,type GameDay,type Faction,type HeroStats } from '../core'
 import { economyConfig,type EconomyConfig } from './economy/config'
 import { heroDefinition,heroStats } from './heroes'

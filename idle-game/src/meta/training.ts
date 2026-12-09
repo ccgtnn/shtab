@@ -3,7 +3,7 @@ import { dayOrdinal, type GameDay } from '../core'
 import type { SaveState, Claim } from './state'
 import { allReward } from './economy/rewards'
 import { economyConfig, zeroAmounts, type EconomyConfig } from './economy/config'
-import { availableGames,trainingZones,type TrainingRound,type TrainingSlot,type TrainingStart,type TrainingRecord } from './training-types'
+import { dailyTrainingGames,availableGames,trainingZones,type TrainingRound,type TrainingSlot,type TrainingStart,type TrainingRecord } from './training-types'
 import { recordNeurosync,neurosyncQuality } from './neurosync'
 import { recordPractice,validPractice } from './practice'
 export type { TrainingRound,ActiveTraining,TrainingSlot,TrainingZone,TrainingStart,TrainingRecord } from './training-types'
@@ -21,11 +21,12 @@ export function trainingZone(ms:number,config:EconomyConfig=economyConfig):Train
   return trainingZones.find(z=>hour>=config.training.zones[z][0]!&&hour<config.training.zones[z][1]!)??'free'
 }
 // All five games are played daily; retain the legacy four-round selection for older rosters.
-export function dailyGames(day:GameDay,games:readonly string[]=availableGames):string[]{
+export function dailyGames(day:GameDay,games:readonly string[]=dailyTrainingGames):string[]{
   if(!games.length||games.length>8||new Set(games).size!==games.length)throw Error('Expected 1–8 distinct games')
   const ordinal=dayOrdinal(day)
   if(!Number.isFinite(ordinal))throw Error('Invalid training day')
-  const order=[...games].sort((a,b)=>a==='tower'?1:b==='tower'?-1:a==='stroop'?-1:b==='stroop'?1:a==='nback'?1:b==='nback'?-1:a==='memory'?-1:b==='memory'?1:a.localeCompare(b))
+  const priority:Record<string,number>={stroop:0,memory:1,hiddenrule:2,nback:3,navigator:3,tower:4}
+  const order=[...games].sort((a,b)=>(priority[a]??2)-(priority[b]??2)||a.localeCompare(b))
   const mod=(n:number,m:number)=>((n%m)+m)%m
   const focus=order[mod(ordinal,order.length)]!
   const count=order.includes('tower')?5:4

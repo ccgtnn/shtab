@@ -10,7 +10,7 @@
     "build": "npm run build:web && npm run build:game && node scripts/check-game-build.mjs",
     "preview": "vite preview --config web/vite.config.ts",
     "lint": "eslint . --max-warnings 0",
-    "check:types": "vue-tsc --noEmit -p web/tsconfig.json && vue-tsc --noEmit -p idle-game/tsconfig.json && vue-tsc --noEmit -p idle-game-cabins/tsconfig.json && vue-tsc --noEmit -p idle-game-events/tsconfig.json && vue-tsc --noEmit -p idle-game-beyond/tsconfig.json",
+    "check:types": "vue-tsc --noEmit -p web/tsconfig.json && vue-tsc --noEmit -p idle-game/tsconfig.json && vue-tsc --noEmit -p idle-game-cabins/tsconfig.json && vue-tsc --noEmit -p idle-game-events/tsconfig.json && vue-tsc --noEmit -p idle-game-beyond/tsconfig.json && vue-tsc --noEmit -p idle-game-brain/tsconfig.json",
     "test": "npm run test:web && npm run test:game",
     "check": "npm run lint && npm run check:types && npm test && npm run build",
     "dev:game": "vite --config idle-game/vite.config.ts",
@@ -18,10 +18,11 @@
     "build:game": "vite build --config idle-game/vite.config.ts",
     "test:web": "vitest run --config web/vite.config.ts && node scripts/check-architecture.mjs && node --test scripts/mcp-deploy.test.mjs scripts/check-today-response.test.mjs scripts/validate-pooler.test.mjs scripts/request-backup.test.mjs",
     "sim:progression": "node --experimental-strip-types idle-game/tools/progression-sim.ts",
-    "test:game": "vitest run --config idle-game/vitest.config.ts && node scripts/check-game-architecture.mjs && vitest run --config idle-game-cabins/vitest.config.ts && vitest run --config idle-game-events/vitest.config.ts && vitest run --config idle-game-beyond/vitest.config.ts",
+    "test:game": "vitest run --config idle-game/vitest.config.ts && node scripts/check-game-architecture.mjs && vitest run --config idle-game-cabins/vitest.config.ts && vitest run --config idle-game-events/vitest.config.ts && vitest run --config idle-game-beyond/vitest.config.ts && vitest run --config idle-game-brain/vitest.config.ts",
     "check:cabins": "eslint idle-game-cabins --max-warnings 0 && vue-tsc --noEmit -p idle-game-cabins/tsconfig.json && vitest run --config idle-game-cabins/vitest.config.ts",
     "check:events": "eslint idle-game-events --max-warnings 0 && vue-tsc --noEmit -p idle-game-events/tsconfig.json && vitest run --config idle-game-events/vitest.config.ts",
-    "check:beyond": "eslint idle-game-beyond --max-warnings 0 && vue-tsc --noEmit -p idle-game-beyond/tsconfig.json && vitest run --config idle-game-beyond/vitest.config.ts"
+    "check:beyond": "eslint idle-game-beyond --max-warnings 0 && vue-tsc --noEmit -p idle-game-beyond/tsconfig.json && vitest run --config idle-game-beyond/vitest.config.ts",
+    "check:brain": "eslint idle-game-brain --max-warnings 0 && vue-tsc --noEmit -p idle-game-brain/tsconfig.json && vitest run --config idle-game-brain/vitest.config.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",

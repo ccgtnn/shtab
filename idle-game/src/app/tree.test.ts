@@ -12,11 +12,11 @@ it('migrates v26 losslessly, preserves its exact in-flight payload and blocks fu
  const attempt={key:'00000000-0000-4000-8000-000000000027',eventAt:'2026-12-18T12:00:00.000Z',count:1,payload:{expected_version:1,schema_version:26,state:old,claims:[],sessions:[]}}
  const raw={initial:old,snapshot:{version:1,schemaVersion:26,state:old,claims:[]},pendingCommands:[{command:{type:'tree-light',day:'2026-12-18'},nowMs:at('2026-12-18')}],attempt},copy=JSON.stringify(raw)
  const decoded=decodeCache(raw)
- expect(decoded.initial).toEqual({...old,schemaVersion:27,events:current.events,cabins:current.cabins})
+ expect(decoded.initial).toEqual({...old,schemaVersion:CURRENT_SCHEMA,events:current.events,cabins:current.cabins})
  expect(decoded.attempt).toEqual(attempt);expect(JSON.stringify(raw)).toBe(copy)
  expect(()=>decodeState({...current,events:{version:2,data:null}},CURRENT_SCHEMA)).toThrow(FutureSchema)
  expect(()=>decodeCache({...raw,initial:{...current,events:{version:2,data:{}}}})).toThrow(FutureSchema)
- const uncertain={...attempt,payload:{...attempt.payload,schema_version:27,state:{...current,events:{version:99,data:{future:true}}}}}
+ const uncertain={...attempt,payload:{...attempt.payload,schema_version:27,state:{...current,schemaVersion:27,events:{version:99,data:{future:true}}}}}
  expect(decodeCache({...raw,attempt:uncertain}).attempt).toEqual(uncertain)
 })
 it('grants the ten levels atomically through core resources and records their source',()=>{
@@ -47,7 +47,7 @@ it('rejects an unavailable reward without advancing data or paying resources',()
 })
 it('replays with fresh feed facts and rejects absent or stale server facts',()=>{
  const state=createInitialState(42,at('2026-12-18')),command={type:'tree-light' as const,day:'2026-12-18'}
- const record={initial:state,snapshot:{version:1,schemaVersion:27,state,claims:[]},pendingCommands:[{command,nowMs:at(command.day)}],attempt:null}
+ const record={initial:state,snapshot:{version:1,schemaVersion:28,state,claims:[]},pendingCommands:[{command,nowMs:at(command.day)}],attempt:null}
  expect(replay(record,null).dropped).toBe(1)
  const fresh={today:feed(),yesterday:feed('2026-12-17')} as GameFeed
  expect(treeFor(replay(record,fresh).state.events,command.day)?.lights).toBe(60)

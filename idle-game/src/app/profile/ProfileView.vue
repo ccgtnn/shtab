@@ -29,7 +29,7 @@ const cards=computed(()=>gameLevels(props.state).map(g=>({...g,stats:props.histo
       <p class="ship-small">Игровой показатель, не медицинская оценка и не тест IQ.</p>
     </section>
     <section v-for="card in cards" :key="card.game" class="ship-placeholder profile-card" :data-game="card.game">
-      <h3><img :src="gameIcons[card.game]" width="48" height="48" alt="">{{ gameNames[card.game] }}</h3>
+      <h3><span v-if="card.game==='navigator'" class="navigator-icon" aria-hidden="true">🧭</span><img v-else :src="gameIcons[card.game]" width="48" height="48" alt="">{{ gameNames[card.game] }}</h3>
       <p class="profile-rank"><img :src="rankIcon(card.rank)" width="24" height="24" alt="">{{ rankLabel(card.rank) }} · ранг {{ card.rank }}</p>
       <dl class="ship-feed">
         <dt>Сложность d</dt><dd>{{ card.difficulty }}</dd>

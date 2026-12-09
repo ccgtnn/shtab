@@ -44,7 +44,7 @@ it('three zones pay three full rewards; free zone pays none',()=>{
   expect(d.claims).toEqual([])
 })
 it('daily lineup is deterministic, repeats a focus, and covers five games in two days',()=>{
-  expect(dailyGames(day)).toEqual(['stroop','memory','hiddenrule','nback','tower'])
+  expect(dailyGames(day)).toEqual(['stroop','memory','hiddenrule','navigator','tower'])
   const legacy=['stroop','memory','nback'],a=dailyGames(day,legacy)
   expect(a).toEqual(dailyGames(day,legacy));expect(a).toHaveLength(4);expect(new Set(a).size).toBe(3)
   expect(a[0]).toBe('stroop');expect(a.at(-1)).toBe('nback')
@@ -82,7 +82,7 @@ it('migrates real v3 state, preserving historical balances and counts',()=>{
 })
 
 it('five rounds pay exactly once on the last round; legacy four-round plans finish unchanged',()=>{
-  for(const games of [dailyGames(day),['stroop','memory','hiddenrule','nback']]){
+  for(const games of [dailyGames(day),['stroop','memory','hiddenrule','nback'],['stroop','memory','hiddenrule','nback','tower']]){
     let s=run(initial(),{type:'START_TRAINING',id:'legacy-or-new',day,correctedNowMs:at(8),attempt:1,games}).state
     for(let i=0;i<games.length;i++){
       const result=round(s)

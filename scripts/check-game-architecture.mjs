@@ -4,6 +4,15 @@ import console from 'node:console'
 
 const eslint = new ESLint()
 const checks = [
+  ['idle-game/src/meta/brain.ts', "import '../../../idle-game-brain/src/logic'", false],
+  ['idle-game/src/meta/index.ts', "import '../../../idle-game-brain/src/logic'", true],
+  ['idle-game/src/app/index.ts', "import '../../../idle-game-brain/src/ui'", true],
+  ['idle-game/src/meta/brain.ts', "export const load=()=>import('../../../idle-game-brain/src/ui')", false],
+  ['idle-game-brain/src/logic.ts', "import '../../idle-game/src/meta'", true],
+  ['idle-game-brain/src/logic.ts', "import '../../idle-game/src/app'", true],
+  ['idle-game-brain/src/logic.ts', "import '../../idle-game-cabins/src/logic'", true],
+  ['idle-game-brain/src/logic.ts', 'void Date; void window; void document', true],
+  ['idle-game-brain/src/logic.ts', 'Math.random()', true],
   ['idle-game/src/meta/beyond.ts', "export * from '../../../idle-game-beyond/src/logic'", false],
   ['idle-game/src/meta/beyond.ts', "export const load=()=>import('../../../idle-game-beyond/src/ui')", false],
   ['idle-game/src/meta/index.ts', "import '../../../idle-game-beyond/src/logic'", true],
@@ -49,7 +58,7 @@ const checks = [
 for (const [filePath, code, rejected] of checks) {
   const [result] = await eslint.lintText(code, { filePath })
   const violations = result.messages.filter(({ ruleId }) =>
-    ['boundaries/dependencies', 'no-restricted-imports', 'no-restricted-globals', 'vue/no-v-html'].includes(ruleId))
+    ['boundaries/dependencies', 'no-restricted-imports', 'no-restricted-globals', 'no-restricted-properties', 'vue/no-v-html'].includes(ruleId))
   assert.equal(violations.length > 0, rejected, `${filePath}: ${code}`)
 }
 console.log(`${checks.length} game architecture checks passed`)

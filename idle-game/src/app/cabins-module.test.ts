@@ -1,6 +1,6 @@
 import { reactive } from 'vue'
 import { afterEach,expect,it,vi } from 'vitest'
-import { createInitialState,applyCommand,type CabinsLogic } from '../meta'
+import { createInitialState,CURRENT_SCHEMA,applyCommand,type CabinsLogic } from '../meta'
 import { decodeCache,decodeState } from './save-codec'
 import { replay } from './replay'
 import { FutureSchema,type GameFeed } from '../infra'
@@ -26,7 +26,7 @@ it('adds the frozen v1 envelope losslessly to v24 and preserves the exact uncert
  const state={...rest,schemaVersion:24 as const}
  const attempt={key:'00000000-0000-4000-8000-000000000001',eventAt:'1970-01-01T00:00:00.000Z',count:1,payload:{expected_version:1,schema_version:24,state,claims:[],sessions:[]}}
  const out=decodeCache({...record(),snapshot:{version:1,schemaVersion:24,state,claims:[]},initial:state,attempt})
- expect(out.initial).toEqual({...state,schemaVersion:27,rewardLog:[],cabins:{version:1,data:{}}})
+ expect(out.initial).toEqual({...state,schemaVersion:CURRENT_SCHEMA,rewardLog:[],cabins:{version:1,data:{}}})
  expect(out.attempt).toEqual(attempt)
 })
 it('upgrades acknowledged cabins only and blocks future acknowledged versions',()=>{

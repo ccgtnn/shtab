@@ -2,7 +2,7 @@ import { expect,it } from 'vitest'
 import { availableGames,createInitialState,cognitiveIndex,gameLevel,weeklyChange,trainingStreak,sparkline,type ProfileDay } from './index'
 const state=createInitialState(42,0),today='2026-12-06'
 const row=(day:string,game:string,best_level:number):ProfileDay=>({day,game,best_level,sessions:1,avg_q:.8})
-it('maps rank and difficulty to level and all five games to a rounded index',()=>{
+it('maps rank and difficulty to level and all available games to a rounded index',()=>{
   expect(gameLevel(1,1)).toBe(1);expect(gameLevel(3,42)).toBe(242);expect(gameLevel(5,100)).toBe(500)
   expect(cognitiveIndex(state)).toBe(2)
   const high=createInitialState(42,0)

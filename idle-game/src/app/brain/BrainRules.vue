@@ -8,7 +8,7 @@ const robot=import.meta.env.BASE_URL+'art/rules-robot.webp'
 </script>
 <template>
   <section class="ship-placeholder brain-rules">
-    <img class="brain-rule-icon" :src="gameIcons[game]" width="96" height="96" decoding="async" alt="">
+    <span v-if="game==='navigator'" class="navigator-icon" aria-hidden="true">🧭</span><img v-else class="brain-rule-icon" :src="gameIcons[game]" width="96" height="96" decoding="async" alt="">
     <div class="brain-rule-text">
       <img :src="robot" width="96" height="96" alt="">
       <div>

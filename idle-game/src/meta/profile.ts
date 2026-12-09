@@ -12,9 +12,9 @@ export function gameLevels(state:SaveState) {
     return {game,rank,difficulty,level:gameLevel(rank,difficulty)}
   })
 }
-const indexOf=(levels:readonly number[])=>Math.max(1,Math.round(levels.reduce((sum,l)=>sum+l,0)/25))
+const indexOf=(levels:readonly number[])=>Math.max(1,Math.round(levels.reduce((sum,l)=>sum+l,0)/(levels.length*5)))
 export function cognitiveIndex(state:SaveState) { return indexOf(gameLevels(state).map(g=>g.level)) }
-// A comparable historical index requires a measured level for all five games on that day.
+// A comparable historical index requires a measured level for all available games on that day.
 export function weeklyChange(state:SaveState,days:readonly ProfileDay[],today:GameDay):number|null {
   const target=dayOrdinal(today)-7
   const levels=availableGames.map(game=>days.find(d=>d.game===game&&dayOrdinal(d.day)===target)?.best_level)

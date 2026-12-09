@@ -20,6 +20,7 @@ const {page,summonTab,summonBack,trainingBack,battleBack,boardBattle,bonusBoard,
 const StroopView=lazyScreen(()=>import('./brain/StroopView.vue'))
 const MemoryView=lazyScreen(()=>import('./brain/MemoryView.vue'))
 const HiddenRuleView=lazyScreen(()=>import('./brain/HiddenRuleView.vue'))
+const NavigatorRoute=lazyScreen(()=>import('./brain/NavigatorRoute.vue'))
 const NbackView=lazyScreen(()=>import('./brain/NbackView.vue'))
 const TowerView=lazyScreen(()=>import('./brain/TowerView.vue'))
 const RewardHistory=lazyScreen(()=>import('./rewards/RewardHistory.vue'))
@@ -48,7 +49,7 @@ const BattleView=lazyScreen(()=>import('./campaign/BattleView.vue'))
       <ScreenHeader title="Тренажёры" @back="page='home'" />
       <section class="ship-placeholder"><p class="ship-small">Тренажёр внимания и памяти, не тест IQ</p><button class="ship-button profile-button" aria-label="Профиль" :disabled="!game.view.state" @click="page='profile'"><img :src="profileArt.icon" width="32" height="32" alt="">Профиль</button></section>
       <button v-for="id in availableGames" :key="id" class="ship-button trainer-list-item" :disabled="!game.view.state||game.view.blocked" @click="page=id">
-        <img :src="gameIcons[id]" width="48" height="48" decoding="async" alt="">
+        <span v-if="id==='navigator'" class="navigator-icon" aria-hidden="true">🧭</span><img v-else :src="gameIcons[id]" width="48" height="48" decoding="async" alt="">
         <span><strong>{{ gameNames[id] }}</strong><span class="ship-small trainer-rank"><img :src="rankIcon(game.view.state?.brain[id]?.rank ?? 1)" width="24" height="24" alt=""> {{ rankLabel(game.view.state?.brain[id]?.rank ?? 1) }} · ранг {{ game.view.state?.brain[id]?.rank ?? 1 }} · сложность {{ game.view.state?.brain[id]?.difficulty ?? 10 }}</span></span>
       </button>
     </template>
@@ -70,6 +71,7 @@ const BattleView=lazyScreen(()=>import('./campaign/BattleView.vue'))
     <StroopView v-else-if="page==='stroop'" @back="page='brain'" />
     <MemoryView v-else-if="page==='memory'" @back="page='brain'" />
     <HiddenRuleView v-else-if="page==='hiddenrule'" @back="page='brain'" />
+    <NavigatorRoute v-else-if="page==='navigator'" @back="page='brain'" />
     <NbackView v-else-if="page==='nback'" @back="page='brain'" />
     <TowerView v-else-if="page==='tower'" @back="page='brain'" />
     <BonusBoardView v-else-if="page==='bonus-board'&&bonusBoard" v-bind="bonusBoard" :current-day="day" :submit="game.submitBonusBoard" @back="closeBonus" />

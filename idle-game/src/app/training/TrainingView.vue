@@ -14,7 +14,7 @@ import './training.css'
 const props=defineProps<{day:GameDay}>()
 const completeArt=import.meta.env.BASE_URL+'art/training-complete.webp'
 const emit=defineEmits<{back:[];bonus:[TrainingZone]}>(),game=useGameStore()
-const games={stroop:lazyScreen(()=>import('../brain/StroopView.vue')),memory:lazyScreen(()=>import('../brain/MemoryView.vue')),hiddenrule:lazyScreen(()=>import('../brain/HiddenRuleView.vue')),nback:lazyScreen(()=>import('../brain/NbackView.vue')),tower:lazyScreen(()=>import('../brain/TowerView.vue'))}
+const games={navigator:lazyScreen(()=>import('../brain/NavigatorRoute.vue')),stroop:lazyScreen(()=>import('../brain/StroopView.vue')),memory:lazyScreen(()=>import('../brain/MemoryView.vue')),hiddenrule:lazyScreen(()=>import('../brain/HiddenRuleView.vue')),nback:lazyScreen(()=>import('../brain/NbackView.vue')),tower:lazyScreen(()=>import('../brain/TowerView.vue'))}
 const training=computed(()=>game.view.state?.training)
 const neuroBonus=computed(()=>game.view.state?neurosyncBonus(game.view.state,props.day):0)
 const bonusZone=computed(()=>{

@@ -4,7 +4,8 @@ import type { PracticeRound } from './practice'
 export const trainingZones=['morning','day','evening'] as const
 export type TrainingZone=typeof trainingZones[number]
 export type TrainingSlot=TrainingZone|'free'
-export const availableGames=['stroop','memory','hiddenrule','nback','tower'] as const
+export const availableGames=['stroop','memory','hiddenrule','nback','tower','navigator'] as const
+export const dailyTrainingGames=['stroop','memory','hiddenrule','navigator','tower'] as const
 export interface TrainingRound extends Omit<PracticeRound,'interrupted'> { game:string }
 export interface ActiveTraining {
   id:string; day:GameDay; zone:TrainingSlot; attempt:number; games:string[]; rounds:TrainingRound[]

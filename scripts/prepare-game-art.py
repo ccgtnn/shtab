@@ -149,6 +149,16 @@ def hero_art():
         else:
             image.resize((128, 128), RESAMPLE, box=box).save(ART / f"{name}-face.webp", "WEBP", quality=90, method=6)
         ImageOps.fit(image, (720, 1080), RESAMPLE).save(ART / f"{name}.webp", "WEBP", quality=85, method=6)
+def new_year_art():
+    ART.mkdir(parents=True, exist_ok=True)
+    for name in ("hero-vale-newyear", "hero-echo-newyear"):
+        image = ImageOps.exif_transpose(Image.open(SOURCE / f"{name}.jpg")).convert("RGB")
+        ImageOps.fit(image, (720, 1080), RESAMPLE).save(ART / f"{name}.webp", "WEBP", quality=85, method=6)
+    image = ImageOps.exif_transpose(Image.open(SOURCE / "event-tree.jpg")).convert("RGB")
+    image.resize((720, round(image.height * 720 / image.width)), RESAMPLE).save(
+        ART / "event-tree.webp", "WEBP", quality=85, method=6)
+
+
 def cabin_art():
     currency("nav-cabins", size=256)
     for faction in ("aurora", "abyss", "forge", "nebula"):
@@ -224,6 +234,7 @@ if __name__ == "__main__":
     parser.add_argument("--match3-only", action="store_true")
     parser.add_argument("--profile-art-only", action="store_true")
     parser.add_argument("--campaign-art-only", action="store_true")
+    parser.add_argument("--new-year-only", action="store_true")
     parser.add_argument("--heroes-only", action="store_true")
     parser.add_argument("--cabins-only", action="store_true")
     parser.add_argument("--act1-only", action="store_true")
@@ -249,6 +260,9 @@ if __name__ == "__main__":
         raise SystemExit(0)
     if args.cabins_only:
         cabin_art()
+        raise SystemExit(0)
+    if args.new_year_only:
+        new_year_art()
         raise SystemExit(0)
     if args.heroes_only:
         hero_art()
@@ -292,6 +306,7 @@ if __name__ == "__main__":
         navigation_art()
         equipment_art()
         campaign_art()
+        new_year_art()
         for rank in range(1, 6):
             currency(f"rank-{rank}")
         for game in ("stroop", "memory", "hiddenrule", "nback", "tower"):

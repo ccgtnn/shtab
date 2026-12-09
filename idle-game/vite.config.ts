@@ -51,7 +51,7 @@ export default defineConfig(({ mode }) => {
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,webp,woff2}'],
-        globIgnores: ['**/art/hero-*-home.webp',...heroCatalog.map(hero=>'**/art/hero-'+hero.id+'.webp'),'**/art/bg-*.webp','**/art/cabin-*.webp',...upcomingHeroes.flatMap(hero=>['**/art/hero-'+hero.id+'.webp','**/art/hero-'+hero.id+'-face.webp']),...actTwoLocations.flatMap(loc=>[
+        globIgnores: ['**/art/event-tree.webp','**/art/hero-*-newyear.webp','**/art/hero-*-home.webp',...heroCatalog.map(hero=>'**/art/hero-'+hero.id+'.webp'),'**/art/bg-*.webp','**/art/cabin-*.webp',...upcomingHeroes.flatMap(hero=>['**/art/hero-'+hero.id+'.webp','**/art/hero-'+hero.id+'-face.webp']),...actTwoLocations.flatMap(loc=>[
           '**/art/loc-'+loc.id+'.webp','**/art/boss-'+loc.bossArtId+'.webp',
         ])],
         navigateFallback: 'index.html', cleanupOutdatedCaches: true, runtimeCaching: [],

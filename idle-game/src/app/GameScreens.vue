@@ -34,6 +34,7 @@ const cabinMinute=computed(()=>Math.floor(clock.value.correctedNowMs/60000)*6000
 const cabinFacts=computed(()=>props.game.view.state?cabinScreenFacts(props.game.view.state,props.game.view.feed,cabinMinute.value):undefined)
 const cabinHeroes=computed(()=>economyConfig.heroes.catalog.map(hero=>({...hero,owned:!!props.game.view.state?.heroes[hero.id]})))
 const CargoView=lazyScreen(()=>import('./cargo/CargoView.vue'))
+const TreeScreen=lazyScreen(()=>import('./TreeScreen.vue'))
 const SeasonCalendar=lazyScreen(()=>import('./SeasonCalendar.vue'))
 const CrewView=lazyScreen(()=>import('./crew/CrewView.vue'))
 const SafeView=lazyScreen(()=>import('./safe/SafeView.vue'))
@@ -51,7 +52,8 @@ const BattleView=lazyScreen(()=>import('./campaign/BattleView.vue'))
       </button>
     </template>
     <RewardHistory v-else-if="page==='reward-history'&&game.view.state" :log="game.view.state.rewardLog" :today="day" @back="page='home'" />
-    <SeasonCalendar v-else-if="page==='season-calendar'&&game.view.state" :state="game.view.state" :day="day" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" @back="page='home'" />
+    <TreeScreen v-else-if="page==='tree'&&game.view.state" :state="game.view.state" :feed="game.view.feed" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" @back="page='home'" />
+    <SeasonCalendar v-else-if="page==='season-calendar'&&game.view.state" :state="game.view.state" :day="day" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" @tree="page='tree'" @back="page='home'" />
     <CabinsView v-else-if="page==='cabins'&&game.view.state" :cabins="game.view.state.cabins" :facts="cabinFacts" :heroes="cabinHeroes" :art-url="artUrl" :phase="phase" :night-day="clock.day" :busy="game.view.busy||game.view.blocked" :dispatch="(action:unknown)=>game.dispatch({type:'cabins',action})" @back="page='home'" />
     <CargoView v-else-if="page==='cargo'&&game.view.state" :state="game.view.state" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" :notice="game.view.notice" @back="page='home'" />
     <SafeView v-else-if="page==='safe'&&game.view.state" :state="game.view.state" :feed="game.view.feed" :busy="game.view.busy||game.view.blocked" :dispatch="game.dispatch" @back="page='home'" />

@@ -1,10 +1,13 @@
+import { cabinHolidayYear,newYearGiftAvailable,newYearGiftCrystals,newYearSceneAvailable } from './newyear'
 import type { CabinsState,CabinsFacts,CabinsAmounts,CabinsEffect } from './logic'
 import { dialogues,gifts,comfortPrices } from './content/trust'
 import { storyFor } from './content/stories'
 import { greetings } from './content/greetings'
 export interface Relationship {trust:number;comfort:number;topics:number[];failedTopics:Record<string,string>;chapters:number[];clues:number[];peekDay:string|null}
-export interface TrustData extends Record<string,unknown> {heroes:Record<string,Relationship>;completed:{day:string;line:string;heroId:string}[];requestAnchor:string|null}
+export interface TrustData extends Record<string,unknown> {heroes:Record<string,Relationship>;completed:{day:string;line:string;heroId:string}[];requestAnchor:string|null;nyGifts:Record<string,string[]>;nyScenes:Record<string,string[]>}
 export type TrustAction =
+ | {type:'ny-gift';day:string;heroId:string}
+ | {type:'ny-scene';day:string;heroId:string}
  | {type:'dialogue';day:string;line:string;heroId:string;answer:string}
  | {type:'gift';day:string;line:string;heroId:string;gift:string}
  | {type:'request';day:string;heroId:string}
@@ -23,16 +26,21 @@ const exact=(v:Record<string,unknown>,keys:string[])=>Object.keys(v).length===ke
 const integer=(n:unknown,min:number,max:number):n is number=>Number.isSafeInteger(n)&&Number(n)>=min&&Number(n)<=max
 const heroId=(id:unknown):id is string=>typeof id==='string'&&/^[a-z][a-z0-9-]{0,63}$/.test(id)
 const uniqueIndices=(v:unknown,max:number):v is number[]=>Array.isArray(v)&&v.every(n=>integer(n,0,max))&&new Set(v).size===v.length
-export const emptyTrustData=():TrustData=>({heroes:{},completed:[],requestAnchor:null})
+export const emptyTrustData=():TrustData=>({heroes:{},completed:[],requestAnchor:null,nyGifts:{},nyScenes:{}})
 export const emptyRelationship=():Relationship=>({trust:0,comfort:1,topics:[],failedTopics:{},chapters:[],clues:[],peekDay:null})
-export function validateTrustData(data:unknown,version=3):data is TrustData {
- if(!record(data)||!exact(data,['heroes','completed','requestAnchor'])||!record(data.heroes)||!Array.isArray(data.completed)||data.requestAnchor!==null&&!validDay(data.requestAnchor))return false
+export function validateTrustData(data:unknown,version=4):data is TrustData {
+ if(!record(data)||!exact(data,version>=4?['heroes','completed','requestAnchor','nyGifts','nyScenes']:['heroes','completed','requestAnchor'])||!record(data.heroes)||!Array.isArray(data.completed)||data.requestAnchor!==null&&!validDay(data.requestAnchor))return false
  for(const [id,room] of Object.entries(data.heroes)){
   if(!heroId(id)||!record(room)||!exact(room,version===2?['trust','comfort','topics','failedTopics','chapters']:['trust','comfort','topics','failedTopics','chapters','clues','peekDay'])||!integer(room.trust,0,100)||!integer(room.comfort,1,5)||!uniqueIndices(room.topics,7)||!uniqueIndices(room.chapters,3)||!record(room.failedTopics))return false
   const story=storyFor(id)
   if(room.topics.some(i=>!story?.topics[i])||room.chapters.some(i=>!story?.chapters[i]))return false
-  if(version===3&&(!uniqueIndices(room.clues,(story?.topics.length??0)-1)||room.peekDay!==null&&!validDay(room.peekDay)))return false
+  if(version>=3&&(!uniqueIndices(room.clues,(story?.topics.length??0)-1)||room.peekDay!==null&&!validDay(room.peekDay)))return false
   if(!Object.entries(room.failedTopics).every(([key,day])=>/^[0-7]$/.test(key)&&!!story?.topics[Number(key)]&&validDay(day)))return false
+ }
+ if(version>=4)for(const key of ['nyGifts','nyScenes'] as const){
+  const years=data[key]
+  if(!record(years))return false
+  for(const [year,ids] of Object.entries(years))if(!/^[1-9]\d{3}$/.test(year)||!Array.isArray(ids)||!ids.every(heroId)||new Set(ids).size!==ids.length||key==='nyScenes'&&ids.some(id=>id!=='vale'&&id!=='echo'))return false
  }
  const seen=new Set<string>()
  for(const event of data.completed){
@@ -44,6 +52,7 @@ export function validateTrustData(data:unknown,version=3):data is TrustData {
 export function validateTrustAction(action:unknown):action is TrustAction {
  if(!record(action)||!heroId(action.heroId))return false
  switch(action.type){
+  case 'ny-gift':case 'ny-scene':return exact(action,['type','day','heroId'])&&validDay(action.day)
   case 'dialogue':return exact(action,['type','day','line','heroId','answer'])&&validDay(action.day)&&typeof action.line==='string'&&/^dialogue-[0-2]$/.test(action.line)&&typeof action.answer==='string'
   case 'gift':return exact(action,['type','day','line','heroId','gift'])&&validDay(action.day)&&typeof action.line==='string'&&/^gift-[0-1]$/.test(action.line)&&gifts.some(g=>g.id===action.gift)
   case 'peek':return exact(action,['type','day','heroId'])&&validDay(action.day)&&!!storyFor(action.heroId)?.topics.length
@@ -60,10 +69,15 @@ export function migrateTrustV2(data:Record<string,unknown>):TrustData {
  for(const room of Object.values(next.heroes)){room.clues=[];room.peekDay=null}
  return next
 }
+export function migrateTrustV3(data:Record<string,unknown>):TrustData {
+ if(!validateTrustData(data,3))throw new Error('INVALID_CABINS')
+ return {...JSON.parse(JSON.stringify(data)),nyGifts:{},nyScenes:{}} as TrustData
+}
 export function trustData(state:CabinsState):TrustData {
  if(state.version===1&&record(state.data)&&!Object.keys(state.data).length)return emptyTrustData()
- if(state.version===2)return migrateTrustV2(state.data)
- if(state.version!==3||!validateTrustData(state.data))throw new Error('INVALID_CABINS')
+ if(state.version===2)return migrateTrustV3(migrateTrustV2(state.data))
+ if(state.version===3)return migrateTrustV3(state.data)
+ if(state.version!==4||!validateTrustData(state.data))throw new Error('INVALID_CABINS')
  return state.data
 }
 export const relationship=(state:CabinsState,id:string)=>trustData(state).heroes[id]??emptyRelationship()
@@ -148,15 +162,26 @@ export function peekFor(state:CabinsState,facts:CabinsFacts,id:string){
  return {clueIndex,window,available:!!window&&facts.nowMs>=window.startMs&&facts.nowMs<window.endMs&&room.peekDay!==facts.serverDay}
 }
 export function cabinsActivity(state:CabinsState,facts:CabinsFacts){
- return activeEvents(state,facts).length>0||!!requestFor(state,facts)?.ready||facts.ownedHeroes.some(id=>newChapters(state,id).length>0)
+ return facts.ownedHeroes.some(id=>newYearGiftAvailable(state,facts,id)||newYearSceneAvailable(state,facts,id))||activeEvents(state,facts).length>0||!!requestFor(state,facts)?.ready||facts.ownedHeroes.some(id=>newChapters(state,id).length>0)
 }
 const zero=():CabinsAmounts=>({credits:0,heroXp:0,essence:0,crystals:0})
 export function applyTrust(data:Record<string,unknown>,raw:unknown,facts:CabinsFacts):CabinsEffect|null {
  if(!validateTrustData(data)||!validateTrustAction(raw)||!facts.ownedHeroes.includes(raw.heroId)||!facts.serverDay||!validDay(facts.serverDay)||!Number.isSafeInteger(facts.nowMs))return null
- const action=raw,state:CabinsState={version:3,data},room=data.heroes[action.heroId]??emptyRelationship(),next=JSON.parse(JSON.stringify(data)) as TrustData
- const target=next.heroes[action.heroId]??=emptyRelationship(),spend=zero()
+ const action=raw,state:CabinsState={version:4,data},room=data.heroes[action.heroId]??emptyRelationship(),next=JSON.parse(JSON.stringify(data)) as TrustData
+ const target=next.heroes[action.heroId]??=emptyRelationship(),spend=zero(),grant=zero()
  const trust=(points:number)=>{target.trust=Math.min(100,target.trust+points)}
- if(action.type==='gift'||action.type==='dialogue'){
+ if(action.type==='ny-gift'){
+  if(action.day!==facts.serverDay||!newYearGiftAvailable(state,facts,action.heroId))return null
+  const year=cabinHolidayYear(facts.serverDay)!
+  const received=next.nyGifts[year]??=[]
+  received.push(action.heroId)
+  grant.crystals=newYearGiftCrystals(room.trust)
+ }else if(action.type==='ny-scene'){
+  if(action.day!==facts.serverDay||!newYearSceneAvailable(state,facts,action.heroId))return null
+  const year=cabinHolidayYear(facts.serverDay,true)!
+  const seen=next.nyScenes[year]??=[]
+  seen.push(action.heroId);trust(5)
+ }else if(action.type==='gift'||action.type==='dialogue'){
   const event=activeEvents(state,facts).find(e=>e.day===action.day&&e.line===action.line&&e.heroId===action.heroId&&e.kind===action.type)
   if(!event)return null
   if(action.type==='gift'){
@@ -191,7 +216,7 @@ export function applyTrust(data:Record<string,unknown>,raw:unknown,facts:CabinsF
   target.comfort++;trust(5)
  }
  next.completed=next.completed.filter(e=>dayNumber(e.day)>=dayNumber(facts.serverDay!)-2&&dayNumber(e.day)<=dayNumber(facts.serverDay!))
- return {data:next,spend,grant:zero()}
+ return {data:next,spend,grant}
 }
 
 export type CabinsRejection='CABINS_OFFLINE'|'CABINS_EXPIRED'|'CABINS_USED'|'CABINS_RESOURCES'|'CABINS_UNAVAILABLE'
@@ -201,6 +226,11 @@ export function cabinsErrorMessage(code:string){
 export function cabinsRejection(state:CabinsState,action:unknown,facts:CabinsFacts):CabinsRejection {
  if(!facts.serverDay)return 'CABINS_OFFLINE'
  if(!validateTrustAction(action))return 'CABINS_UNAVAILABLE'
+ if(action.type==='ny-gift'||action.type==='ny-scene'){
+  const year=cabinHolidayYear(action.day,action.type==='ny-scene')
+  if(year&&(action.type==='ny-gift'?trustData(state).nyGifts:trustData(state).nyScenes)[year]?.includes(action.heroId))return 'CABINS_USED'
+  return 'CABINS_UNAVAILABLE'
+ }
  if(action.type==='gift'||action.type==='dialogue'){
   if(trustData(state).completed.some(e=>e.day===action.day&&e.line===action.line))return 'CABINS_USED'
   if(!activeEvents(state,facts).some(e=>e.day===action.day&&e.line===action.line&&e.heroId===action.heroId))return 'CABINS_EXPIRED'

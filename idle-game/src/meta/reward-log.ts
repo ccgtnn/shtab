@@ -24,7 +24,7 @@ export function appendRewardLog(state:SaveState, entry:RewardLogEntry) {
 export function rewardSource(command:string) {
   if(command==='battle-start'||command==='battle-resolve')return 'campaign'
   if(command.startsWith('summon-'))return 'summon'
-  return ({TRAINING_ROUND:'brain-training',COLLECT_AFK:'afk','safe-collect':'safe-interest','claim-chest':'ssr-chest','claim-advent':'advent','open-gifts':'gifts','open-item':'items','tower-battle':'tower'} as Record<string,string>)[command]??command
+  return ({'tree-light':'new-year-tree',TRAINING_ROUND:'brain-training',COLLECT_AFK:'afk','safe-collect':'safe-interest','claim-chest':'ssr-chest','claim-advent':'advent','open-gifts':'gifts','open-item':'items','tower-battle':'tower'} as Record<string,string>)[command]??command
 }
 export function receivedItems(before:SaveState,after:SaveState):RewardLogItem[] {
   const items:RewardLogItem[]=[]

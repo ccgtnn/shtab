@@ -75,3 +75,11 @@ const cabinsChunk=assets.find(name=>/^ui-.*\.js$/.test(name))
 assert.ok(cabinsChunk,'Cabins UI must remain a separate lazy chunk')
 assert.ok((await read('idle-game/assets/'+cabinsChunk)).includes('cabin-room'))
 assert.ok(!game.includes(cabinsChunk),'Cabins must load on entry')
+
+for(const name of ['event-tree','hero-vale-newyear','hero-echo-newyear']){
+  const path='art/'+name+'.webp'
+  const bytes=await readFile(new URL('idle-game/'+path,root))
+  assert.equal(bytes.toString('ascii',0,4),'RIFF')
+  assert.equal(bytes.toString('ascii',8,12),'WEBP')
+  assert.ok(!gameSW.includes(path),path+' must load on entering its screen')
+}

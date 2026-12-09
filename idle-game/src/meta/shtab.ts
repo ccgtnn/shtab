@@ -1,3 +1,4 @@
+import { feedRewardFacts } from './feed-rewards'
 import { dayOrdinal,dayFromOrdinal,type GameDay } from '../core'
 import type { RewardPart } from './reward-log'
 import { activeSeason } from './events'
@@ -24,6 +25,7 @@ export function sleepStreakReward(streak:number,config:EconomyConfig):number {
   return streak>0&&streak%long.every===0?long.crystals:streak>0&&streak%short.every===0?short.crystals:0
 }
 export function shtabReward(state: SaveState, feed: FeedDay, claimed: Claimed[], config: EconomyConfig) {
+  const facts=feedRewardFacts(feed)
   const day = feed.day, reward = zeroAmounts(), claims: Claim[] = [], parts:RewardPart[]=[]
   let checkpoint=zeroAmounts()
   const previous = (prefix: string) => {
@@ -49,7 +51,7 @@ export function shtabReward(state: SaveState, feed: FeedDay, claimed: Claimed[],
   }
   const b = config.barbell, w = config.wellbeing
   // Seed barbell series from already granted claims if present; never pay those again.
-  if (feed.workout_done) {
+  if (facts.barbell) {
     const multiplier = streakMultiplier(state, 'barbell', day, b.streakRate, b.streakCap, b.maxGapDays)
     if (!previous('barbell')) {
       mergeReward(reward, bagReward(state, b.hours * multiplier, b.slots, config))
@@ -65,7 +67,7 @@ export function shtabReward(state: SaveState, feed: FeedDay, claimed: Claimed[],
   const shares = feed.habits_points_total ? 3 : 2
   const shareHours = w.hours / shares, shareCrystals = w.crystals / shares
   // Keep legacy 'sleep' claim/streak keys for wake rewards so paid days cannot be paid again.
-  for (const [prefix, active] of [['sleep', feed.sleep_logged&&feed.wake_before_target===true], ['bedtime', feed.sleep_logged&&feed.bed_before_target]] as const) {
+  for (const [prefix, active] of [['sleep', facts.wake], ['bedtime', facts.bedtime]] as const) {
     if (!active) continue
     const multiplier = streakMultiplier(state, prefix, day, w.streakRate, w.streakCap, 0)
     if (previous(prefix)) continue
@@ -74,7 +76,7 @@ export function shtabReward(state: SaveState, feed: FeedDay, claimed: Claimed[],
     claim(prefix)
   }
   if (feed.habits_points_total > 0) {
-    const ratio = Number(BigInt(feed.habits_points_done) * 10000n / BigInt(feed.habits_points_total)) / 10000
+    const ratio = facts.habitsRatio
     const old = previous('habits')
     if (ratio > old) {
       // Positive participation counts for the streak; lock the first multiplier and slot for all later top-ups.
@@ -87,19 +89,19 @@ export function shtabReward(state: SaveState, feed: FeedDay, claimed: Claimed[],
       claim('habits', ratio)
     }
   }
-  if (feed.main_task_done && !previous('main-task')) {
+  if (facts.mainTask && !previous('main-task')) {
     mergeReward(reward, allReward(state, config.mainTask.hours, config))
     reward.crystals += config.mainTask.crystals
     claim('main-task')
   }
-  const ideal=feed.sleep_logged&&feed.bed_before_target&&feed.wake_before_target===true
+  const ideal=facts.idealSleep
   if(ideal)for(const bonus of config.sleepWeek){
     const prefix='sleep-week-'+bonus.nights
     if((feed.sleep_week??0)<bonus.nights||sleepWeekClaimed(state.localClaims,claimed,day,prefix))continue
     reward.crystals+=bonus.crystals
     claim(prefix)
   }
-  const kinds:readonly [ChestKind,boolean][]=[['barbell',feed.workout_done],['ideal_sleep',ideal],['main_task',feed.main_task_done]]
+  const kinds:readonly [ChestKind,boolean][]=[['barbell',facts.barbell],['ideal_sleep',ideal],['main_task',facts.mainTask]]
   for(const [kind,active] of kinds){
     const key='chest-'+kind.replaceAll('_','-')
     if(!active||previous(key)||(state.chest.log[day]??[]).includes(kind))continue

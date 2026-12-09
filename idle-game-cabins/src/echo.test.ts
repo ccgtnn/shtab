@@ -1,9 +1,9 @@
 import { expect,it } from 'vitest'
-import { applyCabins,emptyTrustData,emptyRelationship,dailyEvents,dayNumber,dayFromNumber,dialogueFor,relationship,validateTrustData,newChapters,peekFor,peekWindows,type CabinsFacts,type CabinsState } from './logic'
+import { applyCabins,emptyRelationship,dailyEvents,dayNumber,dayFromNumber,dialogueFor,relationship,validateTrustData,newChapters,peekFor,peekWindows,type CabinsFacts,type CabinsState } from './logic'
 import { stories,echoTopics,echoChapters,valeTopics,valeChapters } from './content/stories'
 import { greetings } from './content/greetings'
 const own=['echo','lyra','seira','mia']
-const state=(trust:number,id='echo'):CabinsState=>({version:3,data:{...emptyTrustData(),heroes:{[id]:{...emptyRelationship(),trust}}}})
+const state=(trust:number,id='echo'):CabinsState=>({version:3,data:{...{heroes:{},completed:[],requestAnchor:null},heroes:{[id]:{...emptyRelationship(),trust}}}})
 function fixture(trust=50){
  const s=state(trust)
  for(let n=0;n<365;n++){
@@ -46,7 +46,7 @@ it('awards two only for the correct received heroine id, consumes wrong answers 
  expect(applyCabins(s,{...action,answer:greetings[d.correct]},f)).toBeNull()
  expect(relationship(s,'echo').trust).toBe(50)
 })
-it('uses registry thresholds for all Echo topics, tomorrow retries and chapter unlocks without changing v3 shape',()=>{
+it('uses registry thresholds for all Echo topics, tomorrow retries and chapter unlocks with the current module shape',()=>{
  const {f}=fixture()
  for(const [i,t] of echoTopics.entries()){
   const action={type:'topic',day:f.serverDay!,heroId:'echo',topic:i,answer:t.good}
@@ -64,7 +64,7 @@ it('uses registry thresholds for all Echo topics, tomorrow retries and chapter u
   const action={type:'chapter',heroId:'echo',chapter:i}
   expect(applyCabins(state(c.trust-1),action,f)).toBeNull()
   const out=applyCabins(state(c.trust),action,f)!
-  expect(out.state.version).toBe(3);expect(relationship(out.state,'echo')).toMatchObject({trust:c.trust,chapters:[i]})
+  expect(out.state.version).toBe(4);expect(relationship(out.state,'echo')).toMatchObject({trust:c.trust,chapters:[i]})
   expect(applyCabins(out.state,action,f)).toBeNull()
   expect(newChapters(state(c.trust),'echo').some(ch=>ch.index===i)).toBe(true)
  }
@@ -83,7 +83,7 @@ it('rejects unregistered heroes and accepts a new registry entry without any log
 })
 
 
-it('gives Echo ordered peek clues, preserves trust/resources and accepts all Echo progress in v3',()=>{
+it('gives Echo ordered peek clues, preserves trust/resources and accepts all Echo progress',()=>{
  let s=state(100),f=fixture().f
  for(let i=0;i<8;i++){
   const day=dayFromNumber(dayNumber('2026-12-09')+i)
@@ -92,7 +92,7 @@ it('gives Echo ordered peek clues, preserves trust/resources and accepts all Ech
   const out=applyCabins(s,{type:'peek',day,heroId:'echo'},f)!
   expect(out.balances).toEqual(f.balances)
   expect(relationship(out.state,'echo')).toMatchObject({trust:100,clues:Array.from({length:i+1},(_,j)=>j),peekDay:day})
-  expect(out.state.version).toBe(3);expect(validateTrustData(out.state.data)).toBe(true)
+  expect(out.state.version).toBe(4);expect(validateTrustData(out.state.data)).toBe(true)
   s=out.state
  }
  expect(peekFor(s,f,'echo')).toBeNull()

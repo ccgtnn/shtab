@@ -1,12 +1,17 @@
 import { z } from 'zod'
-import { upgradeCabins,CABINS_VERSION } from '../meta'
+import { upgradeEvents,EVENTS_VERSION,upgradeCabins,CABINS_VERSION } from '../meta'
 import { migrateEnvelope, CURRENT_SCHEMA, economyConfig, type SaveState, type Command, type WireSaveState } from '../meta'
 import { afkStatusSchema, FutureSchema, uint, daySchema, cachedFeedDaySchema, claimSchema, claimedSchema, sessionSchema, type CacheRecord } from '../infra'
-import { stateSchema,legacyStateV25Schema } from './save-schemas/current'
+import { stateSchema,legacyStateV25Schema,legacyStateV26Schema } from './save-schemas/current'
 import { legacyStateSchemas, round, heroId, slot, wishlistSchema, campaignStage, word, itemId, equipSlot, inventoryId, match3Move, boardZone } from './save-schemas/legacy'
 
-const wireSchema = z.union([...legacyStateSchemas,legacyStateV25Schema,stateSchema])
+const wireSchema = z.union([...legacyStateSchemas,legacyStateV25Schema,legacyStateV26Schema,stateSchema])
 
+function checkFutureEvents(data:unknown){
+ if(!data||typeof data!=='object')return
+ const state=data as {schemaVersion?:number;events?:{version?:number}}
+ if((state.schemaVersion??0)>=27&&typeof state.events?.version==='number'&&state.events.version>EVENTS_VERSION)throw new FutureSchema()
+}
 function checkFutureCabins(data: unknown) {
  if (!data || typeof data !== 'object') return
  const state = data as {schemaVersion?:number;cabins?:{version?:number}}
@@ -14,18 +19,20 @@ function checkFutureCabins(data: unknown) {
 }
 export function decodeState(data: unknown, version: number): SaveState {
   if (version > CURRENT_SCHEMA) throw new FutureSchema()
+  checkFutureEvents(data)
   checkFutureCabins(data)
   const validated = wireSchema.parse(data)
   if (validated.schemaVersion !== version) throw new Error('Invalid schema version')
   const migrated = migrateEnvelope({ schemaVersion: version, savedAtMs: 0, data:validated })
   if (!migrated.ok) throw new Error(migrated.error)
   const state=stateSchema.parse(migrated.value.data)
-  try { return {...state,cabins:upgradeCabins(state.cabins)} }
+  try { return {...state,cabins:upgradeCabins(state.cabins),events:upgradeEvents(state.events)} }
   catch(error) { if(error instanceof Error&&error.message==='FUTURE_SCHEMA')throw new FutureSchema();throw error }
 }
 const safeNight=z.object({day:daySchema,sleep_logged:z.boolean(),bed_before_target:z.boolean(),wake_before_target:z.boolean().optional()})
 const safeFeed=z.object({today:safeNight,yesterday:safeNight})
 const commandSchema = z.discriminatedUnion('type', [
+  z.object({type:z.literal('tree-light'),day:daySchema}),
   z.object({type:z.literal('cabins'),action:z.unknown()}),
   z.object({type:z.literal('safe-upgrade'),levels:z.union([z.literal(1),z.literal(10)]),expectedLevel:uint.max(economyConfig.safe.maxLevel),feed:safeFeed.optional()}),
   z.object({type:z.literal('safe-settle'),feed:safeFeed.optional()}),
@@ -87,6 +94,8 @@ function checkFuture(raw: unknown) {
 export function decodeCache(raw: unknown): CacheRecord<SaveState,Command,WireSaveState> {
   checkFuture(raw)
   const states=raw as {initial?:unknown;snapshot?:{state?:unknown}}
+  checkFutureEvents(states?.initial)
+  checkFutureEvents(states?.snapshot?.state)
   checkFutureCabins(states?.initial)
   checkFutureCabins(states?.snapshot?.state)
   const record = cacheSchema.parse(raw)

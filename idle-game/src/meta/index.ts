@@ -43,3 +43,6 @@ export { upgradeCabins,CABINS_VERSION,cabinsActivity,cabinScreenFacts } from './
 export type { CabinsLogic } from './cabins'
 
 export * from './reward-log'
+
+export { initialEvents,cloneEvents,upgradeEvents,EVENTS_VERSION,treeLevels,treeYear,treeFor,treeStar,treeAvailable,treeBreakdown } from './events'
+export type { EventsState,TreeFacts } from './events'

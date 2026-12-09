@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed,ref,watch } from 'vue'
-import { phraseIndex as eveningIndex,relationship,activeEvents,initialCabins,newChapters,peekFor,type CabinHero,type EveningPhase,type CabinsState,type CabinsFacts,type CabinEvent } from './logic'
+import { holidayGreeting,newYearGiftAvailable,newYearSceneAvailable,phraseIndex as eveningIndex,relationship,activeEvents,initialCabins,newChapters,peekFor,type CabinHero,type EveningPhase,type CabinsState,type CabinsFacts,type CabinEvent } from './logic'
 import { comfortPrices } from './content/trust'
 import { storyFor } from './content/stories'
 import ScreenHeader from './ScreenHeader.vue'
+import NewYearScene from './NewYearScene.vue'
 import TrustInteraction from './TrustInteraction.vue'
 import { eveningPhrases } from './content/evening'
 import { greetingFor } from './content/greetings'
@@ -12,7 +13,7 @@ defineEmits<{back:[]}>()
 const state=computed(()=>props.cabins??initialCabins())
 const room=computed(()=>relationship(state.value,props.hero.id))
 const facts=computed<CabinsFacts>(()=>props.facts??{serverDay:null,nowMs:0,ownedHeroes:[props.hero.id],today:null,yesterday:null,balances:{credits:0,heroXp:0,essence:0,crystals:0}})
-const greeting=computed(()=>props.phase==='sleep'?'Спит. Загляни утром':props.phase==='evening'?eveningPhrases[eveningIndex(props.nightDay,eveningPhrases.length,props.hero.id)]:greetingFor(props.hero.id))
+const greeting=computed(()=>props.phase==='sleep'?'Спит. Загляни утром':holidayGreeting(facts.value.serverDay,props.hero.id)??(props.phase==='evening'?eveningPhrases[eveningIndex(props.nightDay,eveningPhrases.length,props.hero.id)]:greetingFor(props.hero.id)))
 const events=computed(()=>props.phase==='sleep'?[]:activeEvents(state.value,facts.value).filter(e=>e.heroId===props.hero.id))
 const story=computed(()=>storyFor(props.hero.id))
 const peek=computed(()=>peekFor(state.value,facts.value,props.hero.id))
@@ -20,6 +21,9 @@ const topics=computed(()=>(story.value?.topics??[]).map((t,i)=>({...t,index:i}))
 const chapters=computed(()=>(story.value?.chapters??[]).map((c,i)=>({...c,index:i})).filter(c=>c.trust<=room.value.trust))
 const nextChapter=computed(()=>story.value?.chapters.find(c=>c.trust>room.value.trust)??null)
 const price=computed(()=>comfortPrices[room.value.comfort-1])
+const holidayScene=ref(false)
+const holidayGift=computed(()=>newYearGiftAvailable(state.value,facts.value,props.hero.id))
+const holidayChapter=computed(()=>newYearSceneAvailable(state.value,facts.value,props.hero.id))
 const loaded=ref(false),confirm=ref(false),working=ref(false),notice=ref('')
 const interaction=ref<{event?:CabinEvent;topic?:number;chapter?:number;peek?:number}|null>(null)
 watch(()=>props.phase,phase=>{if(phase==='sleep')interaction.value=null})
@@ -27,6 +31,11 @@ async function openPeek(){
  if(!peek.value?.available||props.busy||working.value||!props.dispatch)return
  const index=peek.value.clueIndex;working.value=true
  try{if(await props.dispatch({type:'peek',day:facts.value.serverDay,heroId:props.hero.id})===false)notice.value='Подсмотр сейчас недоступен';else interaction.value={peek:index}}finally{working.value=false}
+}
+async function claimHolidayGift(){
+ if(props.busy||working.value||!props.dispatch)return
+ working.value=true
+ try{notice.value=await props.dispatch({type:'ny-gift',day:facts.value.serverDay,heroId:props.hero.id})===false?'Подарок сейчас недоступен':'Подарок получен'}finally{working.value=false}
 }
 async function upgrade(){
  if(props.busy||working.value||!props.dispatch)return
@@ -42,6 +51,10 @@ async function upgrade(){
    <ScreenHeader :title="'Каюта · '+hero.name" @back="$emit('back')" />
    <div class="cabin-hero-art"><img :src="artUrl(story?.roomArt??'hero-'+hero.id)" :alt="hero.name" loading="lazy" decoding="async"></div>
    <article class="cabin-greeting"><span class="face-peek"><img :src="artUrl('hero-'+hero.id+'-face')" :alt="hero.name" width="64" height="64"><button v-if="peek" class="peek-button" :disabled="!peek.available||busy||working" aria-label="Подсмотреть" @click="openPeek">👁<small v-if="!peek.available">загляни позже</small></button></span><div><h3>{{ hero.name }} · Уют {{ room.comfort }}</h3><p>{{ greeting }}</p></div></article>
+   <section v-if="holidayGift||holidayChapter" class="trust-panel holiday-actions">
+    <button v-if="holidayGift" class="trust-button" :disabled="busy||working" @click="claimHolidayGift">🎁 Подарок тебе</button>
+    <button v-if="holidayChapter" class="trust-button" :disabled="busy||working" @click="holidayScene=true">🎄 Новогодняя сценка</button>
+   </section>
    <section class="trust-panel">
     <h3>Доверие {{ room.trust }}</h3>
     <div class="trust-meter" role="meter" aria-label="Доверие" :aria-valuenow="room.trust" aria-valuemin="0" aria-valuemax="100"><span :style="{width:room.trust+'%'}"/><i v-for="mark in [25,50,75]" :key="mark" :style="{left:mark+'%'}"/></div>
@@ -64,6 +77,7 @@ async function upgrade(){
     </template><p v-if="notice" role="status">{{ notice }}</p>
    </section>
   </div>
+  <NewYearScene v-if="holidayScene" :hero-id="hero.id" :name="hero.name" :day="facts.serverDay??nightDay" :art-url="artUrl" :busy="busy" :dispatch="dispatch??(()=>false)" @close="holidayScene=false" />
   <TrustInteraction v-if="interaction" :key="JSON.stringify(interaction)" v-bind="interaction" :state="state" :heroes="heroes" :owned-heroes="facts.ownedHeroes" :hero-id="hero.id" :trust="room.trust" :art-url="artUrl" :day="facts.serverDay??nightDay" :busy="busy" :dispatch="dispatch??(()=>false)" @close="interaction=null" />
  </section>
 </template>

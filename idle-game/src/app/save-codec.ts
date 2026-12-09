@@ -26,8 +26,9 @@ export function decodeState(data: unknown, version: number): SaveState {
   const migrated = migrateEnvelope({ schemaVersion: version, savedAtMs: 0, data:validated })
   if (!migrated.ok) throw new Error(migrated.error)
   const state=stateSchema.parse(migrated.value.data)
-  try { return {...state,cabins:upgradeCabins(state.cabins),events:upgradeEvents(state.events)} }
-  catch(error) { if(error instanceof Error&&error.message==='FUTURE_SCHEMA')throw new FutureSchema();throw error }
+  checkFutureEvents(state)
+  checkFutureCabins(state)
+  return {...state,cabins:upgradeCabins(state.cabins),events:upgradeEvents(state.events)}
 }
 const safeNight=z.object({day:daySchema,sleep_logged:z.boolean(),bed_before_target:z.boolean(),wake_before_target:z.boolean().optional()})
 const safeFeed=z.object({today:safeNight,yesterday:safeNight})
@@ -78,11 +79,14 @@ const commandSchema = z.discriminatedUnion('type', [
   z.object({ type:z.literal('COLLECT_AFK') }),
   z.object({ type:z.literal('UPGRADE_COMPARTMENT'),id:z.enum(['bridge','synchronizer','reactor','armory','cabins','storage','engines']) }),
 ])
+const pendingSchema=z.object({command:commandSchema,nowMs:uint,currentDay:daySchema.optional()})
+const outdatedNotice='Часть несинхронизированных действий устарела после обновления и не применена'
 const cacheSchema = z.object({
+  notice:z.literal(outdatedNotice).optional(),
   snapshot:z.object({version:uint,schemaVersion:uint.positive().nullable(),state:wireSchema.nullable(),claims:z.array(claimedSchema)}),
   initial:wireSchema,
-  pendingCommands:z.array(z.object({command:commandSchema,nowMs:uint,currentDay:daySchema.optional()})),
-  attempt:z.object({key:z.string().uuid(),eventAt:z.string().datetime(),count:uint.positive(),payload:z.object({
+  pendingCommands:z.array(z.unknown()),
+  attempt:z.object({key:z.string().uuid(),eventAt:z.string().datetime(),count:uint,payload:z.object({
     sleep_rules_version:z.literal(2).optional(),status:afkStatusSchema.optional(),expected_version:uint,schema_version:uint.min(1).max(CURRENT_SCHEMA),state:wireSchema,claims:z.array(claimSchema),sessions:z.array(sessionSchema),
   })}).nullable(),
 })
@@ -91,18 +95,26 @@ function checkFuture(raw: unknown) {
   const data = raw as { snapshot?: { schemaVersion?: number; state?: { schemaVersion?: number } }; initial?: { schemaVersion?: number }; attempt?: { payload?: { schema_version?: number; state?: {schemaVersion?:number} } } }
   if ([data.snapshot?.schemaVersion,data.snapshot?.state?.schemaVersion,data.initial?.schemaVersion,data.attempt?.payload?.schema_version,data.attempt?.payload?.state?.schemaVersion].some(v => typeof v === 'number' && v > CURRENT_SCHEMA)) throw new FutureSchema()
 }
-export function decodeCache(raw: unknown): CacheRecord<SaveState,Command,WireSaveState> {
+export function decodeCache(raw: unknown): CacheRecord<SaveState,Command,WireSaveState> & {notice?:string} {
   checkFuture(raw)
-  const states=raw as {initial?:unknown;snapshot?:{state?:unknown}}
+  const states=raw as {initial?:unknown;snapshot?:{state?:unknown};attempt?:{payload?:{state?:unknown}}}
   checkFutureEvents(states?.initial)
   checkFutureEvents(states?.snapshot?.state)
   checkFutureCabins(states?.initial)
   checkFutureCabins(states?.snapshot?.state)
+  checkFutureEvents(states?.attempt?.payload?.state)
+  checkFutureCabins(states?.attempt?.payload?.state)
   const record = cacheSchema.parse(raw)
   if (record.snapshot.state === null ? record.snapshot.version !== 0 || record.snapshot.schemaVersion !== null
     : record.snapshot.version === 0 || record.snapshot.schemaVersion === null) throw new Error('Invalid cached snapshot')
   if (record.attempt && (record.attempt.count > record.pendingCommands.length || record.attempt.payload.expected_version !== record.snapshot.version || record.attempt.payload.schema_version !== record.attempt.payload.state.schemaVersion)) throw new Error('Invalid cached attempt')
-  return {...record,attempt:structuredClone((raw as typeof record).attempt),initial:decodeState(record.initial,record.initial.schemaVersion),snapshot:{...record.snapshot,
+  const parsed=record.pendingCommands.map(value=>pendingSchema.safeParse(value))
+  const pendingCommands=parsed.flatMap(value=>value.success?[value.data]:[])
+  // Only the local prefix length changes when obsolete commands are removed.
+  // The uncertain wire payload/key/eventAt must be retried byte-for-byte.
+  const attempt=structuredClone((raw as {attempt:CacheRecord<SaveState,Command,WireSaveState>['attempt']}).attempt)
+  if(attempt)attempt.count=parsed.slice(0,attempt.count).filter(value=>value.success).length
+  return {...record,...(pendingCommands.length!==parsed.length?{notice:outdatedNotice}:{}),pendingCommands,attempt,initial:decodeState(record.initial,record.initial.schemaVersion),snapshot:{...record.snapshot,
     schemaVersion:record.snapshot.state?CURRENT_SCHEMA:null,
     state:record.snapshot.state?decodeState(record.snapshot.state,record.snapshot.schemaVersion!):null}}
 }

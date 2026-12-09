@@ -27,7 +27,7 @@ it('records sessions without rewards; advances only puzzles RNG and staircase hi
 })
 it('interrupted round neither creates a session nor changes state',()=>{
   const result=applyCommand(initial,{...cmd,round:{...cmd.round,interrupted:true}},123)
-  expect(result).toEqual({ok:true,value:{state:initial,reward:zeroAmounts(),claims:[],sessions:[]}})
+  expect(result).toEqual({ok:true,value:{noOp:true,state:initial,reward:zeroAmounts(),claims:[],sessions:[]}})
 })
 
 it('migrates real v2 brain records without resetting difficulty or lastBand',()=>{

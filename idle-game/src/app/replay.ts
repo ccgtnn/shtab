@@ -1,7 +1,7 @@
 import { gameDayKeyFallback } from '../core'
-import { applyCommand,dailyGames,isSafeCommand,safeFeedSnapshot,sameSafe, type SaveState, type Command, type Claim, type Claimed, type GameSession, type WireSaveState } from '../meta'
+import { applyCommand,dailyGames,isSafeCommand,safeFeedSnapshot, type SaveState, type Command, type Claim, type Claimed, type GameSession, type WireSaveState } from '../meta'
 import type { CacheRecord, GameFeed, Pending } from '../infra'
-export type GameRecord = CacheRecord<SaveState,Command,WireSaveState>
+export type GameRecord = CacheRecord<SaveState,Command,WireSaveState> & {notice?:string}
 export function mergeClaims(base: Claimed[], added: Claim[]): Claimed[] {
   const result = new Map(base.map(c => [c.key,c]))
   for (const c of added) result.set(c.key,{key:c.key,ratio:c.ratio ?? null})
@@ -29,10 +29,7 @@ export function replay(record: GameRecord, feed: GameFeed | null, count = record
     const currentDay=feed?.today.day??pending.currentDay
     const result = applyCommand(state,command,pending.nowMs,undefined,currentDay,false,originalDay,feed?{serverDay:feed.today.day,today:{...feed.today},yesterday:{...feed.yesterday}}:undefined)
     if (!result.ok) { dropped++; continue }
-    if ((command.type === 'RECORD_PRACTICE'||command.type==='TRAINING_ROUND') && command.round.interrupted) continue
-    // A claim already fully acknowledged by the server needs no second commit.
-    if (command.type === 'CLAIM_SHTAB_DAY' && !result.value.claims.length) continue
-    if(command.type==='safe-settle'&&sameSafe(state.safe,result.value.state.safe))continue
+    if (result.value.noOp) continue
     state = result.value.state
     claims.push(...result.value.claims); sessions.push(...result.value.sessions)
     known = mergeClaims(known,result.value.claims)

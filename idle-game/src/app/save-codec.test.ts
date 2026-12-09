@@ -332,7 +332,7 @@ it('round-trips v20 with board moves and effects; caps the command at 200 moves'
   expect(restored.lastBattle?.boardEffects?.some(effect=>!Number.isInteger(effect.amount))).toBe(true)
   expect(replayCampaignBattle(restored.lastBattle!)).toEqual(replayCampaignBattle(state.lastBattle!))
   const oversized={...raw,pendingCommands:[{command:{...command,moves:towerTestMoves(1,201)},nowMs:towerTestNow}]}
-  expect(()=>decodeCache(oversized)).toThrow()
+  expect(decodeCache(oversized).pendingCommands).toEqual([])
 })
 
 it('migrates v19 and preserves legacy battle rewards, replay and the exact in-flight payload',()=>{
@@ -384,7 +384,7 @@ it('migrates a real v20 uncertain send unchanged while retaining a faction chest
  expect(decoded.attempt).toEqual(attempt);expect(decoded.initial.summonPity).toBe(29)
  expect(decoded.initial.factionChest).toEqual(current.factionChest)
  expect(decoded.pendingCommands[0]!.command).toEqual(command)
- expect(()=>decodeCache({...record,pendingCommands:[{command:{...command,index:5},nowMs:0}]})).toThrow()
+ expect(decodeCache({...record,pendingCommands:[{command:{...command,index:5},nowMs:0}]}).pendingCommands).toEqual([])
 })
 it('migrates an exact v21 uncertain request while preserving its faction chest and queued safe command',()=>{
  const {safe,...rest}=current;void safe
@@ -414,7 +414,7 @@ it('migrates v22 safe losslessly while preserving its uncertain payload and queu
  expect(decodeCache(JSON.parse(JSON.stringify(out))).attempt).toEqual(attempt)
  expect(JSON.stringify(raw)).toBe(before)
  expect(()=>decodeState({...old,safe:{...legacySafe,principal:3001}},22)).toThrow()
- expect(()=>decodeCache({...raw,pendingCommands:[{command:{...upgrade,levels:2},nowMs:0}]})).toThrow()
+ expect(decodeCache({...raw,pendingCommands:[{command:{...upgrade,levels:2},nowMs:0}]}).pendingCommands).toEqual([])
 })
 it.each([[0,3000],[1,3070],[50,6500],[100,10000]])('v24 caps deposits at the capacity of level %s',(level,capacity)=>{
  const state=createInitialState(42,0)
@@ -463,4 +463,32 @@ it('preserves reinforcement candidates in a new battle receipt without adding th
  const decoded=decodeState(JSON.parse(JSON.stringify(state)),state.schemaVersion)
  expect(decoded.lastBattle?.teamA[0]?.reinforcements).toEqual(teamA[0]?.reinforcements)
  expect(decoded.heroes).toEqual(state.heroes)
+})
+
+it.each(['cabins','events'] as const)('blocks future %s in the uncertain payload before cache recovery can overwrite it',module=>{
+ const state={...current,[module]:{version:999,data:{future:true}}}
+ const attempt={key:'00000000-0000-4000-8000-000000000099',eventAt:'2026-12-09T12:00:00.000Z',count:1,
+  payload:{expected_version:1,schema_version:CURRENT_SCHEMA,state,claims:[],sessions:[]}}
+ const raw={snapshot:{version:1,schemaVersion:CURRENT_SCHEMA,state:current,claims:[]},initial:current,
+  pendingCommands:[{command:{type:'COLLECT_AFK'},nowMs:0}],attempt}
+ const before=JSON.stringify(raw)
+ expect(()=>decodeCache(raw)).toThrow(FutureSchema)
+ expect(JSON.stringify(raw)).toBe(before)
+})
+it('filters pending actions individually and adjusts only the local uncertain prefix',()=>{
+ const pending={command:{type:'COLLECT_AFK'},nowMs:0}
+ const attempt={key:'00000000-0000-4000-8000-000000000098',eventAt:'2026-12-09T12:00:00.000Z',count:2,
+  payload:{expected_version:1,schema_version:CURRENT_SCHEMA,state:current,claims:[],sessions:[]}}
+ const raw={snapshot:{version:1,schemaVersion:CURRENT_SCHEMA,state:current,claims:[]},initial:current,
+  pendingCommands:[pending,{command:{type:'obsolete'},nowMs:0},pending],attempt}
+ const out=decodeCache(raw)
+ expect(out.pendingCommands).toEqual([pending,pending]);expect(out.attempt?.count).toBe(1)
+ expect(out.attempt?.payload).toEqual(attempt.payload);expect(out.attempt?.key).toBe(attempt.key);expect(out.attempt?.eventAt).toBe(attempt.eventAt)
+ expect(out.notice).toContain('Часть несинхронизированных')
+ expect(decodeCache(JSON.parse(JSON.stringify(out)))).toEqual(out)
+ const emptyPrefix=decodeCache({...raw,attempt:{...attempt,count:1},pendingCommands:[{command:{type:'obsolete'},nowMs:0},pending]})
+ expect(emptyPrefix.attempt?.count).toBe(0);expect(emptyPrefix.pendingCommands).toEqual([pending])
+ expect(decodeCache(JSON.parse(JSON.stringify(emptyPrefix))).attempt).toEqual(emptyPrefix.attempt)
+ expect(()=>decodeCache({...raw,initial:{}})).toThrow()
+ expect(()=>decodeCache({...raw,snapshot:{...raw.snapshot,state:{}}})).toThrow()
 })

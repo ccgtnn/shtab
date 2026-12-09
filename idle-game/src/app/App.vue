@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { battleBarkSessionKey } from './campaign/use-battle-bark'
 import { createScreenRefresh,screenRecoveryKey } from './screen-recovery'
 import { useSafeSettle } from './use-safe-settle'
 import SeasonSnow from './SeasonSnow.vue'
@@ -52,6 +53,7 @@ watch(()=>game.view.rewardToast,toast=>{
   rewardToast.value=toast?.message??''
   if(toast)toastTimer=globalThis.setTimeout(()=>{rewardToast.value=''},6000)
 })
+provide(battleBarkSessionKey,game.battleBark)
 const now=ref(systemClock.nowMs())
 const clock=computed(()=>trainingClock(now.value,game.serverOffsetMs,game.view.feed,game.view.sandboxDay))
 provide(gameClockKey,clock)
@@ -63,13 +65,13 @@ provide(screenRecoveryKey,{home:()=>{page.value='home'},refresh:createScreenRefr
 let dayTimer:ReturnType<typeof globalThis.setInterval>
 let timer: ReturnType<typeof globalThis.setInterval>
 const sync=()=>{void game.sync()}
-const visible=()=>{now.value=systemClock.nowMs();if(document.visibilityState==='visible')sync()}
+const visible=()=>{if(document.visibilityState==='visible'){now.value=systemClock.nowMs();sync()}}
 onMounted(()=>{
   void game.start()
   globalThis.addEventListener('online',sync)
   document.addEventListener('visibilitychange',visible)
   timer=globalThis.setInterval(visible,60_000)
-  dayTimer=globalThis.setInterval(()=>{now.value=systemClock.nowMs()},1000)
+  dayTimer=globalThis.setInterval(()=>{if(document.visibilityState==='visible')now.value=systemClock.nowMs()},1000)
 })
 onBeforeUnmount(()=>{
   globalThis.removeEventListener('online',sync)

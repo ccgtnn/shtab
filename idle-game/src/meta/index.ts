@@ -49,7 +49,7 @@ export type { EventsState,TreeFacts } from './events'
 
 export { isSummonOnly,availableBeyond,cabinHeroIds,loadBeyondScreen } from './beyond'
 
-export { battleBark } from './cabins'
-export type { BattleBark,CabinsFacts } from './cabins'
+export { battleBark,createBattleBarkSession } from './cabins'
+export type { BattleBark,BattleBarkPicker,CabinsFacts } from './cabins'
 
 export * from './brain'

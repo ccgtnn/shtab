@@ -29,4 +29,5 @@ export function createBattleBarkSession():BattleBarkPicker {
   return {heroId,mood:'calm',text}
  }
 }
+/** @deprecated Create a picker with createBattleBarkSession for each game session. */
 export const battleBark:BattleBarkPicker=createBattleBarkSession()

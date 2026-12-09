@@ -1,8 +1,8 @@
 import { dayNumber,dayFromNumber } from './calendar'
 export { dayNumber,dayFromNumber } from './calendar'
-import { applyArc,validateArcFields,valeHeard,type ArcProgress,type ArcAction } from './arcs'
+import { applyArc,validateArcFields,valeHeard,valeScenes,type ArcProgress,type ArcAction } from './arcs'
 import { cabinHolidayYear,newYearGiftAvailable,newYearGiftCrystals,newYearSceneAvailable } from './newyear'
-import type { CabinsState,CabinsFacts,CabinsAmounts,CabinsEffect } from './logic'
+import { upgradeCabins,type CabinsState,type CabinsFacts,type CabinsAmounts,type CabinsEffect } from './logic'
 import { dialogues,gifts,comfortPrices } from './content/trust'
 import { storyFor } from './content/stories'
 import { greetings } from './content/greetings'
@@ -29,11 +29,12 @@ const heroId=(id:unknown):id is string=>typeof id==='string'&&/^[a-z][a-z0-9-]{0
 const uniqueIndices=(v:unknown,max:number):v is number[]=>Array.isArray(v)&&v.every(n=>integer(n,0,max))&&new Set(v).size===v.length
 export const emptyTrustData=():TrustData=>({heroes:{},completed:[],requestAnchor:null,nyGifts:{},nyScenes:{}})
 export const emptyRelationship=():Relationship=>({trust:0,comfort:1,topics:[],failedTopics:{},chapters:[],clues:[],peekDay:null,arcs:{},flags:[],sceneDay:null})
+const arcContent:ReadonlyMap<string,readonly unknown[]>=new Map([['vale',valeScenes]])
 export function validateTrustData(data:unknown,version=5):data is TrustData {
  if(!record(data)||!exact(data,version>=4?['heroes','completed','requestAnchor','nyGifts','nyScenes']:['heroes','completed','requestAnchor'])||!record(data.heroes)||!Array.isArray(data.completed)||data.requestAnchor!==null&&!validDay(data.requestAnchor))return false
  for(const [id,room] of Object.entries(data.heroes)){
   if(!heroId(id)||!record(room)||!exact(room,version===2?['trust','comfort','topics','failedTopics','chapters']:version===3||version===4?['trust','comfort','topics','failedTopics','chapters','clues','peekDay']:['trust','comfort','topics','failedTopics','chapters','clues','peekDay','arcs','flags','sceneDay'])||!integer(room.trust,0,100)||!integer(room.comfort,1,5)||!uniqueIndices(room.topics,7)||!uniqueIndices(room.chapters,3)||!record(room.failedTopics))return false
-  if(version>=5&&(!validateArcFields(room)||room.sceneDay!==null&&!validDay(room.sceneDay)))return false
+  if(version>=5&&(!validateArcFields(room)||Object.keys(room.arcs as object).length>0&&!arcContent.get(id)?.length||room.sceneDay!==null&&!validDay(room.sceneDay)))return false
   const story=storyFor(id)
   if(room.topics.some(i=>!story?.topics[i])||room.chapters.some(i=>!story?.chapters[i]))return false
   if(version>=3&&(!uniqueIndices(room.clues,(story?.topics.length??0)-1)||room.peekDay!==null&&!validDay(room.peekDay)))return false
@@ -84,19 +85,15 @@ export function migrateTrustV4(data:Record<string,unknown>):TrustData {
  return next
 }
 export function trustData(state:CabinsState):TrustData {
- if(state.version===1&&record(state.data)&&!Object.keys(state.data).length)return emptyTrustData()
- if(state.version===2)return migrateTrustV4(migrateTrustV3(migrateTrustV2(state.data)))
- if(state.version===3)return migrateTrustV4(migrateTrustV3(state.data))
- if(state.version===4)return migrateTrustV4(state.data)
- if(state.version!==5||!validateTrustData(state.data))throw new Error('INVALID_CABINS')
- return state.data
+ const upgraded=upgradeCabins(state)
+ return (state.version===upgraded.version?state.data:upgraded.data) as TrustData
 }
 export const relationship=(state:CabinsState,id:string)=>trustData(state).heroes[id]??emptyRelationship()
 export interface CabinEvent {day:string;line:string;heroId:string;kind:'dialogue'|'gift';startMs:number;endMs:number;topic:number}
 const pickHero=(day:string,line:string,owned:readonly string[])=>[...owned].sort((a,b)=>hash(day+'|'+line+'|'+a)-hash(day+'|'+line+'|'+b)||a.localeCompare(b))[0]
 const topicOrder=dialogues.map((_,i)=>i).sort((a,b)=>hash('topics|'+a)-hash('topics|'+b))
 export function dailyEvents(day:string,owned:readonly string[]):CabinEvent[]{
- if(!validDay(day))return []
+ if(!validDay(day)||!topicOrder.length)return []
  const ids=[...new Set(owned)].filter(heroId).sort(),used=new Set<string>(),events:CabinEvent[]=[]
  for(let lane=0;lane<5;lane++){
   const kind=lane<3?'dialogue':'gift',line=kind+'-'+(lane<3?lane:lane-3)
@@ -104,7 +101,7 @@ export function dailyEvents(day:string,owned:readonly string[]):CabinEvent[]{
   if(!id)continue
   used.add(id)
   const minute=480+hash(day+'|'+line+'|start')%541,duration=3+hash(day+'|'+line+'|length')%4
-  const topic=topicOrder[((dayNumber(day)*3+lane)%20+20)%20]!
+  const topic=topicOrder[((dayNumber(day)*3+lane)%topicOrder.length+topicOrder.length)%topicOrder.length]!
   events.push({day,line,heroId:id,kind,startMs:startOfDay(day)+minute*60000,endMs:startOfDay(day)+Math.min(1260,minute+duration*60)*60000,topic})
  }
  return events

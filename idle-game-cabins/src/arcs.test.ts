@@ -134,3 +134,30 @@ it('hears the nine authored lines in order once per day, without awarding trust'
 it('generated content reproduces every authored line, score and flag in the source',()=>{
  expect(()=>execFileSync('python3',['idle-game-cabins/tools/compile-vale-content.py','--check'])).not.toThrow()
 })
+
+it('starts a scene without late/done variants on a late day using its ordinary speech',()=>{
+ const today={day:'2026-12-09',sleep_logged:true,bed_before_target:false,workout_done:false,workout_is_pr:false,habits_done:0,habits_total:0,habits_points_done:0,habits_points_total:0,main_task_done:true}
+ const scene=valeScenes[0]!
+ const first=scene.nodes[0]!,{late,done}=first
+ delete first.late;delete first.done
+ try{
+  const out=start(state(),scene.id,{...facts(),today,yesterday:{...today,day:'2026-12-08'}})
+  const progress=relationship(out,'vale').arcs[scene.arc]!
+  expect(progress.node).toBe(first.id);expect(progress.score).toBe(-1)
+  expect(sceneSpeech(scene,progress)).toEqual(first)
+ }finally{Object.assign(first,{late,done})}
+})
+it('rejects a missing reply answer, simultaneous active arcs and arcs for another heroine',()=>{
+ const s=state(),room=relationship(s,'vale'),scene=valeScenes[0]!
+ room.arcs['1']={scene:1,node:'n1:reply:2',score:0,results:[]}
+ const answers=scene.nodes[0]!.answers as import('./arcs').ArcAnswer[],last=answers.pop()!
+ try{expect(validateTrustData(s.data)).toBe(false)}finally{answers.push(last)}
+ expect(validateTrustData(s.data)).toBe(true)
+ room.arcs['2']={scene:1,node:'n1',score:0,results:[]}
+ expect(validateTrustData(s.data)).toBe(false)
+ delete room.arcs['2']
+ const data=trustData(s);delete data.heroes.vale
+ for(const id of ['echo','constructor']){
+  data.heroes[id]=room;expect(validateTrustData(data)).toBe(false);delete data.heroes[id]
+ }
+})

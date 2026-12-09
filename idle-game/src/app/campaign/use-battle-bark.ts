@@ -1,7 +1,9 @@
-import { onBeforeUnmount,ref } from 'vue'
-import { battleBark,type BattleBark } from '../../meta'
+import { inject,onBeforeUnmount,ref,type InjectionKey } from 'vue'
+import { createBattleBarkSession,type BattleBark,type BattleBarkPicker } from '../../meta'
+export const battleBarkSessionKey:InjectionKey<BattleBarkPicker>=Symbol('battle-bark-session')
 /** Cosmetic wall-clock lifetime, independent of battle playback/speed and persisted state. */
-export function useBattleBark(input:()=>Parameters<typeof battleBark>|null){
+export function useBattleBark(input:()=>Parameters<BattleBarkPicker>|null){
+ const battleBark=inject(battleBarkSessionKey,createBattleBarkSession,true)
  const bark=ref<BattleBark|null>(null)
  let timer:ReturnType<typeof globalThis.setTimeout>|undefined
  function dismissBark(){globalThis.clearTimeout(timer);timer=undefined;bark.value=null}

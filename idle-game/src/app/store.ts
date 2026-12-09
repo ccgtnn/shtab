@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, shallowRef } from 'vue'
 import { createFeedAdapter,createSaveAdapter,LocalCacheAdapter,readSession,onSessionChange,systemClock,eventAt,randomKey,randomSeed,Offline,loadGameProfile } from '../infra'
-import { bonusBoardKey,createInitialState,type BonusBoardCommand,type BonusBoardReward,type Command, type SaveState, type WireSaveState } from '../meta'
+import { bonusBoardKey,createInitialState,createBattleBarkSession,type BattleBarkPicker,type BonusBoardCommand,type BonusBoardReward,type Command, type SaveState, type WireSaveState } from '../meta'
 import { decodeCache, decodeState } from './save-codec'
 import { SandboxSync, sandboxRequested } from './sandbox'
 import type { GameDay } from '../core'
@@ -15,12 +15,14 @@ export const useGameStore = defineStore('cognitive-ship',()=>{
   const auth = ref<'loading'|'signed-out'|'signed-in'|'error'>('loading')
   const sandbox=sandboxRequested(globalThis.location?.search??'')
   let controller: GameSync | SandboxSync | null = null, owner: string | null = null
+  let barkSession:BattleBarkPicker|null=null
+  const battleBark:BattleBarkPicker=(...args)=>barkSession?.(...args)??null
   let unsubscribe: (()=>void) | undefined
   let generation=0
   const authSlow=ref(false)
   let authTimer:ReturnType<typeof globalThis.setTimeout>|undefined
   function reset() {
-    controller?.dispose(); controller=null; owner=null;storyOwner.value=null;serverOffsetMs.value=0
+    controller?.dispose(); controller=null;barkSession=null; owner=null;storyOwner.value=null;serverOffsetMs.value=0
     view.value={state:null,feed:null,pending:0,busy:false,offline:false,notice:'',blocked:false,sessionLost:false}
   }
   async function connect(userId: string | null) {
@@ -35,6 +37,7 @@ export const useGameStore = defineStore('cognitive-ship',()=>{
       view.value=next
       if (next.sessionLost) { reset(); auth.value='signed-out' }
     })
+    barkSession=createBattleBarkSession()
     controller.hydrate()
     if (cache.recovered) view.value={...view.value,notice:'Повреждённый кэш восстановлен; неподтверждённые действия могли потеряться.'}
     if(sandbox) {
@@ -43,6 +46,7 @@ export const useGameStore = defineStore('cognitive-ship',()=>{
       if(controller!==active||owner!==userId)return
       active.dispose()
       controller=new SandboxSync(snapshot,next=>{view.value=next})
+      barkSession=createBattleBarkSession()
       return
     }
     await controller?.sync()
@@ -92,8 +96,12 @@ export const useGameStore = defineStore('cognitive-ship',()=>{
     return view.value.state?.bonusBoards[bonusBoardKey(command.day,command.zone)]??null
   }
   async function claim() {
-    const c=controller, feed=view.value.feed
-    if (!c || !feed || c instanceof SandboxSync) return
+    const c=controller
+    if (!c || c instanceof SandboxSync) return
+    if(view.value.busy)await c.sync()
+    if(controller!==c)return
+    const feed=view.value.feed
+    if(!feed)return
     for (const day of [feed.yesterday,feed.today]) c.dispatch({type:'CLAIM_SHTAB_DAY',day:day.day,feedDay:day,serverToday:feed.today.day,claimed:[]})
     await c.sync()
   }
@@ -107,5 +115,5 @@ export const useGameStore = defineStore('cognitive-ship',()=>{
   }
   function setSandboxDay(day:string) {return controller instanceof SandboxSync?controller.setDay(day):false}
   function stop() { generation++; globalThis.clearTimeout(authTimer);unsubscribe?.(); unsubscribe=undefined; reset() }
-  return { successfulSyncs,sandbox,authSlow,storyOwner,setSandboxDay,view,auth,serverOffsetMs,start,sync,dispatch,submitTowerBoard,submitBonusBoard,claim,profile,stop }
+  return { battleBark,successfulSyncs,sandbox,authSlow,storyOwner,setSandboxDay,view,auth,serverOffsetMs,start,sync,dispatch,submitTowerBoard,submitBonusBoard,claim,profile,stop }
 })

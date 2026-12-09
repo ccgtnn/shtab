@@ -1,7 +1,7 @@
 import { actionErrorMessage } from './action-errors'
 import { claimToast } from './claim-toast'
 import { gameDayKeyFallback,type Clock,type GameDay } from '../core'
-import { afkStatus,isSafeCommand,safeFeedSnapshot,sameSafe, economyConfig, applyCommand, bonusBoardKey, createInitialState, CURRENT_SCHEMA, type BonusBoardCommand,type BonusBoardReward,type Command, type SaveState, type WireSaveState,type TowerMatch3Move } from '../meta'
+import { cabinsErrorMessage,afkStatus,isSafeCommand,safeFeedSnapshot,sameSafe, economyConfig, applyCommand, bonusBoardKey, createInitialState, CURRENT_SCHEMA, type BonusBoardCommand,type BonusBoardReward,type Command, type SaveState, type WireSaveState,type TowerMatch3Move } from '../meta'
 import { ClaimRejected, VersionConflict, Offline, FutureSchema, SessionChanged, type FeedAdapter, type SaveAdapter, type LocalCache, type GameFeed } from '../infra'
 import { mergeClaims, replay, type GameRecord } from './replay'
 import { decodeState } from './save-codec'
@@ -43,13 +43,18 @@ export class GameSync {
     this.record = record
     this.render()
   }
+  private replayCabins(record:GameRecord,count=record.pendingCommands.length){
+    // Cabin requests require server facts on every replay, including render/send.
+    const needsFeed=record.pendingCommands.slice(0,count).some(p=>p.command.type==='cabins')
+    return replay(record,needsFeed?this.view.feed:null,count)
+  }
   private render() {
     if (!this.record) return
     const r = this.record
     // During an uncertain write, display the exact persisted attempt plus any suffix.
     const state = r.attempt
-      ? replay({...r,snapshot:{version:r.snapshot.version,schemaVersion:CURRENT_SCHEMA,state:decodeState(r.attempt.payload.state,r.attempt.payload.schema_version),claims:mergeClaims(r.snapshot.claims,r.attempt.payload.claims)},pendingCommands:r.pendingCommands.slice(r.attempt.count),attempt:null},null).state
-      : replay(r,null).state
+      ? this.replayCabins({...r,snapshot:{version:r.snapshot.version,schemaVersion:CURRENT_SCHEMA,state:decodeState(r.attempt.payload.state,r.attempt.payload.schema_version),claims:mergeClaims(r.snapshot.claims,r.attempt.payload.claims)},pendingCommands:r.pendingCommands.slice(r.attempt.count),attempt:null}).state
+      : this.replayCabins(r).state
     this.update({state,pending:r.pendingCommands.length})
   }
   hydrate() {
@@ -68,10 +73,13 @@ export class GameSync {
       if(command.type==='safe-deposit'||command.type==='safe-withdraw')command={...command,expectedPrincipal:command.expectedPrincipal??this.view.state.safe.principal}
       if(command.type==='safe-collect')command={...command,expectedReady:command.expectedReady??this.view.state.safe.ready}
     }
-    const nowMs = this.deps.clock.nowMs()
-    const currentDay=trainingClock(nowMs,this.serverOffsetMs,this.view.feed).day
+    const localMs=this.deps.clock.nowMs(),clock=trainingClock(localMs,this.serverOffsetMs,this.view.feed)
+    // Persist the corrected cabin timestamp once. Replay reuses it without adding
+    // a new offset, and old uncertain payloads remain untouched.
+    const nowMs=command.type==='cabins'?clock.correctedNowMs:localMs
+    const currentDay=clock.day
     const result = applyCommand(this.view.state,command,nowMs,undefined,currentDay,false,bonusDay,this.view.feed?{serverDay:this.view.feed.today.day,today:{...this.view.feed.today},yesterday:{...this.view.feed.yesterday}}:undefined)
-    if (!result.ok) { this.update({actionError:{sequence:(this.view.actionError?.sequence??0)+1,message:actionErrorMessage(result.error)}}); return false }
+    if (!result.ok) { this.update({actionError:{sequence:(this.view.actionError?.sequence??0)+1,message:command.type==='cabins'?cabinsErrorMessage(result.error):actionErrorMessage(result.error)}}); return false }
     if(command.type==='safe-settle'&&sameSafe(this.view.state.safe,result.value.state.safe))return false
     if (command.type === 'CLAIM_SHTAB_DAY' && !result.value.claims.length) return false
     if ((command.type === 'RECORD_PRACTICE'||command.type==='TRAINING_ROUND') && command.round.interrupted) return false
@@ -114,14 +122,14 @@ export class GameSync {
     const initial = this.record?.initial ?? createInitialState(this.deps.seed(),this.deps.clock.nowMs())
     const record: GameRecord = {snapshot:{...snapshot,schemaVersion:snapshot.state?CURRENT_SCHEMA:null},initial,pendingCommands:this.record?.pendingCommands ?? [],attempt:null}
     const result = replay(record,feed)
-    this.persist({...record,pendingCommands:result.kept})
     this.update({feed,...(result.dropped ? {notice:'Некоторые действия больше недоступны и отменены.'} : {})})
+    this.persist({...record,pendingCommands:result.kept})
   }
   private async send(count: number) {
     const r = this.record
     if (!r || !count || this.stopped) return
     if (!r.attempt) {
-      const result = replay(r,null,count)
+      const result = this.replayCabins(r,count)
       if (result.kept.length !== count) {
         this.persist({...r,pendingCommands:[...result.kept,...r.pendingCommands.slice(count)]})
         if (!result.kept.length) return

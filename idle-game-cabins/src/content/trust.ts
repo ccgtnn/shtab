@@ -20,7 +20,6 @@ export const dialogues = [
  ['Дома у нас был рыжий пёс по имени Вторник. Нашли его в среду.','Как звали пса?','Вторник','Среда','Рыжик'],
  ['Я пообещала себе не есть ночью. Обещание держится уже сорок минут.','Сколько держится обещание?','Сорок минут','Сорок дней','Четыре часа'],
 ] as const
-// Compatibility exports keep the approved Vale tests unchanged.
 export { valeLines,valeTopics,valeChapters } from './stories'
 export const gifts = [
  {id:'sweets',name:'Сладости',currency:'credits',cost:500,label:'500 кредитов'},

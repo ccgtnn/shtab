@@ -1,4 +1,4 @@
-import { emptyTrustData,validateTrustData,validateTrustAction,applyTrust } from './trust'
+import { emptyTrustData,validateTrustData,validateTrustAction,applyTrust,migrateTrustV2 } from './trust'
 export * from './trust'
 export interface CabinsState { version: number; data: Record<string, unknown> }
 export type CabinsAmounts = Record<'credits' | 'heroXp' | 'essence' | 'crystals', number>
@@ -36,12 +36,12 @@ export interface CabinsModule {
  validateAction(action: unknown): boolean
  apply(data: Record<string, unknown>, action: unknown, facts: CabinsFacts): CabinsEffect | null
 }
-export const CABINS_VERSION = 2
+export const CABINS_VERSION = 3
 export const cabinsModule: CabinsModule = {
  version: CABINS_VERSION,
  initialData: emptyTrustData,
- validate: (data, version) => version === 2 ? validateTrustData(data) : version === 1 && !!data && typeof data === 'object' && Object.getPrototypeOf(data) === Object.prototype && Object.keys(data).length === 0,
- migrations: {1:emptyTrustData},
+ validate: (data, version) => version === 3 ? validateTrustData(data) : version === 2 ? validateTrustData(data,2) : version === 1 && !!data && typeof data === 'object' && Object.getPrototypeOf(data) === Object.prototype && Object.keys(data).length === 0,
+ migrations: {1:()=>({heroes:{},completed:[],requestAnchor:null}),2:migrateTrustV2},
  validateAction: validateTrustAction,
  apply: applyTrust,
 }

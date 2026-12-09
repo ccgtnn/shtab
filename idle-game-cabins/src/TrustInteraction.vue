@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { computed,onBeforeUnmount,ref,watch } from 'vue'
-import { dialogueFor,sparkDuration,type CabinsState,type CabinEvent,type TrustAction,type CabinHero } from './logic'
+import { dialogueFor,sparkDuration,relationship,type CabinsState,type CabinEvent,type TrustAction,type CabinHero } from './logic'
 import { gifts } from './content/trust'
 import { storyFor } from './content/stories'
-const props=defineProps<{state:CabinsState;heroes?:readonly CabinHero[];ownedHeroes?:readonly string[];heroId:string;trust:number;artUrl:(id:string)=>string;day:string;busy:boolean;dispatch:(action:unknown)=>unknown;event?:CabinEvent;topic?:number;chapter?:number}>()
+const props=defineProps<{state:CabinsState;heroes?:readonly CabinHero[];ownedHeroes?:readonly string[];heroId:string;trust:number;artUrl:(id:string)=>string;day:string;busy:boolean;dispatch:(action:unknown)=>unknown;event?:CabinEvent;topic?:number;chapter?:number;peek?:number}>()
 const emit=defineEmits<{close:[]}>()
+const outcome=ref(''),peekFallback=ref(false)
+const registry=computed(()=>storyFor(props.heroId))
+const clue=computed(()=>props.peek===undefined?null:registry.value?.topics[props.peek]?.clue)
 const step=ref(0),working=ref(false),result=ref(''),spark=ref(false),ready=ref(false)
 const dialogue=computed(()=>props.event?.kind==='dialogue'?dialogueFor(props.event,props.state,props.ownedHeroes??props.heroes?.filter(h=>h.owned).map(h=>h.id)??[]):null)
-const registry=computed(()=>storyFor(props.heroId))
 const story=computed(()=>props.chapter===undefined?null:registry.value?.chapters[props.chapter])
 const topic=computed(()=>props.topic===undefined?null:registry.value?.topics[props.topic])
 const line=computed(()=>story.value?.lines[step.value]??'')
@@ -30,12 +32,12 @@ watch(()=>props.event,()=>{
 },{immediate:true})
 watch(line,value=>{if(!story.value)return;resetTimers();if(value.includes('[вспышка]'))flash(700,()=>{})},{immediate:true})
 onBeforeUnmount(resetTimers)
-async function send(action:TrustAction,message:string){
+async function send(action:TrustAction,message:string,summary=''){
  if(props.busy||working.value)return
  working.value=true
  try{
-  if(await props.dispatch(action)===false){result.value='Сейчас это недоступно';return}
-  result.value=message
+  if(await props.dispatch(action)===false){result.value='Действие недоступно: событие закончилось или не хватает ресурсов';outcome.value='';return}
+  result.value=message;outcome.value=summary
  }finally{working.value=false}
 }
 function answer(value:string){
@@ -43,7 +45,7 @@ function answer(value:string){
  const correct=value===dialogue.value.correct
  void send({type:'dialogue',day:props.event.day,line:props.event.line,heroId:props.heroId,answer:value},correct?dialogue.value.success:dialogue.value.failure)
 }
-function topicAnswer(value:string){if(topic.value&&props.topic!==undefined)void send({type:'topic',day:props.day,heroId:props.heroId,topic:props.topic,answer:value},value===topic.value.good?'Вы правда слушали!':'Почти. Расскажу ещё раз в другой день')}
+function topicAnswer(value:string){if(topic.value&&props.topic!==undefined)void send({type:'topic',day:props.day,heroId:props.heroId,topic:props.topic,answer:value},value===topic.value.good?topic.value.goodReaction:topic.value.badReaction,value===topic.value.good?'✓ Тема открыта · +2 доверия':'Можно вернуться завтра')}
 async function nextChapter(){
  if(!story.value||props.chapter===undefined)return
  if(step.value<story.value.lines.length-1){step.value++;return}
@@ -53,15 +55,19 @@ async function nextChapter(){
 }
 </script>
 <template>
- <section class="trust-overlay" role="dialog" aria-modal="true" :aria-label="story?registry?.title:dialogue?.title??'Разговор'">
+ <section class="trust-overlay" role="dialog" aria-modal="true" :aria-label="clue?'Подсмотреть':story?registry?.title:dialogue?.title??'Разговор'">
   <div class="interaction-card">
    <button class="close" type="button" aria-label="Закрыть разговор" @click="$emit('close')">×</button>
-   <h2>{{ story?story.title:dialogue?.special?dialogue.title:event?.kind==='gift'?'Подарок':topic?'Общие темы':'Разговор' }}</h2>
+   <h2>{{ clue?'Подсмотреть':story?story.title:dialogue?.special?dialogue.title:event?.kind==='gift'?'Подарок':topic?'Общие темы':'Разговор' }}</h2>
    <div v-if="story||dialogue?.special==='truth'" class="interaction-art">
     <img :src="artUrl(story?.art??dialogue?.art??'hero-'+heroId)" :alt="dialogue?.artAlt??heroName(heroId)">
     <i v-if="spark" class="spark" :class="{steady:reduced()}" :style="{'--spark-time':(story?700:sparkDuration(trust))+'ms'}" :aria-label="dialogue?.sparkLabel??(registry?.special?.type==='truth'?registry.special.sparkLabel:'Искра')" />
    </div>
-   <template v-if="result"><p role="status">{{ result }}</p><button class="trust-button" @click="$emit('close')">Закрыть</button></template>
+   <template v-if="result"><p role="status">{{ result }}</p><p v-if="outcome" class="topic-outcome">{{ outcome }}</p><button class="trust-button" @click="$emit('close')">Закрыть</button></template>
+   <template v-else-if="clue">
+    <img class="peek-art" :src="artUrl(peekFallback?(registry?.roomArt??'hero-'+heroId+'-home'):'peek-'+heroId+'-'+(peek!+1))" alt="В каюте" @error="peekFallback=true">
+    <p v-for="(text,i) in clue.lines" :key="i">{{ text }}</p><p class="peek-clue">Подсказка: {{ clue.hint }}</p><button class="trust-button" @click="$emit('close')">Закрыть</button>
+   </template>
    <template v-else-if="story">
     <p class="story-line">{{ line.replace('[вспышка]','').trim() }}</p>
     <button class="trust-button" :disabled="busy||working" @click="nextChapter">{{ step===story.lines.length-1?'Закончить':'Дальше' }}</button>
@@ -71,8 +77,9 @@ async function nextChapter(){
     <button v-for="gift in gifts" :key="gift.id" class="trust-button" :disabled="busy||working" @click="send({type:'gift',day:event.day,line:event.line,heroId,gift:gift.id},heroId==='vale'?'Не надо было. ...Положи сюда':'Это мне? Спасибо, капитан')">{{ gift.name }} · {{ gift.label }}</button>
    </template>
    <template v-else-if="topic">
-    <p>{{ topic.question }}</p><p>{{ topic.reply }}</p>
-    <button v-for="value in [topic.good,topic.bad]" :key="value" class="trust-button" :disabled="busy||working" @click="topicAnswer(value)">{{ value }}</button>
+    <template v-if="step===0"><p>{{ topic.question }}</p><button class="trust-button" @click="step=1">Дальше</button></template>
+    <template v-else-if="step===1"><p>{{ topic.reply }}</p><button class="trust-button" @click="step=2">Дальше</button></template>
+    <template v-else><button v-for="value in [topic.good,topic.bad]" :key="value" class="trust-button" :disabled="busy||working" @click="topicAnswer(value)">{{ value }}<small v-if="value===topic.good&&relationship(state,heroId).clues.includes(props.topic!)" aria-label="Есть подсказка"> 👁</small></button></template>
    </template>
    <template v-else-if="dialogue">
     <template v-if="!step&&!dialogue.special"><p class="dialogue-story">{{ dialogue.story }}</p><button class="trust-button" @click="step=1">Дальше</button></template>
@@ -86,6 +93,7 @@ async function nextChapter(){
  </section>
 </template>
 <style scoped>
+.peek-art{width:100%;max-height:45dvh;object-fit:contain;border-radius:14px}.peek-clue,.topic-outcome{padding:12px;background:#24334a;border-radius:12px}
 .trust-overlay{position:fixed;inset:var(--cabin-top,0px) 0 calc(var(--currency-bar-height,58px) + env(safe-area-inset-bottom));z-index:14;overflow:auto;background:#0b1220;padding:16px;color:#e6edf7}
 .interaction-card{position:relative;max-width:430px;margin:auto;display:grid;gap:12px;padding-bottom:16px}.interaction-card h2{font-size:20px;margin:8px 44px 0 0}.interaction-card h3,.interaction-card p{margin:0;line-height:1.5}
 .interaction-art{position:relative;aspect-ratio:2/3;width:min(100%,34.66dvh);margin:auto;overflow:hidden;border-radius:16px}.interaction-art img{width:100%;height:100%;object-fit:contain}.spark{position:absolute;left:54%;top:72%;width:15px;height:15px;border-radius:50%;background:#eed5ff;box-shadow:0 0 18px 12px #b260ee;transform:translate(-50%,-50%);animation:glow var(--spark-time) ease-in-out 1}.spark.steady{animation:none;opacity:.8}

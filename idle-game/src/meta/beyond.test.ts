@@ -13,7 +13,7 @@ it.each<[Faction[],number]>([
  [['aurora','abyss','forge','nebula','beyond'],0],
 ])('wildcard synergy for %j is %s',(factions,expected)=>expect(calculateFactionBonus(factions)).toBe(expected))
 it('opens the five thresholds and gives SSR base stats times 1.10',()=>{
- expect(beyondHeroes.map(hero=>hero.chapter)).toEqual([21,31,41,51,61])
+ expect(beyondHeroes.map(hero=>hero.chapter)).toEqual([11,21,31,41,51])
  for(const [index,hero] of beyondHeroes.entries()){
   expect(availableBeyond(hero.chapter-1)).toHaveLength(index)
   expect(availableBeyond(hero.chapter)).toHaveLength(index+1)
@@ -23,19 +23,19 @@ it('opens the five thresholds and gives SSR base stats times 1.10',()=>{
 })
 // Fixed seed whose first draw falls in [0.995,1). No rate simulation.
 const beyondSeed=43
-it('uses a deterministic Beyond roll, falls back to R before chapter 21, resets pity and keeps guarantee ordinary',()=>{
+it('uses a deterministic Beyond roll, falls back to R before chapter 11, resets pity and keeps guarantee ordinary',()=>{
  expect(next(beyondSeed).value).toBeGreaterThanOrEqual(.995)
  const cursor={rng:beyondSeed,pity:8}
- const locked=drawSummon(cursor,[],economyConfig,undefined,20)
+ const locked=drawSummon(cursor,[],economyConfig,undefined,10)
  expect(locked.hero.rarity).toBe('R')
- const opened=drawSummon(cursor,[],economyConfig,undefined,21)
+ const opened=drawSummon(cursor,[],economyConfig,undefined,11)
  expect(opened.hero.id).toBe('zovushchaya');expect(opened.cursor.pity).toBe(0)
- expect(opened).toEqual(drawSummon(cursor,[],economyConfig,undefined,21))
- const all=drawSummon(cursor,[],economyConfig,undefined,61)
+ expect(opened).toEqual(drawSummon(cursor,[],economyConfig,undefined,11))
+ const all=drawSummon(cursor,[],economyConfig,undefined,51)
  expect(isSummonOnly(all.hero.id)).toBe(true)
- const forced=drawSummon({...cursor,pity:49},[],economyConfig,undefined,61)
+ const forced=drawSummon({...cursor,pity:49},[],economyConfig,undefined,51)
  expect(forced.hero.rarity).toBe('SSR');expect(isSummonOnly(forced.hero.id)).toBe(false)
- const state=createInitialState(1,0);state.maxReachedChapter=21;state.summonRng=beyondSeed;state.balances.crystals=1000
+ const state=createInitialState(1,0);state.maxReachedChapter=11;state.summonRng=beyondSeed;state.balances.crystals=1000
  const result=applyCommand(state,{type:'summon-1'},0)
  expect(result.ok&&result.value.state.heroes.zovushchaya?.stars).toBe(1)
 })

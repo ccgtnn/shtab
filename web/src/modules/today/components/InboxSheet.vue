@@ -11,7 +11,7 @@ defineEmits<{ close: []; select: [id: string]; remove: [id: string]; undo: [id: 
       <p v-if="error" class="error" role="alert">{{ error }}</p>
       <p v-if="pending" class="muted">Изменения сохранены на устройстве, ожидают отправки.</p>
       <div v-for="item in items" :key="item.id" class="inbox-choice">
-        <span class="inbox-title" :title="item.title">{{ item.title }}</span>
+        <span class="inbox-task-label"><span class="inbox-title" :title="item.title">{{ item.title }}</span><small :aria-label="'Вес дела: '+item.weight">{{ '●'.repeat(item.weight)+'○'.repeat(3-item.weight) }}</small></span>
         <small v-if="item.planMin != null" class="inbox-plan muted">· {{ item.planMin }} мин</small>
         <button type="button" class="inbox-icon" :disabled="submitting" :aria-label="`На сегодня: ${item.title}`" @click="$emit('select', item.id)">↗</button>
         <button type="button" class="inbox-icon inbox-delete" :disabled="submitting" :aria-label="`Удалить: ${item.title}`" @click="$emit('remove', item.id)">
@@ -27,3 +27,7 @@ defineEmits<{ close: []; select: [id: string]; remove: [id: string]; undo: [id: 
     </div>
   </Sheet>
 </template>
+
+<style scoped>
+.inbox-task-label{display:flex;align-items:center;gap:6px;min-width:0}.inbox-task-label .inbox-title{min-width:0;flex:1}.inbox-task-label small{flex:none;white-space:nowrap}
+</style>

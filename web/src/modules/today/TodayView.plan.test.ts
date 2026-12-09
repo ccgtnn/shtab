@@ -57,7 +57,7 @@ it('loads an existing task plan into the same slider and saves editing to plan_m
     {
       id: 'task-a',
       title: 'Дело А',
-      main: false,
+      weight: 1, main: false,
       doneAt: null,
       timerStartedAt: null,
       planMin: 30,
@@ -86,7 +86,7 @@ it('keeps oversized legacy plans unchanged until explicitly saving the bounded f
     {
       id: 'task-a',
       title: 'Дело А',
-      main: false,
+      weight: 1, main: false,
       doneAt: null,
       timerStartedAt: null,
       planMin: 300,
@@ -102,4 +102,27 @@ it('keeps oversized legacy plans unchanged until explicitly saving the bounded f
   expect(data.tasks[0]?.planMin).toBe(300)
   expect(writeService.submit).not.toHaveBeenCalled()
   w.unmount()
+})
+
+it('selects and saves weight on creation, then edits a stored main-task weight',async()=>{
+ mockToday()
+ let w=mount(TodayView,viewOptions)
+ try{
+  await flushPromises();await w.findAll('.quick-actions button')[1]!.trigger('click');await w.get('.task-add-menu button').trigger('click')
+  await w.get('input[maxlength="500"]').setValue('Задача А');await w.get('[aria-label="Вес 3"]').trigger('click')
+  expect(w.get('[aria-label="Вес 3"]').attributes('aria-pressed')).toBe('true')
+  await w.get('[data-test-sheet] form').trigger('submit');await flushPromises()
+  expect(vi.mocked(writeService.submit).mock.calls[0]![0]).toMatchObject({kind:'task_create',body:{weight:3}})
+ }finally{w.unmount()}
+ vi.clearAllMocks()
+ const data=snapshot();data.mainTaskDone=true;data.tasks=[{id:'task-a',title:'Задача А',main:true,weight:2,doneAt:'2025-01-08T10:00:00Z',timerStartedAt:null,planMin:null,factMin:null}]
+ mockToday(data);w=mount(TodayView,viewOptions)
+ try{
+  await flushPromises();expect(w.get('[aria-label="Вес дела: 2"]').text()).toBe('●●○')
+  expect(w.get('svg[aria-label*="главное дело выполнено"] text').text()).toBe('⭐')
+  await w.get('.menu-button').trigger('click');await w.get('.task-popover button').trigger('click')
+  expect(w.get('[aria-label="Вес 2"]').attributes('aria-pressed')).toBe('true')
+  await w.get('[aria-label="Вес 1"]').trigger('click');await w.get('[data-test-sheet] form').trigger('submit');await flushPromises()
+  expect(vi.mocked(writeService.submit).mock.calls[0]![0]).toMatchObject({kind:'task_update',body:{id:'task-a',weight:1}})
+ }finally{w.unmount()}
 })

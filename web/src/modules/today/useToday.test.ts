@@ -120,7 +120,7 @@ it('can stop a just-started offline timer without inventing fact minutes', async
     {
       id: 'fictional-task',
       title: 'Дело А',
-      main: false,
+      weight: 1, main: false,
       doneAt: null,
       timerStartedAt: null,
       planMin: null,
@@ -175,7 +175,7 @@ it('blocks starts while a task on another date runs, and stops it using its own 
   const task = {
     id: 'current',
     title: 'Дело А',
-    main: false,
+    weight: 1, main: false,
     doneAt: null,
     timerStartedAt: null,
     planMin: null,
@@ -212,7 +212,7 @@ it('blocks a second timer immediately while the first start is still in flight',
   data.tasks = ['a', 'b'].map((id) => ({
     id,
     title: `Дело ${id}`,
-    main: false,
+    weight: 1, main: false,
     doneAt: null,
     timerStartedAt: null,
     planMin: null,

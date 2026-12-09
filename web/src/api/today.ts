@@ -107,10 +107,13 @@ export function mapTracker(value: unknown): Tracker {
 }
 function mapTask(value: unknown): Task {
   const t = object(value)
+  const weight=t.weight==null?1:num(t.weight)
+  if(!Number.isInteger(weight)||weight<1||weight>3)throw new Error('Неверный вес дела.')
   return {
     id: str(t.id),
     title: str(t.title),
     main: t.is_main === true,
+    weight,
     doneAt: nullableStr(t.done_at),
     timerStartedAt: nullableStr(t.timer_started_at),
     planMin: nullableNum(t.plan_min),
@@ -177,6 +180,7 @@ export function mapSnapshot(value: unknown): TodaySnapshot {
     },
     day: mapDay(s.day),
     sleep: mapSleep(s.sleep),
+    mainTaskDone: s.main_task_done === true,
     rings: {
       tasks: num(rings.tasks),
       sleep: num(rings.sleep),

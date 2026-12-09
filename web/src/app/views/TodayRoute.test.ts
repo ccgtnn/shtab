@@ -15,7 +15,7 @@ vi.mock('@/api', async original => {
 const today: TodaySnapshot = {
   date: '2025-01-08', today: '2025-01-08', serverNow: '2025-01-08T12:00:00Z', localTime: '12:00:00',
   ratingsAvailable: false, settings: { timezone: 'UTC', boundary: 4, targetBedtime: '23:00:00' },
-  day: null, sleep: null, rings: { tasks: 0, sleep: 0, pills: 0, trackers: 0 },
+  day: null, sleep: null, mainTaskDone:false, rings: { tasks: 0, sleep: 0, pills: 0, trackers: 0 },
   trackers: [], tasks: [], inbox: [], actions: [], actionAxisEnd: 1680,
 }
 it('opens the shared operation sheet from Today with expense selected', async () => {

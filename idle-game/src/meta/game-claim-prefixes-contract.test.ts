@@ -14,10 +14,10 @@ it('matches the SQL allowlist to every Shtab and training claim, plus explicit l
  for(let mask=0;mask<64;mask++)for(const sleepWeek of [0,...economyConfig.sleepWeek.map(b=>b.nights)]){
   const feed:FeedDay={day,sleep_logged:!!(mask&1),bed_before_target:!!(mask&2),wake_before_target:!!(mask&4),
    workout_done:!!(mask&8),workout_is_pr:!!(mask&16),main_task_done:!!(mask&32),sleep_week:sleepWeek,
-   habits_done:1,habits_total:2,habits_points_done:1,habits_points_total:2,pushups:1,squats:1}
+   habits_done:1,habits_total:2,habits_points_done:1,habits_points_total:2,pushups:1,squats:1,task_weight_done:1}
   collect(shtabReward(createInitialState(42,0),feed,[],economyConfig).claims)
  }
- expect(prefixes.size).toBe(14)
+ expect(prefixes.size).toBe(15)
  for(const zone of trainingZones){
   const state=createInitialState(42,0)
   const correctedNowMs=dayOrdinal(day)*DAY_MS+(economyConfig.training.zones[zone][0]!-economyConfig.training.utcOffsetHours)*3600000
@@ -33,8 +33,8 @@ it('matches the SQL allowlist to every Shtab and training claim, plus explicit l
    }
   }
  }
- expect(prefixes.size).toBe(20)
- const sql=readFileSync('supabase/migrations/20261209194000_game_claim_audit.sql','utf8')
+ expect(prefixes.size).toBe(21)
+ const sql=readFileSync('supabase/migrations/20261209213000_tasks_weight.sql','utf8')
  const allowlist=sql.match(/if week_prefix not in \(([\s\S]*?)\) then/)
  expect(allowlist).not.toBeNull()
  const allowed=[...allowlist![1]!.matchAll(/'([^']+)'/g)].map(m=>m[1]!)

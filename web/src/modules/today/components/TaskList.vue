@@ -111,7 +111,7 @@ onBeforeUnmount(() => cleanup?.())
           "
         /><span class="task-title"
           >{{ task.title
-          }}<small v-if="task.planMin != null || task.factMin != null" class="muted"
+          }}<small class="task-weight-dots" :aria-label="'Вес дела: '+task.weight">{{ '●'.repeat(task.weight)+'○'.repeat(3-task.weight) }}</small><small v-if="task.planMin != null || task.factMin != null" class="muted"
             >{{ task.factMin ?? 0
             }}<template v-if="task.planMin != null"> / {{ task.planMin }}</template> мин</small
           ></span

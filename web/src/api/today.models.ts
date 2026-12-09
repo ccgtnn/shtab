@@ -24,6 +24,7 @@ export interface Task {
   id: string
   title: string
   main: boolean
+  weight: number
   doneAt: string | null
   timerStartedAt: string | null
   planMin: number | null
@@ -66,6 +67,7 @@ export interface TodaySnapshot {
   settings: { timezone: string; boundary: number; targetBedtime: string; targetWake?: string }
   day: DayRatings | null
   sleep: SleepRecord | null
+  mainTaskDone: boolean
   rings: { tasks: number; sleep: number; pills: number; trackers: number }
   trackers: Tracker[]
   tasks: Task[]

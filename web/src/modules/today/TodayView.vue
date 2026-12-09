@@ -78,7 +78,7 @@ function pillPeriod(time: string | null) {
     />
     <GameStatusCard v-if="vm.gameStatus" :status="vm.gameStatus" />
     <Card class="rings-panel"
-      ><DayRings
+      ><DayRings :main-task-done="vm.snapshot?.mainTaskDone"
         :values="vm.snapshot?.rings ?? null"
         :has-trackers="
           vm.snapshot

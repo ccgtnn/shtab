@@ -9,7 +9,7 @@ export function snapshot(date = '2025-01-08'): TodaySnapshot {
     settings: { timezone: 'UTC', boundary: 4, targetBedtime: '23:00:00' },
     day: null,
     sleep: null,
-    rings: { tasks: 0.75, sleep: 0.5, pills: 0, trackers: 0 },
+    mainTaskDone:false, rings: { tasks: 0.75, sleep: 0.5, pills: 0, trackers: 0 },
     trackers: [],
     tasks: [],
     inbox: [],

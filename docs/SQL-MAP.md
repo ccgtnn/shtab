@@ -53,9 +53,9 @@
 | `shtab_scheduled` | M02:11 | — | today, tracker_overview |
 | `shtab_tracker_due` | M18:15 | — | today, tracker_overview, ai_security_catalog |
 | `trackers_due` | M08:3 | M12, M14, M18 | today, today_review, tracker_overview |
-| `today_rings` | M03:18 | M12, M14, M28 | today, today_review, overview |
+| `today_rings` | M03:18 | M12, M14, M28, M33 | today, today_review, overview |
 | `ratings_compare` | M02:52 | M09, M12, M14 | today |
-| `today_snapshot` | M02:69 | M09, M12, M14, M20, M28 | today, today_review, tracker_other, ai_read_chain |
+| `today_snapshot` | M02:69 | M09, M12, M14, M20, M28, M33 | today, today_review, tracker_other, ai_read_chain |
 | `today_write` | M19:57 | — | today, today_review, confirmed_audit, tracker_overview |
 | `tracker_write` | M02:207 | M08 (definer), M09, M18 | today, v2_audit, ai_access |
 | `history_site_edit` | M05:3 | — | import_history |
@@ -90,10 +90,10 @@
 | `money_snapshot` | M21:125 | — | money, ai_security_catalog |
 | `money_write` | M21:183 | — | money, ai_security_catalog |
 
-| `game_feed` | M31 | M22, M26, M29 | game_core, game_sleep_streak, game_sleep_week, game_wake_target, ai_security_catalog |
+| `game_feed` | M33 | — | game_core, game_sleep_streak, game_sleep_week, game_wake_target, ai_security_catalog |
 | `game_load` | M22:126 | — | game_core, ai_security_catalog |
-| `game_write` | M32 | M22, M23, M24, M25, M29, M31 | game_core, game_weighted_habits, game_status, game_sleep_week, game_wake_target, game_claim_audit, ai_security_catalog |
-| `game_status` | M32 | M24, M29, M31 | game_status, game_sleep_week, game_wake_target, game_claim_audit, ai_security_catalog |
+| `game_write` | M33 | — | game_core, game_weighted_habits, game_status, game_sleep_week, game_wake_target, game_claim_audit, ai_security_catalog |
+| `game_status` | M33 | — | game_status, game_sleep_week, game_wake_target, game_claim_audit, ai_security_catalog |
 | `game_profile` | M25:111 | — | game_profile, ai_security_catalog |
 
 ## Private helpers
@@ -110,7 +110,7 @@
 | `private.ai_cleanup` | M15:115 |
 | `private.gym_kind_fixed` | M16:39 |
 
-| `private.today_write_tasks` | M19:4 |
+| `private.today_write_tasks` | M33 |
 
 | `private.money_defaults` | M21:82 |
 | `private.money_balances` | M21:100 |
@@ -149,3 +149,5 @@ M30: [20261209064000_gym_bodyweight.sql](../supabase/migrations/20261209064000_g
 M31: [20261209073400_game_reps_rewards.sql](../supabase/migrations/20261209073400_game_reps_rewards.sql) — game_feed, game_write, game_status. pushups/squats читаются только из gym_bodyweight для сегодня/вчера. game_claims.ratio хранит оплаченные повторы / 200; ограничение типа доли расширено на два новых ключа. Точный отказ `Invalid repetitions claim ratio` (23514) обрабатывается как ClaimRejected. Накопленный максимум сохраняется при исправлении вниз.
 
 M32: [20261209194000_game_claim_audit.sql](../supabase/migrations/20261209194000_game_claim_audit.sql) — только CREATE OR REPLACE game_write/game_status, прежние владельцы и ACL сохранены. sleep требует sleep_logged AND wake_before_target, bedtime — sleep_logged AND bed_before_target. game_write проверяет факты для обычных наград, workout_is_pr при наличии поля, идеальный сон и legacy sleep-streak для всех конвертов независимо от sleep_rules_version; старые in-flight payload не переписываются. Белый список: 20 текущих префиксов клиента (14 Штаба и 6 тренировок: morning/day/evening, первая и вторая попытки) плюс legacy sleep-streak; тренировки не сверяются с фактами Штаба, повторы отклоняет game_claims. Отказы claims: P0422 и claim_rejected:, клиент также понимает старые тексты. reps_daily_limit=200 проверяется контрактом с economyConfig.reps.dailyLimit. pgTAP: game_claim_audit и прежние игровые контракты.
+
+M33: [20261209213000_tasks_weight.sql](../supabase/migrations/20261209213000_tasks_weight.sql) — tasks.weight 1..3 (старые=1), today_write_tasks, актуальные today_rings/today_snapshot, game_feed/game_write/game_status. Главное дело даёт кольцу 3 независимо от сохранённого weight; main_task_done в снимке дня. Feed суммирует выполненные обычные today-задачи без лимита. tasks-weight: 50 кристаллов за вес, 12 в день; оплаченная доля только растёт, кратна каноническому IEEE значению вес/12 (JSON не хранит треть точно). Guards, ACL и owner-фильтры сохранены; старые RPC без weight создают вес 1 и сохраняют прежний вес при правке. pgTAP tasks_weight, прежние контракты и клиентский двусторонний allowlist/cap-тест.

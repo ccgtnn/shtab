@@ -9,7 +9,8 @@ import { streakMultiplier } from './streaks'
 
 export function validFeed(day: FeedDay | LegacyFeedDay): day is FeedDay {
   if (!('habits_points_done' in day) || !('habits_points_total' in day)) return false
-  return (day.pushups===undefined||(Number.isSafeInteger(day.pushups)&&day.pushups>=0))
+  return (day.task_weight_done===undefined||(Number.isSafeInteger(day.task_weight_done)&&day.task_weight_done>=0))
+    && (day.pushups===undefined||(Number.isSafeInteger(day.pushups)&&day.pushups>=0))
     && (day.squats===undefined||(Number.isSafeInteger(day.squats)&&day.squats>=0))
     && (day.wake_before_target===undefined||typeof day.wake_before_target==='boolean')
     && (day.sleep_week===undefined||(Number.isSafeInteger(day.sleep_week)&&day.sleep_week>=0&&day.sleep_week<=7))
@@ -40,6 +41,12 @@ export function shtabReward(state: SaveState, feed: FeedDay, claimed: Claimed[],
     const key = prefix + ':' + day
     state.localClaims[key] = ratio ?? 1
     claims.push(ratio === undefined ? { key, day } : { key, day, ratio })
+  }
+  const weight=Math.min(feed.task_weight_done??0,config.tasks.dailyWeightCap)
+  const paidWeight=Math.round(previous('tasks-weight')*config.tasks.dailyWeightCap)
+  if(weight>paidWeight){
+    reward.crystals+=(weight-paidWeight)*config.tasks.crystalsPerWeight
+    claim('tasks-weight',weight/config.tasks.dailyWeightCap)
   }
   for (const kind of ['pushups', 'squats'] as const) {
     const count = Math.min(feed[kind] ?? 0, config.reps.dailyLimit)

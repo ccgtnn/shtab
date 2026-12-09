@@ -19,9 +19,11 @@ defineEmits<{close:[]}>()
    <dt>Штанга</dt><dd>{{ formatInteger(config.barbell.crystals) }} 💎 и {{ formatDecimal(config.barbell.hours) }} часов ресурсов.</dd>
    <dt>Рекорд в штанге</dt><dd>Ещё {{ formatInteger(config.barbell.prCrystals) }} 💎 и {{ formatDecimal(config.barbell.prHours) }} часа ресурсов.</dd>
    <dt>Привычки</dt><dd>Треть бюджета подъёма, отбоя и привычек, пропорционально выполненным очкам. Награду можно добрать после новых отметок.</dd>
+   <dt>Дела</dt><dd>{{ config.tasks.crystalsPerWeight }} за единицу веса, до {{ config.tasks.crystalsPerWeight*config.tasks.dailyWeightCap }} в день. Вес главного дела сюда не входит.</dd>
    <dt>Дело дня</dt><dd>{{ formatInteger(config.mainTask.crystals) }} 💎 и {{ formatDecimal(config.mainTask.hours) }} час ресурсов.</dd>
    <dt>Очки сундука</dt><dd>Штанга +{{ config.chest.points.barbell }}, идеальный сон +{{ config.chest.points.ideal_sleep }}, дело дня +{{ config.chest.points.main_task }}. За {{ config.chest.threshold }} очков можно выбрать SSR-героиню.</dd>
   </dl>
+  <p>Жёлтая точка — ждёт получения, зелёная — выполнено и забрано, красная — не выполнено, серая — нет данных или день ещё не наступил.</p>
   <p>Награды доступны за сегодня и вчера. Серии и действующие сезонные бонусы могут увеличивать соответствующие награды. Дополнительные кристаллы идеального сна фиксированы.</p>
  </section></div></Teleport>
 </template>

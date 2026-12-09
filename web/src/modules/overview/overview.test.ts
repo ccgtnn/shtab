@@ -15,7 +15,7 @@ function detail(): TodaySnapshot {
   return { date: '2025-01-07', today: '2025-01-08', serverNow: '2025-01-08T12:00:00Z', localTime: '12:00:00', ratingsAvailable: true,
     settings: { timezone: 'UTC', boundary: 4, targetBedtime: '23:00' },
     day: { mood: 4, energy: 5, wellbeing: 6, efficiency: 8, notes: 'Заметка А\nСтрока Б', note: 'Комментарий В\nСтрока Г' },
-    sleep: { id: 'sleep-a', bedMinute: 1395, wakeMinute: 1875, duration: 480, segments: [] }, rings: { tasks: 0.75, sleep: 1, pills: 0, trackers: 0 },
+    sleep: { id: 'sleep-a', bedMinute: 1395, wakeMinute: 1875, duration: 480, segments: [] }, mainTaskDone:false, rings: { tasks: 0.75, sleep: 1, pills: 0, trackers: 0 },
     trackers: [-1, 0, 1].map((impact, n) => ({ id: `tracker-${n}`, name: `Привычка ${n}`, kind: 'check', group: 'other', impact, scheduleType: 'daily', scheduleDays: [], time: null, unit: null, startsOn: '2025-01-01', marked: true, bool: n !== 1, number: null, available: true, note: `Отметка ${n}` })),
     tasks: [], inbox: [], actions: [{ id: 'action-a', text: 'Действие А', kind: 'good', time: '09:30:00', minute: 570 }], actionAxisEnd: 1680 }
 }

@@ -18,6 +18,7 @@ const task = reactive({
     id: '',
     title: '',
     plan: 0,
+    weight: 1,
     editing: false,
     destination: 'today' as 'today' | 'inbox',
   }),
@@ -55,12 +56,14 @@ function openTask(value?: Task, destination: 'today' | 'inbox' = 'today') {
     id: value?.id ?? crypto.randomUUID(),
     title: value?.title ?? '',
     plan: value?.planMin ?? 0,
+    weight: value?.weight ?? 1,
     editing: !!value,
     destination,
   })
   const saved = restoreDraft('task', value?.id ?? (destination === 'today' ? 'new' : 'new:inbox'))
   if (saved) Object.assign(task, saved)
   task.plan = taskPlanInput(task.plan)
+  if(!Number.isInteger(task.weight)||task.weight<1||task.weight>3)task.weight=1
   formError.value = ''
   sheet.value = 'task'
 }
@@ -105,6 +108,7 @@ async function saveTask() {
         {
           id: task.id,
           title: parsed.data.title,
+          weight: parsed.data.weight,
           plan_min: Number(parsed.data.plan) === 0 ? null : Number(parsed.data.plan),
         },
       )

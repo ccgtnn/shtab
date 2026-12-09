@@ -63,7 +63,7 @@ describe('Today UI contracts', () => {
     const tasks = ['a', 'b'].map((id) => ({
       id,
       title: `Дело ${id}`,
-      main: false,
+      weight: 1, main: false,
       doneAt: null,
       timerStartedAt: null,
       planMin: null,
@@ -82,7 +82,7 @@ describe('Today UI contracts', () => {
           {
             id: 'a',
             title: 'Дело А',
-            main: true,
+            weight: 1, main: true,
             doneAt: null,
             timerStartedAt: null,
             planMin: null,
@@ -150,7 +150,7 @@ it('ticks the pinned timer display, switches to hours and emits Stop without cal
     id: 'a',
     title: 'Дело А',
     date: '2025-01-08',
-    main: false,
+    weight: 1, main: false,
     doneAt: null,
     timerStartedAt: '2025-01-08T12:00:00Z',
     planMin: null,

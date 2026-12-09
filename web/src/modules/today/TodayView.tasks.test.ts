@@ -127,7 +127,7 @@ it('switches dates from the calendar without saving sleep and offers existing in
     {
       id: 'inbox-a',
       title: 'Дело из кучи А',
-      main: false,
+      weight: 1, main: false,
       doneAt: null,
       timerStartedAt: null,
       planMin: null,
@@ -221,7 +221,7 @@ it('shows the inbox count and plan, deletes after four seconds, and moves the re
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   const data = snapshot()
   data.inbox = ['a', 'b'].map((id, index) => ({
-    id: `inbox-${id}`, title: `Дело ${id}`, main: false, doneAt: null,
+    id: `inbox-${id}`, title: `Дело ${id}`, weight: 1, main: false, doneAt: null,
     timerStartedAt: null, planMin: index === 0 ? 30 : null, factMin: null,
   }))
   mockToday(data)
@@ -265,7 +265,7 @@ it('shows the inbox count and plan, deletes after four seconds, and moves the re
 it('undoes removal without queuing task_delete', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   const data = snapshot()
-  data.inbox = [{ id: 'inbox-a', title: 'Дело А', main: false, doneAt: null, timerStartedAt: null, planMin: 50, factMin: null }]
+  data.inbox = [{ id: 'inbox-a', title: 'Дело А', weight: 1, main: false, doneAt: null, timerStartedAt: null, planMin: 50, factMin: null }]
   mockToday(data)
   const w = mount(TodayView, viewOptions)
   try {

@@ -1,6 +1,6 @@
 import { expect,it } from 'vitest'
-import { activeEvents,applyCabins,initialCabins,upgradeCabins,emptyTrustData,emptyRelationship,relationship,requestFor,dailyEvents,dayFromNumber,dayNumber,dialogueFor,cabinsActivity,sparkDuration,type CabinsFacts,type CabinsState,type TrustData } from './logic'
-import { comfortPrices,valeTopics } from './content/trust'
+import { activeEvents,trustData,hash,applyCabins,initialCabins,upgradeCabins,emptyTrustData,emptyRelationship,relationship,requestFor,dailyEvents,dayFromNumber,dayNumber,dialogueFor,cabinsActivity,sparkDuration,type CabinsFacts,type CabinsState,type TrustData } from './logic'
+import { dialogues,comfortPrices,valeTopics } from './content/trust'
 const amounts=(credits=1e6,heroXp=1e6,essence=1e6)=>({credits,heroXp,essence,crystals:0})
 const dayFacts=(day:string)=>({day,sleep_logged:false,bed_before_target:false,wake_before_target:false,workout_done:false,workout_is_pr:false,habits_done:0,habits_total:0,habits_points_done:0,habits_points_total:0,main_task_done:false})
 const at=(day:string,hour=12)=>Date.parse(day+'T00:00:00Z')+(hour-5)*3600000
@@ -117,4 +117,27 @@ it('all five comfort levels charge the approved prices, cap trust at 100, prune 
  expect((out.state.data as TrustData).completed).toHaveLength(3)
  expect(cabinsActivity(out.state,f)).toBe(true)
  expect(sparkDuration(50)).toBe(700);expect(sparkDuration(75)).toBe(525);expect(sparkDuration(100)).toBe(350)
+})
+
+it('uses the shared migration chain for v1 through v5 without changing their data',()=>{
+ const oldRoom={trust:17,comfort:2,topics:[],failedTopics:{},chapters:[]}
+ const v2={heroes:{vale:oldRoom},completed:[],requestAnchor:null}
+ const v3={...v2,heroes:{vale:{...oldRoom,clues:[],peekDay:null}}}
+ const v4={...v3,nyGifts:{},nyScenes:{}}
+ const v5={...v4,heroes:{vale:{...v4.heroes.vale,arcs:{},flags:[],sceneDay:null}}}
+ for(const [index,data] of [{},v2,v3,v4,v5].entries()){
+  const state={version:index+1,data},before=JSON.stringify(state)
+  expect(trustData(state)).toEqual(index===0?emptyTrustData():v5)
+  expect(JSON.stringify(state)).toBe(before)
+ }
+ expect(trustData({version:5,data:v5})).toBe(v5)
+ expect(()=>trustData({version:6,data:{}})).toThrow('FUTURE_SCHEMA')
+})
+it('keeps the existing twenty-topic rotation unchanged over a full year',()=>{
+ expect(dialogues).toHaveLength(20)
+ const oldOrder=dialogues.map((_,i)=>i).sort((a,b)=>hash('topics|'+a)-hash('topics|'+b))
+ for(let n=0;n<365;n++){
+  const day=dayFromNumber(dayNumber('2026-01-01')+n)
+  expect(dailyEvents(day,['vale']).map(e=>e.topic)).toEqual(Array.from({length:5},(_,lane)=>oldOrder[((dayNumber(day)*3+lane)%20+20)%20]))
+ }
 })

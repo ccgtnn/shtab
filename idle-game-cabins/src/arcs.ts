@@ -44,7 +44,7 @@ export function applyArc(room:ArcRoom,action:ArcAction,facts:CabinsFacts):boolea
   if(action.day!==facts.serverDay||!sceneAccess(room,scene,facts.serverDay).canStart)return false
   const first=scene.nodes[0]!,late=facts.yesterday?.sleep_logged&&!facts.yesterday.bed_before_target,done=facts.today?.main_task_done
   const condition=first.conditions?.find(condition=>room.flags.includes(condition.flag))
-  const variant=late?'late':done?'done':condition?'if:'+condition.flag:null
+  const variant=late&&first.late?'late':done&&first.done?'done':condition?'if:'+condition.flag:null
   const previous=room.arcs[scene.arc]
   room.arcs[scene.arc]={scene:scene.scene,node:first.id+(variant?':'+variant:''),score:late?-1:done?1:0,results:[...(previous?.results??[])]}
   room.sceneDay=action.day;return true
@@ -76,6 +76,7 @@ export function applyArc(room:ArcRoom,action:ArcAction,facts:CabinsFacts):boolea
 }
 export function validateArcFields(room:Record<string,unknown>):boolean {
  if(!room.arcs||typeof room.arcs!=='object'||Array.isArray(room.arcs)||!Array.isArray(room.flags)||room.flags.some(flag=>typeof flag!=='string'||!/^[a-z][a-z0-9_]*$/.test(flag))||new Set(room.flags).size!==room.flags.length)return false
+ let active=0
  for(const [id,raw] of Object.entries(room.arcs)){
   if(!raw||typeof raw!=='object'||Array.isArray(raw))return false
   const arc=raw as ArcProgress
@@ -84,11 +85,12 @@ export function validateArcFields(room:Record<string,unknown>):boolean {
   if(!scene||arc.results.length<arc.scene-1||arc.results.slice(0,arc.scene-1).some(result=>result==='cold'))return false
   if(arc.node===null&&arc.results.length!==arc.scene)return false
   if(arc.node!==null){
+   if(++active>1)return false
    if(arc.results.length>arc.scene||arc.results[arc.scene-1]&&arc.results[arc.scene-1]!=='cold')return false
    if(typeof arc.node!=='string')return false
    const [nodeId,variant,arg,...rest]=arc.node.split(':'),node=scene.nodes.find(node=>node.id===nodeId)
    if(!node||rest.length||variant!==undefined&&!['late','done','if','reply'].includes(variant))return false
-   if(variant==='reply'&&!/^[0-2]$/.test(arg??'')||variant==='if'&&!node.conditions?.some(condition=>condition.flag===arg))return false
+   if(variant==='reply'&&(!/^[0-2]$/.test(arg??'')||!node.answers[Number(arg)])||variant==='if'&&!node.conditions?.some(condition=>condition.flag===arg))return false
    if((variant==='late'&&!node.late)||(variant==='done'&&!node.done)||(!['reply','if'].includes(variant??'')&&arg!==undefined))return false
   }
  }

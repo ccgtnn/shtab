@@ -10,7 +10,7 @@ export function cabinScreenFacts(state:SaveState,feed:{today:CabinsDayFacts;yest
  return {serverDay:feed?.today.day??null,nowMs,ownedHeroes:cabinHeroIds(Object.keys(state.heroes)),today:feed?.today??null,yesterday:feed?.yesterday??null,balances:state.balances}
 }
 
-export { battleBark } from '../../../idle-game-cabins/src/logic'
-export type { BattleBark,CabinsFacts,CabinsState,CabinsRejection } from '../../../idle-game-cabins/src/logic'
+export { battleBark,createBattleBarkSession } from '../../../idle-game-cabins/src/logic'
+export type { BattleBark,BattleBarkPicker,CabinsFacts,CabinsState,CabinsRejection } from '../../../idle-game-cabins/src/logic'
 
 export const loadCabinsScreen=()=>import('../../../idle-game-cabins/src/ui')

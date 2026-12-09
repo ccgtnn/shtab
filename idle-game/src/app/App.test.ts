@@ -261,3 +261,24 @@ it('checks the game worker immediately after registration',async()=>{
  await flushPromises()
  expect(update).toHaveBeenCalledTimes(1);app.unmount()
 })
+
+it('does not advance its clock while hidden and updates immediately when visible',async()=>{
+ vi.useFakeTimers()
+ const {systemClock}=await import('../infra')
+ const now=vi.spyOn(systemClock,'nowMs').mockReturnValue(0)
+ const visibility=vi.spyOn(document,'visibilityState','get').mockReturnValue('visible')
+ const pinia=createPinia(),game=useGameStore(pinia)
+ vi.spyOn(game,'start').mockResolvedValue(undefined)
+ vi.spyOn(game,'sync').mockResolvedValue(undefined)
+ const app=mount(App,{global:{plugins:[pinia]}})
+ try{
+  now.mockClear();visibility.mockReturnValue('hidden')
+  document.dispatchEvent(new Event('visibilitychange'))
+  await vi.advanceTimersByTimeAsync(5000)
+  expect(now).not.toHaveBeenCalled()
+  visibility.mockReturnValue('visible');document.dispatchEvent(new Event('visibilitychange'))
+  expect(now).toHaveBeenCalledOnce()
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(now).toHaveBeenCalledTimes(2)
+ }finally{app.unmount();visibility.mockRestore();now.mockRestore();vi.useRealTimers()}
+})
